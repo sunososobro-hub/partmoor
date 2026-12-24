@@ -14,8 +14,8 @@ export function cleanNumbers(raw, limits) {
  */
 export async function loadConfig({ files, section, limits, timeoutMs = 20000 }) {
   const read = async url => {
-    const stop = new AbortController(), t = setTimeout(() => stop.abort(), timeoutMs);
-    try { const r = await fetch(url, { signal: stop.signal, cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); return await r.json(); }
+    let t = 0;
+    try { const stop = new AbortController(); t = setTimeout(() => stop.abort(), timeoutMs); const r = await fetch(url, { signal: stop.signal, cache: 'no-cache' }); if (!r.ok) throw new Error(r.status); return await r.json(); }
     catch (e) { console.warn(`config ${url}: ${e.message}`); return null; } finally { clearTimeout(t); }
   };
   const all = await Promise.all(files.filter(Boolean).map(read));
