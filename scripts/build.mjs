@@ -2,7 +2,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 const root = new URL('../', import.meta.url), read = f => readFileSync(new URL(f, root), 'utf8');
 const { version } = JSON.parse(read('package.json')), check = process.argv.includes('--check'), stale = [];
-export const PARTS = ['input', 'buttons', 'loading', 'config', 'light', 'pause', 'quality', 'stats'];
+export const PARTS = ['input', 'buttons', 'loading', 'config', 'light', 'models', 'batch', 'indoor', 'pause', 'quality', 'stats'];
 // import line in src/ -> the same library, wrapped so it leaves no global behind
 const vendor = { "import { create as createStick } from '../vendor/nipplejs.mjs';": () =>
   `/* nipplejs 1.0.4\n${read('vendor/nipplejs.LICENSE').trim()}\n*/\nconst createStick = (() => { const module = { exports: {} }, exports = module.exports;\n${read('vendor/nipplejs.js').trim()}\nreturn module.exports.create; })();` };

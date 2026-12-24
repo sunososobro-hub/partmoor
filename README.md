@@ -1,6 +1,6 @@
 # partmoor
 
-Small shared parts for browser games: controls, buttons, loading screen, online settings, outdoor lighting, pause, automatic picture quality, anonymous play counts. No framework. Code comments are in English; this page is in Traditional Chinese.
+Small shared parts for browser games: controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts. No framework. Code comments are in English; this page is in Traditional Chinese.
 
 網頁遊戲共用零件。每款遊戲都要、又跟玩法無關的東西放這裡，修一次，大家都用到。遊戲只拿自己要的那幾個檔。
 
@@ -11,6 +11,9 @@ Small shared parts for browser games: controls, buttons, loading screen, online 
 | `loading` | 載入畫面：照真的進度走，載不到就出現重新整理 | 自己寫 |
 | `config` | 讀線上設定檔，只收列出來的數字，超出範圍夾回 | 自己寫 |
 | `light` | 戶外打光：時辰（日月星、天空、霧、曝光）、電影色調、分層薄霧、跟著鏡頭的清楚影子、亮度倍率 | 自己寫，給 three.js |
+| `models` | 從 R2 抓 meshmoor 的模型：版本由 meshmoor 決定，換模型不用改遊戲；抓不到就留著原本的方塊 | three.js 的 GLTFLoader 加一層 |
+| `batch` | 幾百面牆、幾百張椅子一次畫完；每一個可以有自己的亮度，之後還能單獨晃動或藏起來 | three.js 的 InstancedMesh 加一層 |
+| `indoor` | 室內燈光開場先算好、乘進零件，不用即時燈；給金屬和大理石一個能反光的房間 | 自己寫 |
 | `pause` | 暫停原因、切到背景、聲音跟著停和恢復、時間不暴衝 | 自己寫 |
 | `quality` | 太卡自動換輕一點的畫面，順了再換回來 | 自己寫 |
 | `stats` + `server/stats.js` | 匿名統計：人數、有玩、玩完、停留、回訪、來源 | 自己寫 |
@@ -85,6 +88,25 @@ day.apply(el, dir); shadow(); Partmoor.scaleLight({ renderer, sun, hemi }, { exp
 
 各時辰的顏色在 `DAY_KEYS`，遊戲可以用 `keys` 換成自己的一套。在 three.js r128 上測過。
 
+## 模型、批次、室內燈光
+
+```js
+const store = Partmoor.createModelStore(THREE, { game: 'my-game', folder: 'styles/modern-realistic/' });
+const lamps = Partmoor.createLampLight({ ambient: level => [.4, .34, .25] });
+lamps.add({ x: 3, z: 5, room: 'bar', color: [1.1, .8, .45] });
+scene.environment = Partmoor.roomReflection(THREE, renderer);
+
+const batch = Partmoor.createBatch(THREE, { light: i => lamps.at(i.x, i.z, 0, i.room) });
+const id = batch.add('round_table', { parent: floor1, x: 4, z: 5, room: 'bar' });
+batch.build('round_table', [{ geometry: box, material: plain }]);        // 先用方塊頂著，馬上能玩
+
+await store.open();                                                      // 抓不到會 reject：不用處理，方塊還在
+await Partmoor.runJobs(batch.names().map(n => async () => batch.build(n, store.parts(await store.load(n)))));
+batch.set(id, { tilt: .03 });                                            // 晃一下；{ hidden: true } 藏起來
+```
+
+遊戲要自己載入 three.js 和 `GLTFLoader`。在 meshmoor 的 `games/<遊戲>/version.json` 決定用哪一版。在 three.js r128 上測過。
+
 ## 統計
 
 ```js
@@ -115,6 +137,7 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 
 - **搖桿：用 nipplejs。** MIT、還在維護、不綁框架。它不管手機邊緣返回、切背景放開、滑鼠穿透，由 `input` 補。
 - **統計：自己寫。** Cloudflare Web Analytics 免費，但還不支援自訂事件，看不到「有沒有開打、玩完沒」。只想看瀏覽量的話用它就好。
+- **模型和批次：用 three.js 內建的**（GLTFLoader、InstancedMesh），這裡只補「版本從哪來、抓不到怎麼辦、先方塊後模型」。
 - **自動畫質：自己寫。** drei 的 PerformanceMonitor 做法接近，但要 React。detect-gpu 是用顯示卡型號猜起點，不會隨發燙調整。
 
 ## 已經踩過的坑
@@ -128,6 +151,8 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - 陰影蓋整張地圖會糊成一團，跟著鏡頭走又會閃：只平移、對齊陰影格，邊界漸淡。
 - 亮度倍率每格一直乘上去，畫面越來越亮：要在遊戲設完當格的燈光之後才乘。
 - iPhone 回到前景後，聲音只能在點擊當下恢復；來電時狀態是 `interrupted`，不是 `suspended`。
+- 批次畫的東西轉個頭整批消失：three.js 只拿第一個的位置判斷在不在鏡頭裡，要關掉這個判斷。
+- 模型庫搬了資料夾，遊戲就找不到模型：用檔名找，不要寫死路徑。
 - 切回分頁那一格時間超長，角色瞬移：每格時間設上限。
 - 切背景被誤判成裝置太慢，畫質一路掉。
 - 畫質記住就永遠回不去：只記 12 小時。
