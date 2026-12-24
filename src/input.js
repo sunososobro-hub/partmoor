@@ -14,7 +14,7 @@ export const INPUT_DEFAULTS = {
   pointerLock: true,   // lock the mouse on click
   keyboard: true,      // false if the game reads the keys itself
   drawStick: true,     // show the stick under the thumb
-  stickColor: 'white',
+  stickColor: '#fff',  // ring and knob
 };
 
 const MOVE_KEYS = {
@@ -50,7 +50,11 @@ export function createInput(el, opts = {}) {
   // The stick lives in its own invisible strip over the left part of `el`, starting after the swipe-back edge.
   const zone = doc.createElement('div');
   zone.style.cssText = 'position:fixed;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;z-index:' + win.getComputedStyle(el).zIndex;
-  el.after(zone);
+  zone.className = 'pm-stick';
+  // a ring and a smaller knob: the library's own look is one pale disc where the thumb's position cannot be seen
+  const css = doc.createElement('style');
+  css.textContent = `.pm-stick .back,.pm-stick .front{box-sizing:border-box;opacity:1!important}.pm-stick .back{background:#1c242040!important;border:2px solid ${o.stickColor}!important}.pm-stick .front{background:${o.stickColor}!important;transform:scale(.8)}.pm-stick .joystick{opacity:.65!important}`;
+  doc.head.append(css); el.after(zone);
   function place() {
     const b = el.getBoundingClientRect(), left = Math.max(b.left, o.edgePx), right = b.left + b.width * o.leftFrac;
     Object.assign(zone.style, { left: left + 'px', top: b.top + 'px', width: Math.max(0, right - left) + 'px', height: b.height + 'px' });
@@ -131,6 +135,6 @@ export function createInput(el, opts = {}) {
     /** Turn off in menus. Turning off lets go of everything and frees the mouse without calling onUnlock. */
     set enabled(v) { enabled = !!v; zone.style.display = enabled ? 'block' : 'none'; if (enabled) place(); else { reset(); unlock(); } },
     lock, unlock, reset,
-    destroy() { enabled = false; reset(); unlock(); off.forEach(f => f()); nipple.destroy(); zone.remove(); el.style.touchAction = oldAction; },
+    destroy() { enabled = false; reset(); unlock(); off.forEach(f => f()); nipple.destroy(); zone.remove(); css.remove(); el.style.touchAction = oldAction; },
   };
 }
