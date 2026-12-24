@@ -45,5 +45,13 @@ try {
   assert.deepEqual(await l.evaluate(() => demo.patched), [true, true, true]); const seen = {};
   for (const h of [6.6, 9, 12, 17, 23]) { seen[h] = await l.evaluate(h => { demo.s.value = h; demo.draw(); const c = document.querySelector('canvas'), t = document.createElement('canvas'); t.width = t.height = 16; const g = t.getContext('2d'); g.drawImage(c, 0, 0, 16, 16); const a = g.getImageData(0, 0, 16, 16).data; let v = 0; for (let i = 0; i < a.length; i += 4) v += a[i] + a[i + 1] + a[i + 2]; return v / 768; }, h); if (process.env.SHOT) await l.screenshot({ path: process.env.SHOT.replace('.png', `-${h}.png`) }); }
   assert.ok(seen[12] > 90 && seen[23] < 30 && seen[23] > 0 && seen[17] < seen[12], JSON.stringify(seen)); assert.deepEqual(log.filter(x => !/GPU stall|swiftshader|WebGL-/i.test(x)), [], 'shaders compile cleanly');
+  // indoor scene: boxes first, then the "real" model; tilt and hide one copy; still drawn after turning away from the first copy
+  for (const f of ['batch', 'indoor']) await l.addScriptTag({ url: base + `dist/${f}.js` });
+  const seenAt = await l.evaluate(() => { const T = THREE, R = new T.WebGLRenderer({ preserveDrawingBuffer: true }); R.setSize(64, 64); const S = new T.Scene(), g = new T.Group(), cam = new T.PerspectiveCamera(50, 1, .1, 100); S.add(g); S.environment = Partmoor.roomReflection(T, R);
+    const lamps = Partmoor.createLampLight({ ambient: () => [0, 0, 0] }); lamps.add({ x: 40, z: 0, power: 3 }); const b = Partmoor.createBatch(T, { light: i => lamps.at(i.x, i.z) }), part = c => [{ geometry: new T.BoxGeometry(1, 1, 1), material: new T.MeshBasicMaterial({ color: c }) }];
+    b.add('box', { parent: g, x: 0 }); const id = b.add('box', { parent: g, x: 40 }); cam.position.set(40, 0, 3); cam.lookAt(40, 0, 0);
+    const look = () => { R.render(S, cam); const c = document.createElement('canvas'); c.width = c.height = 1; const k = c.getContext('2d'); k.drawImage(R.domElement, 28, 28, 8, 8, 0, 0, 1, 1); return [...k.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+    b.build('box', part('#00ff00')); const first = look(); b.build('box', part('#ff0000')); const model = look(), calls = R.info.render.calls; b.set(id, { hidden: true }); const gone = look(); b.set(id, { tilt: .1 }); const back = look(); return { first, model, gone, back, calls, children: g.children.length }; });
+  assert.ok(seenAt.first[1] > 200 && seenAt.model[0] > 200 && seenAt.model[1] < 30 && seenAt.gone[0] < 30 && seenAt.back[0] > 200, JSON.stringify(seenAt)); assert.equal(seenAt.calls, 1); assert.equal(seenAt.children, 1, 'the boxes are gone once the model is there');
   console.log('browser: ok');
 } finally { await br.close(); srv.close(); }
