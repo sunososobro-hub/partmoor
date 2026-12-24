@@ -1,0 +1,19 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>partmoor 打光</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#17303a;color:#fff;font:16px system-ui,sans-serif}canvas{display:block}label{position:fixed;left:16px;right:16px;bottom:18px;display:flex;gap:12px;align-items:center;text-shadow:0 1px 3px #000}input{flex:1}</style>
+<label><span id="h"></span><input id="s" type="range" min="0" max="24" step="0.05" value="8"></label>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="../dist/light.js"></script>
+<script>
+const P = Partmoor, renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.prepend(renderer.domElement); renderer.shadowMap.enabled = true;
+const patched = [P.filmColor(THREE, renderer), P.layeredHaze(THREE), P.softShadowEdge(THREE)];   // before any material is drawn
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .5, 14000), sun = new THREE.DirectionalLight(), hemi = new THREE.HemisphereLight();
+scene.background = new THREE.Color(); scene.fog = new THREE.Fog(0, 1, 2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.near = 10; sun.shadow.camera.far = 2000; scene.add(sun, sun.target, hemi);
+const day = P.createDaylight(THREE, { renderer, scene, sun, hemi }), sky = new THREE.Mesh(new THREE.SphereGeometry(6500, 32, 16), day.sky); sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
+const mat = c => new THREE.MeshLambertMaterial({ color: c }), add = (g, c, x, y, z) => { const m = new THREE.Mesh(g, mat(c)); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+add(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), '#8b8463', 0, 0, 0);
+for (let i = 0; i < 160; i++) { const a = i * 2.4, r = 18 + i * 9, h = 5 + i % 7 * (2 + i / 25); add(new THREE.BoxGeometry(5 + i % 3 * 2, h, 6), i % 2 ? '#b09878' : '#86725a', Math.sin(a) * r, h / 2, -Math.cos(a) * r); }
+camera.position.set(0, 7, 14); const shadow = P.followShadow(THREE, { sun, camera, radius: 110 }), dir = new THREE.Vector3(), s = document.getElementById('s');
+function draw() { const el = P.sunDirection(+s.value, dir, { latitude: 34.4, declination: -16 }); day.apply(el, dir); sun.castShadow = el > 4; shadow(); P.scaleLight({ renderer, sun, hemi }, window.dials);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); sky.position.copy(camera.position); renderer.render(scene, camera);
+  document.getElementById('h').textContent = `${s.value | 0}:${String(Math.floor(s.value % 1 * 60)).padStart(2, '0')}`; }
+s.oninput = onresize = draw; draw(); Object.assign(window, { demo: { draw, day, sun, hemi, patched, s } });
+</script></html>

@@ -1,0 +1,36 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>partmoor 試玩頁</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#17303a;color:#fff;font:16px/1.5 system-ui,sans-serif}canvas{position:fixed;inset:0;width:100%;height:100%}#t{position:fixed;left:16px;top:12px;pointer-events:none;white-space:pre-line}#p{position:fixed;inset:0;z-index:9;display:grid;place-content:center;background:#0009;gap:14px;text-align:center}#p[hidden]{display:none}button{font:inherit;padding:12px 28px;border:0;border-radius:6px;background:#ffd76a;color:#222}
+#hit{position:fixed;right:calc(24px + var(--pm-right,0px));bottom:calc(24px + var(--pm-up,0px));width:84px;height:84px;padding:0;border-radius:50%;opacity:var(--pm-alpha,1);transform:scale(var(--pm-scale,1))}</style>
+<canvas id="c"></canvas><div id="t"></div><button id="hit">按住</button><div id="p"><div>手機：左邊拖曳走動，右邊拖曳轉頭<br>電腦：WASD 走動，滑鼠轉頭</div><div><button id="go">開始</button></div></div>
+<script src="../dist/loading.js"></script>
+<script>const load = Partmoor.createLoading({ title: 'partmoor', first: 'parts', steps: { parts: { at: .1, next: .9, sec: 3, msg: '載入中…' } }, text: { reload: '重新整理' } });</script>
+<script src="../dist/input.js"></script>
+<script src="../dist/buttons.js"></script>
+<script src="../dist/config.js"></script>
+<script src="../dist/light.js"></script>
+<script src="../dist/pause.js"></script>
+<script src="../dist/quality.js"></script>
+<script src="../dist/stats.js"></script>
+<script>
+const $ = i => document.getElementById(i), cv = $('c'), g = cv.getContext('2d'), P = Partmoor, me = { x: 0, y: 0, yaw: 0 }, hits = [];
+let scale = 1;
+const quality = P.createQuality({ maxLevel: 2, apply(l) { scale = [1, .75, .5][l]; } });
+const stats = P.createStats({ game: 'demo' }), clock = P.createClock();
+const pause = P.createPause({ onChange(on) { $('p').hidden = !on; input.enabled = !on; stats.playing(!on); clock.reset(); } });
+const input = P.createInput(cv, { onLook(dx) { me.yaw += dx; }, onUnlock() { pause.add('menu'); } });
+P.guardTouch([$('hit')]); const hit = P.press($('hit'), { up(i) { hits.push(i); } });
+pause.add('menu'); load.done();
+$('go').onclick = () => { pause.resume(); stats.event('start'); };
+function frame(ms) {
+  requestAnimationFrame(frame);
+  if (pause.paused) return;
+  const dt = clock.tick(ms), m = input.move; quality.tick(ms);
+  me.x += (m.x * Math.cos(me.yaw) + m.y * Math.sin(me.yaw)) * 160 * dt; me.y += (m.x * Math.sin(me.yaw) - m.y * Math.cos(me.yaw)) * 160 * dt;
+  cv.width = innerWidth * scale | 0; cv.height = innerHeight * scale | 0;
+  g.scale(scale, scale); g.translate(innerWidth / 2, innerHeight / 2); g.rotate(-me.yaw); g.strokeStyle = '#ffffff30';
+  for (let i = -30; i < 30; i++) { const a = i * 50 - me.x % 50, b = i * 50 - me.y % 50; g.beginPath(); g.moveTo(a, -1500); g.lineTo(a, 1500); g.moveTo(-1500, b); g.lineTo(1500, b); g.stroke(); }
+  g.rotate(me.yaw); g.fillStyle = hit.held ? '#ff7a48' : '#ffd76a'; g.beginPath(); g.moveTo(0, -18); g.lineTo(12, 12); g.lineTo(-12, 12); g.fill();
+  $('t').textContent = `${Math.round(quality.fps)} fps，畫質 ${quality.level}\n位置 ${me.x | 0}, ${me.y | 0}`;
+}
+requestAnimationFrame(frame); Object.assign(window, { demo: { me, input, pause, quality, stats, hits } });
+</script></html>

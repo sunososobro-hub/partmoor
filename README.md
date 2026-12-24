@@ -1,0 +1,142 @@
+# partmoor
+
+Small shared parts for browser games: controls, buttons, loading screen, online settings, outdoor lighting, pause, automatic picture quality, anonymous play counts. No framework. Code comments are in English; this page is in Traditional Chinese.
+
+網頁遊戲共用零件。每款遊戲都要、又跟玩法無關的東西放這裡，修一次，大家都用到。遊戲只拿自己要的那幾個檔。
+
+| 零件 | 做什麼 | 底子 |
+|---|---|---|
+| `input` | 手機搖桿和拖曳轉頭、滑鼠鎖定、鍵盤，合成一個 `move` | [nipplejs](https://github.com/yoannmoinet/nipplejs) 加一層 |
+| `buttons` | 長按不會變成選字、按住／拖曳／放開、按鈕位置大小透明度 | 自己寫 |
+| `loading` | 載入畫面：照真的進度走，載不到就出現重新整理 | 自己寫 |
+| `config` | 讀線上設定檔，只收列出來的數字，超出範圍夾回 | 自己寫 |
+| `light` | 戶外打光：時辰（日月星、天空、霧、曝光）、電影色調、分層薄霧、跟著鏡頭的清楚影子、亮度倍率 | 自己寫，給 three.js |
+| `pause` | 暫停原因、切到背景、聲音跟著停和恢復、時間不暴衝 | 自己寫 |
+| `quality` | 太卡自動換輕一點的畫面，順了再換回來 | 自己寫 |
+| `stats` + `server/stats.js` | 匿名統計：人數、有玩、玩完、停留、回訪、來源 | 自己寫 |
+
+## 放進遊戲：兩種方式
+
+**一、複製固定版本（預設，最穩）。** 在這裡執行，檔案會複製到遊戲裡，並寫下是哪一版：
+
+```sh
+node scripts/vendor.mjs ../my-game/partmoor input buttons loading
+```
+
+```html
+<script src="partmoor/input.js"></script>
+```
+
+之後用全域的 `Partmoor.createInput(...)`。換新版就再跑一次，然後部署遊戲。
+
+**二、線上載入。** 把 `loader.js` 複製到遊戲裡。遊戲開啟時先讀這裡的 `versions.json`，再從 CDN 載入那個版本，換版本不用重新部署。適合不在開場第一刻就要用的零件。
+
+```js
+const P = await loadPartmoor('my-game', { parts: ['quality', 'stats'], pin: '<40 碼 commit>', local: './partmoor/' });
+```
+
+```sh
+node scripts/release.mjs my-game            # 只有這款換到目前的 commit（要先推上 main）
+node scripts/release.mjs default            # 沒有自己一行的遊戲全部換
+node scripts/release.mjs my-game <commit>   # 換回舊版
+node scripts/release.mjs my-game follow     # 改回跟著 default
+git commit -am "Release" && git push
+```
+
+玩家大約 5 分鐘內拿到，已經開著的頁面要重新整理。
+
+會打包的專案也可以直接 `import` `src/index.js`。所有參數都寫在各檔案開頭。範例：`demo/index.html`（操作）、`demo/light.html`（打光，可以拉時間）。
+
+## 操作、按鈕、載入
+
+```js
+const load = Partmoor.createLoading({ title: '我的遊戲', first: 'code', steps: {
+  code: { at: .1, next: .5, sec: 5, msg: '載入中…' }, build: { at: .5, next: .95, sec: 8, msg: '佈置場景…' } } });
+load.step('build');   // 真的開始那一步時呼叫
+load.done();          // 第一個畫面畫出來後
+
+const input = Partmoor.createInput(canvas, { onLook(dx, dy) { yaw -= dx; pitch -= dy; }, onUnlock() { pause.add('menu'); } });
+const { x, y, amount } = input.move;   // 每格讀：x 右、y 前、amount 0 到 1
+
+Partmoor.guardTouch([fireButton]);     // 按住不會跳出「全選」
+Partmoor.press(fireButton, { down() {}, move(dx, dy) {}, up({ tap, cancelled }) { if (!cancelled) shoot(); } });
+```
+
+## 線上設定檔
+
+```js
+const n = await Partmoor.loadConfig({ files: ['config.json', 'https://raw.githubusercontent.com/me/repo/main/my-game.json'],
+  section: isPhone ? 'mobile' : 'desktop', limits: { fog: [0, 2], buttonRight: [0, 120] } });   // 後面的檔案蓋過前面的
+Partmoor.placeButtons({ right: n.buttonRight });
+```
+
+## 打光
+
+```js
+Partmoor.filmColor(THREE, renderer); Partmoor.layeredHaze(THREE); Partmoor.softShadowEdge(THREE);   // 開場叫一次，要在第一個材質之前
+const day = Partmoor.createDaylight(THREE, { renderer, scene, sun, hemi });
+const shadow = Partmoor.followShadow(THREE, { sun, camera, radius: 110 });
+skyDome.material = day.sky;            // 套在鏡頭外的大球上
+
+// 每格
+const el = Partmoor.sunDirection(hour, dir, { latitude: 25, declination: -16 });
+day.apply(el, dir); shadow(); Partmoor.scaleLight({ renderer, sun, hemi }, { exposure: 1.1 });
+```
+
+各時辰的顏色在 `DAY_KEYS`，遊戲可以用 `keys` 換成自己的一套。在 three.js r128 上測過。
+
+## 統計
+
+```js
+const stats = Partmoor.createStats({ game: 'my-game' });
+stats.event('start'); stats.event('end', 'win'); stats.playing(true);
+```
+
+後端跑在遊戲自己的 Cloudflare 上，**第一次要部署，之後改後端也要**。
+
+1. 複製 `server/stats.js` 到遊戲的 `functions/_lib/partmoor-stats.js`。
+2. 建一個 D1 資料庫，綁定名稱 `DB`。資料表會自己建，多款遊戲可以共用同一個。
+3. 設加密環境變數 `STATS_TOKEN`。
+4. 加兩個檔：
+
+```js
+// functions/api/ev.js
+import { collect } from '../_lib/partmoor-stats.js';
+export const onRequestPost = ({ request, env }) => collect(request, env.DB, { games: ['my-game'], events: ['start', 'end'] });
+
+// functions/api/stats.js
+import { report } from '../_lib/partmoor-stats.js';
+export const onRequestGet = ({ request, env }) => report(request, env.DB, env.STATS_TOKEN);
+```
+
+不收 IP、姓名、瀏覽器特徵，也不用 cookie；國家只留 Cloudflare 給的兩碼代號。自己測試時網址加 `?nostats=1`，那台裝置就不再計入，`?nostats=0` 恢復。
+
+## 用現成還是自己寫（2026-12）
+
+- **搖桿：用 nipplejs。** MIT、還在維護、不綁框架。它不管手機邊緣返回、切背景放開、滑鼠穿透，由 `input` 補。
+- **統計：自己寫。** Cloudflare Web Analytics 免費，但還不支援自訂事件，看不到「有沒有開打、玩完沒」。只想看瀏覽量的話用它就好。
+- **自動畫質：自己寫。** drei 的 PerformanceMonitor 做法接近，但要 React。detect-gpu 是用顯示卡型號猜起點，不會隨發燙調整。
+
+## 已經踩過的坑
+
+- 手指從左邊緣開始滑，手機會當成返回：離邊緣 20 px 內不收。
+- 切到背景或開選單時手指、按鍵還按著，回來角色自己走：一律放開。
+- 長按按鈕跳出「全選」，按壓還被系統中斷：擋掉選字和長按選單。被系統中斷的按壓標成 `cancelled`，不要當成放開射擊。
+- 斜走比直走快；在名字欄打字，角色跟著走。
+- 設定檔打錯一個字整個遊戲壞掉：只收名單上的數字，錯的那一項忽略，用前一層的值。
+- 載入畫面卡住不動，玩家以為當掉：兩步之間用 CSS 慢慢前進，主程式忙的時候也會動。
+- 陰影蓋整張地圖會糊成一團，跟著鏡頭走又會閃：只平移、對齊陰影格，邊界漸淡。
+- 亮度倍率每格一直乘上去，畫面越來越亮：要在遊戲設完當格的燈光之後才乘。
+- iPhone 回到前景後，聲音只能在點擊當下恢復；來電時狀態是 `interrupted`，不是 `suspended`。
+- 切回分頁那一格時間超長，角色瞬移：每格時間設上限。
+- 切背景被誤判成裝置太慢，畫質一路掉。
+- 畫質記住就永遠回不去：只記 12 小時。
+- 在卡與不卡之間來回跳：升回去又變慢，下次等待加倍。
+- iPhone 低耗電模式鎖 30 fps，降畫質也沒用：認出來就還原。
+- 統計每個事件寫一列會吃光免費額度：30 秒一包，按天加總。
+- 陌生人亂送事件名稱灌爆資料表：只收名單上的，標籤種類有上限。
+- 查統計的金鑰放在網址會留在紀錄裡：只收標頭。
+
+## 授權
+
+Apache-2.0，見 `LICENSE`。內含的 nipplejs 為 MIT，見 `vendor/nipplejs.LICENSE`。

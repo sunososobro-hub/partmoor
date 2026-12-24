@@ -1,0 +1,21 @@
+// Turns each part in src/ into one plain <script> file in dist/. `--check` fails if dist/ is out of date.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+const root = new URL('../', import.meta.url), read = f => readFileSync(new URL(f, root), 'utf8');
+const { version } = JSON.parse(read('package.json')), check = process.argv.includes('--check'), stale = [];
+export const PARTS = ['input', 'buttons', 'loading', 'config', 'light', 'pause', 'quality', 'stats'];
+// import line in src/ -> the same library, wrapped so it leaves no global behind
+const vendor = { "import { create as createStick } from '../vendor/nipplejs.mjs';": () =>
+  `/* nipplejs 1.0.4\n${read('vendor/nipplejs.LICENSE').trim()}\n*/\nconst createStick = (() => { const module = { exports: {} }, exports = module.exports;\n${read('vendor/nipplejs.js').trim()}\nreturn module.exports.create; })();` };
+mkdirSync(new URL('dist/', root), { recursive: true });
+for (const part of PARTS) {
+  let s = read(`src/${part}.js`);
+  for (const [line, code] of Object.entries(vendor)) if (s.includes(line)) s = s.replace(line, code);
+  if (/^import /m.test(s)) throw new Error(`src/${part}.js imports something build.mjs does not know`);
+  const names = [...s.matchAll(/^export (?:async )?(?:function|const) (\w+)/gm)].map(m => m[1]);
+  const out = `/* partmoor ${version} ${part} | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */\n(() => {\n'use strict';\n${s.replace(/^export /gm, '')}\n`
+    + `const P = globalThis.Partmoor ??= { parts: {} };\nObject.assign(P, { ${names.join(', ')} });\nP.parts.${part} = '${version}';\n})();\n`;
+  const file = new URL(`dist/${part}.js`, root);
+  if (check) { let old = ''; try { old = readFileSync(file, 'utf8'); } catch { /* missing */ } if (old !== out) stale.push(part); } else writeFileSync(file, out);
+}
+if (stale.length) { console.error(`dist/ is out of date (${stale.join(', ')}): run npm run build`); process.exit(1); }
+console.log(`partmoor ${version}: dist ok`);

@@ -1,0 +1,24 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+globalThis.window ??= new EventTarget(); const { stickVector } = await import('../src/input.js');
+import { createPause, createClock } from '../src/pause.js'; import { returnBucket } from '../src/stats.js'; import { cleanNumbers, loadConfig } from '../src/config.js'; import { sunDirection, scaleLight, layeredHaze } from '../src/light.js';
+test('stick', () => { assert.deepEqual(stickVector(0, 0, 50, .1), { x: 0, y: 0, amount: 0 }); assert.equal(stickVector(3, 0, 50, .1).amount, 0);
+  const v = stickVector(300, 400, 50, .1); assert.ok(Math.abs(Math.hypot(v.x, v.y) - 1) < 1e-9); assert.ok(stickVector(5.1, 0, 50, .1).amount < .01); });
+test('pause: reasons add up; hidden waits for a tap; sound follows', () => {
+  const doc = new EventTarget(); doc.hidden = false; const a = { state: 'running', suspend() { this.state = 'suspended'; }, resume() { this.state = 'running'; } }, log = [];
+  const p = createPause({ document: doc, audio: () => a, onChange: x => log.push(x) }), vis = h => { doc.hidden = h; doc.dispatchEvent(new Event('visibilitychange')); };
+  p.add('menu'); vis(true); p.remove('menu'); assert.ok(p.paused); assert.equal(a.state, 'suspended'); vis(false); assert.ok(p.paused); p.resume(); assert.ok(!p.paused); assert.equal(a.state, 'running'); assert.deepEqual(log, [true, false]);
+  p.add('menu'); a.state = 'interrupted'; p.resume(); assert.equal(a.state, 'running'); });
+test('pause: online match keeps running', () => { const doc = new EventTarget(); doc.hidden = true; const p = createPause({ document: doc, whenHidden: () => false }); doc.dispatchEvent(new Event('visibilitychange')); assert.ok(!p.paused); });
+test('clock caps long gaps', () => { const c = createClock(.05); assert.equal(c.tick(100), 0); assert.ok(Math.abs(c.tick(116) - .016) < 1e-9); assert.equal(c.tick(9e5), .05); c.reset(); assert.equal(c.tick(1e6), 0); });
+test('return buckets', () => assert.deepEqual([null, 10, 9, 5, 3, 1].map(d => returnBucket(d, 10)), [0, 1, 2, 3, 4, 4]));
+test('settings: unknown keys and junk dropped, numbers clamped', () => { const L = { a: [0, 1], b: [2, 5], c: [0, 9] };
+  assert.deepEqual(cleanNumbers({ a: 7, b: -1, c: '3', d: 1 }, L), { a: 1, b: 2 }); for (const x of [null, 5, 'x', []]) assert.deepEqual(cleanNumbers(x, L), {}); });
+test('settings: later file wins, a broken file changes nothing', async () => { const files = { a: '{"mobile":{"a":0.2,"b":3}}', b: '{"mobile":{"a":0.9,"b":"oops"}}', bad: '{' }, old = [globalThis.fetch, console.warn]; console.warn = () => {};
+  globalThis.fetch = async u => u in files ? new Response(files[u]) : new Response('', { status: 404 });
+  const run = f => loadConfig({ files: f, section: 'mobile', limits: { a: [0, 1], b: [0, 9] } });
+  assert.deepEqual(await run(['a', null, 'b']), { a: .9, b: 3 }); assert.deepEqual(await run(['a', 'bad', 'gone']), { a: .2, b: 3 }); assert.deepEqual(await run(['gone']), {}); [globalThis.fetch, console.warn] = old; });
+test('sun: noon in the south, morning in the east, longer days in summer', () => { const v = { set(x, y, z) { Object.assign(this, { x, y, z }); } }, at = (h, d) => sunDirection(h, v, { latitude: 34.4, declination: d });
+  assert.ok(Math.abs(at(12, -16) - 39.6) < .01 && v.z > 0 && Math.abs(v.x) < 1e-9); at(8, 0); assert.ok(v.x > 0); assert.ok(at(6, 20) > 0 && at(6, -20) < 0); assert.ok(Math.abs(Math.hypot(v.x, v.y, v.z) - 1) < 1e-9); });
+test('light dials multiply, undefined leaves alone', () => { const r = { toneMappingExposure: .8 }, sun = { intensity: 2 }, hemi = { intensity: .5 }; scaleLight({ renderer: r, sun, hemi }, { exposure: .5, sun: 0 }); assert.deepEqual([r.toneMappingExposure, sun.intensity, hemi.intensity], [.4, 0, .5]); });
+test('an unknown three.js is left alone, not half patched', () => { const w = console.warn; let n = 0; console.warn = () => n++; const K = { fog_vertex: 'fogDepth = - mvPosition.z;', fog_pars_vertex: 'varying float fogDepth;', fog_pars_fragment: 'varying float fogDepth;', fog_fragment: 'something new' }, was = { ...K };
+  assert.equal(layeredHaze({ ShaderChunk: K }), false); console.warn = w; assert.deepEqual(K, was); assert.equal(n, 1); });

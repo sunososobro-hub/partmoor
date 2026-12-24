@@ -1,0 +1,15 @@
+{
+  "name": "partmoor",
+  "version": "0.1.0",
+  "description": "Small shared parts for browser games: controls, buttons, loading screen, online settings, outdoor lighting, pause, automatic picture quality, anonymous play counts",
+  "license": "Apache-2.0",
+  "type": "module",
+  "private": true,
+  "exports": { ".": "./src/index.js", "./server/stats": "./server/stats.js", "./dist/*": "./dist/*" },
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs --check && node --test test/*.test.js",
+    "test:browser": "node test/browser.mjs && node test/loader.mjs"
+  }
+}
