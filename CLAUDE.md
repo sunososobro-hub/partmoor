@@ -11,3 +11,4 @@
 - 遊戲裡的 `partmoor/` 資料夾是複製品，不要在那邊改；改這裡，再跑 `node scripts/vendor.mjs`。
 - 線上版本只用 `node scripts/release.mjs` 換，不要手改 `versions.json`。先只給一款遊戲用，確認沒事再改 `default`。
 - 這是公開 repo：不放金鑰、token、私人遊戲的程式碼或內部資訊。
+- 加新零件：`PARTS.md`、`README.md` 的表各加一行（測試會抓），容易被各遊戲重做的，在 `scripts/reuse-check.mjs` 的 `SIGNS` 加一條。

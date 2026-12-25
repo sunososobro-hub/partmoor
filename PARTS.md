@@ -1,0 +1,69 @@
+# 開工先看這頁：有現成的就不要重寫
+
+給所有做遊戲的代理。順序固定，照做：
+
+1. **找**：下面兩張表。程式零件在這裡（partmoor），模型、貼圖、音效在 [meshmoor](https://github.com/sunososobro-hub/meshmoor)。
+2. **有就用。** 參數寫在 `src/<零件>.js` 最上面，用法在 [README](README.md)。
+3. **差一點**（少一個選項、少一個顏色）：去共用倉庫補，只新增、不改舊名字，再回來用。沒有寫入權限就在那個倉庫開一張 issue，遊戲先用現有的。
+4. **沒有，但別款也會用到**：做成零件放進共用倉庫，再回來用。
+5. **只有這款用得到**（玩法、劇情、關卡）：自己寫。如果跟表裡的東西同類，在 PR 內文留一行 `自己寫 <零件名>：<為什麼現成的不行>`；沒有 PR 就寫在 commit。
+
+不要為了這條去重寫已經能跑的舊程式。要換成零件，另開一張單做。
+
+**不能外流的**：這兩個倉庫都是公開的。私有遊戲的原始碼、企劃、名字不要貼進來，要參考就重新寫一份通用的。遊戲自己寫明「不能外流」的素材，只准拿、不准放。
+
+## 我要做…… → 用這個（程式）
+
+| 我要做 | 零件 |
+|---|---|
+| 手機搖桿、拖曳轉頭、滑鼠鎖定、鍵盤走路 | `input` |
+| 射擊鍵、長按、拖曳按鈕、按鈕位置 | `buttons` |
+| 載入畫面、進度條 | `loading` |
+| 不部署就能調的數字 | `config` |
+| 太陽、天空、時辰、霧、影子、電影色調 | `light` |
+| 室內燈光、金屬反光 | `indoor` |
+| 從 R2 載模型、貼圖、音效檔 | `models` |
+| 很多一樣的東西（牆、椅子、燈） | `batch` |
+| 幾十個走近看得清楚的人 | `crowd` |
+| 幾百到上千人的軍隊、群眾 | `horde` |
+| 煙、塵土、水花、火星、爆炸 | `particles` |
+| 下雨 | `rain` |
+| 河、池塘、海 | `water` |
+| 草地 | `grass` |
+| 音效、背景聲、遠近左右、爆炸聲、腳步聲 | `sound` |
+| 暫停、切到背景、每格時間 | `pause` |
+| 手機太卡自動降畫質 | `quality` |
+| 多少人玩、玩多久、有沒有玩完 | `stats` 加 `server/stats.js` |
+| 多人連線、房號、斷線重連 | `room` 加 `server/room.js` |
+| 排行榜 | `board` 加 `server/board.js` |
+
+除了 `light`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`grass` 要 three.js，其他任何網頁遊戲都能用。
+
+## 找模型、貼圖、音效
+
+```sh
+git clone -q --depth 1 --filter=blob:none --no-checkout https://github.com/sunososobro-hub/meshmoor /tmp/meshmoor
+git -C /tmp/meshmoor ls-tree -r --name-only HEAD | grep -iE 'lantern|lamp' | grep -vE '_(mid|far)\.'     # 用英文名找
+git -C /tmp/meshmoor grep -n '燈' HEAD -- '*index.json'                                                  # 用中文名找
+```
+
+`base/` 是每款都能用的貼圖和音效，`styles/<題材>/<低模或寫實>/` 是模型。換個檔名、換個題材也找一下：同一個東西常常只是名字不同。要放新的，先看 meshmoor 的 `docs/tree-rules.md`。
+
+## 自動檢查
+
+`scripts/reuse-check.mjs` 看這次改動有沒有**新增**同類的東西（自己開聲音、自己接搖桿、自己開連線、直接放模型檔……）。有、又沒寫 `自己寫 …`，就不過。舊程式不算，搬動也不算。
+
+```sh
+node reuse-check.mjs --base origin/dev --body "PR 內文"     # 在遊戲的資料夾裡跑
+```
+
+遊戲要裝的話，加一個檔 `.github/workflows/reuse.yml`：
+
+```yaml
+name: reuse
+on:
+  pull_request: { types: [opened, synchronize, reopened, edited] }
+permissions: { contents: read }
+jobs:
+  reuse: { uses: sunososobro-hub/partmoor/.github/workflows/reuse.yml@main }
+```
