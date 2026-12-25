@@ -26,3 +26,4 @@ export * from './caption.js';
 export * from './share.js';
 export * from './warmup.js';
 export * from './timing.js';
+export * from './stream.js';

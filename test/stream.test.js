@@ -1,0 +1,16 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { createStream } from '../src/stream.js';
+const rest = ms => new Promise(r => setTimeout(r, ms));
+/** An Image that takes `ms` to arrive; addresses with "bad" fail. */
+function fakeImages(ms, asked = []) { globalThis.Image = class { set src(u) { if (!u) return; asked.push(u); this.url = u; const slow = /slow/.test(u) ? 200 : /big/.test(u) ? ms * 3 : ms; setTimeout(() => /bad/.test(u) ? this.onerror() : this.onload(), slow); } decode() { return Promise.resolve(); } }; return asked; }
+const tex = () => ({ log: [], dispose() { this.log.push('dispose'); }, set image(i) { this.log.push(i.url); this.im = i; }, get image() { return this.im; } });
+const quiet = { gapMs: 0, onError() {} };
+test('the player waits for the small ones only; big ones come after start, in order', async () => { const asked = fakeImages(2), s = createStream({ ...quiet, atOnce: 1 }), a = tex(), b = tex(), order = [];
+  assert.equal(s.picture(a, { small: 'a', full: 'big-a', order: 2 }), a); s.picture(b, { small: 'b', full: () => ['big-b'], order: 1 }); s.job(async () => 'gun', x => { order.push(x); }, { order: 0 });
+  await s.ready(); assert.deepEqual(asked, ['a', 'b']); assert.equal(a.image.url, 'a'); assert.deepEqual(await s.start(), { done: 3, failed: 0 });
+  assert.deepEqual(asked, ['a', 'b', 'big-b', 'big-a']); assert.deepEqual(order, ['gun']); assert.deepEqual(a.log, ['dispose', 'a', 'dispose', 'big-a']); assert.equal(b.image.url, 'big-b'); });
+test('a missing big one: the next address, then the small one stays', async () => { fakeImages(1); const s = createStream(quiet), a = tex(), b = tex(); s.picture(a, { small: 'a', full: ['bad', 'big-2'] }); s.picture(b, { small: 'b', full: ['bad1', null, 'bad2'] });
+  await s.ready(); assert.deepEqual(await s.start(), { done: 1, failed: 1 }); assert.equal(a.image.url, 'big-2'); assert.equal(b.image.url, 'b'); });
+test('a small one that is missing or late does not hold the player, and never replaces a big one', async () => { fakeImages(1); const s = createStream({ ...quiet, smallMs: 20 }), a = tex(), b = tex(), early = Promise.resolve({ url: 'early' }), c = tex();
+  s.picture(a, { small: 'bad', full: 'big' }); s.picture(b, { small: rest(60).then(() => ({ url: 'late' })), full: 'big' }); s.picture(c, { small: early }); const t = Date.now(); await s.ready(); assert.ok(Date.now() - t < 55); await s.start(); await rest(70); assert.equal(a.image.url, 'big'); assert.equal(b.image.url, 'big'); assert.equal(c.image.url, 'early'); });
+test('changes come one at a time, wait while busy, and go straight to the graphics card', async () => { fakeImages(1); let busy = true, now = 0, most = 0; const s = createStream({ ...quiet, busy: () => busy }), sent = [], a = tex(); s.renderer = { initTexture: t => sent.push(t) };
+  for (let i = 0; i < 4; i++) s.job(async () => i, async () => { most = Math.max(most, ++now); await rest(2); now--; }); s.picture(a, { full: 'big' }); const bar = [], done = s.start({ onProgress: (n, all) => bar.push([n, all]) }); await rest(30); assert.equal(bar.length, 0); busy = false; await done; assert.equal(most, 1); assert.deepEqual(sent, [a]); assert.deepEqual(bar.at(-1), [5, 5]); });

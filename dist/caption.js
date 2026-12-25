@@ -1,4 +1,4 @@
-/* partmoor 0.5.0 caption | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.6.0 caption | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Words over the picture: what somebody says, a hint, a warning. One line of code to show, stays long enough to read, does not run out while
@@ -73,5 +73,5 @@ function createCaption(opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { CAPTION_DEFAULTS, readingTime, createCaption });
-P.parts.caption = '0.5.0';
+P.parts.caption = '0.6.0';
 })();

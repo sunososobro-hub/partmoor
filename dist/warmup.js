@@ -1,4 +1,4 @@
-/* partmoor 0.5.0 warmup | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.6.0 warmup | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Gets the graphics card ready while the loading screen is still up. A model that has arrived is not ready: its pictures are sent and its
@@ -71,5 +71,5 @@ function createWarmup(THREE, { renderer, scene, camera, draw, budget = 12, rest 
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createWarmup });
-P.parts.warmup = '0.5.0';
+P.parts.warmup = '0.6.0';
 })();

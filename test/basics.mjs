@@ -46,6 +46,13 @@ try {
   });
   assert.ok(r.c1[0] > r.c0[0] && r.c1[1] > r.c0[1], 'without it things are made in the middle of the game ' + JSON.stringify(r)); assert.deepEqual(r.w1, r.w0, 'with it nothing new is made ' + JSON.stringify(r)); assert.equal(r.same, true, 'everything is put back');
   assert.equal(r.one.failed, 0); assert.equal(r.one.textures, 4); assert.equal(r.one.kinds, 5); assert.deepEqual(r.two, { textures: 0, kinds: 0, failed: 0 }); assert.equal(r.again, 5); assert.equal(r.bar.at(-1), 1); assert.ok(r.bar.every((v, i) => !i || v >= r.bar[i - 1]));
+  // stream: a real three.js texture starts small and grows without a gap
+  await w.addScriptTag({ url: site.url + 'dist/stream.js' });
+  const g = await w.evaluate(async () => { const T = THREE, pic = (n, c) => { const d = document.createElement('canvas'); d.width = d.height = n; const x = d.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, n, n); return d.toDataURL(); };
+    const R = new T.WebGLRenderer({ preserveDrawingBuffer: true }); R.setSize(8, 8); const S = new T.Scene(), cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 2); cam.position.z = 1; const t = new T.Texture(); S.add(new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ map: t })));
+    const see = () => { R.render(S, cam); const gl = R.getContext(), p = new Uint8Array(4); gl.readPixels(4, 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); return [...p.slice(0, 3)].map(v => v > 128 ? 1 : 0).join('') + ' ' + t.image.width + ' ' + gl.getError(); };
+    const s = Partmoor.createStream({ renderer: R }); s.picture(t, { small: pic(16, '#f00'), full: pic(64, '#0f0') }); await s.ready(); const a = see(); await s.start(); return [a, see(), R.info.memory.textures]; });
+  assert.deepEqual(g, ['100 16 0', '010 64 0', 1]);
   assert.deepEqual(said, []); assert.deepEqual(errs, []);
 } finally { await br.close(); site.close(); }
 console.log('basics: ok');
