@@ -56,8 +56,8 @@ export function createModelStore(THREE, o) {
       return this;
     },
     has: name => byName.has(name),
-    /** By file name without .glb, wherever it is filed: the library may move a model to another folder. */
-    load(name) { return byName.has(name) ? new Promise((ok, bad) => gltf.load(at(byName.get(name)), g => ok(g.scene), undefined, () => bad(new Error('model: ' + name)))) : Promise.reject(new Error('no such model: ' + name)); },
+    /** By file name without .glb, wherever it is filed: the library may move a model to another folder. Motions are in `.animations`. */
+    load(name) { return byName.has(name) ? new Promise((ok, bad) => gltf.load(at(byName.get(name)), g => { if (g.animations) g.scene.animations = g.animations; ok(g.scene); }, undefined, () => bad(new Error('model: ' + name)))) : Promise.reject(new Error('no such model: ' + name)); },
     /** A picture by its path inside `folder`. */
     texture(path) { return new Promise((ok, bad) => pictures.load(at(folder + path), ok, undefined, () => bad(new Error('picture: ' + path)))); },
     shared,

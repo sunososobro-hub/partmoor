@@ -13,6 +13,7 @@ Small shared parts for browser games: controls, buttons, loading screen, online 
 | `light` | 戶外打光：時辰（日月星、天空、霧、曝光）、電影色調、分層薄霧、跟著鏡頭的清楚影子、亮度倍率 | 自己寫，給 three.js |
 | `models` | 從 R2 抓 meshmoor 的模型：版本由 meshmoor 決定，換模型不用改遊戲；抓不到就留著原本的方塊 | three.js 的 GLTFLoader 加一層 |
 | `batch` | 幾百面牆、幾百張椅子一次畫完；每一個可以有自己的亮度，之後還能單獨晃動或藏起來 | three.js 的 InstancedMesh 加一層 |
+| `crowd` | 很多個會走會跑的人：每人自己的骨架和節奏，換裝或變殭屍不跳動，遠的自動換簡單模型、少算動作 | three.js 的 AnimationMixer 加一層 |
 | `indoor` | 室內燈光開場先算好、乘進零件，不用即時燈；給金屬和大理石一個能反光的房間 | 自己寫 |
 | `pause` | 暫停原因、切到背景、聲音跟著停和恢復、時間不暴衝 | 自己寫 |
 | `quality` | 太卡自動換輕一點的畫面，順了再換回來 | 自己寫 |
@@ -105,6 +106,15 @@ await Partmoor.runJobs(batch.names().map(n => async () => batch.build(n, store.p
 batch.set(id, { tilt: .03 });                                            // 晃一下；{ hidden: true } 藏起來
 ```
 
+會動的人：
+
+```js
+const crowd = Partmoor.createCrowd(THREE, { clips: (await store.load('people_clips')).animations, distances: [7, 18] });
+const day = crowd.look([await store.load('guest_1'), await store.load('guest_1_mid'), await store.load('guest_1_far')]), a = crowd.actor(day);
+scene.add(a.object); a.play('Walk', { speed: 1.1 });     // 每一幀：a.tint(...lamps.at(x, z)); a.update(dt, distance)
+a.play('Turn', { at: 1.2 });                              // 倒地、爬起來這種由遊戲計時的動作，直接指定秒數
+```
+
 遊戲要自己載入 three.js 和 `GLTFLoader`。在 meshmoor 的 `games/<遊戲>/version.json` 決定用哪一版。在 three.js r128 上測過。
 
 ## 統計
@@ -161,6 +171,8 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - 統計每個事件寫一列會吃光免費額度：30 秒一包，按天加總。
 - 陌生人亂送事件名稱灌爆資料表：只收名單上的，標籤種類有上限。
 - 查統計的金鑰放在網址會留在紀錄裡：只收標頭。
+- 骨架模型直接 `clone()`，每個人都掛在第一個人的骨頭上，一起動：`crowd` 會替每個人重接骨架。
+- 人躺下時包圍球還停在站姿，走近就整個人消失：`crowd` 把包圍球放大到躺著也算在內。
 
 ### 3D 遊戲在手機上會頓（2026-12 真機紀錄抓到的）
 
