@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 horde | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 horde | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Hundreds or thousands of animated people in a handful of draw calls. All motions are worked out once and kept in a small picture (one row

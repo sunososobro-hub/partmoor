@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 timing | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 timing | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Finds out why a game stutters on somebody else's phone. Counts every frame, remembers the slowest ones with what the game was doing then,

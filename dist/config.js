@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 config | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 config | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Numbers you want to change without a new deploy. Reads one or more JSON files, later files win key by key, keeps only the keys the

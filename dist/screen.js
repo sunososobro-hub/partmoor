@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 screen | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 screen | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Computer or phone, upright or sideways: one place that knows, and tells the game when it changes.

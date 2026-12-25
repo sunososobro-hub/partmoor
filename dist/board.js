@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 board | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 board | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* High scores, browser side. Pairs with server/board.js. No account: a random number kept in this browser stands for the player.

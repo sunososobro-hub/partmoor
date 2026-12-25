@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 particles | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 particles | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Dust, smoke, spray and sparks: thousands of soft puffs in one draw call. Every puff moves on the processor, so it can start anywhere;

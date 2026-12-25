@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 room | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 room | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Online rooms, browser side. Pairs with server/room.js. Connects with a short code, comes back by itself after a dropped line,

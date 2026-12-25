@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 loop | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 loop | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* The main loop. The game moves in equal small steps whatever the screen does, so a 120 Hz phone is not faster than a 60 Hz one and a jump

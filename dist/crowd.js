@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 crowd | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 crowd | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* People with bones: many of them, each at its own point of a motion, with simpler bodies further away.

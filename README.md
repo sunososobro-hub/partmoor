@@ -383,4 +383,4 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 
 ## 授權
 
-Apache-2.0，見 `LICENSE`。內含的 nipplejs 為 MIT，見 `vendor/nipplejs.LICENSE`。
+MIT，見 `LICENSE`。內含的 nipplejs 也是 MIT，見 `vendor/nipplejs.LICENSE`。

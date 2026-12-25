@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 batch | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 batch | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Hundreds of walls, chairs and lamps without hundreds of draw calls: put every copy down first, then all copies of one thing are drawn

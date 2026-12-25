@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 models | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 models | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Models from the owner's model library (meshmoor), downloaded from Cloudflare R2. The library decides which version a game uses:

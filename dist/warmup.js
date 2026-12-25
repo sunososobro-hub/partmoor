@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 warmup | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 warmup | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Gets the graphics card ready while the loading screen is still up. A model that has arrived is not ready: its pictures are sent and its

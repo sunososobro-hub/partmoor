@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 sound | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 sound | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Sound that works on phones and in 3D: woken by the first tap, near and far, left and right, one volume knob, files or made on the spot.

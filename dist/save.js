@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 save | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 save | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Remembers things on this device: settings, best times, how far the player got. Never throws. Where the browser blocks storage (private

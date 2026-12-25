@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 loading | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 loading | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Loading screen that tells the truth: it jumps to each step when that step really starts, creeps forward in between

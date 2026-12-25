@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 random | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 random | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Chance that can be repeated: the same seed gives the same map, the same crowd, the same match on every device. Use it for anything that is

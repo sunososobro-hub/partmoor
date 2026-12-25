@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 caption | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 caption | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Words over the picture: what somebody says, a hint, a warning. One line of code to show, stays long enough to read, does not run out while

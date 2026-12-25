@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 stream | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 stream | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Lets the player in first and makes the world prettier afterwards. The game starts with small copies of its pictures (about 10 KB each) and

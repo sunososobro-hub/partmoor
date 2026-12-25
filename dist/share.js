@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 share | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 share | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* "Send this to a friend" and "copy this", in every browser. A phone opens its own share sheet, a computer copies.

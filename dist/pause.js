@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 pause | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 pause | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* One place that knows whether the game is paused, and why. Several reasons can hold it at once (menu + tab hidden).

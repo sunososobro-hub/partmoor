@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 stats | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 stats | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Anonymous play counts, browser side. Pairs with server/stats.js. Sends no name, no IP, no browser fingerprint, no cookie;

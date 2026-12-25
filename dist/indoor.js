@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 indoor | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 indoor | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Indoor lighting without a single real-time lamp: how bright and what colour each spot is gets worked out once while the scene is
