@@ -1,0 +1,16 @@
+# Called by the games: fails a pull request that rebuilds something the shared libraries already have. See PARTS.md.
+name: reuse
+on:
+  workflow_call:
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, filter: 'blob:none', path: game, ref: '${{ github.event.pull_request.head.sha }}', persist-credentials: true }
+      - uses: actions/checkout@v4
+        with: { repository: sunososobro-hub/partmoor, ref: main, path: partmoor, persist-credentials: false }
+      - run: node ../partmoor/scripts/reuse-check.mjs
+        working-directory: game

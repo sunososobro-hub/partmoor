@@ -1,0 +1,49 @@
+// Did this change build something the shared libraries already have? Run inside a game's git checkout.
+//   node reuse-check.mjs --base origin/dev [--body "text of the pull request"]     (in GitHub Actions the text comes from the event)
+// Only what is new counts: a pattern must appear more often after the change than before it, so moving code around is free.
+// The way out is one line with a reason, in the pull request or a commit message:   自己寫 sound：<why the shared one does not fit>
+import { execFileSync } from 'node:child_process'; import { readFileSync } from 'node:fs'; import { pathToFileURL } from 'node:url';
+
+/** part -> [what it looks like when somebody builds his own, what to say] */
+export const SIGNS = {
+  sound: [/new\s*\(?[^;\n]{0,60}AudioContext\b/g, '聲音'],
+  input: [/\.requestPointerLock\s*\(|\bnipplejs\s*\.\s*create\b|\bnew\s+\w*Joystick\b/g, '搖桿或滑鼠鎖定'],
+  room: [/\bnew\s+(?:WebSocket|WebSocketPair|RTCPeerConnection)\s*\(/g, '連線'],
+  models: [/\bnew\s+(?:THREE\.)?GLTFLoader\b/g, '載模型'],
+  particles: [/\bnew\s+THREE\.Points\s*\(/g, '煙塵水花'],
+  crowd: [/\bnew\s+(?:THREE\.)?AnimationMixer\b/g, '會動的人（crowd 或 horde）'],
+  stats: [/\.sendBeacon\s*\(/g, '匿名統計'],
+};
+/** kind of file -> where it belongs */
+export const FILES = { model: [/\.(glb|gltf|fbx|obj)$/i, '模型檔'], audio: [/\.(mp3|ogg|wav|m4a)$/i, '音效檔'] };
+// copies of the shared parts, other people's code, tools, tests and papers are not the game
+const SKIP = /(^|\/)(partmoor|node_modules|vendor|lib|dist|tools?|scripts|tests?|docs?|\.[^/]+)\//i, CODE = /\.(m?js|ts|tsx|jsx|html)$/i;
+export const isGame = f => !SKIP.test(f);
+/** Names that were given a reason: "自己寫 sound：…" or "own sound: …", at least four characters of reason. */
+export function reasons(text) { const out = new Set(); for (const m of String(text || '').matchAll(/(?:自己寫|\bown)\s+([a-z]+)\s*[:：]\s*([^\s<].{3,})/gi)) out.add(m[1].toLowerCase()); return out; }
+
+/** @param files [{path, before, after}] with the whole text, or null where the file did not exist  @returns [{name, what, where}] */
+export function findNew(files) {
+  const found = [];
+  for (const [name, [sign, what]] of Object.entries(SIGNS)) {
+    let more = 0; const where = [];
+    for (const f of files) { if (!CODE.test(f.path) || !isGame(f.path)) continue; const n = t => (t?.match(sign) || []).length, d = n(f.after) - n(f.before); more += d; if (d > 0) where.push(f.path); }
+    if (more > 0) found.push({ name, what, where });
+  }
+  for (const [name, [sign, what]] of Object.entries(FILES)) { const where = files.filter(f => f.before === null && f.after !== null && sign.test(f.path) && isGame(f.path)).map(f => f.path); if (where.length) found.push({ name, what, where }); }
+  return found;
+}
+
+function main() {
+  const arg = n => { const i = process.argv.indexOf('--' + n); return i < 0 ? '' : process.argv[i + 1] || ''; }, git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
+  const event = process.env.GITHUB_EVENT_PATH ? JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')).pull_request : null, base = git('merge-base', arg('base') || event?.base.sha || 'origin/main', event?.head.sha || 'HEAD').trim(), head = event?.head.sha || 'HEAD';
+  const show = (r, f) => { try { return git('show', `${r}:${f}`); } catch { return null; } }, media = f => Object.values(FILES).some(([s]) => s.test(f));
+  // -z and no rename detection: a moved file shows up as one gone and one new, and cancels out
+  const rows = git('diff', '--name-status', '--no-renames', '-z', base, head).split('\0'), gone = new Set(), files = [];
+  for (let i = 0; i + 1 < rows.length; i += 2) { const [s, path] = [rows[i], rows[i + 1]]; if (media(path)) { if (s === 'D') gone.add(path.split('/').pop()); files.push({ path, before: s === 'A' ? null : '', after: s === 'D' ? null : '' }); } else if (CODE.test(path) && isGame(path)) files.push({ path, before: s === 'A' ? null : show(base, path), after: s === 'D' ? null : show(head, path) }); }
+  const said = reasons([arg('body'), event?.body, git('log', '--format=%B', `${base}..${head}`)].join('\n')), found = findNew(files.filter(f => !(f.before === null && media(f.path) && gone.has(f.path.split('/').pop()))));
+  const bad = found.filter(f => !said.has(f.name)); for (const f of found) console.log(`${said.has(f.name) ? '有寫理由' : '✗ 沒寫理由'}  ${f.name}（${f.what}）：${f.where.slice(0, 5).join('、')}${f.where.length > 5 ? ` 等 ${f.where.length} 個` : ''}`);
+  if (!bad.length) return console.log(found.length ? 'reuse: ok' : 'reuse: ok，沒有自己重做的東西');
+  console.log(`\n共用倉庫可能已經有了：https://github.com/sunososobro-hub/partmoor/blob/main/PARTS.md\n程式用 partmoor，模型和音效放 meshmoor。真的不適合，在 PR 內文加一行（改完內文會自動重跑）：\n${bad.map(f => `自己寫 ${f.name}：<為什麼現成的不行>`).join('\n')}`); process.exit(1);
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
