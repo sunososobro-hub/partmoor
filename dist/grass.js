@@ -1,4 +1,4 @@
-/* partmoor 0.6.0 grass | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 grass | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Grass that follows the camera: only the ground around the player has any, the same tuft always grows in the same place, and it thins out
@@ -101,5 +101,5 @@ function createGrass(THREE, opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { GRASS_DEFAULTS, placeRandom, sowChunk, tuftGeometry, createGrass });
-P.parts.grass = '0.6.0';
+P.parts.grass = '0.7.0';
 })();

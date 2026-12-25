@@ -24,6 +24,7 @@ export * from './save.js';
 export * from './random.js';
 export * from './loop.js';
 export * from './caption.js';
+export * from './dash.js';
 export * from './share.js';
 export * from './warmup.js';
 export * from './timing.js';

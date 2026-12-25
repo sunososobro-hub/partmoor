@@ -1,0 +1,19 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>partmoor 儀表板範例</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#7d8c93,#4c4a3c);font:16px/1.45 system-ui,sans-serif}#t{position:fixed;left:16px;right:16px;bottom:16px}button{font:inherit;min-height:44px;padding:0 14px;margin:6px 6px 0 0;border:0;border-radius:6px;background:#ffd76a;color:#222}
+.shop{--pm-dash-back:#fff8e6;--pm-dash-text:#4a2c12;--pm-dash-bar:#c8502d}.shop em{font-style:normal;color:#c8502d;letter-spacing:2px}</style>
+<div id="t"><button id="hit">打中一個</button><button id="hurt">受傷</button><button id="look">換一款遊戲</button></div>
+<script src="../dist/dash.js"></script>
+<script>
+const $ = i => document.getElementById(i), P = Partmoor, now = { kills: 0, damage: 0, hp: 100 };
+// one game: numbers and a health bar
+const war = P.createDash({ items: [
+  { key: 'kills', label: '殺敵', value: () => now.kills }, { key: 'damage', label: '傷害', value: () => now.damage },
+  { key: 'hp', label: '體力', value: () => now.hp, max: 100, warn: (v, max) => v < max * .3 }] });
+// another game: other lines, other colours, and one line it draws by itself
+const shop = P.createDash({ className: 'shop', items: [{ key: 'money', label: '營收', value: 1280, text: v => '$' + P.dashText(v) }, { key: 'stars', value: 3, draw(box, v) { const e = document.createElement('em'); e.textContent = '★'.repeat(v) + '☆'.repeat(5 - v); box.replaceChildren(e); } }] });
+shop.hidden = true;
+$('hit').onclick = () => { now.kills++; now.damage += 345; shop.set({ money: shop.get('money') + 120, stars: Math.min(5, shop.get('stars') + 1) }); };
+$('hurt').onclick = () => { now.hp = Math.max(0, now.hp - 40); };
+$('look').onclick = () => { war.hidden = !war.hidden; shop.hidden = !shop.hidden; };
+requestAnimationFrame(function frame(ms) { war.update(ms); requestAnimationFrame(frame); }); window.demo = { war, shop, now };
+</script></html>
