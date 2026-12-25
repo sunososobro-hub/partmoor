@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { collect, report, sameKey } from '../server/stats.js'; import { fakeD1 } from './d1.js';
+import { collect, report, overview, sameKey } from '../server/stats.js'; import { fakeD1 } from './d1.js';
 const cfg = { games: ['g1', 'g2'], events: ['start', 'end', 'score'], labels: 3 }, id = n => n.toString(16).padStart(16, '0');
 const post = (db, b, c = cfg) => collect(new Request('https://x/api/ev', { method: 'POST', body: typeof b === 'string' ? b : JSON.stringify(b) }), db, c);
 const read = (db, qs, key = 'k') => report(new Request('https://x/api/stats?' + qs, { headers: key ? { authorization: 'Bearer ' + key } : {} }), db, 'k');
@@ -28,3 +28,7 @@ test('report needs the key, in the header only', async () => { const db = fakeD1
   assert.equal((await read(db, 'game=g1', null)).status, 401); assert.equal((await read(db, 'game=g1&key=k', 'wrong')).status, 401); assert.equal((await read(db, 'game=g1')).status, 200);
   assert.equal((await report(new Request('https://x/'), db, '')).status, 503); assert.ok(!await sameKey('', '')); });
 test('no database: still 204', async () => assert.equal((await post(undefined, {})).status, 204));
+test('overview: every game on one page, test traffic left out, key needed', async () => { const db = fakeD1(), c = { ...cfg, events: [...cfg.events, 'error'] };
+  await post(db, { game: 'g1', id: id(1), act: 120, ev: [['start'], ['end', 'win']], open }, c); await post(db, { game: 'g1', id: id(2), ev: [['error', 'x is not defined']], open: { ...open, mob: 0, ret: 2 } }, c); await post(db, { game: 'g2', id: id(3), ev: [], open }, c); await post(db, { game: 'g2', id: id(4), dev: 1, ev: [], open }, c);
+  const get = k => overview(new Request('https://x/?days=7', { headers: { authorization: 'Bearer ' + k } }), db, 'k'); assert.equal((await get('no')).status, 401);
+  assert.deepEqual((await (await get('k')).json()).games, [{ game: 'g1', visits: 2, today: 2, played: 1, finished: 1, avgMinutesPlayed: 2, phone: 1, cameBack: 1, errors: 1 }, { game: 'g2', visits: 1, today: 1, played: 0, finished: 0, avgMinutesPlayed: null, phone: 1, cameBack: 0, errors: 0 }]); });

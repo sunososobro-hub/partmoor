@@ -35,6 +35,15 @@ try {
   const mine = posts.filter(x => x.id === posts.at(-1).id); assert.equal(mine.filter(x => x.open).length, 1, 'opens once'); assert.ok(mine.some(x => x.ev.some(e => e[0] === 'start'))); assert.ok(mine.reduce((a, x) => a + x.act, 0) >= 1, 'play time'); assert.equal(mine[0].open.ret, 0); assert.equal(mine[0].dev, 1);
   const n = posts.length; await d.goto(url + '?nostats=1'); await d.waitForTimeout(300); assert.equal(posts.slice(n).filter(x => x.open).length, 0, 'opt-out sends nothing');
   await d.goto(url + '?nostats=0'); await d.waitForTimeout(300); assert.equal(posts.at(-1).open.ret, 1, 'second visit the same day');
+  { // auto: no call from the game, sent to another site, idle hands do not count
+    const far = []; await d.route('https://stats.example/**', r => { far.push(JSON.parse(r.request().postData())); return r.fulfill({ status: 204 }); });
+    await d.evaluate(() => { window.au = Partmoor.createStats({ game: 'auto', url: 'https://stats.example/api/ev', auto: true, dev: true, startMs: 1500, idleMs: 2500 }); });
+    await d.waitForTimeout(1500); await d.evaluate(() => au.flush()); await d.waitForTimeout(200); assert.equal(far.reduce((a, b) => a + b.act, 0), 0, 'untouched page: no play time');
+    for (let i = 0; i < 5; i++) { await d.mouse.move(40 + i * 5, 60); await d.waitForTimeout(500); }
+    await d.evaluate(() => dispatchEvent(new ErrorEvent('error', { message: 'boom' }))); await d.waitForTimeout(4500); await d.evaluate(() => au.destroy()); await d.waitForTimeout(300);
+    const act = far.reduce((a, b) => a + b.act, 0), ev = far.flatMap(b => b.ev); assert.ok(act >= 2 && act <= 6, 'play time stops with the hands: ' + act);
+    assert.equal(ev.filter(e => e[0] === 'start').length, 1, 'one round'); assert.ok(ev.some(e => e[0] === 'error' && /boom/.test(e[1])), 'script error reported');
+  }
   const esm = await d.evaluate(async () => Object.keys(await import('/src/index.js')).sort().join()), dist = await d.evaluate(() => Object.keys(Partmoor).filter(k => k !== 'parts').sort().join()); assert.equal(esm, dist, 'both ways of loading offer the same');
   assert.deepEqual(errs, []); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
 

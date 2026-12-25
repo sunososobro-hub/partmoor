@@ -44,7 +44,7 @@
 | 音效、背景聲、遠近左右、爆炸聲、腳步聲 | `sound` |
 | 暫停、切到背景、每格時間 | `pause` |
 | 手機太卡自動降畫質 | `quality` |
-| 多少人玩、玩多久、有沒有玩完 | `stats` 加 `server/stats.js` |
+| 多少人玩、玩多久、有沒有玩完 | `stats` 加 `server/stats.js`（`auto: true` 就不用在遊戲裡叫它；多款收在一起用 `overview`） |
 | 多人連線、房號、斷線重連 | `room` 加 `server/room.js` |
 | 排行榜 | `board` 加 `server/board.js` |
 

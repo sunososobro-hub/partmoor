@@ -286,6 +286,10 @@ const stats = Partmoor.createStats({ game: 'my-game' });
 stats.event('start'); stats.event('end', 'win'); stats.playing(true);
 ```
 
+**最省事：`auto: true`，遊戲什麼都不用叫。** 有人碰畫面才算在玩（停手 30 秒就停錶），玩滿 10 秒算一場，程式出錯也會記。想知道「有沒有玩完」再自己加一行 `stats.event('end', 'win')`。
+
+**很多款遊戲收在同一個地方：** 一個網站放後端，`games` 列出所有遊戲，其他遊戲把 `url` 指過去（`createStats({ game, url: 'https://…/api/ev', auto: true })`），跨網站也送得到。站長自己的遊戲已經有這個網站：照 jovenven 的 README「自己的遊戲接統計」加兩行就好。`overview(request, env.DB, env.STATS_TOKEN)` 一次給出每一款的人數、有玩、玩完、停留、回訪、出錯次數。
+
 後端跑在遊戲自己的 Cloudflare 上，**第一次要部署，之後改後端也要**。
 
 1. 複製 `server/stats.js` 到遊戲的 `functions/_lib/partmoor-stats.js`。

@@ -88,3 +88,19 @@ export async function report(request, db, key) {
   ]);
   return json({ game, from, days, dev, byDay, device, returning, source, campaign, country, events });
 }
+
+/** GET ?days=14: every game in the database on one page, most visited first. Same key as report(). */
+export async function overview(request, db, key) {
+  if (!db || !key) return json({ error: 'not configured' }, 503);
+  if (!await sameKey((request.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''), key)) return json({ error: 'unauthorized' }, 401);
+  await ensure(db);
+  const day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), days = int(Number(new URL(request.url).searchParams.get('days') || 14), 1, LIMITS.days);
+  const all = (sql, ...a) => db.prepare(sql).bind(...a).all().then(r => r.results);
+  const [games, errors] = await Promise.all([
+    all(`SELECT game,count(*) visits,sum(day=?2) today,sum(rounds>0) played,sum(done>0) finished,round(avg(CASE WHEN rounds>0 THEN act END)/60.0,1) avgMinutesPlayed,sum(mob=1) phone,sum(ret>=2) cameBack
+      FROM pm_visit WHERE day>=?1 AND dev=0 GROUP BY game ORDER BY visits DESC LIMIT 100`, day(days - 1), day(0)),
+    all(`SELECT game,sum(n) n FROM pm_event WHERE day>=?1 AND dev=0 AND name='error' GROUP BY game`, day(days - 1)),
+  ]);
+  for (const g of games) g.errors = errors.find(e => e.game === g.game)?.n || 0;
+  return json({ days, games });
+}
