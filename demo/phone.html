@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>partmoor 手機操作範例</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#17303a;color:#fff;font:16px/1.45 system-ui,sans-serif}canvas{position:fixed;inset:0;width:100%;height:100%}#t{position:fixed;left:16px;top:12px;pointer-events:none;white-space:pre-line}
+#cap,#gauge{position:fixed;left:50%;transform:translateX(-50%);box-sizing:border-box;background:#0009;border-radius:6px;padding:9px 16px;pointer-events:none}#cap{bottom:calc(22px + env(safe-area-inset-bottom));width:max-content;max-width:min(560px,calc(100% - 32px))}#gauge{bottom:calc(86px + env(safe-area-inset-bottom));width:min(340px,calc(100% - 48px));text-align:center}
+#act{font:700 20px/1 system-ui,sans-serif;min-width:150px;min-height:56px;padding:0 24px;border:0;border-radius:6px;background:#ffd76a;color:#222}[hidden]{display:none!important}</style>
+<canvas id="c"></canvas><div id="t"></div><div id="gauge" hidden>儀表</div><div id="cap">左邊拖曳走動，右邊拖曳轉頭，點一下畫面會數一次</div><button id="act">按住</button>
+<script src="../dist/screen.js"></script>
+<script src="../dist/input.js"></script>
+<script src="../dist/buttons.js"></script>
+<script>
+const $ = i => document.getElementById(i), P = Partmoor, seen = { taps: [], turns: [], held: 0, yaw: 0 };
+const screen_ = P.createScreen({ onChange(now, before) { seen.turns.push([before.kind, now.kind]); action.side = now.touch ? 'right' : 'center'; show(); } });
+const input = P.createInput($('c'), { pointerLock: false, onLook(dx) { seen.yaw += dx; }, onTap(x, y) { seen.taps.push([x, y]); show(); } });
+P.guardTouch([$('act')]); P.press($('act'), { down() { seen.held++; show(); } });
+const action = P.placeAction($('act'), { side: screen_.touch ? 'right' : 'center', avoid: [$('cap'), $('gauge')] });
+function show() { $('t').textContent = `${{ computer: '電腦', upright: '手機直拿', sideways: '手機橫拿' }[screen_.kind]}　${screen_.width}×${screen_.height}　視角 ${screen_.fov().toFixed(0)}°\n點了 ${seen.taps.length} 下，按鈕 ${seen.held} 下`; }
+show(); window.demo = { screen: screen_, input, action, seen };
+</script></html>

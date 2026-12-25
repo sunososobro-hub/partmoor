@@ -1,13 +1,14 @@
 # partmoor
 
-Small shared parts for browser games: controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, 3D sound, big animated armies, dust and spray, rain, water, grass, online rooms, high scores. No framework. Code comments are in English; this page is in Traditional Chinese.
+Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, 3D sound, big animated armies, dust and spray, rain, water, grass, online rooms, high scores. No framework. Code comments are in English; this page is in Traditional Chinese.
 
 網頁遊戲共用零件。每款遊戲都要、又跟玩法無關的東西放這裡，修一次，大家都用到。遊戲只拿自己要的那幾個檔。
 
 | 零件 | 做什麼 | 底子 |
 |---|---|---|
-| `input` | 手機搖桿和拖曳轉頭、滑鼠鎖定、鍵盤，合成一個 `move` | [nipplejs](https://github.com/yoannmoinet/nipplejs) 加一層 |
-| `buttons` | 長按不會變成選字、按住／拖曳／放開、按鈕位置大小透明度 | 自己寫 |
+| `screen` | 分得出電腦、手機直拿、手機橫拿，轉向時通知遊戲；算出適合這個形狀的視角 | 自己寫 |
+| `input` | 手機搖桿和拖曳轉頭、滑鼠鎖定、鍵盤，合成一個 `move`；分得出點一下和滑動，點在搖桿區也算 | [nipplejs](https://github.com/yoannmoinet/nipplejs) 加一層 |
+| `buttons` | 長按不會變成選字、按住／拖曳／放開、按鈕位置大小透明度；動作按鈕放在右手拇指的位置，避開瀏海、字幕和儀表 | 自己寫 |
 | `loading` | 載入畫面：照真的進度走，載不到就出現重新整理 | 自己寫 |
 | `config` | 讀線上設定檔，只收列出來的數字，超出範圍夾回 | 自己寫 |
 | `light` | 戶外打光：時辰（日月星、天空、霧、曝光）、電影色調、分層薄霧、跟著鏡頭的清楚影子、亮度倍率 | 自己寫，給 three.js |
@@ -57,7 +58,7 @@ git commit -am "Release" && git push
 
 玩家大約 5 分鐘內拿到，已經開著的頁面要重新整理。
 
-會打包的專案也可以直接 `import` `src/index.js`。所有參數都寫在各檔案開頭。範例：`demo/index.html`（操作）、`demo/light.html`（打光，可以拉時間）、`demo/world.html`（小兵、草、水、雨、煙塵、聲音）。
+會打包的專案也可以直接 `import` `src/index.js`。所有參數都寫在各檔案開頭。範例：`demo/index.html`（操作）、`demo/phone.html`（直拿橫拿、點一下、動作按鈕）、`demo/light.html`（打光，可以拉時間）、`demo/world.html`（小兵、草、水、雨、煙塵、聲音）。
 
 ## 操作、按鈕、載入
 
@@ -72,6 +73,36 @@ const { x, y, amount } = input.move;   // 每格讀：x 右、y 前、amount 0 �
 
 Partmoor.guardTouch([fireButton]);     // 按住不會跳出「全選」
 Partmoor.press(fireButton, { down() {}, move(dx, dy) {}, up({ tap, cancelled }) { if (!cancelled) shoot(); } });
+```
+
+## 電腦、手機直拿、手機橫拿
+
+```js
+const screen = Partmoor.createScreen({ onChange(now, before) { layout(); } });   // 大小、拿法、手指或滑鼠變了才叫；now.kind 是 'computer'、'upright'、'sideways'
+camera.aspect = screen.aspect; camera.fov = screen.fov({ across: 75, min: 60, max: 80 }); camera.updateProjectionMatrix();
+
+const input = Partmoor.createInput(canvas, { onLook, onTap(x, y) { grabAt(x, y); } });   // 只算手指短短點一下；滑動、按鈕、滑鼠都不算
+
+const action = Partmoor.placeAction(actButton, { side: screen.touch ? 'right' : 'center', avoid: [caption, gauge] });   // 會擋到字幕或儀表就自己往上移
+action.side = 'center';   // 之後可以換邊
+```
+
+- 視角範圍、抓取距離、閉氣秒數這類手感數值由遊戲決定，不放在這裡。`screen.fov` 的數字只是預設值。
+- 頁面的 viewport 要有 `viewport-fit=cover`，避開瀏海才有作用。
+- `placeAction` 只管位置，按鈕的大小和樣子寫在遊戲的 CSS；要藏起來就用 `hidden`。
+
+## 用真的手指測試
+
+`tools/fingers.mjs` 用 Chrome 送真的觸控，直拿、橫拿各跑一遍，每款遊戲都能用。複製到遊戲：`node scripts/vendor.mjs ../my-game/partmoor screen input buttons fingers`。它只給測試用，網頁不要載入。
+
+```js
+import { fingers } from '../partmoor/fingers.mjs';   // 需要 playwright，或設環境變數 PLAYWRIGHT 指到它的資料夾
+await fingers({ root: '.', out: process.argv[2], query: '?test', ready: '.go', async play(f) {
+  await f.tapOn('.go'); await f.swipe(f.W * .8, f.H * .5, -120);         // 點、滑；f.down / f.move / f.up 可以同時用好幾隻手指
+  f.check(await f.get(() => game.started), '開始了');
+  await f.clear('#act', ['#caption', '#gauge']);                         // 按鈕在畫面內、在右邊、夠大、沒蓋到東西
+  await f.turn(); await f.shot('turned');                                // 玩到一半轉向，拍一張
+} });
 ```
 
 ## 線上設定檔
@@ -216,6 +247,8 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 ## 用現成還是自己寫（2026-12）
 
 - **搖桿：用 nipplejs。** MIT、還在維護、不綁框架。它不管手機邊緣返回、切背景放開、滑鼠穿透，由 `input` 補。
+- **點一下、直拿橫拿：自己寫。** 手勢套件會跟 nipplejs 搶同一隻手指，這裡只要分出點和滑，十幾行就夠。直橫用瀏覽器內建的 `matchMedia` 和 `resize`。
+- **手指測試：用 [Playwright](https://playwright.dev) 送觸控**，這裡只補多指、滑動和按鈕位置的檢查。不包進來，要自己裝。
 - **統計：自己寫。** Cloudflare Web Analytics 免費，但還不支援自訂事件，看不到「有沒有開打、玩完沒」。只想看瀏覽量的話用它就好。
 - **模型和批次：用 three.js 內建的**（GLTFLoader、InstancedMesh），這裡只補「版本從哪來、抓不到怎麼辦、先方塊後模型」。
 - **聲音：自己寫。** howler.js 還堪用，但要的「音速延遲、遠的變悶、每秒上限、現場合成」都得自己加，包起來比直接寫還長。
@@ -229,6 +262,12 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - 手指從左邊緣開始滑，手機會當成返回：離邊緣 20 px 內不收。
 - 切到背景或開選單時手指、按鍵還按著，回來角色自己走：一律放開。
 - 長按按鈕跳出「全選」，按壓還被系統中斷：擋掉選字和長按選單。被系統中斷的按壓標成 `cancelled`，不要當成放開射擊。
+- 轉向後有些手機先回報舊的大小：`screen` 過一下再看一次，真的變了才通知。
+- 直拿時跳出鍵盤，剩下的畫面變成寬的，被當成橫拿：正在打字而且寬度沒變，就不算轉向。
+- 觸控筆電說自己是滑鼠：第一次用手指碰到畫面就改成手機的操作。
+- 直拿橫拿用同一個上下視角，直拿像從鑰匙孔看出去：照左右寬度算，再夾在上下限之間。
+- 點一下只在右半邊有用，因為左半邊被搖桿收走：在搖桿之前先看。一隻手指走路時，另一隻點也要算；兩隻拇指輪流快點，每一下都算。
+- 動作按鈕在小螢幕上蓋住三行字幕或儀表：量到重疊就往上移。字幕淡出時不動，免得按鈕在拇指下跳來跳去。
 - 斜走比直走快；在名字欄打字，角色跟著走。
 - 設定檔打錯一個字整個遊戲壞掉：只收名單上的數字，錯的那一項忽略，用前一層的值。
 - 載入畫面卡住不動，玩家以為當掉：兩步之間用 CSS 慢慢前進，主程式忙的時候也會動。
