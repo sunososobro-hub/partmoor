@@ -16,6 +16,7 @@ export * from './particles.js';
 export * from './rain.js';
 export * from './water.js';
 export * from './grass.js';
+export * from './ground.js';
 export * from './sound.js';
 export * from './room.js';
 export * from './board.js';
