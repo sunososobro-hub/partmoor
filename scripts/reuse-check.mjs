@@ -12,6 +12,9 @@ export const SIGNS = {
   models: [/\bnew\s+(?:THREE\.)?GLTFLoader\b/g, '載模型'],
   particles: [/\bnew\s+THREE\.Points\s*\(/g, '煙塵水花'],
   crowd: [/\bnew\s+(?:THREE\.)?AnimationMixer\b/g, '會動的人（crowd 或 horde）'],
+  save: [/\blocalStorage\s*\.\s*setItem\s*\(/g, '存檔'],
+  random: [/0x6D2B79F5|\b1831565813\b/gi, '有種子的亂數'],
+  share: [/\bnavigator\s*\.\s*(?:share|clipboard\s*\.\s*writeText)\s*\(/g, '分享或複製'],
   stats: [/\.sendBeacon\s*\(/g, '匿名統計'],
 };
 /** kind of file -> where it belongs */
