@@ -9,6 +9,8 @@ test('library address -> stored file; pictures next door; everything else untouc
 test('one bad model does not stop the others', async () => { const got = [], bad = []; let most = 0, now = 0;
   await runJobs([1, 2, 3, 4, 5].map(n => async () => { most = Math.max(most, ++now); await new Promise(r => setTimeout(r, 2)); now--; if (n === 2) throw n; got.push(n); }), { atOnce: 2, onError: e => bad.push(e) });
   assert.deepEqual(got.sort(), [1, 3, 4, 5]); assert.deepEqual(bad, [2]); assert.equal(most, 2); });
+import { levelFor } from '../src/crowd.js';
+test('crowd: simpler bodies further away, no flicker on the border', () => { assert.deepEqual([1, 8, 30].map(d => levelFor(d, [7, 18])), [0, 1, 2]); assert.equal(levelFor(7.3, [7, 18], 0), 0); assert.equal(levelFor(6.7, [7, 18], 1), 1); assert.equal(levelFor(5, [7, 18], 1), 0); });
 class Loader { constructor(m) { this.m = m; } setCrossOrigin() {} load(u, ok) { ok({ scene: this.m.f(u) }); } }
 const T = { LoadingManager: class { setURLModifier(f) { this.f = f; } }, GLTFLoader: Loader, TextureLoader: Loader };
 test('store: released version, found by name in whatever folder, unreachable = reject', async () => { const old = globalThis.fetch, asked = [];

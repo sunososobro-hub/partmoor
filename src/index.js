@@ -5,6 +5,7 @@ export * from './config.js';
 export * from './light.js';
 export * from './models.js';
 export * from './batch.js';
+export * from './crowd.js';
 export * from './indoor.js';
 export * from './pause.js';
 export * from './quality.js';
