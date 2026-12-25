@@ -1,6 +1,6 @@
 # partmoor
 
-Small shared parts for browser games: controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts. No framework. Code comments are in English; this page is in Traditional Chinese.
+Small shared parts for browser games: controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, 3D sound, big animated armies, dust and spray, rain, water, grass, online rooms, high scores. No framework. Code comments are in English; this page is in Traditional Chinese.
 
 網頁遊戲共用零件。每款遊戲都要、又跟玩法無關的東西放這裡，修一次，大家都用到。遊戲只拿自己要的那幾個檔。
 
@@ -14,10 +14,18 @@ Small shared parts for browser games: controls, buttons, loading screen, online 
 | `models` | 從 R2 抓 meshmoor 的模型：版本由 meshmoor 決定，換模型不用改遊戲；抓不到就留著原本的方塊 | three.js 的 GLTFLoader 加一層 |
 | `batch` | 幾百面牆、幾百張椅子一次畫完；每一個可以有自己的亮度，之後還能單獨晃動或藏起來 | three.js 的 InstancedMesh 加一層 |
 | `crowd` | 很多個會走會跑的人：每人自己的骨架和節奏，換裝或變殭屍不跳動，遠的自動換簡單模型、少算動作 | three.js 的 AnimationMixer 加一層 |
+| `horde` | 幾百到上千個會動的人一起畫：動作先算好存成一張圖，每人不用自己的骨架；近看的那幾個用 `crowd` | 自己寫，給 three.js |
+| `particles` | 煙塵、濃煙、水花、火星，幾百顆一次畫完 | 自己寫，給 three.js |
+| `rain` | 跟著鏡頭的雨，一次畫完，不吃主程式時間 | 自己寫，給 three.js |
+| `water` | 河、池塘、海：波紋、倒映天色、岸邊變淺、石頭和船旁的水沫 | 自己寫，給 three.js |
+| `grass` | 鏡頭周圍的草：同一個地方永遠長同一叢，遠處慢慢變少，會隨風擺；可換成 meshmoor 的草 | 自己寫，給 three.js |
+| `sound` | 聲音：點一下解鎖、遠近左右、遠的比較慢到也比較悶、同時太多會擋、音量和靜音；放檔案或現場合成 | 自己寫，用瀏覽器的 WebAudio |
 | `indoor` | 室內燈光開場先算好、乘進零件，不用即時燈；給金屬和大理石一個能反光的房間 | 自己寫 |
 | `pause` | 暫停原因、切到背景、聲音跟著停和恢復、時間不暴衝 | 自己寫 |
 | `quality` | 太卡自動換輕一點的畫面，順了再換回來 | 自己寫 |
 | `stats` + `server/stats.js` | 匿名統計：人數、有玩、玩完、停留、回訪、來源 | 自己寫 |
+| `room` + `server/room.js` | 連線房間：四碼房號、滿房、斷線自己接回原位、換房主、踢人、對時、限速 | 自己寫，跑在 Cloudflare Durable Objects |
+| `board` + `server/board.js` | 排行榜：每人留最好的一次，擋亂填、重送、快得不合理的時間 | 自己寫，跑在 Cloudflare D1 |
 
 ## 放進遊戲：兩種方式
 
@@ -49,7 +57,7 @@ git commit -am "Release" && git push
 
 玩家大約 5 分鐘內拿到，已經開著的頁面要重新整理。
 
-會打包的專案也可以直接 `import` `src/index.js`。所有參數都寫在各檔案開頭。範例：`demo/index.html`（操作）、`demo/light.html`（打光，可以拉時間）。
+會打包的專案也可以直接 `import` `src/index.js`。所有參數都寫在各檔案開頭。範例：`demo/index.html`（操作）、`demo/light.html`（打光，可以拉時間）、`demo/world.html`（小兵、草、水、雨、煙塵、聲音）。
 
 ## 操作、按鈕、載入
 
@@ -117,6 +125,68 @@ a.play('Turn', { at: 1.2 });                              // 倒地、爬起來�
 
 遊戲要自己載入 three.js 和 `GLTFLoader`。在 meshmoor 的 `games/<遊戲>/version.json` 決定用哪一版。在 three.js r128 上測過。
 
+## 聲音
+
+```js
+const sound = Partmoor.createSound(), pause = Partmoor.createPause({ audio: () => sound.context });
+startButton.onclick = () => { sound.start(); wind = sound.hum({ frequency: 320, volume: .05 }); };   // 手機一定要在點擊當下叫 start
+sound.load({ drum: { files: ['base/sfx/war_drum.mp3'], volume: .9 } }, f => store.url(f));            // store 是上面的模型庫，要先 open()
+sound.setEar(camera);                                                  // 每一格
+sound.play('drum', { at: { x: 40, y: 2, z: -10 }, pitch: .05 });       // 沒給 at 就是在耳邊
+sound.noise({ at, from: 1800, to: 60, seconds: 1.4, volume: 1 });      // 不用檔案：爆炸、腳步、水聲
+sound.tone({ from: 90, to: 26, seconds: .8 });                         // 鼓、嗶聲
+```
+
+## 一大群人
+
+```js
+const horde = Partmoor.createHorde(THREE, { levels: [near, mid, far], clips, once: ['DeathFront'], max: 1000, distances: [16, 60],
+  show: name => !name.startsWith('w_') || name === 'w_spear', tinted: name => name === 'Cloth' });   // 只拿長矛；只有衣服染成軍隊顏色
+scene.add(horde.object);
+const m = horde.add({ x, y, z, turn, clip: 'Walk', tint: [1, .5, .4] });   // 之後直接改 m.x、m.z、m.turn
+horde.play(m, 'DeathFront'); horde.update(dt, camera);                     // 每一格 update 一次
+```
+
+`max` 要給到最多會有的人數；超過時，先加入的人優先畫。
+
+## 煙塵、雨、水、草
+
+```js
+const air = Partmoor.createParticles(THREE, { wind: [1, 0] }); scene.add(air.object);
+air.burst('dust', { x, y, z, count: 30, radius: 1 }); air.update(dt, camera);         // dust smoke spray sparks，或自己給一組數字
+const rain = Partmoor.createRain(THREE); rain.update(dt, camera, { amount: .6, wind: [1.5, 0] });
+const water = Partmoor.createWater(THREE, { size: [200, 40], at: [0, 0, -14], flow: [.8, 0], bank: .14, depth: (x, z) => 0 - groundHeight(x, z) });
+water.ring(0, rock.x, rock.z, .5); water.colors({ sky: day.horizon }); water.update(dt);
+const grass = Partmoor.createGrass(THREE, { height: groundHeight, density: (x, z) => onPath(x, z) ? 0 : 1 }); grass.update(dt, camera); grass.setAmount(.4);
+```
+
+## 連線房間
+
+一個人的瀏覽器算遊戲（房主），或大家各自算同一套步驟，都可以：這裡只負責傳話和管人。
+
+```js
+const room = Partmoor.createRoom({ url: '/room', code: Partmoor.makeCode(), create: true, on: {
+  ready(r) {}, players(r) {}, message(data, from) {}, waiting(tries) {}, closed(why) {} } });   // why：none full shut taken old kicked moved lost bye
+room.send({ jump: 1 }, 'host');   // 'others' 'all' 'host' 或玩家號碼
+room.shut();                      // 開打後不收新的人，斷線的還是回得來
+room.now();                       // 大家一樣的時間
+```
+
+後端要一個 Worker 加 Durable Object，寫法在 `server/room.js` 開頭。wrangler 設定要有 `durable_objects` 綁定 `ROOM` 和 `new_sqlite_classes: ["Room"]`。房主斷線會先保留 60 秒，回不來才換下一位；要不要接手算遊戲由遊戲決定。
+
+## 排行榜
+
+```js
+const list = Partmoor.createBoard({ game: 'my-game' });
+list.start();                                                 // 一局開始
+const r = await list.send(83500, { name: '阿明' });            // 一局結束：{ rank, me, top, total }，連不上是 null
+// functions/api/board.js
+import { board } from '../_lib/partmoor-board.js';
+export const onRequest = ({ request, env }) => board(request, env.DB, { games: { 'my-game': { best: 'low', range: [30000, 3600000], seconds: ms => ms / 1000 } } });
+```
+
+名字是陌生人打的，放上網頁要用 `textContent`。成績由玩家的瀏覽器回報，認真改程式的人擋不掉，不要拿來發獎。
+
 ## 統計
 
 ```js
@@ -148,6 +218,10 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - **搖桿：用 nipplejs。** MIT、還在維護、不綁框架。它不管手機邊緣返回、切背景放開、滑鼠穿透，由 `input` 補。
 - **統計：自己寫。** Cloudflare Web Analytics 免費，但還不支援自訂事件，看不到「有沒有開打、玩完沒」。只想看瀏覽量的話用它就好。
 - **模型和批次：用 three.js 內建的**（GLTFLoader、InstancedMesh），這裡只補「版本從哪來、抓不到怎麼辦、先方塊後模型」。
+- **聲音：自己寫。** howler.js 還堪用，但要的「音速延遲、遠的變悶、每秒上限、現場合成」都得自己加，包起來比直接寫還長。
+- **一大群人：自己寫。** three.js 沒有內建「骨架動畫加大量複製」；現成的套件多半綁新版 three.js，遊戲還在 r128。
+- **水：自己寫。** three.js 的 Water 要把整個場景多畫一次，手機吃不消，也不知道哪裡深哪裡淺。
+- **連線：自己寫。** PartyKit 接近，但多綁一套部署工具；這裡只要一個檔。
 - **自動畫質：自己寫。** drei 的 PerformanceMonitor 做法接近，但要 React。detect-gpu 是用顯示卡型號猜起點，不會隨發燙調整。
 
 ## 已經踩過的坑
@@ -173,6 +247,12 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - 查統計的金鑰放在網址會留在紀錄裡：只收標頭。
 - 骨架模型直接 `clone()`，每個人都掛在第一個人的骨頭上，一起動：`crowd` 會替每個人重接骨架。
 - 人躺下時包圍球還停在站姿，走近就整個人消失：`crowd` 把包圍球放大到躺著也算在內。
+- 真的人物模型帶表情變形，加上每人的資料就超過顯示卡 16 個欄位，整批不見：`horde` 關掉變形。方塊人測不出來，要拿真模型測。
+- 染軍隊顏色連臉一起染紅：`horde` 用 `tinted` 指定哪些部位染。
+- 煙塵用「點」畫，中心一出畫面整團消失：`particles` 改用面。
+- 上千支箭同時響會爆音又卡：`sound` 每秒有上限，總輸出有壓縮。
+- 斷線重連變成新玩家、房主換人：`room` 給每個位子一把鑰匙，回來還是同一號。
+- 同一局成績同時送兩次都算數：`board` 讀出和刪掉那一局是同一個動作。
 
 ### 3D 遊戲在手機上會頓（2026-12 真機紀錄抓到的）
 

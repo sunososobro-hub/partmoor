@@ -1,4 +1,4 @@
-/* partmoor 0.1.0 buttons | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.2.0 buttons | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* On-screen buttons for phones: stop the browser from treating a long press as text selection, handle press-hold-release,
@@ -45,5 +45,5 @@ function placeButtons({ right, up, scale, alpha } = {}, root = document.document
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { guardTouch, press, placeButtons });
-P.parts.buttons = '0.1.0';
+P.parts.buttons = '0.2.0';
 })();
