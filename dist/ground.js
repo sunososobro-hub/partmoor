@@ -1,4 +1,4 @@
-/* partmoor 0.6.0 ground | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.7.0 ground | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Ground made of several textures: concrete yards with weeds in the joints, bare soil, lawn. The textures are in the shared model library
@@ -80,5 +80,5 @@ function mixGround(material, { map, height = null, size = 2, baseSize = size, am
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { GROUND_GLSL, mixGround });
-P.parts.ground = '0.6.0';
+P.parts.ground = '0.7.0';
 })();

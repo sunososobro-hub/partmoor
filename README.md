@@ -1,6 +1,6 @@
 # partmoor
 
-Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, 3D sound, big animated armies, dust and spray, rain, water, grass, online rooms, high scores, saves, repeatable chance, the main loop, captions, sharing, warming up the graphics card, frame timing. No framework. Code comments are in English; this page is in Traditional Chinese.
+Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, 3D sound, big animated armies, dust and spray, rain, water, grass, online rooms, high scores, saves, repeatable chance, the main loop, captions, a corner panel for numbers, sharing, warming up the graphics card, frame timing. No framework. Code comments are in English; this page is in Traditional Chinese.
 
 **做遊戲的代理先看 [PARTS.md](PARTS.md)**：我要做什麼、用哪個零件、模型去哪找。
 
@@ -34,6 +34,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `random` | 有種子的亂數：同一個種子，地圖和人群每台都一樣；抽籤、加權、洗牌 | 自己寫，mulberry32 算法 |
 | `loop` | 主迴圈：遊戲每步時間固定，每格畫一次；切背景不會暴衝 | 自己寫 |
 | `caption` | 字幕、提示、警告：照字數停留、排隊、只說一次、暫停就停 | 自己寫 |
+| `dash` | 角落的儀表板：位置、避開瀏海、手機橫拿自動排成一列、值沒變就不動畫面；有哪幾行、長什麼樣由遊戲決定 | 自己寫 |
 | `share` | 分享和複製：手機開分享選單，電腦複製，舊瀏覽器也行 | 自己寫 |
 | `stream` | 先進場、再變漂亮：開場只等小圖，大圖和模型照重要順序在背景換上，抓不到就留著小的 | 自己寫，給 three.js |
 | `warmup` | 開場先把貼圖和材質準備好，中途出現新東西不會頓 | 自己寫，給 three.js |
@@ -134,6 +135,21 @@ Partmoor.placeAction(actButton, { avoid: [caption.element] });
 
 shareButton.onclick = async () => { const r = await Partmoor.shareIt({ title, text, url }); if (r === 'copied') caption.say('已複製'); };   // 要直接寫在點擊裡，前面不能先等別的
 ```
+
+## 儀表板
+
+```js
+const dash = Partmoor.createDash({ items: [
+  { key: 'kills', label: '殺敵', value: () => me.kills },                          // 給函式：update 時自己來問
+  { key: 'damage', label: '傷害', value: 0 },                                      // 給數字：之後用 set 改
+  { key: 'hp', label: '體力', value: () => me.hp, max: 100, warn: v => v < 30 },   // 有 max 就多一條長條
+  { key: 'stars', value: 3, draw(box, v) { box.textContent = '★'.repeat(v); } } ] });   // 這一行完全自己畫
+dash.update(ms);                       // 每格叫，裡面自己限速
+dash.set({ damage: 340 }); dash.show('hp', false); dash.hidden = true;
+dash.place({ x: 64 });                 // 左上角已經有選單鈕，往右讓
+```
+
+顏色用 CSS 變數 `--pm-dash-back`、`--pm-dash-text`、`--pm-dash-bar`、`--pm-dash-warn`；要大改就給 `className` 自己寫。範例：`demo/dash.html`。
 
 ## 開場熱身、效能紀錄
 
