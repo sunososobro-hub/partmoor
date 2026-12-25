@@ -22,7 +22,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `rain` | 跟著鏡頭的雨，一次畫完，不吃主程式時間 | 自己寫，給 three.js |
 | `water` | 河、池塘、海：波紋、倒映天色、岸邊變淺、石頭和船旁的水沫 | 自己寫，給 three.js |
 | `grass` | 鏡頭周圍的草：同一個地方永遠長同一叢，遠處慢慢變少，會隨風擺；可換成 meshmoor 的草 | 自己寫，給 three.js |
-| `ground` | 地面：幾張貼圖照雜訊混，接縫處高的先露出來；水泥地的格線、污漬、縫裡的草；一張貼圖鋪兩次看不出重複。純 GLSL，另有 three.js 的接法 | 自己寫，任何 WebGL 2 都能用 |
+| `ground` | 地面：幾張貼圖照雜訊混，接縫處高的先露出來；水泥地的格線、污漬、縫裡的草；一張貼圖鋪兩次看不出重複；`layerGround` 疊任意幾層並帶法線，還能蓋到路緣上。純 GLSL，另有 three.js 的接法 | 自己寫，任何 WebGL 2 都能用 |
 | `sound` | 聲音：點一下解鎖、遠近左右、遠的比較慢到也比較悶、同時太多會擋、音量和靜音；放檔案或現場合成 | 自己寫，用瀏覽器的 WebAudio |
 | `indoor` | 室內燈光開場先算好、乘進零件，不用即時燈；給金屬和大理石一個能反光的房間 | 自己寫 |
 | `pause` | 暫停原因、切到背景、聲音跟著停和恢復、時間不暴衝 | 自己寫 |
@@ -250,7 +250,8 @@ const water = Partmoor.createWater(THREE, { size: [200, 40], at: [0, 0, -14], fl
 water.ring(0, rock.x, rock.z, .5); water.colors({ sky: day.horizon }); water.update(dt);
 const grass = Partmoor.createGrass(THREE, { height: groundHeight, density: (x, z) => onPath(x, z) ? 0 : 1 }); grass.update(dt, camera); grass.setAmount(.4);
 Partmoor.mixGround(landMaterial, { map: concrete, height: null, size: 3, baseSize: 2 });   // 原本的 map 上再混一層；amount 可以自己寫 GLSL
-// 不用 three.js：把 Partmoor.GROUND_GLSL 貼進自己的著色器，裡面有 groundNoise、groundBlend、groundTexture、groundYard
+Partmoor.layerGround(landMaterial, { lines: 'float big = groundNoise(at / 17.);', layers: [{ map: soil, normal: soilN, size: 3 }, { map: gravel, size: 2, amount: 'smoothstep(.5, .7, big)', tint: [1, .95, .9] }] });   // 由下往上；材質自己有 map 就留在最底（路面），土只蓋邊緣
+// 不用 three.js：把 Partmoor.GROUND_GLSL 貼進自己的著色器，裡面有 groundNoise、groundBlend、groundTexture、groundTwoSizes、groundTilt、groundYard
 ```
 
 ## 連線房間
@@ -371,6 +372,7 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - 暫停時字幕自己跑完：`caption` 暫停就不計時。
 - 關掉分享視窗跳出「分享失敗」：那是玩家自己關的，`shareIt` 回 `closed`。
 - 熱身時把藏著的燈也打開，燈數變了，做好的材質全部不能用：`warmup` 不動燈。
+- 地面用一種貼圖平鋪，從空中看是一格一格：`layerGround` 同一張用兩種大小疊，第二張轉向，用雜訊換。
 
 ### 3D 遊戲在手機上會頓（2026-12 真機紀錄抓到的）
 
