@@ -34,6 +34,9 @@ export function createLimiter(max) { let t = -1e9, n = 0; return now => { if (no
  *   noise({...}) / tone({...})    made on the spot, see below
  *   hum({type, frequency, q, volume})   endless filtered noise (wind, rain, river) -> the same handle as loop()
  *   muffle(0..1)                  1 = under water
+ *   add(name, buffers, {volume})  sounds the game has already unpacked itself; replaces what was there
+ *   out                           the node everything goes through, for a game's own nodes (null before the first tap)
+ *   play, noise and tone also take `near` and `range` for one sound: a gate being rammed carries further than a footstep
  */
 export function createSound(opts = {}) {
   const o = { ...SOUND_DEFAULTS, ...opts }, ear = { x: 0, y: 0, z: 0, fx: 0, fz: -1 }, bank = new Map(), allow = createLimiter(o.maxPerSecond);
@@ -54,8 +57,8 @@ export function createSound(opts = {}) {
   }
 
   /** source -> loudness -> dullness -> left/right -> master. Returns the gain to shape, or null when nobody would hear it. */
-  function route(source, at) {
-    const h = at ? hear(ear, at, o) : { gain: 1, pan: 0, delay: 0, cutoff: 20000 }; if (!h) return null;
+  function route(source, at, law = o) {
+    const h = at ? hear(ear, at, law) : { gain: 1, pan: 0, delay: 0, cutoff: 20000 }; if (!h) return null;
     const shape = ac.createGain(), place = ac.createGain(), far = ac.createBiquadFilter(), pan = ac.createStereoPanner?.();
     far.type = 'lowpass'; far.frequency.value = h.cutoff; place.gain.value = h.gain;
     source.connect(shape); shape.connect(place); place.connect(far);
@@ -69,12 +72,14 @@ export function createSound(opts = {}) {
       stop(seconds = .2) { if (out.stopped) return; out.stopped = true; glide(r.shape.gain, 0, seconds / 4); source.onended = () => r.off(); source.stop(now() + seconds); } };
     r.shape.gain.value = 0; glide(r.shape.gain, v, .05); return out;
   }
+  const lawOf = (near, range) => near || range ? { ...o, near: near || o.near, range: range || o.range } : o;
   const SILENT = { stopped: true, set() {}, stop() {} };
   // a loop has to be routed even when it starts out of earshot: it may come closer
   const endless = (source, at, v) => { const r = route(source, null); if (at) r.move(at, .001); source.loop = true; source.start(); return handle(source, r, at, v); };
 
   const sound = {
     get context() { return ac; },
+    get out() { return master || null; },
     get on() { return !!ac && ac.state === 'running'; },
     get names() { return [...bank.keys()]; },
     start() { if (!ac && !open()) return false; if (ac.state !== 'running') ac.resume?.()?.catch?.(() => {}); for (const f of waiting.splice(0)) f(); return true; },
@@ -93,12 +98,13 @@ export function createSound(opts = {}) {
       await Promise.all(raw.filter(Boolean).map(async x => { try { const b = await ac.decodeAudioData(x.data); if (!bank.has(x.name)) bank.set(x.name, { list: [], volume: x.e.volume ?? 1, last: -1 }); bank.get(x.name).list.push(b); } catch { console.warn(`sound: ${x.f} is not a sound file`); } }));
       return [...bank.keys()];
     },
+    add(name, buffers, { volume = 1 } = {}) { const list = [].concat(buffers).filter(Boolean); if (list.length) bank.set(name, { list, volume, last: -1 }); return list.length > 0; },
     has: name => bank.has(name),
     /** true when it was really started */
-    play(name, { at = null, volume = 1, rate = 1, pitch = 0 } = {}) {
-      const e = bank.get(name); if (!ready() || !e || at && !hear(ear, at, o) || !allow(now())) return false;
+    play(name, { at = null, volume = 1, rate = 1, pitch = 0, near, range } = {}) {
+      const e = bank.get(name), law = lawOf(near, range); if (!ready() || !e || at && !hear(ear, at, law) || !allow(now())) return false;
       let i = Math.floor(Math.random() * e.list.length); if (e.list.length > 1 && i === e.last) i = (i + 1) % e.list.length; e.last = i;   // never the same take twice in a row
-      const s = ac.createBufferSource(), r = route(s, at); s.buffer = e.list[i]; s.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * pitch);
+      const s = ac.createBufferSource(), r = route(s, at, law); s.buffer = e.list[i]; s.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * pitch);
       r.shape.gain.value = e.volume * volume; s.onended = () => r.off(); s.start(now() + r.h.delay); return true;
     },
     loop(name, { at = null, volume = 1 } = {}) {
@@ -111,17 +117,17 @@ export function createSound(opts = {}) {
       const r = route(f, null); if (at) r.move(at, .001); s.loop = true; s.start(); return handle(s, r, at, volume);
     },
     /** A burst of noise sliding from one pitch to another: steps, splashes, shots, wind gusts, breaking wood. */
-    noise({ at = null, volume = .5, seconds = .3, attack = .002, from = 3000, to = 300, type = 'lowpass', q = .7, after = 0 } = {}) {
-      if (!ready() || at && !hear(ear, at, o) || !allow(now())) return false;
-      const s = ac.createBufferSource(), f = ac.createBiquadFilter(), r = (s.connect(f), route(f, at)), t = now() + after + r.h.delay, g = r.shape.gain;
+    noise({ at = null, volume = .5, seconds = .3, attack = .002, from = 3000, to = 300, type = 'lowpass', q = .7, after = 0, near, range } = {}) {
+      const law = lawOf(near, range); if (!ready() || at && !hear(ear, at, law) || !allow(now())) return false;
+      const s = ac.createBufferSource(), f = ac.createBiquadFilter(), r = (s.connect(f), route(f, at, law)), t = now() + after + r.h.delay, g = r.shape.gain;
       s.buffer = noiseBuffer; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + seconds);
       g.setValueAtTime(.0001, t); g.exponentialRampToValueAtTime(Math.max(.0001, volume), t + attack); g.exponentialRampToValueAtTime(.0001, t + attack + seconds);
       s.onended = () => { s.disconnect(); r.off(); }; s.start(t, Math.random() * (o.noiseSeconds - .1)); s.stop(t + attack + seconds + .02); return true;
     },
     /** A note sliding from one pitch to another: drums (120 to 40), beeps, bells. */
-    tone({ at = null, volume = .4, seconds = .3, attack = .003, from = 440, to = from, type = 'sine', after = 0 } = {}) {
-      if (!ready() || at && !hear(ear, at, o) || !allow(now())) return false;
-      const s = ac.createOscillator(), r = route(s, at), t = now() + after + r.h.delay, g = r.shape.gain;
+    tone({ at = null, volume = .4, seconds = .3, attack = .003, from = 440, to = from, type = 'sine', after = 0, near, range } = {}) {
+      const law = lawOf(near, range); if (!ready() || at && !hear(ear, at, law) || !allow(now())) return false;
+      const s = ac.createOscillator(), r = route(s, at, law), t = now() + after + r.h.delay, g = r.shape.gain;
       s.type = type; s.frequency.setValueAtTime(from, t); s.frequency.exponentialRampToValueAtTime(Math.max(1, to), t + seconds);
       g.setValueAtTime(.0001, t); g.exponentialRampToValueAtTime(Math.max(.0001, volume), t + attack); g.exponentialRampToValueAtTime(.0001, t + attack + seconds);
       s.onended = () => r.off(); s.start(t); s.stop(t + attack + seconds + .02); return true;
