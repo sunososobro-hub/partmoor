@@ -1,15 +1,15 @@
 {
   "name": "partmoor",
-  "version": "0.1.0",
-  "description": "Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts",
+  "version": "0.3.0",
+  "description": "Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, sound, big armies, dust and spray, rain, water, grass, online rooms, high scores",
   "license": "Apache-2.0",
   "type": "module",
   "private": true,
-  "exports": { ".": "./src/index.js", "./server/stats": "./server/stats.js", "./dist/*": "./dist/*" },
+  "exports": { ".": "./src/index.js", "./server/stats": "./server/stats.js", "./server/room": "./server/room.js", "./server/board": "./server/board.js", "./dist/*": "./dist/*" },
   "engines": { "node": ">=22.5" },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "node scripts/build.mjs --check && node --test test/*.test.js",
+    "test": "node scripts/build.mjs --check && node --test --test-force-exit test/*.test.js",
     "test:browser": "node test/browser.mjs && node test/phone.mjs && node test/loader.mjs"
   }
 }

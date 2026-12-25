@@ -1,0 +1,32 @@
+/* partmoor 0.3.0 board | Apache-2.0 | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+(() => {
+'use strict';
+/* High scores, browser side. Pairs with server/board.js. No account: a random number kept in this browser stands for the player.
+ * Every call answers null instead of throwing when the server cannot be reached: the game goes on without a list. */
+
+/**
+ * @param {object} o  {game, url: '/api/board', timeoutMs: 8000}
+ * @returns {{start(), send(score, {name, extra}), rename(name), top()}}
+ *   start()  when a round begins   send()  when it ends -> {rank, me, top: [{name, score, extra}], total}, or null
+ *   The list goes on the page as text (textContent), never as HTML: names are typed by strangers.
+ */
+function createBoard({ game, url = '/api/board', timeoutMs = 8000 }) {
+  const slot = 'partmoor-player'; let player = '', run = null;
+  try { player = localStorage.getItem(slot) || ''; } catch { /* blocked */ }
+  if (!/^[0-9a-f]{32}$/.test(player)) { player = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem(slot, player); } catch { /* a new player each visit */ } }
+  async function ask(body) {
+    try { const r = await fetch(body ? url : `${url}?game=${encodeURIComponent(game)}`, { ...(body ? { method: 'POST', body: JSON.stringify({ game, ...body }) } : {}), signal: AbortSignal.timeout(timeoutMs) }); if (!r.ok) throw new Error(`${r.status} ${await r.text()}`); return await r.json(); }
+    catch (e) { console.warn('board:', e.message); return null; }
+  }
+  return {
+    start() { run = ask({ do: 'run' }); return run.then(r => !!r); },
+    async send(score, { name = '', extra = null } = {}) { const r = await run; run = null; return r ? ask({ do: 'score', run: r.run, player, score, name, extra }) : null; },   // one round, one score
+    rename: name => ask({ do: 'name', player, name }),
+    top: () => ask(null),
+  };
+}
+
+const P = globalThis.Partmoor ??= { parts: {} };
+Object.assign(P, { createBoard });
+P.parts.board = '0.3.0';
+})();
