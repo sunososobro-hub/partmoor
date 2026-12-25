@@ -1,0 +1,49 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>partmoor 小兵、草、水、雨、煙塵、聲音</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#17303a;color:#fff;font:16px system-ui,sans-serif}canvas{display:block}#bar{position:fixed;left:16px;right:16px;bottom:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;text-shadow:0 1px 3px #000}button{font:inherit;padding:10px 16px;border:0;border-radius:8px;background:#f0e2bd;color:#2a2010}</style>
+<div id="bar"><button id="go">開聲音</button><button id="hit">砲擊</button><button id="rain">下雨</button><span id="n"></span></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../dist/light.js"></script><script src="../dist/horde.js"></script><script src="../dist/grass.js"></script><script src="../dist/water.js"></script><script src="../dist/rain.js"></script><script src="../dist/particles.js"></script><script src="../dist/sound.js"></script><script src="../dist/pause.js"></script>
+<script>
+const P = Partmoor, $ = id => document.getElementById(id), renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.prepend(renderer.domElement); renderer.shadowMap.enabled = true;
+P.filmColor(THREE, renderer); P.layeredHaze(THREE); P.softShadowEdge(THREE);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .1, 9000), sun = new THREE.DirectionalLight(), hemi = new THREE.HemisphereLight(), dir = new THREE.Vector3();
+scene.background = new THREE.Color(); scene.fog = new THREE.Fog(0, 1, 2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.far = 2000; scene.add(sun, sun.target, hemi);
+const day = P.createDaylight(THREE, { renderer, scene, sun, hemi }), sky = new THREE.Mesh(new THREE.SphereGeometry(6500, 32, 16), day.sky); sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
+// a meadow with a river across it
+const river = z => Math.exp(-(((z + 14) / 5) ** 2)), height = (x, z) => .5 + .5 * Math.sin(x * .06) * Math.cos(z * .05) - 2.4 * river(z), LEVEL = -.3;
+const land = new THREE.PlaneGeometry(260, 260, 200, 200).rotateX(-Math.PI / 2), lp = land.attributes.position; for (let i = 0; i < lp.count; i++) lp.setY(i, height(lp.getX(i), lp.getZ(i))); land.computeVertexNormals();
+const ground = new THREE.Mesh(land, new THREE.MeshLambertMaterial({ color: '#6b6140' })); ground.receiveShadow = true; scene.add(ground);
+const grass = P.createGrass(THREE, { height, density: (x, z) => height(x, z) < LEVEL + .15 ? 0 : .9 }); scene.add(grass.object);
+const water = P.createWater(THREE, { size: [260, 40], at: [0, LEVEL, -14], depth: (x, z) => LEVEL - height(x, z), flow: [.8, 0] }); scene.add(water.object); water.ring(0, 3, -13, .5);
+const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(.8, 0), new THREE.MeshLambertMaterial({ color: '#7d776b' })); rock.position.set(3, LEVEL, -13); scene.add(rock);
+const rain = P.createRain(THREE), air = P.createParticles(THREE, { wind: [1.2, .3], floor: height }); scene.add(rain.object, air.object); let wet = 0;
+// a man of boxes with two bones, so this page needs no model
+function boxMan() {
+  const parts = [[0, .45, .13, .9, -.12], [0, .45, .13, .9, .12], [1, 1.2, .42, .62, 0], [1, 1.66, .2, .24, 0]], pos = [], nor = [], si = [], sw = [], idx = [];
+  for (const [part, y, w, h, x] of parts) { const g = new THREE.BoxGeometry(w, h, .2), o = pos.length / 3, bone = part ? 0 : x < 0 ? 1 : 2; for (let i = 0; i < g.attributes.position.count; i++) { pos.push(g.attributes.position.getX(i) + x, g.attributes.position.getY(i) + y, g.attributes.position.getZ(i)); nor.push(g.attributes.normal.getX(i), g.attributes.normal.getY(i), g.attributes.normal.getZ(i)); si.push(bone, 0, 0, 0); sw.push(1, 0, 0, 0); } for (const k of g.index.array) idx.push(k + o); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); g.setIndex(idx);
+  const m = new THREE.SkinnedMesh(g, new THREE.MeshLambertMaterial({ color: '#fff' })), root = new THREE.Group(), [hip, l, r] = ['hip', 'legL', 'legR'].map(n => { const b = new THREE.Bone(); b.name = n; return b; }); hip.position.y = .9; l.position.x = -.12; r.position.x = .12; hip.add(l, r); root.add(hip, m); root.updateMatrixWorld(true); m.bind(new THREE.Skeleton([hip, l, r])); return root;
+}
+const q = (a, x = 0) => new THREE.Quaternion().setFromEuler(new THREE.Euler(a, 0, x)).toArray(), turn = (n, ...a) => new THREE.QuaternionKeyframeTrack(n + '.quaternion', a.map((_, i) => i / (a.length - 1)), a.flatMap(x => q(x)));
+const clips = [new THREE.AnimationClip('walk', 1, [turn('legL', .5, -.5, .5), turn('legR', -.5, .5, -.5)]), new THREE.AnimationClip('fall', 1, [turn('hip', 0, .4, 1.5), new THREE.VectorKeyframeTrack('hip.position', [0, 1], [0, .9, 0, 0, .15, 0])])];
+const horde = P.createHorde(THREE, { levels: [boxMan()], clips, once: ['fall'], max: 1000 }); scene.add(horde.object);
+for (let i = 0; i < 600; i++) { const x = (i % 40 - 20) * 1.5 + Math.random() * .6, z = -26 - Math.floor(i / 40) * 1.7; horde.add({ x, z, y: height(x, z), clip: 'walk', tint: i % 5 ? [.42, .12, .08] : [.2, .19, .17], scale: .94 + Math.random() * .12 }); }
+const sound = P.createSound(), pause = P.createPause({ audio: () => sound.context }); let wind = null, rainNoise = null;
+function boom(x = -4 + Math.random() * 10, z = -30) {
+  const at = { x, y: height(x, z), z }; air.burst('dust', { ...at, count: 40, radius: 1.5, scale: 1.6, push: [0, 2, 0] }); air.burst('smoke', { ...at, count: 14, radius: 1 }); air.burst('sparks', { ...at, count: 40, push: [0, 4, 0] }); air.burst('spray', { x: 3, y: LEVEL, z: -13, count: 60, push: [0, 2, 0] });
+  sound.noise({ at, volume: 1, seconds: 1.4, from: 1800, to: 60 }); sound.tone({ at, volume: 1, seconds: .8, from: 90, to: 26 });
+  for (const m of horde.men) if (Math.hypot(m.x - x, m.z - z) < 4 && m.clip !== 'fall') horde.play(m, 'fall');
+}
+$('go').onclick = () => { sound.start(); pause.resume(); wind ??= sound.hum({ frequency: 320, volume: .05 }); $('go').remove(); };
+$('hit').onclick = () => boom(); $('rain').onclick = () => { wet = wet ? 0 : 1; rainNoise?.stop(1); rainNoise = wet ? sound.hum({ type: 'highpass', frequency: 2400, volume: .03 }) : null; };
+camera.position.set(0, 2.3, 4); const shadow = P.followShadow(THREE, { sun, camera, radius: 60 }), clock = P.createClock(); let yaw = 0, hour = 16.4;
+function step(dt) {
+  camera.rotation.set(-.07, yaw, 0, 'YXZ'); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  const el = P.sunDirection(hour, dir, { latitude: 25, declination: 5 }); day.apply(el, dir); shadow(); sky.position.copy(camera.position); water.colors({ sky: day.horizon });
+  horde.update(dt, camera); grass.update(dt, camera); water.update(dt); rain.update(dt, camera, { amount: wet, wind: [1.5, 0] }); air.update(dt, camera); sound.setEar(camera); renderer.render(scene, camera); $('n').textContent = `${horde.drawn} 人、${grass.count} 叢草、畫 ${renderer.info.render.calls} 次`;
+}
+const size = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight); }; onresize = size; size();
+let last = null; onpointerdown = e => { last = e.target === renderer.domElement ? e.clientX : null; }; onpointermove = e => { if (last !== null) { yaw += (e.clientX - last) * .004; last = e.clientX; } }; onpointerup = () => { last = null; };
+Object.assign(window, { demo: { step, horde, grass, water, rain, air, sound, boom, scene, camera, renderer, set wet(v) { wet = v; }, set hour(v) { hour = v; } } });
+if (!/[?&]still/.test(location.search)) requestAnimationFrame(function loop(ms) { requestAnimationFrame(loop); const dt = clock.tick(ms); if (!pause.paused) step(dt); });
+</script></html>
