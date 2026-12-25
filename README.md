@@ -1,6 +1,6 @@
 # partmoor
 
-Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, 3D sound, big animated armies, dust and spray, rain, water, grass, online rooms, high scores. No framework. Code comments are in English; this page is in Traditional Chinese.
+Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, 3D sound, big animated armies, dust and spray, rain, water, grass, online rooms, high scores, saves, repeatable chance, the main loop, captions, sharing, warming up the graphics card, frame timing. No framework. Code comments are in English; this page is in Traditional Chinese.
 
 **做遊戲的代理先看 [PARTS.md](PARTS.md)**：我要做什麼、用哪個零件、模型去哪找。
 
@@ -29,6 +29,13 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `stats` + `server/stats.js` | 匿名統計：人數、有玩、玩完、停留、回訪、來源 | 自己寫 |
 | `room` + `server/room.js` | 連線房間：四碼房號、滿房、斷線自己接回原位、換房主、踢人、對時、限速 | 自己寫，跑在 Cloudflare Durable Objects |
 | `board` + `server/board.js` | 排行榜：每人留最好的一次，擋亂填、重送、快得不合理的時間 | 自己寫，跑在 Cloudflare D1 |
+| `save` | 存檔：設定、最佳成績、進度、裝置編號；瀏覽器擋住或滿了也不會壞 | 自己寫 |
+| `random` | 有種子的亂數：同一個種子，地圖和人群每台都一樣；抽籤、加權、洗牌 | 自己寫，mulberry32 算法 |
+| `loop` | 主迴圈：遊戲每步時間固定，每格畫一次；切背景不會暴衝 | 自己寫 |
+| `caption` | 字幕、提示、警告：照字數停留、排隊、只說一次、暫停就停 | 自己寫 |
+| `share` | 分享和複製：手機開分享選單，電腦複製，舊瀏覽器也行 | 自己寫 |
+| `warmup` | 開場先把貼圖和材質準備好，中途出現新東西不會頓 | 自己寫，給 three.js |
+| `timing` | 效能紀錄：最慢的幾格在做什麼，玩家一鍵複製 | 自己寫 |
 
 ## 放進遊戲：兩種方式
 
@@ -106,6 +113,38 @@ await fingers({ root: '.', out: process.argv[2], query: '?test', ready: '.go', a
   await f.turn(); await f.shot('turned');                                // 玩到一半轉向，拍一張
 } });
 ```
+
+## 存檔、亂數、主迴圈、字幕、分享
+
+```js
+const save = Partmoor.createSave('my-game');            // 鍵名是 my-game-xxx；舊程式直接寫進去的純文字、'1'、'0' 也讀得懂
+save.set('best', 42); save.get('best', 0);              // 第二個值是預設，存的東西種類不對也會回預設
+save.update('times', t => [...t, 42].sort((a, b) => a - b).slice(0, 5), []);
+
+const random = Partmoor.createRandom('chapter-1');      // 同一個種子每次都一樣；整數種子跟常見的 mulberry32 數字相同，換過來地圖不會變
+random.int(1, 6); random.pick(list); random.pick(list, x => x.weight); const trees = random.fork('trees');
+
+const loop = Partmoor.createLoop({ paused: () => pause.paused, update(dt) { step(dt); }, draw(dt, part) { render(); } }); loop.start();
+
+const caption = Partmoor.createCaption({ paused: () => pause.paused });
+caption.say('跟著我的水痕走。', { who: '前車', key: 'go' });    // 停多久照字數算；同一個 key 只說一次；wait: true 會排隊
+Partmoor.placeAction(actButton, { avoid: [caption.element] });
+
+shareButton.onclick = async () => { const r = await Partmoor.shareIt({ title, text, url }); if (r === 'copied') caption.say('已複製'); };   // 要直接寫在點擊裡，前面不能先等別的
+```
+
+## 開場熱身、效能紀錄
+
+```js
+const warmup = Partmoor.createWarmup(THREE, { renderer, scene, camera });
+await warmup.run({ onProgress: k => {} }); load.done();   // 東西都放進場景後、載入畫面收掉前；藏著的、很遠的也會準備好
+
+const timing = Partmoor.createTiming({ title: '我的遊戲', renderer, label: () => level });
+timing.frame(ms); timing.part('模擬', () => step(dt));     // 每格第一行叫 frame；暫停時叫 timing.frame(null)
+copyButton.onclick = () => Partmoor.copyText(timing.text());   // 玩家貼給你，看得出是程式慢、還是中途才做材質
+```
+
+中途改了畫質、影子或燈的數量，材質要重做：`warmup.reset()` 再 `run()` 一次。操作範例：`demo/basics.html`。
 
 ## 線上設定檔
 
@@ -258,6 +297,9 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - **水：自己寫。** three.js 的 Water 要把整個場景多畫一次，手機吃不消，也不知道哪裡深哪裡淺。
 - **連線：自己寫。** PartyKit 接近，但多綁一套部署工具；這裡只要一個檔。
 - **自動畫質：自己寫。** drei 的 PerformanceMonitor 做法接近，但要 React。detect-gpu 是用顯示卡型號猜起點，不會隨發燙調整。
+- **存檔、亂數、主迴圈、字幕、分享：自己寫。** 每個都只有幾十行，現成套件的重量都在這裡用不到的地方。亂數用公開的 mulberry32 算法。
+- **熱身：自己寫。** three.js 的 `compile()` 不管藏著的燈和陰影用的材質，也不會上傳貼圖；真的畫一次才保險。
+- **效能紀錄：自己寫。** stats.js 只給一個即時數字，看不到「卡的那一下在做什麼」，玩家也不能複製給你。
 
 ## 已經踩過的坑
 
@@ -295,9 +337,18 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - 斷線重連變成新玩家、房主換人：`room` 給每個位子一把鑰匙，回來還是同一號。
 - 同一局成績同時送兩次都算數：`board` 讀出和刪掉那一局是同一個動作。
 
+- 無痕視窗或 App 內建瀏覽器擋掉存檔，一讀就整個遊戲掛掉：`save` 不會丟錯，這次玩還記得。
+- 空間滿了寫不進去，下次讀到舊的值：`save` 這次先記在記憶體，蓋過舊的。
+- 用 `Math.random` 擺地圖，兩台手機看到的不一樣；多擺一棵樹，後面的房子全部移位：`random` 用種子，每件事 `fork` 一份。
+- 120 Hz 手機跑得比較快、跳得比較高：`loop` 每步時間固定。
+- 在步驟裡重新開始一局，變成兩個主迴圈一起跑：`loop` 只認最後一次 `start`。
+- 暫停時字幕自己跑完：`caption` 暫停就不計時。
+- 關掉分享視窗跳出「分享失敗」：那是玩家自己關的，`shareIt` 回 `closed`。
+- 熱身時把藏著的燈也打開，燈數變了，做好的材質全部不能用：`warmup` 不動燈。
+
 ### 3D 遊戲在手機上會頓（2026-12 真機紀錄抓到的）
 
-這幾條還沒有對應的零件，寫遊戲時自己守。數字是一款 three.js r128、上千人的戰場遊戲量到的。
+熱身用 `warmup`，量測用 `timing`；其他幾條還沒有對應的零件，寫遊戲時自己守。數字是一款 three.js r128、上千人的戰場遊戲量到的。
 
 - **改一小塊，只算一小塊。** 地形只動一點，卻整片重算法線再整片上傳，每次頓 76～109 ms。只重算動過的頂點和旁邊的三角形，上傳用 `updateRange`。
 - **會在中途出場的東西，開場先熱身。** 模型載好了，材質和貼圖仍要等第一次畫出來才編譯、上傳，中途一次頓 140～209 ms。開場就載好，一幀一個零件縮到看不見畫一次；換畫質會換一套著色器，要再熱身一次。

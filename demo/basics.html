@@ -1,0 +1,28 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>partmoor 基本功範例</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#17303a;color:#fff;font:16px/1.45 system-ui,sans-serif}canvas{position:fixed;inset:0;width:100%;height:100%}#t{position:fixed;left:16px;top:12px;right:16px}
+button{font:inherit;min-height:44px;padding:0 14px;margin:6px 6px 0 0;border:0;border-radius:6px;background:#ffd76a;color:#222}#act{font-weight:700;min-width:120px;min-height:56px;margin:0}</style>
+<canvas id="c"></canvas><div id="t"><div id="s"></div><button id="talk">說一句</button><button id="warn">警告</button><button id="pause">暫停</button><button id="share">分享</button><button id="copy">複製效能紀錄</button></div><button id="act">動作</button>
+<script src="../dist/save.js"></script>
+<script src="../dist/random.js"></script>
+<script src="../dist/loop.js"></script>
+<script src="../dist/caption.js"></script>
+<script src="../dist/share.js"></script>
+<script src="../dist/timing.js"></script>
+<script src="../dist/screen.js"></script>
+<script src="../dist/buttons.js"></script>
+<script>
+const $ = i => document.getElementById(i), P = Partmoor, save = P.createSave('basics-demo'), visits = save.update('visits', n => n + 1, 0), random = P.createRandom('basics');
+let paused = false, shared = '', x = 0, was = 0; const g = $('c').getContext('2d'), stars = Array.from({ length: 60 }, () => [random(), random(), random.range(1, 3)]);
+const caption = P.createCaption({ paused: () => paused }), device = P.createScreen({ onChange(now) { action.side = now.touch ? 'right' : 'center'; } });
+const action = P.placeAction($('act'), { side: device.touch ? 'right' : 'center', bottom: 22, avoid: [caption.element] }), timing = P.createTiming({ title: '基本功範例', label: () => (paused ? '暫停' : '跑') });
+const loop = P.createLoop({ paused: () => paused, drawPaused: true,
+  update(dt) { was = x; x += dt * .2; },
+  draw(dt, part, ms) { timing.frame(ms); timing.part('畫圖', () => { const c = $('c'), w = c.width = innerWidth, h = c.height = innerHeight, at = was + (x - was) * part; g.fillStyle = '#cfe6ee'; for (const [a, b, r] of stars) g.fillRect(((a + at) % 1) * w, b * h, r, r); });
+    const s = `第 ${visits} 次來　玩了 ${loop.time.toFixed(0)} 秒${shared && '　' + shared}`; if ($('s').textContent !== s) $('s').textContent = s; } });
+$('talk').onclick = () => caption.say('慢慢來，看我車尾。前面那段水比較深，照我開過的地方走，別停在水裡。', { who: '前車' });
+$('warn').onclick = () => caption.say('太深了，快倒車！', { who: '危險', warn: true, seconds: 2.5 });
+$('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? '繼續' : '暫停'; };
+$('share').onclick = async () => { shared = { shared: '已分享', copied: '已複製', closed: '', failed: '複製失敗' }[await P.shareIt({ title: 'partmoor', text: '來玩', url: 'https://example.com/' })]; };
+$('copy').onclick = async () => { shared = await P.copyText(timing.text()) ? '已複製' : '複製失敗'; };
+loop.start(); window.demo = { save, caption, loop, timing, action, device, get x() { return x; }, get shared() { return shared; } };
+</script></html>

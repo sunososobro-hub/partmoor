@@ -21,6 +21,13 @@
 | 分電腦、手機直拿、手機橫拿，轉向時調版面和視角 | `screen` |
 | 載入畫面、進度條 | `loading` |
 | 不部署就能調的數字 | `config` |
+| 存設定、最佳成績、玩到哪、裝置編號 | `save` |
+| 每次都一樣的亂數（地圖、人群、對戰） | `random` |
+| 主迴圈，60 和 120 Hz 手機跑一樣快 | `loop` |
+| 字幕、提示、警告、toast | `caption` |
+| 分享、複製連結、複製成績 | `share` |
+| 開場先熱身，中途出現新東西不會頓 | `warmup` |
+| 抓哪裡在卡，讓玩家一鍵複製效能紀錄 | `timing` |
 | 太陽、天空、時辰、霧、影子、電影色調 | `light` |
 | 室內燈光、金屬反光 | `indoor` |
 | 從 R2 載模型、貼圖、音效檔 | `models` |
@@ -38,7 +45,7 @@
 | 多人連線、房號、斷線重連 | `room` 加 `server/room.js` |
 | 排行榜 | `board` 加 `server/board.js` |
 
-除了 `light`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`grass` 要 three.js，其他任何網頁遊戲都能用。
+除了 `light`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`grass`、`warmup` 要 three.js，其他任何網頁遊戲都能用。
 
 ## 找模型、貼圖、音效
 
