@@ -5,6 +5,8 @@
 - `src/` 裡一個零件一個檔，彼此不互相 import。只有 `light`、`models`、`batch`、`crowd`、`indoor` 碰 three.js，而且由遊戲把自己的 THREE 傳進來，這裡不 import、不綁版本；對不上的著色器要提醒並保持原樣，不可以換一半。
 - **已經公開的名字、參數、預設值、回傳形狀不能改名、刪掉或換意思，只能新增。** 非改不可就加新名字，舊的留著。用線上載入的遊戲不重新部署就會拿到新版。
 - 改 `src/` 後：`npm run build`，`dist/` 一起提交，然後 `npm test` 和 `npm run test:browser` 都要過。
+- **每個零件都要顧電腦、手機直拿、手機橫拿。** 新零件和改動三種都要試過；跟操作或畫面位置有關的，在 `test/phone.mjs` 用真的手指跑直拿和橫拿，再加一段電腦。
+- 抓取距離、閉氣秒數、視角範圍這類手感數值由遊戲傳進來，不寫死在零件裡。
 - 修一個坑就補一條會抓到它的測試，並在 README「已經踩過的坑」加一行。
 - 遊戲裡的 `partmoor/` 資料夾是複製品，不要在那邊改；改這裡，再跑 `node scripts/vendor.mjs`。
 - 線上版本只用 `node scripts/release.mjs` 換，不要手改 `versions.json`。先只給一款遊戲用，確認沒事再改 `default`。

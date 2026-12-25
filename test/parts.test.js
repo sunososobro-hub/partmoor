@@ -1,8 +1,10 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 globalThis.window ??= new EventTarget(); const { stickVector } = await import('../src/input.js');
-import { createPause, createClock } from '../src/pause.js'; import { returnBucket } from '../src/stats.js'; import { cleanNumbers, loadConfig } from '../src/config.js'; import { sunDirection, scaleLight, layeredHaze } from '../src/light.js';
+import { createPause, createClock } from '../src/pause.js'; import { returnBucket } from '../src/stats.js'; import { fitFov } from '../src/screen.js'; import { cleanNumbers, loadConfig } from '../src/config.js'; import { sunDirection, scaleLight, layeredHaze } from '../src/light.js';
 test('stick', () => { assert.deepEqual(stickVector(0, 0, 50, .1), { x: 0, y: 0, amount: 0 }); assert.equal(stickVector(3, 0, 50, .1).amount, 0);
   const v = stickVector(300, 400, 50, .1); assert.ok(Math.abs(Math.hypot(v.x, v.y) - 1) < 1e-9); assert.ok(stickVector(5.1, 0, 50, .1).amount < .01); });
+test('camera angle: same width on every screen, between the limits', () => { const o = { across: 75, min: 60, max: 80 }, wide = (deg, a) => 2 * Math.atan(Math.tan(deg * Math.PI / 360) * a) * 180 / Math.PI;
+  assert.equal(fitFov(390 / 844, o), 80); assert.equal(fitFov(844 / 390, o), 60); assert.ok(Math.abs(wide(fitFov(1.1, o), 1.1) - 75) < 1e-9); assert.ok(Math.abs(fitFov(1) - 75) < 1e-9); });
 test('pause: reasons add up; hidden waits for a tap; sound follows', () => {
   const doc = new EventTarget(); doc.hidden = false; const a = { state: 'running', suspend() { this.state = 'suspended'; }, resume() { this.state = 'running'; } }, log = [];
   const p = createPause({ document: doc, audio: () => a, onChange: x => log.push(x) }), vis = h => { doc.hidden = h; doc.dispatchEvent(new Event('visibilitychange')); };
