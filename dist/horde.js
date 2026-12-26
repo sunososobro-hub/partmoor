@@ -1,4 +1,4 @@
-/* partmoor 0.9.0 horde | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.11.0 horde | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Hundreds or thousands of animated people in a handful of draw calls. All motions are worked out once and kept in a small picture (one row
@@ -128,5 +128,5 @@ function createHorde(THREE, { levels, clips, once = [], max = 1000, distances = 
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { rowsAt, createHorde });
-P.parts.horde = '0.9.0';
+P.parts.horde = '0.11.0';
 })();

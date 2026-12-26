@@ -24,7 +24,8 @@
 | 不部署就能調的數字 | `config` |
 | 存設定、最佳成績、玩到哪、裝置編號 | `save` |
 | 每次都一樣的亂數（地圖、人群、對戰） | `random` |
-| 每個都長得不一樣的台灣路人（編號決定臉、身高、髮型、衣服；不用 three.js） | `people` |
+| 每個都長得不一樣的台灣路人（編號決定臉、身高、髮型、衣服；可指定性別、年齡、穿外套；不用 three.js） | `people` |
+| 人走路、站、跑、轉身不滑步，每人不一樣；上半身晚一點跟上；動作混合（不用 three.js，WebGPU 也能用） | `motion`（動作在 meshmoor `people_moves.glb`、`people_clips.glb`） |
 | 主迴圈，60 和 120 Hz 手機跑一樣快 | `loop` |
 | 字幕、提示、警告、toast | `caption` |
 | 左上角儀表板：殺敵、傷害、血量、時間、錢 | `dash` |
@@ -41,7 +42,7 @@
 | 煙、塵土、水花、火星、爆炸 | `particles` |
 | 下雨 | `rain` |
 | 河、池塘、海 | `water` |
-| 草地 | `grass` |
+| 草地 | `grass`（`WebGPURenderer` 給 `TSL`） |
 | 整片山林：樹、林下、路邊的芒草、遠山的樹冠 | `forest`（three.js r180 以上、`WebGPURenderer`；植物在 meshmoor `nature/forest/`） |
 | 地面：水泥、土、雜草混在一起，不重複、不用畫遮罩 | `ground`（GLSL，不用 three.js 也行；好幾層一起用 `layerGround`） |
 | 音效、背景聲、遠近左右、爆炸聲、腳步聲 | `sound` |
