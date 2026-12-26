@@ -30,16 +30,19 @@ export const OUTDOOR_DEFAULTS = {
   moonDir: [.38, .72, .58],    // used while the real moon is down or not given
   clear: 100,                  // metres without any haze
   mistHeight: 90,              // metres above the ground around the camera where only a third of the mist is left
+  blue: .6,                    // how blue shadows are, 1 = as the bare sky
   stars: 1,
   film: { saturation: 1.04, curve: .2, shadows: [.985, .995, 1.03], highlights: [1.03, 1, .965] },
 };
 
 export const CONTACT_DEFAULTS = {
   radius: [1, 5], spread: .02,   // metres around a corner that get darker: this share of the distance, within these limits
-  strength: 1.9, samples: 12,
+  strength: 1.6, samples: 12,
   onSun: .3,                      // how much of it is seen where the sun shines straight on
   fade: [180, 320],               // metres from the camera
   glare: .1,
+  beams: .32, beamReach: 260, beamSteps: 14,   // light between the shadows in the air: strength, metres, looks along the way
+  bounce: 1, bounceReach: 5,                 // shade next to sunlit ground is lighter and warmer than deep shade: strength, metres
 };
 
 const lerp = (a, b, k) => a + (b - a) * k, clamp01 = x => Math.max(0, Math.min(1, x)), smoothUp = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -76,7 +79,7 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
   const uniform = v => TSL.uniform(v).setGroup(renderGroup), color = () => uniform(new THREE.Color()), U = {
     zenith: color(), horizon: color(), glow: color(), ground: color(), fill: color(), disc: color(), moonDisc: color(),
     toSun: uniform(new THREE.Vector3(0, 1, 0)), toMoon: uniform(new THREE.Vector3(...o.moonDir).normalize()),
-    air: uniform(0), mist: uniform(0), base: uniform(0), stars: uniform(0), night: uniform(0), share: uniform(0),
+    beams: uniform(0), air: uniform(0), mist: uniform(0), base: uniform(0), stars: uniform(0), night: uniform(0), share: uniform(0),
   };
   const lum = c => vec3(c).dot(vec3(.2126, .7152, .0722));
   // Light that did not come straight from the sun, of the surface being drawn; airNode turns it into a share
@@ -116,7 +119,8 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
     static get type() { return 'OutdoorFillNode'; }
     setup(builder) {
       const n = normalWorld, up = n.y.mul(.5).add(.5), sideways = n.dot(normalize(vec3(U.toSun.x, .25, U.toSun.z))).mul(.5).add(.5);
-      const sky = mix(U.horizon, U.zenith, up.mul(.6)).mul(up).add(U.glow.mul(sideways.mul(sideways)).mul(.22));
+      // what lies around takes the blue out of the sky's light: half in the shade is not under a blue lamp
+      const blue = mix(U.horizon, U.zenith, up.mul(.6)), sky = mix(vec3(lum(blue)).mul(vec3(1.03, 1, .95)), blue, o.blue).mul(up).add(U.glow.mul(sideways.mul(sideways)).mul(.22));
       const all = sky.add(U.ground.mul(up.oneMinus())).mul(PI).add(U.fill.mul(up.mul(.5).add(.5))).toVar();
       ambient.assign(all); builder.context.irradiance.addAssign(all);
       builder.context.lightingModel.indirectRadiance((d, rough) => mix(U.ground, skyAt(normalize(vec3(d.x, d.y.max(0), d.z))), smoothstep(float(rough).add(.02).negate(), float(rough).add(.02), d.y)), builder);
@@ -145,7 +149,7 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
       U.toSun.value.copy(real); if (toMoon && toMoon.y > .25 * toMoon.length()) U.toMoon.value.copy(toMoon).normalize(); else U.toMoon.value.set(...o.moonDir).normalize();
       for (const n of ['zenith', 'horizon', 'glow', 'ground', 'fill']) set(U[n], m[n]);
       const open = 1 - clouds; set(U.disc, m.sun, 6 * open * smoothUp(-1.5, .5, el)); set(U.moonDisc, [.85, .9, 1], 1.4 * open * smoothUp(2, -8, el));
-      U.air.value = m.air; U.mist.value = m.mist; U.base.value = ground; U.stars.value = o.stars * .9 * open * smoothUp(-7, -14, el); U.night.value = m.night;
+      U.beams.value = m.beams = smoothUp(-1, 3, el) * smoothUp(26, 11, el) * open; U.air.value = m.air; U.mist.value = m.mist; U.base.value = ground; U.stars.value = o.stars * .9 * open * smoothUp(-7, -14, el); U.night.value = m.night;
       const isNight = el < o.moonFrom[0]; light.toLight.copy(isNight ? U.toMoon.value : real); light.toLight.y = Math.max(.04, light.toLight.y); light.toLight.normalize();
       if (sun) { sun.intensity = 1; isNight ? sun.color.setRGB(...o.moon.map(v => v * m.moon)) : sun.color.setRGB(...m.sun.map(v => v * smoothUp(-2.5, 0, el))); }
       if (light.renderer) light.renderer.toneMappingExposure = m.exposure;
@@ -155,35 +159,71 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
   /**
    * The town first goes into a picture of its own; corners, what touches the ground, beams of light and glare are added on the way to the
    * screen. One extra full-screen draw, plus those of the steps that are on. Without it (weak phones) render the scene as usual.
-   * @param {object} p  scene, camera, renderer; ao (three/addons/tsl/display/GTAONode.js), bloom (…/BloomNode.js): leave out what is not wanted
-   * @returns set({contact, glare}) switches steps on or off, render() draws instead of renderer.render(scene, camera), dispose()
+   * @param {object} p  scene, camera, renderer; ao (three/addons/tsl/display/GTAONode.js), bloom (…/BloomNode.js): leave out what is not wanted;
+   *   shadows: () => the LightShadows of the sun, nearest first (one, or those of a cascade), for beams and bounce
+   * @returns set({contact, glare, beams, bounce}) switches steps on or off (glare and beams are drawn only while the sun is low), render() draws instead of renderer.render(scene, camera), dispose()
    */
-  light.finish = ({ renderer, scene, camera, ao, bloom, samples = 4, contact: C = {} }) => {
+  light.finish = ({ renderer, scene, camera, ao, bloom, shadows = () => [], samples = 4, contact: C = {} }) => {
     const c = { ...CONTACT_DEFAULTS, ...C }, { texture, screenUV, textureSize, vec2 } = TSL, size = new THREE.Vector2();
     const depthMap = new THREE.DepthTexture(1, 1, THREE.FloatType), target = new THREE.RenderTarget(1, 1, { type: THREE.HalfFloatType, samples, depthTexture: depthMap });
-    target.texture.name = 'Outdoor / town'; const near = uniform(1), far = uniform(1), on = { contact: !!ao, glare: !!bloom }, quads = new Map(), quad = new THREE.QuadMesh();
+    target.texture.name = 'Outdoor / town'; const near = uniform(1), far = uniform(1), on = { contact: !!ao, glare: !!bloom, beams: true, bounce: true }, quads = new Map(), quad = new THREE.QuadMesh(); let seen = '';
     const back = renderer.reversedDepthBuffer, metres = d => near.mul(far).div(back ? near.add(d.mul(far.sub(near))) : far.sub(d.mul(far.sub(near))));
-    const color = texture(target.texture), depth = texture(depthMap);
-    const build = () => {
-      const steps = [], material = new THREE.NodeMaterial(); let shade = null, glare = null;
+    const color = texture(target.texture), depth = texture(depthMap), lens = uniform(new THREE.Vector2()), eye = uniform(camera.matrixWorld);
+    // Half the size or less, with noise in it: take the 4 x 4 around, the nearest most, but only what lies as far away as this place
+    const gather = (map, at, z) => {
+      const texel = vec2(1).div(vec2(textureSize(map, 0))).toVar(), start = floor(at.div(texel).sub(.5)).sub(1).add(.5).toVar(), sum = map.sample(at).mul(1e-3).toVar(), weight = float(1e-3).toVar();
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+        const p = start.add(vec2(i, j)).mul(texel).toVar(), q = vec2(1).sub(p.sub(at).div(texel).abs().div(2.5)).max(0);
+        const w = exp(metres(depth.sample(p).r).sub(z).abs().div(z.mul(.012).add(.03)).negate()).mul(q.x).mul(q.y).toVar();
+        sum.addAssign(map.sample(p).mul(w)); weight.addAssign(w);
+      }
+      return sum.div(weight).toVar();
+    };
+    const toPlace = at => vec3(at.x.mul(2).sub(1).mul(lens.x), at.y.mul(-2).add(1).mul(lens.y), -1), toWorld = (v, w) => eye.mul(vec4(v, w)).xyz;
+    // 1 where the sun reaches a place in the air, 0 in the shadow
+    const sunReaches = (place, list) => {
+      let lit = float(1);
+      for (const s of [...list].reverse()) {
+        const c = uniform(s.matrix).mul(vec4(place, 1)).toVar(), p = c.xyz.div(c.w).toVar(), inside = p.x.min(p.y).min(p.x.oneMinus()).min(p.y.oneMinus()).greaterThan(.01);
+        lit = inside.select(texture(s.map.depthTexture, vec2(p.x, p.y.oneMinus())).compare(p.z.add(back ? 2e-4 : -2e-4)), lit);
+      }
+      return lit;
+    };
+    /** x: how much of the way to a place lies in the sun, times how much one sees of it; y: how much sun there is around the place */
+    const lookAtShadows = (list, want) => Fn(() => {
+      const at = TSL.uv(), z = metres(depth.sample(at).r).toVar(), ray = toPlace(at).toVar(), noise = TSL.interleavedGradientNoise(TSL.screenCoordinate).toVar(), out = vec4(0, .5, 0, 1).toVar();
+      if (want.beams) {
+        const v = toWorld(ray, 0).toVar(), long = v.length(), way = z.mul(long).min(c.beamReach).toVar(), d = v.div(long), sum = float(0).toVar();
+        for (let i = 0; i < c.beamSteps; i++) sum.addAssign(sunReaches(cameraPosition.add(d.mul(way.mul(noise.add(i).div(c.beamSteps)))), list));
+        out.x.assign(sum.div(c.beamSteps).mul(way.div(c.beamReach)).mul(pow(d.dot(U.toSun).mul(.5).add(.5), 5)));
+      }
+      if (want.bounce) {
+        const t = vec2(2).div(vec2(textureSize(depth, 0))).toVar(), near = (x, y) => { const p = at.add(t.mul(vec2(x, y))); return toPlace(p).mul(metres(depth.sample(p).r)); }, here = ray.mul(z).toVar();
+        const side = (x, y) => { const a = near(x, y).sub(here).toVar(), b = here.sub(near(-x, -y)).toVar(); return a.z.abs().lessThan(b.z.abs()).select(a, b); };
+        const n = normalize(toWorld(TSL.cross(side(0, 1), side(1, 0)).add(vec3(0, 0, 1e-7)), 0)).toVar(), place = toWorld(here, 1).toVar(), along = normalize(TSL.cross(n, vec3(.31, .17, .93))).toVar(), across = TSL.cross(n, along).toVar(), sum = float(0).toVar();
+        for (let i = 0; i < 8; i++) { const a = noise.add(i * .382).mul(6.283), r = (i + .7) / 7.7 * c.bounceReach; sum.addAssign(sunReaches(place.add(n.mul(r * .7)).add(along.mul(TSL.cos(a)).add(across.mul(TSL.sin(a))).mul(r)), list)); }
+        out.y.assign(sum.div(8));
+      }
+      return out;
+    })();
+    const build = (on, list) => {
+      const steps = [], material = new THREE.NodeMaterial(); let shade = null, glare = null, looks = null;
+      if (on.beams || on.bounce) { looks = TSL.rtt(lookAtShadows(list, on), null, null, { resolutionScale: on.bounce ? .5 : .25, depthBuffer: false }); steps.push(looks); }
       if (on.contact) {
         shade = ao(depth, null, camera); shade.resolutionScale = .5; shade.samples.value = c.samples; steps.push(shade);
         const here = metres(depth.sample(TSL.uv()).r); shade.radius = here.mul(c.spread).clamp(c.radius[0], c.radius[1]).toVar(); shade.thickness = shade.radius.mul(1.5);
       }
-      if (on.glare) { glare = bloom(color, c.glare, .5, 1.1); steps.push(glare); }
+      if (on.glare) { glare = bloom(color, c.glare, .5, 1.6); steps.push(glare); }
       material.fragmentNode = Fn(() => {
-        const at = screenUV, town = color.sample(at).toVar(), rgb = town.rgb.toVar();
+        const at = screenUV, town = color.sample(at).toVar(), rgb = town.rgb.toVar(), z = metres(depth.sample(at).r).toVar();
         if (shade) {
-          // The shade is drawn at half the size with noise in it: take the 4 x 4 around, the nearest most, but only what lies as far away as this place
-          const map = shade.getTextureNode(), texel = vec2(1).div(vec2(textureSize(map, 0))).toVar(), start = floor(at.div(texel).sub(.5)).sub(1).add(.5).toVar(), z = metres(depth.sample(at).r).toVar();
-          const sum = float(0).toVar(), weight = float(1e-4).toVar();
-          for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-            const p = start.add(vec2(i, j)).mul(texel), q = vec2(1).sub(p.sub(at).div(texel).abs().div(2.5)).max(0);
-            const w = exp(metres(depth.sample(p).r).sub(z).abs().div(z.mul(.012).add(.03)).negate()).mul(q.x).mul(q.y).toVar();
-            sum.addAssign(map.sample(p).r.mul(w)); weight.addAssign(w);
-          }
-          const open = sum.div(weight).add(float(1e-4).div(weight)).clamp(0, 1), dark = mix(1, pow(open, c.strength), smoothstep(c.fade[0], c.fade[1], z).oneMinus());
+          const open = gather(shade.getTextureNode(), at, z).r.clamp(0, 1), dark = mix(1, pow(open, c.strength), smoothstep(c.fade[0], c.fade[1], z).oneMinus());
           rgb.mulAssign(mix(1, dark, town.a.mul(1 - c.onSun).add(c.onSun)));
+        }
+        if (looks) {
+          const mean = gather(looks, at, z);
+          if (on.bounce) rgb.mulAssign(mix(vec3(1), mix(vec3(1), mix(vec3(.84, .85, .88), vec3(1.42, 1.24, .98), mean.y), float(c.bounce)), town.a.mul(smoothstep(c.fade[0], c.fade[1], z).oneMinus()).mul(U.night.oneMinus())));
+          if (on.beams) rgb.addAssign(U.glow.mul(U.beams).mul(mean.x).mul(c.beams));
         }
         if (glare) rgb.addAssign(glare.rgb);
         return vec4(rgb, 1);
@@ -194,10 +234,14 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
       target, on,
       set(want) { Object.assign(on, want); if (!ao) on.contact = false; if (!bloom) on.glare = false; },
       render() {
-        const key = `${+on.contact}${+on.glare}`; if (!on.contact && !on.glare) { U.share.value = 0; renderer.render(scene, camera); return; }
-        if (!quads.has(key)) quads.set(key, build());
+        const list = on.beams || on.bounce ? shadows() : [], cast = list.length > 0 && list.every(l => l.map), m = light.moment;
+        const now = { contact: on.contact, glare: on.glare && m.beams + m.night > .02, beams: on.beams && cast && m.beams > .02, bounce: on.bounce && cast && m.night < 1 && m.clouds < .9 };
+        if (!Object.values(now).some(Boolean)) { U.share.value = 0; renderer.render(scene, camera); return; }
+        const maps = now.beams || now.bounce ? list.map(l => l.map.depthTexture.uuid).join() : '', key = Object.values(now).map(Number).join('') + maps;
+        if (maps && maps !== seen) { for (const [k, q] of quads) if (seen && k.endsWith(seen)) { q.dispose(); quads.delete(k); } seen = maps; }   // the game has made new shadow maps
+        if (!quads.has(key)) quads.set(key, build(now, list));
         renderer.getDrawingBufferSize(size); if (target.width !== size.x || target.height !== size.y) target.setSize(size.x, size.y);
-        near.value = camera.near; far.value = camera.far; U.share.value = 1;
+        lens.value.set(1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5]); near.value = camera.near; far.value = camera.far; U.share.value = 1;
         const before = renderer.getRenderTarget(); renderer.setRenderTarget(target); renderer.render(scene, camera); renderer.setRenderTarget(before);
         quad.material = quads.get(key).material; quad.render(renderer);
       },
