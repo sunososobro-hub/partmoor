@@ -4,6 +4,7 @@ export * from './buttons.js';
 export * from './loading.js';
 export * from './config.js';
 export * from './light.js';
+export * from './outdoor.js';
 export * from './models.js';
 export * from './batch.js';
 export * from './crowd.js';

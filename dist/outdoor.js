@@ -1,0 +1,214 @@
+/* partmoor 0.8.0 outdoor | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+(() => {
+'use strict';
+/* Outdoor light for three.js games drawn with WebGPURenderer (r188 or newer; it falls back to WebGL 2 by itself): what `light` does for the
+ * older renderer, and more. Shadows are filled by the sky above and by the sunlit ground below, so they are neither grey nor black; the air
+ * is clear nearby, turns blue with distance, glows towards the sun and lies thicker in the valleys; film colour on top.
+ * Nothing is imported: the game hands over `THREE` (three/webgpu) and `TSL` (three/tsl). All colours are linear light, not sRGB.
+ *
+ *   const light = createOutdoorLight(THREE, TSL, { sun });      // sun: the game's own DirectionalLight, with its own shadows
+ *   scene.add(light.fill); scene.backgroundNode = light.skyNode; scene.fogNode = light.airNode; light.filmColor(renderer);
+ *   every frame: light.apply({ toSun, ground }); sun.position.copy(sun.target.position).addScaledVector(light.toLight, 1000);
+ */
+
+/** One row per height of the sun in degrees, highest first; everything between two rows is blended. A game can bring its own.
+ *  zenith, horizon: the sky away from the sun. glow: what the sun adds to the sky and the air around it. sun: its light on a surface that
+ *  faces it. fill: light that is in every shadow without coming from the drawn sky (a night one can play in). air: haze per metre.
+ *  mist: haze per metre at the ground, on top of that. */
+const OUTDOOR_KEYS = [
+  { el: 45, zenith: [.07, .18, .46], horizon: [.38, .53, .7], glow: [.12, .1, .08], sun: [5.4, 5, 4.45], fill: [.3, .28, .25], air: 1 / 7500, mist: 0, exposure: .95 },
+  { el: 20, zenith: [.08, .185, .43], horizon: [.42, .52, .63], glow: [.36, .28, .17], sun: [5.3, 4.5, 3.4], fill: [.28, .26, .24], air: 1 / 7500, mist: 1 / 16000, exposure: 1.05 },
+  { el: 8, zenith: [.095, .175, .35], horizon: [.42, .425, .47], glow: [.75, .45, .19], sun: [5, 3.3, 1.8], fill: [.24, .22, .22], air: 1 / 7000, mist: 1 / 5000, exposure: 1.3 },
+  { el: 2, zenith: [.08, .125, .235], horizon: [.29, .265, .31], glow: [.85, .36, .1], sun: [3, 1.35, .5], fill: [.2, .19, .22], air: 1 / 7000, mist: 1 / 4000, exposure: 1.6 },
+  { el: -3, zenith: [.04, .062, .135], horizon: [.125, .115, .165], glow: [.32, .11, .04], sun: [0, 0, 0], fill: [.2, .22, .3], air: 1 / 7000, mist: 1 / 4000, exposure: 1.7 },
+  { el: -8, zenith: [.009, .016, .045], horizon: [.024, .031, .06], glow: [.02, .011, .009], sun: [0, 0, 0], fill: [.21, .28, .44], air: 1 / 7000, mist: 1 / 5000, exposure: 1.6 },
+  { el: -14, zenith: [.003, .007, .02], horizon: [.01, .017, .036], glow: [0, 0, 0], sun: [0, 0, 0], fill: [.21, .29, .46], air: 1 / 7000, mist: 1 / 5000, exposure: 1.6 },
+];
+const OUTDOOR_DEFAULTS = {
+  keys: OUTDOOR_KEYS,
+  albedo: [.29, .25, .185],    // colour of the ground around, for the light it throws back up
+  lit: .55,                    // how much of that ground lies in the sun
+  moon: [.46, .62, .98],        // moonlight on a surface that faces it: made up, so that one can see where one walks
+  moonFrom: [-4, -9],          // height of the sun where the moon starts to light and where it does fully
+  moonDir: [.38, .72, .58],    // used while the real moon is down or not given
+  clear: 100,                  // metres without any haze
+  mistHeight: 90,              // metres above the ground around the camera where only a third of the mist is left
+  stars: 1,
+  film: { saturation: 1.04, curve: .2, shadows: [.985, .995, 1.03], highlights: [1.03, 1, .965] },
+};
+
+const CONTACT_DEFAULTS = {
+  radius: [.7, 5], spread: .02,   // metres around a corner that get darker: this share of the distance, within these limits
+  strength: 1.5, samples: 12,
+  onSun: .3,                      // how much of it is seen where the sun shines straight on
+  fade: [180, 320],               // metres from the camera
+  glare: .1,
+};
+
+const lerp = (a, b, k) => a + (b - a) * k, clamp01 = x => Math.max(0, Math.min(1, x)), smoothUp = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const luminance = c => c[0] * .2126 + c[1] * .7152 + c[2] * .0722;
+
+/** The numbers of one moment, without three.js: `el` height of the sun in degrees, `clouds` 0 clear to 1 overcast, `mist` times the usual mist. */
+function outdoorMoment(el, { clouds = 0, mist = 1, ...opts } = {}) {
+  const o = { ...OUTDOOR_DEFAULTS, ...opts }, { keys } = o; let i = 0; while (i < keys.length - 2 && el < keys[i + 1].el) i++;
+  const A = keys[i], B = keys[i + 1], k = clamp01((A.el - el) / (A.el - B.el)), mix = n => Array.isArray(A[n]) ? A[n].map((a, j) => lerp(a, B[n][j], k)) : lerp(A[n], B[n], k);
+  const m = Object.fromEntries(['zenith', 'horizon', 'glow', 'sun', 'fill', 'air', 'mist', 'exposure'].map(n => [n, mix(n)]));
+  const high = Math.max(0, Math.sin(el * Math.PI / 180)), open = j => Math.PI * (.45 * m.horizon[j] + .55 * m.zenith[j]);
+  if (clouds > 0) {   // the sun's light spreads over the whole sky, brightest overhead
+    const grey = (luminance(m.sun) * high * .4 + luminance([0, 1, 2].map(open))) / Math.PI * .8, tint = [.95, 1, 1.06];
+    m.zenith = m.zenith.map((v, j) => lerp(v, grey * 1.12 * tint[j], clouds)); m.horizon = m.horizon.map((v, j) => lerp(v, grey * .84 * tint[j], clouds));
+    m.glow = m.glow.map(v => v * (1 - clouds)); m.sun = m.sun.map(v => v * (1 - .96 * clouds)); m.air *= 1 + clouds; m.mist = lerp(m.mist, Math.max(m.mist, 1 / 6000), clouds);
+  }
+  m.mist *= mist; m.clouds = clouds;
+  m.moon = smoothUp(o.moonFrom[0], o.moonFrom[1], el) * (1 - .75 * clouds);
+  m.night = smoothUp(0, -10, el);
+  // What the ground sends back: sun and sky on it, times its colour
+  m.ground = o.albedo.map((a, j) => a * ((m.sun[j] * high + o.moon[j] * m.moon * .7) * o.lit + open(j) + m.fill[j]) / Math.PI);
+  return m;
+}
+
+/**
+ * @param {object} o  sun (DirectionalLight, its colour and strength are set here; the game places it along `toLight`), and any of OUTDOOR_DEFAULTS
+ * @returns fill (a light: add it to the scene, instead of any ambient or hemisphere light), skyNode, airNode (for scene.backgroundNode and
+ *   scene.fogNode), filmColor(renderer), apply({toSun, toMoon, ground, clouds, mist}), toLight, moment, uniforms, skyAt(direction)
+ */
+function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
+  const o = { ...OUTDOOR_DEFAULTS, ...opts, film: { ...OUTDOOR_DEFAULTS.film, ...opts.film } };
+  const { uniform, vec3, vec4, float, mix, smoothstep, pow, exp, floor, max, normalize, hash, property, Fn, positionWorld, positionWorldDirection, cameraPosition, normalWorld, output, diffuseColor, PI } = TSL;
+  const color = () => uniform(new THREE.Color()), U = {
+    zenith: color(), horizon: color(), glow: color(), ground: color(), fill: color(), disc: color(), moonDisc: color(),
+    toSun: uniform(new THREE.Vector3(0, 1, 0)), toMoon: uniform(new THREE.Vector3(...o.moonDir).normalize()),
+    air: uniform(0), mist: uniform(0), base: uniform(0), stars: uniform(0), night: uniform(0), share: uniform(0),
+  };
+  const lum = c => vec3(c).dot(vec3(.2126, .7152, .0722));
+  // Light that did not come straight from the sun, of the surface being drawn; airNode turns it into a share
+  const ambient = property('vec3', 'pmAmbient');
+
+  /** The sky without sun, moon and stars. The horizon goes on below, there the air is thickest */
+  const skyAt = d => {
+    const up = d.y.max(0), away = exp(up.mul(-4.5)), toward = d.dot(U.toSun).max(0), side = normalize(vec3(d.x, 0, d.z).add(1e-5)).dot(normalize(vec3(U.toSun.x, 0, U.toSun.z).add(1e-5))).mul(.5).add(.5);
+    return mix(U.zenith, U.horizon, away).add(U.glow.mul(pow(toward, 6).mul(.5).add(pow(toward, 60).mul(.6)).mul(away.mul(.75).add(.25)).add(side.mul(side).mul(exp(up.mul(-8))).mul(.4))));
+  };
+  const skyNode = Fn(() => {
+    const d = normalize(positionWorldDirection).toVar(), s = d.dot(U.toSun), m = d.dot(U.toMoon), c = skyAt(d).toVar();
+    c.addAssign(U.disc.mul(smoothstep(.99992, .99997, s).add(pow(s.max(0), 1500).mul(.04))));
+    c.addAssign(U.moonDisc.mul(smoothstep(.99982, .99988, m).add(pow(m.max(0), 300).mul(.035))));
+    const cell = floor(d.mul(420)), h = hash(cell.dot(vec3(1, 157, 113)).add(40000));
+    c.addAssign(vec3(.8, .87, 1).mul(U.stars.mul(smoothstep(.9985, 1, h)).mul(smoothstep(.02, .3, d.y))));
+    return vec4(c, 0);
+  })();
+
+  /** Light through `metres` of air from the camera to a place: x, y, z what is left of it */
+  const airTo = (place, eye) => {
+    const v = place.sub(eye), far = v.length().toVar(), d = far.sub(o.clear).max(0), e = y => exp(max(y.sub(U.base).div(o.mistHeight), -1).negate());
+    const k = v.y.div(o.mistHeight), thin = k.abs().lessThan(.01).select(e(eye.y), e(eye.y).sub(e(place.y)).div(k.abs().lessThan(.01).select(1, k)));
+    return { far, dir: v.div(far.max(1e-3)), left: exp(vec3(.72, .95, 1.35).mul(U.air).add(U.mist.mul(thin)).mul(d).negate()).toVar() };
+  };
+  const airNode = Fn((_, builder) => {
+    const { dir, left } = airTo(positionWorld, cameraPosition), air = skyAt(normalize(vec3(dir.x, dir.y.clamp(.015, .2), dir.z)));
+    const c = output.rgb.mul(left).add(air.mul(left.oneMinus())).toVar();
+    if (builder.material.transparent) return vec4(c, output.a);
+    if (!builder.material.lights) return vec4(c, 1);
+    // Opaque things do not use their alpha: it says how much of the colour is light from all around, for what darkens corners afterwards
+    return vec4(c, mix(1, lum(ambient.mul(diffuseColor.rgb)).div(PI).mul(left.y).div(lum(c).max(1e-4)).clamp(0, 1), U.share));
+  })();
+
+  class FillLight extends THREE.Light { constructor() { super(); this.type = 'OutdoorFill'; this.isOutdoorFill = true; } }
+  class FillNode extends THREE.AnalyticLightNode {
+    static get type() { return 'OutdoorFillNode'; }
+    setup(builder) {
+      const n = normalWorld, up = n.y.mul(.5).add(.5), sideways = n.dot(normalize(vec3(U.toSun.x, .25, U.toSun.z))).mul(.5).add(.5);
+      const sky = mix(U.horizon, U.zenith, up.mul(.6)).mul(up).add(U.glow.mul(sideways.mul(sideways)).mul(.22));
+      const all = sky.add(U.ground.mul(up.oneMinus())).mul(PI).add(U.fill.mul(up.mul(.5).add(.5))).toVar();
+      ambient.assign(all); builder.context.irradiance.addAssign(all);
+      builder.context.lightingModel.indirectRadiance((d, rough) => mix(U.ground, skyAt(normalize(vec3(d.x, d.y.max(0), d.z))), smoothstep(float(rough).add(.02).negate(), float(rough).add(.02), d.y)), builder);
+    }
+  }
+  FillLight.registerNode(FillNode);
+
+  const set = (u, a, k = 1) => u.value.setRGB(a[0] * k, a[1] * k, a[2] * k), real = new THREE.Vector3();
+  const light = {
+    fill: new FillLight(), skyNode, airNode, skyAt, airTo, uniforms: U, moment: null,
+    /** unit vector to the sun, at night to the moon: where the game puts its DirectionalLight */
+    toLight: new THREE.Vector3(0, 1, 0),
+    /** Film colour as the renderer's tone mapping: a soft shoulder that keeps the colours of daylight, and a light grade. */
+    filmColor(renderer) {
+      const g = o.film, tone = (color, exposure) => Fn(([color, exposure]) => {
+        const x = color.mul(exposure).toVar(), L = lum(x).max(1e-5).toVar(), curve = v => v.mul(v.mul(2.51).add(.03)).div(v.mul(v.mul(2.43).add(.59)).add(.14));
+        const M = curve(L).toVar(), c = mix(x.mul(M.div(L)), curve(x), smoothstep(.55, 1, M)).clamp(0, 1).toVar(), l = lum(c).toVar();
+        c.assign(mix(vec3(l), c, g.saturation)); c.assign(mix(c, c.mul(c).mul(c.mul(-2).add(3)), U.night.oneMinus().mul(g.curve)));
+        return c.mul(mix(vec3(...g.shadows), vec3(...g.highlights), smoothstep(.08, .65, l))).clamp(0, 1);
+      })(color, exposure);
+      renderer.library.addToneMapping(tone, THREE.CustomToneMapping); renderer.toneMapping = THREE.CustomToneMapping; light.renderer = renderer;
+    },
+    /** toSun, toMoon: vectors to them (any length). ground: height of the land around the camera, where the mist lies. */
+    apply({ toSun, toMoon, ground = 0, clouds = 0, mist = 1 }) {
+      real.copy(toSun).normalize(); const el = Math.asin(Math.max(-1, Math.min(1, real.y))) * 180 / Math.PI, m = light.moment = outdoorMoment(el, { ...o, clouds, mist });
+      U.toSun.value.copy(real); if (toMoon && toMoon.y > .25 * toMoon.length()) U.toMoon.value.copy(toMoon).normalize(); else U.toMoon.value.set(...o.moonDir).normalize();
+      for (const n of ['zenith', 'horizon', 'glow', 'ground', 'fill']) set(U[n], m[n]);
+      const open = 1 - clouds; set(U.disc, m.sun, 6 * open * smoothUp(-1.5, .5, el)); set(U.moonDisc, [.85, .9, 1], 1.4 * open * smoothUp(2, -8, el));
+      U.air.value = m.air; U.mist.value = m.mist; U.base.value = ground; U.stars.value = o.stars * .9 * open * smoothUp(-7, -14, el); U.night.value = m.night;
+      const isNight = el < o.moonFrom[0]; light.toLight.copy(isNight ? U.toMoon.value : real); light.toLight.y = Math.max(.04, light.toLight.y); light.toLight.normalize();
+      if (sun) { sun.intensity = 1; isNight ? sun.color.setRGB(...o.moon.map(v => v * m.moon)) : sun.color.setRGB(...m.sun.map(v => v * smoothUp(-2.5, 0, el))); }
+      if (light.renderer) light.renderer.toneMappingExposure = m.exposure;
+      return m;
+    },
+  };
+  /**
+   * The town first goes into a picture of its own; corners, what touches the ground, beams of light and glare are added on the way to the
+   * screen. One extra full-screen draw, plus those of the steps that are on. Without it (weak phones) render the scene as usual.
+   * @param {object} p  scene, camera, renderer; ao (three/addons/tsl/display/GTAONode.js), bloom (…/BloomNode.js): leave out what is not wanted
+   * @returns set({contact, glare}) switches steps on or off, render() draws instead of renderer.render(scene, camera), dispose()
+   */
+  light.finish = ({ renderer, scene, camera, ao, bloom, samples = 4, contact: C = {} }) => {
+    const c = { ...CONTACT_DEFAULTS, ...C }, { texture, screenUV, textureSize, vec2 } = TSL, size = new THREE.Vector2();
+    const depthMap = new THREE.DepthTexture(1, 1, THREE.FloatType), target = new THREE.RenderTarget(1, 1, { type: THREE.HalfFloatType, samples, depthTexture: depthMap });
+    target.texture.name = 'Outdoor / town'; const near = uniform(1), far = uniform(1), on = { contact: !!ao, glare: !!bloom }, quads = new Map(), quad = new THREE.QuadMesh();
+    const back = renderer.reversedDepthBuffer, metres = d => near.mul(far).div(back ? near.add(d.mul(far.sub(near))) : far.sub(d.mul(far.sub(near))));
+    const color = texture(target.texture), depth = texture(depthMap);
+    const build = () => {
+      const steps = [], material = new THREE.NodeMaterial(); let shade = null, glare = null;
+      if (on.contact) {
+        shade = ao(depth, null, camera); shade.resolutionScale = .5; shade.samples.value = c.samples; steps.push(shade);
+        const here = metres(depth.sample(TSL.uv()).r); shade.radius = here.mul(c.spread).clamp(c.radius[0], c.radius[1]).toVar(); shade.thickness = shade.radius.mul(1.5);
+      }
+      if (on.glare) { glare = bloom(color, c.glare, .5, 1.1); steps.push(glare); }
+      material.fragmentNode = Fn(() => {
+        const at = screenUV, town = color.sample(at).toVar(), rgb = town.rgb.toVar();
+        if (shade) {
+          // The shade is drawn at half the size with noise in it: take the 4 x 4 around, but only what lies as far away as this place
+          const map = shade.getTextureNode(), texel = vec2(1).div(vec2(textureSize(map, 0))).toVar(), start = floor(at.div(texel).sub(.5)).sub(1).add(.5).toVar(), z = metres(depth.sample(at).r).toVar();
+          const sum = float(0).toVar(), weight = float(1e-4).toVar();
+          for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+            const p = start.add(vec2(i, j)).mul(texel), w = exp(metres(depth.sample(p).r).sub(z).abs().div(z.mul(.012).add(.03)).negate()).toVar();
+            sum.addAssign(map.sample(p).r.mul(w)); weight.addAssign(w);
+          }
+          const open = sum.div(weight).add(float(1e-4).div(weight)).clamp(0, 1), dark = mix(1, pow(open, c.strength), smoothstep(c.fade[0], c.fade[1], z).oneMinus());
+          rgb.mulAssign(mix(1, dark, town.a.mul(1 - c.onSun).add(c.onSun)));
+        }
+        if (glare) rgb.addAssign(glare.rgb);
+        return vec4(rgb, 1);
+      })();
+      return { material, dispose() { material.dispose(); for (const s of steps) s.dispose(); } };
+    };
+    return {
+      target, on,
+      set(want) { Object.assign(on, want); if (!ao) on.contact = false; if (!bloom) on.glare = false; },
+      render() {
+        const key = `${+on.contact}${+on.glare}`; if (!on.contact && !on.glare) { U.share.value = 0; renderer.render(scene, camera); return; }
+        if (!quads.has(key)) quads.set(key, build());
+        renderer.getDrawingBufferSize(size); if (target.width !== size.x || target.height !== size.y) target.setSize(size.x, size.y);
+        near.value = camera.near; far.value = camera.far; U.share.value = 1;
+        const before = renderer.getRenderTarget(); renderer.setRenderTarget(target); renderer.render(scene, camera); renderer.setRenderTarget(before);
+        quad.material = quads.get(key).material; quad.render(renderer);
+      },
+      dispose() { for (const q of quads.values()) q.dispose(); target.dispose(); depthMap.dispose(); },
+    };
+  };
+  return light;
+}
+
+const P = globalThis.Partmoor ??= { parts: {} };
+Object.assign(P, { OUTDOOR_KEYS, OUTDOOR_DEFAULTS, CONTACT_DEFAULTS, outdoorMoment, createOutdoorLight });
+P.parts.outdoor = '0.8.0';
+})();
