@@ -130,6 +130,7 @@ function forestMaterial(THREE, TSL, u, { map, normalMap, far, from, coverage = t
       const g = positionWorld.dFdx().cross(positionWorld.dFdy()).normalize(), f = g.dot(u.eye.sub(positionWorld).normalize()).abs(); a.mulAssign(mix(1, far ? smoothstep(.22, .58, f) : smoothstep(.04, .30, f), pictured ? pictured.select(leaf, 0) : leaf));
     }
     a.mulAssign(n.greaterThanEqual(show.x).and(n.lessThan(show.y)).select(1, 0));
+    if (u.clear && !material.isShadowPassMaterial) a.mulAssign(n.lessThan(smoothstep(u.clear.mul(.72), u.clear, u.eye.distance(positionWorld))).or(u.clear.lessThanEqual(0)).select(1, 0));   // nothing between the camera and the person it follows
     const c = t.rgb.mul(shade).toVar(); if (far) c.mulAssign(smoothstep(.022, .125, t.g).mul(.70).add(.50));   // a picture has no clumps that turn away from the sun: give it back their light and dark
     const hue = mix(vec3(1.13, 1.04, .74), vec3(.80, .97, .98), tint.x.mul(.5).add(.5));
     c.mulAssign(mix(vec3(tint.y), hue.mul(tint.y).mul(branch.mul(.26).add(.87)), leaf)); return vec4(c, a);
@@ -269,11 +270,12 @@ function forestSheet(THREE, TSL, plants, kinds, levels, size, eye, blend, sink) 
  *   coverage                soft edges of the leaves with MSAA. false when the alpha of the picture means something else, as with `outdoor`: its `finish` would show holes
  *   again                   seconds after which ready() is asked again;  buildMs = time per frame for planting, more when frames take very long anyway
  * @returns {{object, near, far, uniforms, rules, update(dt, camera), setOrigin(x, z), setAmount(0..1), within(metres), busy, stats(), dispose()}}
+ *   uniforms.clear.value = metres: nearer to the camera than that no plant is drawn (its shadow is). For a camera behind a person: a little less than the way to them; 0 = off
  *   within(m) = {near, far}: how many instances of the two meshes throw a shadow and stand nearer than that. They are the first ones in the buffers, so a shadow map needs only those
  */
 function createForestAround(THREE, TSL, opts) {
   const o = { ...FOREST_DEFAULTS, around: 40, most: [26000, 26000], coverage: true, again: 1, buildMs: 3, ...opts }, { plants, maps } = o.assets, kinds = Object.keys(plants), rules = forestRules({ ...o, kinds }), object = new THREE.Group(), W = Math.hypot(...o.wind) || 1, B = o.blend, height = o.height || (() => 0), ready = o.ready || (() => true);
-  const uniforms = { time: TSL.uniform(0), eye: TSL.uniform(new THREE.Vector3()), sun: TSL.uniform(new THREE.Vector3(.4, .8, .4)), wind: TSL.uniform(new THREE.Vector2(o.wind[0] / W, o.wind[1] / W)), sway: TSL.uniform(o.sway), glow: TSL.uniform(1) };
+  const uniforms = { time: TSL.uniform(0), eye: TSL.uniform(new THREE.Vector3()), sun: TSL.uniform(new THREE.Vector3(.4, .8, .4)), wind: TSL.uniform(new THREE.Vector2(o.wind[0] / W, o.wind[1] / W)), sway: TSL.uniform(o.sway), glow: TSL.uniform(1), clear: TSL.uniform(0) };
   const end = o.levels[2] * (1 + B), small = kinds.map(k => FOREST_KINDS[k] === 'under'), F = 10, order = new Map(kinds.map((k, i) => [k, i])), S = 12;
   const sets = [[[0, 1], 32, maps.near, maps.normal], [[2], 26, maps.far, null]].map(([levels, size, map, normalMap], far) => {
     const { from, pieces, sheet } = forestSheet(THREE, TSL, plants, kinds, levels, size, uniforms.eye, B, o.sink), material = forestMaterial(THREE, TSL, uniforms, { map, normalMap, far: !!far, from, coverage: o.coverage }), g = new THREE.InstancedBufferGeometry();
