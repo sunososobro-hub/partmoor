@@ -31,7 +31,8 @@
 | 分享、複製連結、複製成績 | `share` |
 | 開場先熱身，中途出現新東西不會頓 | `warmup` |
 | 抓哪裡在卡，讓玩家一鍵複製效能紀錄 | `timing` |
-| 太陽、天空、時辰、霧、影子、電影色調 | `light` |
+| 太陽、天空、時辰、霧、影子、電影色調 | `light`（`WebGPURenderer` 用 `outdoor`） |
+| 陰影不灰不黑、遠山退後、逆光的霧、月光、陰天、牆腳和車底的接觸陰影 | `outdoor`（three.js r188 以上、`WebGPURenderer`） |
 | 室內燈光、金屬反光 | `indoor` |
 | 從 R2 載模型、貼圖、音效檔 | `models` |
 | 很多一樣的東西（牆、椅子、燈） | `batch` |
@@ -50,7 +51,7 @@
 | 多人連線、房號、斷線重連 | `room` 加 `server/room.js` |
 | 排行榜 | `board` 加 `server/board.js` |
 
-除了 `light`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`grass`、`forest`、`warmup` 要 three.js，其他任何網頁遊戲都能用。
+除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`grass`、`forest`、`warmup` 要 three.js，其他任何網頁遊戲都能用。
 
 ## 找模型、貼圖、音效
 

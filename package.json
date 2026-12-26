@@ -1,7 +1,7 @@
 {
   "name": "partmoor",
-  "version": "0.8.0",
-  "description": "Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, sound, big armies, dust and spray, rain, water, grass, ground, a hillside wood, online rooms, high scores, saves, repeatable chance, main loop, captions, a corner panel for numbers, sharing, warming up the graphics card, frame timing, starting with small pictures",
+  "version": "0.9.0",
+  "description": "Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting (also for WebGPU), models from the shared library, pause, automatic picture quality, anonymous play counts, sound, big armies, dust and spray, rain, water, grass, ground, a hillside wood, online rooms, high scores, saves, repeatable chance, main loop, captions, a corner panel for numbers, sharing, warming up the graphics card, frame timing, starting with small pictures",
   "license": "MIT",
   "type": "module",
   "private": true,
@@ -10,6 +10,6 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node scripts/build.mjs --check && node --test --test-force-exit test/*.test.js",
-    "test:browser": "node test/browser.mjs && node test/phone.mjs && node test/basics.mjs && node test/dash.mjs && node test/loader.mjs && node test/forest.mjs"
+    "test:browser": "node test/browser.mjs && node test/phone.mjs && node test/basics.mjs && node test/dash.mjs && node test/loader.mjs && node test/forest.mjs && node test/outdoor.mjs"
   }
 }

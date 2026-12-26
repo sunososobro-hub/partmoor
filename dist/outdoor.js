@@ -1,4 +1,4 @@
-/* partmoor 0.8.0 outdoor | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.9.0 outdoor | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Outdoor light for three.js games drawn with WebGPURenderer (r188 or newer; it falls back to WebGL 2 by itself): what `light` does for the
@@ -16,8 +16,8 @@
  *  faces it. fill: light that is in every shadow without coming from the drawn sky (a night one can play in). air: haze per metre.
  *  mist: haze per metre at the ground, on top of that. */
 const OUTDOOR_KEYS = [
-  { el: 45, zenith: [.07, .18, .46], horizon: [.38, .53, .7], glow: [.12, .1, .08], sun: [5.4, 5, 4.45], fill: [.3, .28, .25], air: 1 / 7500, mist: 0, exposure: .95 },
-  { el: 20, zenith: [.08, .185, .43], horizon: [.42, .52, .63], glow: [.36, .28, .17], sun: [5.3, 4.5, 3.4], fill: [.28, .26, .24], air: 1 / 7500, mist: 1 / 16000, exposure: 1.05 },
+  { el: 45, zenith: [.07, .18, .46], horizon: [.38, .53, .7], glow: [.12, .1, .08], sun: [5.4, 5, 4.45], fill: [.55, .49, .42], air: 1 / 7500, mist: 0, exposure: .95 },
+  { el: 20, zenith: [.08, .185, .43], horizon: [.42, .52, .63], glow: [.36, .28, .17], sun: [5.3, 4.5, 3.4], fill: [.42, .38, .33], air: 1 / 7500, mist: 1 / 16000, exposure: 1.05 },
   { el: 8, zenith: [.095, .175, .35], horizon: [.42, .425, .47], glow: [.75, .45, .19], sun: [5, 3.3, 1.8], fill: [.24, .22, .22], air: 1 / 7000, mist: 1 / 5000, exposure: 1.3 },
   { el: 2, zenith: [.08, .125, .235], horizon: [.29, .265, .31], glow: [.85, .36, .1], sun: [3, 1.35, .5], fill: [.2, .19, .22], air: 1 / 7000, mist: 1 / 4000, exposure: 1.6 },
   { el: -3, zenith: [.04, .062, .135], horizon: [.125, .115, .165], glow: [.32, .11, .04], sun: [0, 0, 0], fill: [.2, .22, .3], air: 1 / 7000, mist: 1 / 4000, exposure: 1.7 },
@@ -38,8 +38,8 @@ const OUTDOOR_DEFAULTS = {
 };
 
 const CONTACT_DEFAULTS = {
-  radius: [.7, 5], spread: .02,   // metres around a corner that get darker: this share of the distance, within these limits
-  strength: 1.5, samples: 12,
+  radius: [1, 5], spread: .02,   // metres around a corner that get darker: this share of the distance, within these limits
+  strength: 1.9, samples: 12,
   onSun: .3,                      // how much of it is seen where the sun shines straight on
   fade: [180, 320],               // metres from the camera
   glare: .1,
@@ -57,7 +57,7 @@ function outdoorMoment(el, { clouds = 0, mist = 1, ...opts } = {}) {
   if (clouds > 0) {   // the sun's light spreads over the whole sky, brightest overhead
     const grey = (luminance(m.sun) * high * .4 + luminance([0, 1, 2].map(open))) / Math.PI * .8, tint = [.95, 1, 1.06];
     m.zenith = m.zenith.map((v, j) => lerp(v, grey * 1.12 * tint[j], clouds)); m.horizon = m.horizon.map((v, j) => lerp(v, grey * .84 * tint[j], clouds));
-    m.glow = m.glow.map(v => v * (1 - clouds)); m.sun = m.sun.map(v => v * (1 - .96 * clouds)); m.air *= 1 + clouds; m.mist = lerp(m.mist, Math.max(m.mist, 1 / 6000), clouds);
+    m.glow = m.glow.map(v => v * (1 - clouds)); m.sun = m.sun.map(v => v * (1 - .96 * clouds)); m.fill = m.fill.map(v => lerp(v, luminance(m.fill), clouds)); m.air *= 1 + clouds; m.mist = lerp(m.mist, Math.max(m.mist, 1 / 6000), clouds);
   }
   m.mist *= mist; m.clouds = clouds;
   m.moon = smoothUp(o.moonFrom[0], o.moonFrom[1], el) * (1 - .75 * clouds);
@@ -74,8 +74,9 @@ function outdoorMoment(el, { clouds = 0, mist = 1, ...opts } = {}) {
  */
 function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
   const o = { ...OUTDOOR_DEFAULTS, ...opts, film: { ...OUTDOOR_DEFAULTS.film, ...opts.film } };
-  const { uniform, vec3, vec4, float, mix, smoothstep, pow, exp, floor, max, normalize, hash, property, Fn, positionWorld, positionWorldDirection, cameraPosition, normalWorld, output, diffuseColor, PI } = TSL;
-  const color = () => uniform(new THREE.Color()), U = {
+  const { renderGroup, vec3, vec4, float, mix, smoothstep, pow, exp, floor, max, normalize, hash, property, Fn, positionWorld, positionWorldDirection, cameraPosition, normalWorld, output, diffuseColor, PI } = TSL;
+  // One buffer for the whole picture, written once: three.js does not look for changes in the others of a plain material
+  const uniform = v => TSL.uniform(v).setGroup(renderGroup), color = () => uniform(new THREE.Color()), U = {
     zenith: color(), horizon: color(), glow: color(), ground: color(), fill: color(), disc: color(), moonDisc: color(),
     toSun: uniform(new THREE.Vector3(0, 1, 0)), toMoon: uniform(new THREE.Vector3(...o.moonDir).normalize()),
     air: uniform(0), mist: uniform(0), base: uniform(0), stars: uniform(0), night: uniform(0), share: uniform(0),
@@ -176,11 +177,12 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
       material.fragmentNode = Fn(() => {
         const at = screenUV, town = color.sample(at).toVar(), rgb = town.rgb.toVar();
         if (shade) {
-          // The shade is drawn at half the size with noise in it: take the 4 x 4 around, but only what lies as far away as this place
+          // The shade is drawn at half the size with noise in it: take the 4 x 4 around, the nearest most, but only what lies as far away as this place
           const map = shade.getTextureNode(), texel = vec2(1).div(vec2(textureSize(map, 0))).toVar(), start = floor(at.div(texel).sub(.5)).sub(1).add(.5).toVar(), z = metres(depth.sample(at).r).toVar();
           const sum = float(0).toVar(), weight = float(1e-4).toVar();
           for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-            const p = start.add(vec2(i, j)).mul(texel), w = exp(metres(depth.sample(p).r).sub(z).abs().div(z.mul(.012).add(.03)).negate()).toVar();
+            const p = start.add(vec2(i, j)).mul(texel), q = vec2(1).sub(p.sub(at).div(texel).abs().div(2.5)).max(0);
+            const w = exp(metres(depth.sample(p).r).sub(z).abs().div(z.mul(.012).add(.03)).negate()).mul(q.x).mul(q.y).toVar();
             sum.addAssign(map.sample(p).r.mul(w)); weight.addAssign(w);
           }
           const open = sum.div(weight).add(float(1e-4).div(weight)).clamp(0, 1), dark = mix(1, pow(open, c.strength), smoothstep(c.fade[0], c.fade[1], z).oneMinus());
@@ -210,5 +212,5 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { OUTDOOR_KEYS, OUTDOOR_DEFAULTS, CONTACT_DEFAULTS, outdoorMoment, createOutdoorLight });
-P.parts.outdoor = '0.8.0';
+P.parts.outdoor = '0.9.0';
 })();
