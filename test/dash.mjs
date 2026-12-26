@@ -24,10 +24,12 @@ try {
     out.gone = line('late').getBoundingClientRect().height; d.show('late'); out.back = line('late').innerText.replace(/\s+/g, ' ');
     d.add({ key: 'first', value: 0 }, 'name'); out.order = [...d.element.children].map(e => e.dataset.key); d.remove('own'); out.left = d.element.children.length;
     out.errors = [() => d.set('kils', 1), () => d.add({ key: 'hp' }), () => d.add({})].map(f => { try { f(); return ''; } catch (e) { return e.message; } });
+    let hits = 0; const low = Partmoor.createDash({ edge: 'bottom', x: 40, y: 20, items: [{ key: 'eat', value: '吃', hint: 'G', press: () => hits++ }] }), l = low.element.getBoundingClientRect(), row = low.element.firstChild;
+    row.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); out.low = [innerHeight - l.bottom, l.left, row.querySelector('kbd').textContent, getComputedStyle(row).pointerEvents, hits]; low.destroy();
     d.place({ side: 'right', x: 30 }); const b = d.element.getBoundingClientRect(); out.right = [innerWidth - b.right, b.top]; d.destroy(); out.end = d.element.isConnected; return out;
   });
   assert.deepEqual(r, { safe: true, quiet: 0, drawn: 1, bar: 'scaleX(0.25)', full: 'scaleX(1)', early: 'scaleX(1)', nan: ['scaleX(0)', ''], gone: 0, back: '晚 7', order: ['first', 'name', 'hp', 'own', 'late'], left: 4,
-    errors: ['dash: no line called kils', 'dash: two lines called hp', 'dash: a line needs a key'], right: [30, 200], end: false });
+    errors: ['dash: no line called kils', 'dash: two lines called hp', 'dash: a line needs a key'], right: [30, 200], low: [20, 40, 'G', 'auto', 1], end: false });
   assert.deepEqual(await p.evaluate(() => [0, -0.2, 999.6, 1234567, -1234, Infinity, null, undefined, '好', false].map(Partmoor.dashText)), ['0', '0', '1,000', '1,234,567', '-1,234', '∞', '', '', '好', 'false']); assert.deepEqual(errs, []);
 } finally { await br.close(); site.close(); }
 console.log('dash: ok');

@@ -29,7 +29,7 @@
 | 貼在人身上、跟著彎的東西：繃帶、傷口、臂章、錶帶（不用 three.js） | `wear`（傷口貼圖在 meshmoor `base/textures/skin/wounds.webp`） |
 | 主迴圈，60 和 120 Hz 手機跑一樣快 | `loop` |
 | 字幕、提示、警告、toast | `caption` |
-| 左上角儀表板：殺敵、傷害、血量、時間、錢 | `dash` |
+| 角落的儀表板：殺敵、傷害、血量、時間、錢、量表、警示列、標按鍵的按鈕列 | `dash` |
 | 分享、複製連結、複製成績 | `share` |
 | 開場先熱身，中途出現新東西不會頓 | `warmup`（`WebGLRenderer`、`WebGPURenderer` 都行） |
 | 邊走邊載：大塊的工作切成小步，每格只花幾毫秒 | `budget` |

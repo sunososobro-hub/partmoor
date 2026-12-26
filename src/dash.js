@@ -4,6 +4,7 @@
 export const DASH_DEFAULTS = {
   side: 'left',      // or 'right'
   x: 12, y: 12,      // pixels from the safe edge of the screen
+  edge: 'top',       // or 'bottom': y counts from there
   every: 100,        // milliseconds between two looks at the lines that are functions
   layout: 'auto',    // 'column', 'row', or 'auto': a row on a screen that is wide but low, as a phone held sideways
 };
@@ -16,7 +17,7 @@ export function dashText(v) {
 
 const CSS = `.pm-dash{position:fixed;z-index:20;box-sizing:border-box;display:flex;flex-direction:column;gap:3px;width:max-content;pointer-events:none;user-select:none;-webkit-user-select:none;
 padding:8px 12px;border-radius:6px;background:var(--pm-dash-back,#0009);color:var(--pm-dash-text,#fff);font:14px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums}
-.pm-dash[hidden],.pm-dash [hidden]{display:none}.pm-dash-line{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:baseline}
+.pm-dash[hidden],.pm-dash [hidden]{display:none}.pm-dash-line.press{pointer-events:auto;cursor:pointer;touch-action:manipulation}.pm-dash-line>kbd{grid-column:2;grid-row:1;justify-self:end;margin-left:8px;padding:0 6px;border:1px solid #fff6;border-radius:4px;font:600 12px/1.4 system-ui,sans-serif}.pm-dash-line.hinted{grid-template-columns:1fr auto}.pm-dash-line.hinted>i:empty+b{grid-column:1}.pm-dash-line{display:grid;grid-template-columns:auto 1fr;column-gap:10px;align-items:baseline}
 .pm-dash-line>i{font-style:normal;opacity:.75}.pm-dash-line>b{text-align:right;overflow-wrap:anywhere}.pm-dash-line>i:empty{display:none}.pm-dash-line>i:empty+b{grid-column:1/-1;text-align:left}
 .pm-dash-line>u{grid-column:1/-1;height:5px;border-radius:3px;background:#fff3;overflow:hidden;text-decoration:none}.pm-dash-line>u>s{display:block;height:100%;border-radius:3px;background:var(--pm-dash-bar,#ffd76a);transform-origin:0 50%}
 .pm-dash-line.warn>b{color:var(--pm-dash-warn,#ff8a7a)}.pm-dash-line.warn>u>s{background:var(--pm-dash-warn,#ff8a7a)}
@@ -33,6 +34,8 @@ padding:8px 12px;border-radius:6px;background:var(--pm-dash-back,#0009);color:va
  *       warn     (value, max) => true paints the line in the warning colour
  *       text     value => string, instead of dashText
  *       draw     (box, value, max) => void: the game fills the line by itself, whenever the value changed. label, unit, text and the bar are not used
+ *       press    () => void: the line is a button
+ *       hint     the name of the key that does the same, shown at the end of the line
  *       hidden   true to start without it }
  *   parent     where to put it (default: the page)
  *   className  extra class for the game's own look. Colours alone: the CSS variables --pm-dash-back -text -bar -warn
@@ -40,7 +43,7 @@ padding:8px 12px;border-radius:6px;background:var(--pm-dash-back,#0009);color:va
  *   set(key, value) or set({ key: value, ... })   an unknown key is an error, so a typing mistake shows
  *   update(ms)     call it every frame when some values are functions; without ms it looks at once
  *   show(key, on)  one line; add(item, before) and remove(key) change the list while playing
- *   place({ side, x, y })   somewhere else, for instance next to a menu button
+ *   place({ side, x, y, edge })   somewhere else, for instance next to a menu button
  *   hidden         true takes the whole panel away
  *   element        for placeAction's `avoid`
  */
@@ -50,9 +53,9 @@ export function createDash(opts = {}) {
   const el = doc.createElement('div'); el.className = 'pm-dash'; if (o.className) el.classList.add(...o.className.split(/\s+/).filter(Boolean));
   const low = o.layout === 'auto' ? matchMedia('(max-height:480px) and (orientation:landscape)') : null, fold = () => el.classList.toggle('row', low ? low.matches : o.layout === 'row');
   let last = -Infinity;
-  function place({ side = o.side, x = o.x, y = o.y } = {}) {
-    Object.assign(o, { side, x, y }); const near = side === 'right' ? 'right' : 'left', far = near === 'left' ? 'right' : 'left';
-    el.style[far] = 'auto'; el.style[near] = `calc(${x}px + env(safe-area-inset-${near}, 0px))`; el.style.top = `calc(${y}px + env(safe-area-inset-top, 0px))`;
+  function place({ side = o.side, x = o.x, y = o.y, edge = o.edge } = {}) {
+    Object.assign(o, { side, x, y, edge }); const end = edge === 'bottom' ? 'bottom' : 'top'; const near = side === 'right' ? 'right' : 'left', far = near === 'left' ? 'right' : 'left';
+    el.style[far] = 'auto'; el.style[near] = `calc(${x}px + env(safe-area-inset-${near}, 0px))`; el.style.top = el.style.bottom = ''; el.style[end] = `calc(${y}px + env(safe-area-inset-${end}, 0px))`;
     el.style.maxWidth = `calc(100% - ${x + 12}px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))`;
   }
   function paint(l, value, max) {
@@ -73,6 +76,12 @@ export function createDash(opts = {}) {
     if (!item.draw) {
       const i = doc.createElement('i'); l.b = doc.createElement('b'); i.textContent = item.label || ''; box.append(i, l.b);
       if (item.max !== undefined) { const u = doc.createElement('u'); l.bar = doc.createElement('s'); u.append(l.bar); box.append(u); }
+    }
+    if (item.hint) { const k = doc.createElement('kbd'); k.textContent = item.hint; box.classList.add('hinted'); box.append(k); }
+    if (item.press) {   // not `click` alone: phones send none for a second finger
+      box.classList.add('press'); box.setAttribute('role', 'button');
+      box.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
+      box.addEventListener('pointerup', e => { e.stopPropagation(); item.press(); });
     }
     el.insertBefore(box, next); lines.set(item.key, l); look(l);
   }
