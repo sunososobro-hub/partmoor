@@ -1,0 +1,68 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>partmoor 路邊的坡</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#aebfc9;color:#fff;font:16px system-ui,sans-serif}canvas{display:block;touch-action:none}#bar{position:fixed;left:max(12px,env(safe-area-inset-left));right:12px;bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;align-items:center;text-shadow:0 1px 3px #000}button{font:inherit;min-height:44px;padding:8px 16px;border:0;border-radius:8px;background:#f0e2bd;color:#2a2010}button[aria-pressed=true]{background:#2f5a2c;color:#fff}#msg{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:#24301f}</style>
+<div id="msg">種草中…</div>
+<div id="bar"><button data-v="road">站在路上</button><button data-v="kerb">路緣近看</button><button data-v="air">空中俯看</button><button id="dry">高海拔（偏黃）</button><span id="n"></span></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
+<script type="module">
+// The bank beside a mountain road: long grass over the kerb, shrubs, stones. The same land and road as forest.html.
+// ?view=road|kerb|air  ?gl=1 uses WebGL 2  ?dry=1 high up, yellower  ?still=1 one picture, no wind  ?bare=1 without anything on it
+import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { bankRules, BANK_PLANTS, BANK_STONES, createForestAround, loadForestPlants } from '../src/forest.js';
+const Q = new URLSearchParams(location.search), $ = s => document.querySelector(s), LIB = Q.get('lib') || 'https://raw.githubusercontent.com/sunososobro-hub/meshmoor/main/', HALF_AREA = +Q.get('area') || 250, AREA = [-HALF_AREA, -HALF_AREA, HALF_AREA, HALF_AREA], HIGH = Q.has('high');
+const { Fn, texture, uv, vec2, vec3, vec4, float, mix, smoothstep, positionWorld, positionWorldDirection, cameraPosition, uniform } = TSL;
+
+// ---------- the land ----------
+const fr = (i, j) => { let n = Math.imul(i, 374761393) + Math.imul(j, 668265263) | 0; n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; }, ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const wave = (x, z) => { const i = Math.floor(x), j = Math.floor(z), u = ss(0, 1, x - i), v = ss(0, 1, z - j), a = fr(i, j), b = fr(i + 1, j), c = fr(i, j + 1), d = fr(i + 1, j + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }, ridge = (x, z) => 1 - Math.abs(2 * wave(x, z) - 1);
+const wild = (x, z) => { const far = Math.hypot(x, z), hills = ss(300, 900, far); return 150 * Math.tanh(z / 300) + 26 * (wave(x / 105, z / 105) - .5) + 7 * (wave(x / 34 + 9, z / 34) - .5) + hills * (300 * ridge(x / 1150 + .3, z / 1150 + .1) + 130 * ridge(x / 430, z / 430 + 5) + 40 * ridge(x / 160, z / 160) - 170); };
+const roadZ = x => 26 * Math.sin(x / 78) + 11 * Math.sin(x / 33 + 1), roadH = (() => { const T = []; for (let x = -340; x <= 340; x++) { let s = 0, n = 0; for (let d = -48; d <= 48; d += 4) { const w = Math.exp(-((d / 24) ** 2)); s += w * wild(x + d, roadZ(x + d)); n += w; } T.push(s / n); } return x => { const q = Math.max(0, Math.min(T.length - 1.001, x + 340)), i = Math.floor(q); return T[i] + (T[i + 1] - T[i]) * (q - i); }; })();
+const slant = x => Math.hypot(1, (roadZ(x + .5) - roadZ(x - .5))), offRoad = (x, z) => Math.abs(x) > 330 ? 99 : (z - roadZ(x)) / slant(x);     // metres from the middle of the road, + is uphill
+const HALF = 3.3, height = (x, z) => { const d = offRoad(x, z), a = Math.abs(d), w = wild(x, z); if (a > 26) return w; const r = roadH(x), k = ss(HALF + 1, d > 0 ? 11 : 20, a); return r + (w - r) * k - .4 * (1 - ss(HALF - .2, HALF + 2.2, a)); };
+function land() {                                          // one mesh: 2 m squares in the middle, larger and larger towards the horizon
+  const ax = [0]; let s = 2; while (ax[ax.length - 1] < 4200) { const v = ax[ax.length - 1]; if (v >= 262) s *= 1.075; ax.push(v + s); } const X = [...ax.slice(1).reverse().map(v => -v), ...ax], n = X.length, P = new Float32Array(n * n * 3), I = new Uint32Array((n - 1) ** 2 * 6); let q = 0;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) P.set([X[i], height(X[i], X[j]), X[j]], (j * n + i) * 3);
+  for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) { const a = j * n + i; I.set([a, a + n, a + 1, a + 1, a + n, a + n + 1], q); q += 6; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.computeVertexNormals(); return g;
+}
+function roadMesh() { const P = [], N = [], U = [], I = []; let L = 0; for (let x = -320, k = 0; x <= 320; x += 1.5, k++) { const t = new THREE.Vector2(1, roadZ(x + .5) - roadZ(x - .5)).normalize(); L += 1.5 * slant(x); for (const s of [-1, 1]) { const px = x - t.y * HALF * s, pz = roadZ(x) + t.x * HALF * s; P.push(px, roadH(x) + .03, pz); N.push(0, 1, 0); U.push(s * HALF, L); } if (k) { const a = k * 2; I.push(a - 2, a - 1, a, a, a - 1, a + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g; }
+
+// ---------- light and air ----------
+const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: Q.has('gl') }); await renderer.init(); document.body.prepend(renderer.domElement); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .12, 9000), sun = new THREE.DirectionalLight('#ffe9c8', 5.2), sky = new THREE.HemisphereLight('#c4d8ee', '#69704a', 3.1), SUN = new THREE.Vector3(.62, .58, -.52).normalize(), sunDir = uniform(SUN);
+sun.castShadow = true; sun.shadow.mapSize.setScalar(+Q.get('shadow') || 4096); sun.shadow.bias = -.0006; sun.shadow.normalBias = .05; scene.add(sun, sun.target, sky);
+const skyColour = Fn(([d]) => { const up = d.y.max(0), s = d.dot(sunDir).max(0); return mix(vec3(.60, .69, .76), vec3(.17, .33, .60), up.pow(.55)).add(vec3(1, .82, .55).mul(s.pow(6).mul(.16).add(s.pow(220).mul(.9)))); });
+scene.backgroundNode = skyColour(positionWorldDirection.normalize());
+scene.fogNode = TSL.fog(Fn(() => { const d = positionWorld.sub(cameraPosition).normalize(); return skyColour(vec3(d.x, d.y.abs().mul(.25), d.z).normalize()).mul(vec3(.90, .95, .99)); })(), Fn(() => { const v = positionWorld.sub(cameraPosition), l = v.length(), low = positionWorld.y.add(cameraPosition.y).mul(.5).add(60).div(150).negate().exp().clamp(.10, 1.5); return float(1).sub(l.mul(low).mul(.0006).negate().exp()); })());
+
+// ---------- the bank ----------
+const tex = new THREE.TextureLoader(), T = async (f, srgb) => { const t = await tex.loadAsync(LIB + 'base/textures/' + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+const gltf = new GLTFLoader(); THREE.Cache.enabled = true; let plants, stones;
+try {
+  const files = name => gltf.loadAsync(LIB + 'styles/modern/realistic/nature/' + (name === 'silvergrass' ? '../nature/silvergrass_mid' : name.startsWith('silvergrass') ? '' : name.startsWith('bank') ? 'bank/' : 'forest/') + (name === 'silvergrass' ? '' : name) + '.glb');
+  const [green, stone, hc, ac] = await Promise.all([loadForestPlants(THREE, files, BANK_PLANTS), loadForestPlants(THREE, files, BANK_STONES), T('ground/dirt_weedy_1024_c.webp', 1), T('road/asphalt_c.webp', 1)]);
+  const edge = (x, z) => Math.abs(offRoad(x, z)) - HALF, cover = (x, z) => { const e = edge(x, z); return e < -.22 ? 0 : 1 - ss(34, 44, e); }, rules = bankRules({ seed: 7, height, edge, cover, dry: () => +Q.get('dry') || 0 });
+  if (!Q.has('bare')) {
+    plants = createForestAround(THREE, TSL, { assets: green, rules: rules.plants, height, sun, lean: true, sink: 0, farShadow: false, levels: [18, 48, 130], underLevels: [9, 19, 36], most: [16000, 12000], sway: 1.3 }); stones = createForestAround(THREE, TSL, { assets: stone, rules: rules.stones, height, sun, lean: true, solid: true, sink: 0, sway: 0, levels: [14, 40, 120], underLevels: [6, 14, 34], most: [9000] }); scene.add(plants.object, stones.object);
+  }
+  const g = new THREE.MeshLambertNodeMaterial(); g.colorNode = Fn(() => { const p = positionWorld.xz, e = texture(hc, p.mul(.31)).rgb, a = texture(hc, p.mul(.023)).g, b = texture(hc, p.yx.mul(.093)).g, green = vec3(.085, .105, .032).mul(a.mul(1.6).add(b.mul(1.8)).add(.35)), away = smoothstep(14, 60, positionWorld.distance(cameraPosition)); return vec4(mix(e.mul(vec3(.50, .47, .36)), green, away.mul(.8).add(.12)), 1); })();
+  const ground = new THREE.Mesh(land(), g); ground.receiveShadow = true; ground.frustumCulled = false; scene.add(ground);
+  const m = new THREE.MeshLambertNodeMaterial(); m.colorNode = Fn(() => { const q = uv(), t = texture(ac, positionWorld.xz.mul(.45)).rgb, x = q.x.abs(), white = smoothstep(HALF - .42, HALF - .40, x).mul(float(1).sub(smoothstep(HALF - .29, HALF - .27, x))); return vec4(mix(t.mul(3.4), vec3(.62), white.mul(.72)), 1); })();
+  const road = new THREE.Mesh(roadMesh(), m); road.receiveShadow = true; scene.add(road);
+} catch (e) { $('#msg').textContent = '載不到模型：' + e.message; throw e; }
+
+// ---------- looking ----------
+const target = new THREE.Vector3();
+function look(name) {
+  const x = -58, z = roadZ(x);
+  if (name === 'road') { camera.position.set(x, roadH(x) + 1.65, z - 1.3); target.set(x + 24, roadH(x + 24) + 1.6, roadZ(x + 24) + 3); camera.fov = 62; }
+  else if (name === 'kerb') { camera.position.set(x, roadH(x) + 1.5, z + .6); target.set(x + 5, roadH(x + 5) + .5, roadZ(x + 5) + 4.6); camera.fov = 55; }
+  else { camera.position.set(-110, roadH(-60) + 34, roadZ(-60) - 52); target.set(-40, roadH(-40) - 2, roadZ(-40) + 6); camera.fov = 50; }
+  camera.lookAt(target); camera.updateProjectionMatrix(); document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === name));
+  sun.target.position.copy(target); sun.position.copy(target).addScaledVector(SUN, 200); const c = sun.shadow.camera; c.left = c.bottom = -48; c.right = c.top = 48; c.near = 1; c.far = 420; c.updateProjectionMatrix();
+}
+const fit = () => { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }; fit(); addEventListener('resize', fit);
+document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => look(b.dataset.v)); $('#dry').onclick = () => { Q.has('dry') ? Q.delete('dry') : Q.set('dry', .7); location.search = Q; }; look(Q.get('view') || 'road');
+let last = performance.now(), n = 0; const STILL = Q.has('still');
+function step() { const now = performance.now(), dt = STILL ? 0 : Math.min(.1, (now - last) / 1000); last = now; for (const p of [plants, stones]) p?.update(dt, camera); renderer.render(scene, camera); if (!plants || !(plants.busy || stones.busy)) { $('#msg').hidden = true; $('#msg').style.display = 'none'; if (++n === 3) { const a = plants?.stats(), b = stones?.stats(); $('#n').textContent = a ? `草 ${a.pieces.join(' + ')} 片、石頭 ${b.pieces[0]} 片，${a.calls + b.calls} 次繪製，${((a.triangles + b.triangles) / 1000).toFixed(0)} 千面` : ''; window.done = $('#n').textContent || 'bare'; if (STILL) return renderer.setAnimationLoop(null); } } }
+renderer.setAnimationLoop(step);
+</script></html>

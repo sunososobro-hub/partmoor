@@ -112,15 +112,16 @@ async function loadForestPlants(THREE, load, kinds = Object.keys(FOREST_KINDS)) 
 /** The leaves and bark: one material for all near plants, one for the far pictures. `from` = where the shader finds a corner of a plant, see forestSheet; without it in the geometry. */
 function forestMaterial(THREE, TSL, u, { map, normalMap, far, from }) {
   const { Fn, attribute, uv, texture, varying, vec2, vec3, vec4, float, positionWorld, cameraViewMatrix, normalView, positionViewDirection, diffuseColor, interleavedGradientNoise, screenCoordinate, mix, smoothstep, sin, cos } = TSL;
-  const { position: positionGeometry, normal: normalGeometry, place, at, look, show: shown, move, colour: painted } = from || { position: TSL.positionGeometry, normal: TSL.normalGeometry, place: uv(), at: attribute('plantAt', 'vec4'), look: attribute('plantLook', 'vec4'), show: attribute('plantShow', 'vec2'), move: attribute('uv1', 'vec2'), colour: attribute('color', 'vec4') };
+  const { position: positionGeometry, normal: normalGeometry, place, at, look, show: shown, move, colour: painted, lean } = from || { position: TSL.positionGeometry, normal: TSL.normalGeometry, place: uv(), at: attribute('plantAt', 'vec4'), look: attribute('plantLook', 'vec4'), show: attribute('plantShow', 'vec2'), move: attribute('uv1', 'vec2'), colour: attribute('color', 'vec4') };
   const show = varying(shown), shade = varying(painted).rgb, spot = from ? varying(place) : place, pictured = from ? spot.x.greaterThan(-4) : null;   // in a sheet, plants without a picture stand beside those with one
   const turn = v => { const c = cos(look.x), s = sin(look.x); return vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s))); };
-  const leaf = varying(smoothstep(.02, .05, move.x)), branch = varying(move.y), tint = varying(look.zw), nWorld = varying(turn(normalGeometry)), up = varying(positionGeometry.y);
+  const leaf = varying(smoothstep(.02, .05, move.x)), branch = varying(move.y), tint = varying(look.zw), nWorld = varying(lean ? turn(normalGeometry).sub(vec3(lean.x, 0, lean.y).mul(.8)).normalize() : turn(normalGeometry)), up = varying(positionGeometry.y);
   const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide, alphaTest: .5 }); m.shadowSide = THREE.DoubleSide; m.alphaToCoverage = true;
   m.positionNode = Fn(() => {
     const p = turn(positionGeometry.mul(vec3(1, look.y, 1))).mul(at.w).toVar(), h = p.y.max(0), slow = sin(u.time.mul(.8).sub(at.x.mul(u.wind.x).add(at.z.mul(u.wind.y)).mul(.055))), own = sin(u.time.mul(1.7).add(at.x.mul(1.3)).add(at.z.mul(2.1)));
     p.xz.addAssign(u.wind.mul(slow.mul(.6).add(own.mul(.3)).add(.55)).mul(h.div(12).pow(1.6)).mul(.22).mul(u.sway));
     p.addAssign(vec3(sin(u.time.mul(3.1).add(move.y.mul(43))), sin(u.time.mul(4.3).add(move.y.mul(71))).mul(.7), cos(u.time.mul(3.7).add(move.y.mul(29)))).mul(move.x).mul(at.w).mul(u.sway).mul(slow.mul(.5).add(1)).mul(.026));
+    if (lean) p.y.addAssign(turn(positionGeometry).mul(at.w).xz.dot(lean));      // stands on a slope: its foot follows the ground
     return p.add(at.xyz);
   })();
   const colour = Fn((_, { material }) => {
@@ -240,7 +241,7 @@ function forestQuads(I) {
 }
 /** Copies of several plants laid out in one picture of numbers, so that one draw call grows them all: every copy is cut into pieces of `size` faces and
  *  each piece is one instance. pieces[kind][level] = [first corner of a piece, ...] */
-function forestSheet(THREE, TSL, plants, kinds, levels, size, eye, blend, sink) {
+function forestSheet(THREE, TSL, plants, kinds, levels, size, eye, blend, sink, lean) {
   const W = 3 * 512, pieces = kinds.map(() => []), corners = []; let n = 0;
   kinds.forEach((kind, k) => { for (const level of levels) {
     const g = plants[kind][level], I = forestQuads(g.index.array), list = pieces[k][level] = []; for (let i = 0; i < I.length; i += size * 4) { list.push(n); corners.push([g, I, i]); n += size * 4; }
@@ -254,7 +255,7 @@ function forestSheet(THREE, TSL, plants, kinds, levels, size, eye, blend, sink) 
   const { attribute, textureLoad, ivec2, int, vec2, vec4, float, smoothstep, floor } = TSL, at = attribute('plantAt', 'vec4'), look = attribute('plantLook', 'vec4'), piece = attribute('plantPiece', 'vec4');   // piece: seen from, seen to, first corner, gone at (metres)
   const texel = int(piece.z).add(int(attribute('position', 'vec3').x)).mul(3).toVar(), read = i => textureLoad(sheet, ivec2(texel.add(i).mod(W), texel.add(i).div(W))).toVar(), a = read(0), b = read(1), c = read(2);
   const d = eye.distance(at.xyz).toVar(), t = m => smoothstep(m.mul(1 - blend), m.mul(1 + blend), d), down = piece.w.greaterThan(0).select(smoothstep(piece.w.mul(.82), piece.w, d).mul(sink), 0);
-  const from = { position: a.xyz, normal: b.xyz, place: c.xy, move: vec2(a.w, b.w), colour: vec4(c.z.mod(256), floor(c.z.div(256)).mod(256), floor(c.z.div(65536)), 255).div(255), look, at: at.sub(vec4(0, down, 0, 0)), show: vec2(t(piece.y), piece.x.greaterThan(0).select(t(piece.x), float(2))) };
+  const from = { position: a.xyz, normal: b.xyz, place: c.xy, move: vec2(a.w, b.w), colour: vec4(c.z.mod(256), floor(c.z.div(256)).mod(256), floor(c.z.div(65536)), 255).div(255), look, at: at.sub(vec4(0, down, 0, 0)), lean: lean ? attribute('plantLean', 'vec4').xy : null, show: vec2(t(piece.y), piece.x.greaterThan(0).select(t(piece.x), float(2))) };
   return { from, pieces, sheet };
 }
 
@@ -266,17 +267,20 @@ function forestSheet(THREE, TSL, plants, kinds, levels, size, eye, blend, sink) 
  *   origin                  [x, z] of the scene's 0, 0 in the coordinates of height(), trees() ...: keeps numbers small far from there. Move it with setOrigin
  *   around                  metres in every direction that are drawn though they are not in view, for their shadows
  *   most                    [near, far]: pieces of plants that fit at once
+ *   rules                   your own {big, young, under}(x0, z0, x1, z1) instead of forestRules, for example `bankRules().plants`; young and under may be left out
+ *   lean                    true: a plant of the rules may say sx, sz = how much the ground rises per metre towards x and z, and its foot follows the slope
+ *   solid                   true: things with one picture for near and far, such as stones: one draw call. `most` = [pieces]
  *   again                   seconds after which ready() is asked again;  buildMs = time per frame for planting, more when frames take very long anyway
  * @returns {{object, near, far, uniforms, rules, update(dt, camera), setOrigin(x, z), setAmount(0..1), within(metres), busy, stats(), dispose()}}
  *   within(m) = {near, far}: how many instances of the two meshes throw a shadow and stand nearer than that. They are the first ones in the buffers, so a shadow map needs only those
  */
 function createForestAround(THREE, TSL, opts) {
-  const o = { ...FOREST_DEFAULTS, around: 40, most: [26000, 26000], again: 1, buildMs: 3, ...opts }, { plants, maps } = o.assets, kinds = Object.keys(plants), rules = forestRules({ ...o, kinds }), object = new THREE.Group(), W = Math.hypot(...o.wind) || 1, B = o.blend, height = o.height || (() => 0), ready = o.ready || (() => true);
+  const o = { ...FOREST_DEFAULTS, around: 40, most: [26000, 26000], again: 1, buildMs: 3, ...opts }, { plants, maps } = o.assets, kinds = Object.keys(plants), rules = o.rules || forestRules({ ...o, kinds }), object = new THREE.Group(), W = Math.hypot(...o.wind) || 1, B = o.blend, height = o.height || (() => 0), ready = o.ready || (() => true);
   const uniforms = { time: TSL.uniform(0), eye: TSL.uniform(new THREE.Vector3()), sun: TSL.uniform(new THREE.Vector3(.4, .8, .4)), wind: TSL.uniform(new THREE.Vector2(o.wind[0] / W, o.wind[1] / W)), sway: TSL.uniform(o.sway), glow: TSL.uniform(1) };
-  const end = o.levels[2] * (1 + B), small = kinds.map(k => FOREST_KINDS[k] === 'under'), F = 10, order = new Map(kinds.map((k, i) => [k, i])), S = 12;
-  const sets = [[[0, 1], 32, maps.near, maps.normal], [[2], 26, maps.far, null]].map(([levels, size, map, normalMap], far) => {
-    const { from, pieces, sheet } = forestSheet(THREE, TSL, plants, kinds, levels, size, uniforms.eye, B, o.sink), material = forestMaterial(THREE, TSL, uniforms, { map, normalMap, far: !!far, from }), g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from({ length: size * 12 }, (_, i) => i % 3 ? 0 : i / 3), 3)); g.setIndex(Array.from({ length: size * 6 }, (_, i) => (i / 6 | 0) * 4 + [0, 1, 2, 0, 2, 3][i % 6])); const all = new THREE.InstancedInterleavedBuffer(new Float32Array(o.most[far] * S), S); all.setUsage(THREE.DynamicDrawUsage); ['plantAt', 'plantLook', 'plantPiece'].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(all, 4, i * 4))); g.instanceCount = 0;
+  const end = o.levels[2] * (1 + B), small = kinds.map(k => FOREST_KINDS[k] === 'under'), F = 12, order = new Map(kinds.map((k, i) => [k, i])), S = o.lean ? 16 : 12, none = () => [], farSet = o.solid ? 0 : 1;
+  const sets = (o.solid ? [[[0, 1, 2], 32, maps.near || maps.far, null]] : [[[0, 1], 32, maps.near, maps.normal], [[2], 26, maps.far, null]]).map(([levels, size, map, normalMap], far) => {
+    const { from, pieces, sheet } = forestSheet(THREE, TSL, plants, kinds, levels, size, uniforms.eye, B, o.sink, o.lean), material = forestMaterial(THREE, TSL, uniforms, { map, normalMap, far: !!far, from }), g = new THREE.InstancedBufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from({ length: size * 12 }, (_, i) => i % 3 ? 0 : i / 3), 3)); g.setIndex(Array.from({ length: size * 6 }, (_, i) => (i / 6 | 0) * 4 + [0, 1, 2, 0, 2, 3][i % 6])); const all = new THREE.InstancedInterleavedBuffer(new Float32Array(o.most[far] * S), S); all.setUsage(THREE.DynamicDrawUsage); ['plantAt', 'plantLook', 'plantPiece', ...(o.lean ? ['plantLean'] : [])].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(all, 4, i * 4))); g.instanceCount = 0;
     const mesh = new THREE.Mesh(g, material); mesh.name = far ? 'forestFar' : 'forestNear'; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.castShadow = !far || o.farShadow; mesh.receiveShadow = true; mesh.visible = false; object.add(mesh); return { mesh, g, all, pieces, sheet, size, max: o.most[far], n: 0 };
   });
   /** One kind of squares: the trees, or what grows under them */
@@ -284,11 +288,11 @@ function createForestAround(THREE, TSL, opts) {
     const R = Math.ceil(reach / size) + 1, spots = []; for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const d = Math.hypot(i, j) * size; if (d < reach + size) spots.push([i, j, d]); } spots.sort((a, b) => a[2] - b[2]);
     return { size, reach, tall, grow, levels, spots, squares: new Map(), next: 0, X: NaN, Z: NaN, asked: 0 };
   }
-  const layers = [layer(o.chunk, end * 1.25, 27, (...r) => [...rules.big(...r), ...rules.young(...r)], o.levels), layer(o.underChunk, o.underLevels[2] * (1 + B), 3, rules.under, o.underLevels)], keyOf = (i, j) => (i + 8388608) * 16777216 + j + 8388608;
+  const layers = [layer(o.chunk, end * 1.25, 27, (...r) => [...(rules.big || none)(...r), ...(rules.young || none)(...r)], o.levels), layer(o.underChunk, o.underLevels[2] * (1 + B), 3, rules.under || none, o.underLevels)], keyOf = (i, j) => (i + 8388608) * 16777216 + j + 8388608;
   const origin = new THREE.Vector2(...(o.origin || [0, 0])), eye = uniforms.eye.value, frustum = new THREE.Frustum(), M = new THREE.Matrix4(), box = new THREE.Box3(), dir = new THREE.Vector3(), ahead = new THREE.Vector3(), was = { eye: new THREE.Vector3(Infinity, 0, 0), ahead: new THREE.Vector3(), lens: '' }; let amount = 1, dirty = true, clock = 0, began = performance.now(), marks = [];
   const Step = 1.5, Turn = .03, Slack = 14;   // chosen again after so many metres or radians; until then this much more than the view is drawn
   function plant(l, i, j, x, z, state) {
-    const s = l.size; if (l === layers[0]) rules.forget(x, z, x + s, z + s); const list = l.grow(x, z, x + s, z + s), data = new Float32Array(list.length * F); let lo = Infinity, hi = -Infinity; list.forEach((p, n) => { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y + l.tall * p.scale); data.set([p.x - x, p.y, p.z - z, p.scale, p.yaw, p.stretch, p.hue, p.bright, order.get(p.kind), hash(Math.round(p.x * 100), Math.round(p.z * 100), 7)], n * F); });
+    const s = l.size; if (l === layers[0]) rules.forget?.(x, z, x + s, z + s); const list = l.grow(x, z, x + s, z + s), data = new Float32Array(list.length * F); let lo = Infinity, hi = -Infinity; list.forEach((p, n) => { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y + l.tall * p.scale); data.set([p.x - x, p.y, p.z - z, p.scale, p.yaw, p.stretch, p.hue, p.bright, order.get(p.kind), hash(Math.round(p.x * 100), Math.round(p.z * 100), 7), p.sx || 0, p.sz || 0], n * F); });
     l.squares.set(keyOf(i, j), { i, j, x, z, data, lo: list.length ? lo - 1 : 0, hi: list.length ? hi : 0, state }); if (list.length) dirty = true;
   }
   function work(l, now, stop) {
@@ -303,7 +307,7 @@ function createForestAround(THREE, TSL, opts) {
     }
   }
   function put(set, kind, level, a, p, x, y, z, from, to, gone) {
-    const A = set.all.array; for (const first of set.pieces[kind][level]) { if (set.n >= set.max) return; let w = set.n++ * S; A[w++] = x; A[w++] = y; A[w++] = z; for (let i = 3; i < 8; i++) A[w++] = a[p + i]; A[w++] = from; A[w++] = to; A[w++] = first; A[w] = gone; }
+    const A = set.all.array; for (const first of set.pieces[kind][level]) { if (set.n >= set.max) return; let w = set.n++ * S; A[w++] = x; A[w++] = y; A[w++] = z; for (let i = 3; i < 8; i++) A[w++] = a[p + i]; A[w++] = from; A[w++] = to; A[w++] = first; A[w++] = gone; if (o.lean) { A[w++] = a[p + 10]; A[w] = a[p + 11]; } }
   }
   /** @param only the levels to choose now: what stands first in the buffers is what throws shadows */
   function choose(l, only) {
@@ -314,20 +318,20 @@ function createForestAround(THREE, TSL, opts) {
       if (!frustum.intersectsBox(box) && (!trees || box.distanceToPoint(eye) > o.around)) continue;
       for (let p = 0; p < a.length; p += F) {
         if (a[p + 9] >= amount) continue; const x = a[p] + x0, y = a[p + 1], z = a[p + 2] + z0, k = trees ? Math.max(.6, Math.min(1.25, a[p + 3])) : 1, d = Math.hypot(x - eye.x, y - eye.y, z - eye.z), last = L[2] * (1 + B) * k; if (d - Step > last) continue;
-        for (const level of only) { const from = level ? L[level - 1] * k : 0, to = level < 2 ? L[level] * k : trees && o.sink ? 1e6 : L[2] * k; if (d + Step < from * (1 - B) || d - Step > to * (1 + B)) continue; put(sets[level < 2 ? 0 : 1], a[p + 8], level, a, p, x, y, z, from, to, level === 2 && trees && o.sink ? last : 0); }
+        for (const level of only) { const from = level ? L[level - 1] * k : 0, to = level < 2 ? L[level] * k : trees && o.sink ? 1e6 : L[2] * k; if (d + Step < from * (1 - B) || d - Step > to * (1 + B)) continue; put(sets[level < 2 ? 0 : farSet], a[p + 8], level, a, p, x, y, z, from, to, level === 2 && trees && o.sink ? last : 0); }
       }
-      if (trees) marks.push(far - l.size, sets[0].n, sets[1].n);
+      if (trees) marks.push(far - l.size, sets[0].n, sets[farSet].n);
     }
   }
   return {
-    object, uniforms, rules, near: sets[0].mesh, far: sets[1].mesh, get busy() { return layers.some(l => l.next < l.spots.length); },
+    object, uniforms, rules, near: sets[0].mesh, far: sets[farSet].mesh, get busy() { return layers.some(l => l.next < l.spots.length); },
     update(dt, camera) {
       uniforms.time.value = (uniforms.time.value + dt) % 3600; clock += dt; camera.updateMatrixWorld(); eye.setFromMatrixPosition(camera.matrixWorld);
       if (o.sun) uniforms.sun.value.copy(dir.subVectors(o.sun.position, o.sun.target.position).normalize());
       const now = performance.now(), took = now - began; began = now; const stop = now + (took > 250 ? took / 4 : o.buildMs); for (const l of layers) work(l, clock, stop);
       const lens = camera.projectionMatrix.elements.slice(0, 6).join(); camera.getWorldDirection(ahead); if (!dirty && lens === was.lens && eye.distanceTo(was.eye) < Step && ahead.distanceTo(was.ahead) < Turn) return; dirty = false; was.lens = lens; was.eye.copy(eye); was.ahead.copy(ahead);
       M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(M, camera.coordinateSystem, camera.reversedDepth); for (const p of frustum.planes) p.constant += Slack;
-      for (const s of sets) s.n = 0; marks = []; choose(layers[1], [0]); choose(layers[0], [0, 1, 2]); marks.push(1e9, sets[0].n, sets[1].n); choose(layers[1], [1, 2]);
+      for (const s of sets) s.n = 0; marks = []; choose(layers[1], [0]); choose(layers[0], [0, 1, 2]); marks.push(1e9, sets[0].n, sets[farSet].n); choose(layers[1], [1, 2]);
       for (const s of sets) { s.g.instanceCount = s.n; s.mesh.visible = s.n > 0; if (s.n) { s.all.clearUpdateRanges(); s.all.addUpdateRange(0, s.n * S); s.all.needsUpdate = true; } }
     },
     /** The scene's 0, 0 is now here. Nothing is planted again */
@@ -338,6 +342,59 @@ function createForestAround(THREE, TSL, opts) {
     /** what the last update put on the screen (without shadows) */
     stats() { let triangles = 0, calls = 0, trees = 0; for (const s of sets) if (s.n) { calls++; triangles += s.n * s.size * 2; } for (const q of layers[0].squares.values()) trees += q.data.length / F; return { triangles, calls, pieces: sets.map(s => s.n), trees }; },
     dispose() { for (const s of sets) { s.g.dispose(); s.sheet.dispose(); s.mesh.material.dispose(); } object.removeFromParent(); },
+  };
+}
+
+/** What stands on a bank, see bankRules. meshmoor, nature/bank; the others in nature/forest and nature */
+const BANK_PLANTS = ['bank_grass_a', 'bank_grass_b', 'bank_grass_c', 'bank_sweep', 'shrub_wild', 'fern_clump', 'weed_flower', 'silvergrass'];
+const BANK_STONES = ['bank_boulder', 'bank_slab', 'bank_shard'];
+/**
+ * The slope beside a road: long grass in tufts that lies over the kerb, shrubs in groups between it, stones half in the earth, most of them small and
+ * together at the foot of the slope and in hollows. Hand `plants` and `stones` as `rules` to a createForestAround each (with `lean`, sink: 0; the stones `solid`).
+ * @param {object} o
+ *   height(x, z)   of the ground
+ *   cover(x, z)    0..1, how much may grow: 0 on roads, in houses, on concrete
+ *   edge(x, z)     metres to the edge of the nearest road
+ *   dry(x, z, h)   0 green .. 1 straw; stony(x, z) 0..1.. how many stones, 1 = usual; kinds = names that are there; seed
+ *   tuft, sweep, bush, stone, pebble   metres from one to the next
+ * @returns {{plants: {big, young, under}, stones: {big, under}}}
+ */
+function bankRules(opts = {}) {
+  const o = { seed: 1, tuft: .56, sweep: 1.75, bush: 2.3, stone: 3.1, pebble: .72, ...opts }, S = (o.seed | 0) * 89 + 4000, height = o.height || (() => 0), cover = o.cover || (() => 1), edge = o.edge || (() => 99), dry = o.dry || (() => 0), stony = o.stony || (() => 1), has = k => !o.kinds || o.kinds.includes(k), pick = (l, r) => { l = l.filter(([k, w]) => w > 0 && has(k)); return l.length ? pickOf(l, r) : null; };
+  const rise = (x, z) => { const e = .8; return [(height(x + e, z) - height(x - e, z)) / (2 * e), (height(x, z + e) - height(x, z - e)) / (2 * e)].map(v => Math.max(-1.6, Math.min(1.6, v))); };
+  /** 0 on an even slope .. 1 where it is flatter below than above: that is where stones come to rest */
+  const foot = (x, z, [sx, sz]) => { const s = Math.hypot(sx, sz); if (s < .12) return 0; const d = 2.4, u = sx / s * d, v = sz / s * d, h = height(x, z); return smooth(.03, .5, (height(x + u, z + v) - h) / d - (h - height(x - u, z - v)) / d); };
+  const over = (size, x0, z0, x1, z1, salt, one) => { const out = []; for (let j = Math.floor(z0 / size); j <= Math.floor(z1 / size); j++) for (let i = Math.floor(x0 / size); i <= Math.floor(x1 / size); i++) { const x = (i + hash(i, j, salt)) * size, z = (j + hash(i, j, salt + 1)) * size; if (x < x0 || x >= x1 || z < z0 || z >= z1) continue; const p = one(x, z, n => hash(i, j, salt + n)); if (p) out.push(p); } return out; };
+  const tall = (x, z) => .66 + .62 * smooth(.28, .74, noise(x / 9, z / 9, S + 1) * .65 + noise(x / 2.7, z / 2.7, S + 2) * .35);     // high and low, in patches of a few metres
+  const bare = (x, z) => smooth(.23, .33, noise(x / 3.4, z / 3.4, S + 3) * .7 + noise(x / 1.1, z / 1.1, S + 4) * .3);               // a few open spots with earth and stones
+  const bushy = (x, z) => smooth(.50, .72, noise(x / 17, z / 17, S + 5) * .6 + noise(x / 6, z / 6, S + 6) * .4);
+  const grown = (kind, x, z, r, scale) => { const [sx, sz] = rise(x, z), h = height(x, z), d = dry(x, z, h), tone = noise(x / 13, z / 13, S + 7); return { kind, x, y: h - .03, z, scale, yaw: r(20) * 6.2832, stretch: .85 + .3 * r(21), hue: (r(22) - .5) * 1.1 + (tone - .5) * 1.3 - d * 2.6, bright: (.80 + .36 * r(23)) * (.90 + .2 * tone) * (1 + d * .25), sx, sz }; };
+  const lying = (kind, x, z, r, scale, deep) => { const [sx, sz] = rise(x, z); return { kind, x, y: height(x, z) - deep * scale, z, scale, yaw: r(20) * 6.2832, stretch: .8 + .35 * r(21), hue: 0, bright: .60 + .42 * r(22), sx: sx * .8, sz: sz * .8 }; };
+  return {
+    plants: {
+      under: (...a) => over(o.tuft, ...a, S + 100, (x, z, r) => {
+        const c = cover(x, z); if (c <= 0) return null; const e = edge(x, z), kerb = 1 - smooth(.5, 1.7, e), b = bare(x, z); if (r(3) >= c * Math.max(.06 + .94 * b, kerb * .92)) return null;
+        const t = tall(x, z), w = bushy(x, z), kind = pick([['bank_grass_a', 1.0 - .55 * kerb], ['bank_grass_b', .34 + .9 * kerb + .3 * (1 - b)], ['bank_grass_c', .34 * t * (1 - kerb)], ['fern_clump', .03 + .10 * w], ['weed_flower', .03 + .05 * (1 - w)]], r(4)); if (!kind) return null;
+        return grown(kind, x, z, r, (/grass/.test(kind) ? .80 + .45 * r(5) : .38 + .3 * r(5)) * t * (1 - .16 * kerb));
+      }),
+      big: (...a) => over(o.sweep, ...a, S + 200, (x, z, r) => {
+        const c = cover(x, z), e = edge(x, z); if (e < 1.1 || r(3) >= c * (.25 + .75 * bare(x, z)) || !has('bank_sweep')) return null; return grown('bank_sweep', x, z, r, (.82 + .4 * r(5)) * (.35 + .65 * tall(x, z)));
+      }),
+      young: (...a) => over(o.bush, ...a, S + 300, (x, z, r) => {
+        const c = cover(x, z), e = edge(x, z), w = bushy(x, z); if (e < 1.3 || r(3) >= c * (.05 + .72 * w) * smooth(1.2, 4, e)) return null;
+        const kind = pick([['shrub_wild', 1], ['silvergrass', .16 + .28 * (1 - w)], ['fern_clump', .16]], r(4)); return kind && grown(kind, x, z, r, (kind === 'shrub_wild' ? .5 + .75 * r(5) ** 1.5 : kind === 'silvergrass' ? .5 + .35 * r(5) : .8 + .5 * r(5)) * (.8 + .3 * w) * smooth(.2, 4, e));
+      }),
+    },
+    stones: {
+      under: (...a) => over(o.pebble, ...a, S + 400, (x, z, r) => {
+        const e = edge(x, z), c = cover(x, z); if (c <= 0 || e < .12) return null; const g = noise(x / 2.2, z / 2.2, S + 8), side = 1 - smooth(.7, 2.6, e), f = foot(x, z, rise(x, z)), open = 1 - bare(x, z); if (r(3) >= c * stony(x, z) * (.03 + .55 * side * smooth(.35, .7, g) + .5 * open + .5 * f * smooth(.3, .6, g))) return null;
+        const s = r(5) ** 2.4; return lying(r(4) < .84 ? 'bank_shard' : 'bank_slab', x, z, r, r(4) < .84 ? .22 + .95 * s : .16 + .22 * s, .035);
+      }),
+      big: (...a) => over(o.stone, ...a, S + 500, (x, z, r) => {
+        const e = edge(x, z), c = cover(x, z); if (c <= 0 || e < 1.4) return null; const f = foot(x, z, rise(x, z)), g = smooth(.55, .78, noise(x / 11, z / 11, S + 9)); if (r(3) >= c * stony(x, z) * (.02 + .30 * g + .45 * f)) return null;
+        const s = r(5) ** 2; return lying(r(4) < .55 ? 'bank_boulder' : 'bank_slab', x, z, r, (.38 + 1.0 * s) * smooth(.4, 2.6, e), .2);
+      }),
+    },
   };
 }
 
@@ -411,6 +468,6 @@ function createForestGround(THREE, TSL, opts) {
 }
 
 const P = globalThis.Partmoor ??= { parts: {} };
-Object.assign(P, { FOREST_DEFAULTS, FOREST_KINDS, forestRules, forestLevels, loadForestPlants, createForest, createForestAround, forestCanopy, createForestGround });
+Object.assign(P, { FOREST_DEFAULTS, FOREST_KINDS, forestRules, forestLevels, loadForestPlants, createForest, createForestAround, BANK_PLANTS, BANK_STONES, bankRules, forestCanopy, createForestGround });
 P.parts.forest = '0.11.0';
 })();
