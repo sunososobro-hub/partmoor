@@ -4,7 +4,9 @@
 /* Gets the graphics card ready while the loading screen is still up. A model that has arrived is not ready: its pictures are sent and its
  * shaders are built the first time it is drawn, and in the middle of a game that is a hitch of 100 to 200 ms.
  * This sends every picture, then really draws one example of each kind of thing into a single pixel, hidden and far away things included.
- * It works in small slices, so the loading bar keeps moving. three.js comes from the game (r128 and later). */
+ * It works in small slices, so the loading bar keeps moving. three.js comes from the game (r128 and later).
+ * With a WebGPURenderer (r188 or later, on WebGPU or WebGL 2) the shaders are built beside the game (compileAsync), so it may also run
+ * while the player is already walking: give `shadows: false` then, or the shadows blink once. */
 
 /**
  * @param THREE
@@ -12,13 +14,18 @@
  *   renderer, scene, camera
  *   draw(scene, camera)   when the game draws in its own way (effects drawn afterwards need other shaders). Default: renderer.render
  *   budget                milliseconds of work before the screen gets a turn
+ *   shadows               WebGPURenderer only: also draw what throws a shadow once, one a frame, for the shaders of the shadow maps
  * @returns warmup
  *   run({onProgress(0..1)})   -> {textures, kinds, failed}. Call it when everything is in the scene, before loading.done(). Later models: call
  *                                it again, only what is new is done
+ *   prepare(object)           -> a promise. For what arrives while the player is walking: its shaders are built and its vertices and pictures sent before
+ *                             you put it into the scene. One after the other; never rejects (what fails is only drawn with a hitch)
+ *   busy                      true while something is being prepared
  *   reset()                   call it before run() after changing the picture quality, the shadows or the number of lights: these need new shaders
  */
-function createWarmup(THREE, { renderer, scene, camera, draw, budget = 12, rest } = {}) {
-  let sent = new WeakSet(), drawn = new Set();
+function createWarmup(THREE, { renderer, scene, camera, draw, budget = 12, shadows = true, rest } = {}) {
+  let sent = new WeakSet(), drawn = new Set(), last = Promise.resolve(), waiting = 0;
+  const modern = !!renderer.isWebGPURenderer;
   const turn = rest || (() => new Promise(ok => { let done = false; const go = () => { if (!done) { done = true; ok(); } }; requestAnimationFrame(go); setTimeout(go, 100); }));   // a hidden tab gets no frames
   const list = m => (Array.isArray(m) ? m : [m]).filter(Boolean), now = () => performance.now();
   // two things of one kind share a shader
@@ -40,12 +47,13 @@ function createWarmup(THREE, { renderer, scene, camera, draw, budget = 12, rest 
     return { textures: [...textures], examples };
   }
 
-  /** Draws just this one, whatever hides it, and puts everything back. Lamps stay as they are: their number is part of every shader. */
-  function example(one) {
+  /** Draws just this one (and one that shadows fall on), whatever hides it, and puts everything back. Lamps stay as they are: their number is part of every shader. */
+  function example(one, ground) {
     const undo = [], put = (o, k, v) => { const old = o[k]; if (old !== v) { undo.push(() => { o[k] = old; }); o[k] = v; } };
     const lit = new Set(); scene.traverseVisible(o => { if (o.isLight) lit.add(o); });
-    scene.traverse(o => { if (o.isLight) { if (!lit.has(o)) put(o, 'visible', false); } else if (o !== one && (o.isMesh || o.isPoints || o.isLine || o.isSprite)) put(o.layers, 'mask', 0); });
-    for (let p = one; p; p = p.parent) if (!p.isLight || lit.has(p)) put(p, 'visible', true);
+    scene.traverse(o => { if (o.isLight) { if (!lit.has(o)) put(o, 'visible', false); } else if (o !== one && o !== ground && (o.isMesh || o.isPoints || o.isLine || o.isSprite)) put(o.layers, 'mask', 0); });
+    for (const x of [one, ground]) for (let p = x; p; p = p.parent) if (!p.isLight || lit.has(p)) put(p, 'visible', true);
+    if (ground) put(ground, 'frustumCulled', false);
     put(one, 'frustumCulled', false); put(one.layers, 'mask', camera.layers.mask); if (one.isInstancedMesh && !one.count) put(one, 'count', 1);
     for (const m of list(one.material)) put(m, 'visible', true);
     const view = renderer.getViewport(new THREE.Vector4()), cut = renderer.getScissor(new THREE.Vector4()), test = renderer.getScissorTest();
@@ -53,20 +61,51 @@ function createWarmup(THREE, { renderer, scene, camera, draw, budget = 12, rest 
     finally { renderer.setViewport(view); renderer.setScissor(cut); renderer.setScissorTest(test); for (const f of undo.reverse()) f(); }
   }
 
-  return {
+  /** The same without drawing: what is asked for is put back at once, the shaders are ready when the promise is */
+  function build(one) {
+    const undo = [], put = (o, k, v) => { const old = o[k]; if (old !== v) { undo.push(() => { o[k] = old; }); o[k] = v; } };
+    put(one, 'visible', true); put(one, 'frustumCulled', false); put(one.layers, 'mask', camera.layers.mask); if (one.isInstancedMesh) put(one, 'count', one.instanceMatrix.count);   // the number is part of the shader
+    for (const c of one.children) put(c, 'visible', false);       // each has its own turn
+    for (const m of list(one.material)) put(m, 'visible', true);
+    try { return renderer.compileAsync(one, camera, scene); } finally { for (const f of undo.reverse()) f(); }
+  }
+  /** The shaders of the shadow maps. three.js draws a map only while something it falls on is drawn, and once in a frame of the browser */
+  async function throwShadows(casters) {
+    let ground = null, on = false; scene.traverseVisible(o => { if (o.isLight && o.castShadow) on = true; }); scene.traverse(o => { if (o.isMesh && o.receiveShadow) ground ||= o; });
+    if (on && ground) for (const o of casters) { const was = renderer.info.frame; for (let i = 0; i < 20 && renderer.info.frame === was; i++) await turn(); if (o.parent) example(o, ground); }
+  }
+
+  /** All of one object that is not in the scene yet */
+  async function ahead(object) {
+    if (modern) {
+      const culled = []; object.traverse(o => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });   // behind the camera now, in front of it the next moment
+      try { return renderer.compileAsync(object, camera, scene); } finally { for (const o of culled) o.frustumCulled = true; }
+    }
+    const seen = object.visible; object.visible = false; scene.add(object);
+    try { await api.run(); } finally { scene.remove(object); object.visible = seen; }
+  }
+
+  const api = {
+    get busy() { return waiting > 0; },
+    prepare(object) {
+      waiting++; last = last.then(() => ahead(object)).catch(e => console.warn(`warmup: "${object.name || object.type}" was not ready before it was drawn`, e)).then(() => { waiting--; });
+      return last;
+    },
     async run({ onProgress } = {}) {
       const { textures, examples } = look(), all = textures.length + examples.length, out = { textures: 0, kinds: 0, failed: 0 }; let n = 0, t = now();
       const slice = async () => { n++; if (now() - t >= budget) { onProgress?.(n / all); await turn(); t = now(); } };
       for (const x of textures) { try { renderer.initTexture(x); sent.add(x); out.textures++; } catch (e) { out.failed++; console.warn('warmup: a picture was skipped', e); } await slice(); }
       for (const o of examples) {
-        if (o.parent) try { example(o); for (const m of list(o.material)) drawn.add(kind(o, m)); out.kinds++; } catch (e) { out.failed++; console.warn(`warmup: "${o.name || o.type}" was skipped`, e); }   // no parent: taken out while we waited
+        if (o.parent) try { if (modern) await build(o); else example(o); for (const m of list(o.material)) drawn.add(kind(o, m)); out.kinds++; } catch (e) { out.failed++; console.warn(`warmup: "${o.name || o.type}" was skipped`, e); }   // no parent: taken out while we waited
         await slice();
       }
-      if (renderer.shadowMap) renderer.shadowMap.needsUpdate = true;   // a shadow drawn once and kept would hold only the last example
+      if (modern && shadows && renderer.shadowMap?.enabled) try { await throwShadows(examples.filter(o => o.castShadow)); } catch (e) { out.failed++; console.warn('warmup: the shadows were skipped', e); }
+      if (renderer.shadowMap && !modern) renderer.shadowMap.needsUpdate = true;   // a shadow drawn once and kept would hold only the last example
       onProgress?.(1); return out;
     },
     reset() { drawn = new Set(); },
   };
+  return api;
 }
 
 const P = globalThis.Partmoor ??= { parts: {} };

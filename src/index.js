@@ -10,6 +10,7 @@ export * from './crowd.js';
 export * from './indoor.js';
 export * from './pause.js';
 export * from './quality.js';
+export * from './budget.js';
 export * from './stats.js';
 export * from './horde.js';
 export * from './particles.js';

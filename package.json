@@ -10,6 +10,6 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node scripts/build.mjs --check && node --test --test-force-exit test/*.test.js",
-    "test:browser": "node test/browser.mjs && node test/phone.mjs && node test/basics.mjs && node test/dash.mjs && node test/loader.mjs && node test/forest.mjs && node test/grass.mjs"
+    "test:browser": "node test/browser.mjs && node test/phone.mjs && node test/basics.mjs && node test/dash.mjs && node test/loader.mjs && node test/forest.mjs && node test/grass.mjs && node test/webgpu.mjs"
   }
 }

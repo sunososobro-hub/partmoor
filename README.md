@@ -1,6 +1,6 @@
 # partmoor
 
-Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, 3D sound, big animated armies, dust and spray, rain, water, grass, online rooms, high scores, saves, repeatable chance, the main loop, captions, a corner panel for numbers, sharing, warming up the graphics card, frame timing. No framework. Code comments are in English; this page is in Traditional Chinese.
+Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, 3D sound, big animated armies, dust and spray, rain, water, grass, online rooms, high scores, saves, repeatable chance, the main loop, captions, a corner panel for numbers, sharing, warming up the graphics card, frame timing, work spread over frames. No framework. Code comments are in English; this page is in Traditional Chinese.
 
 **做遊戲的代理先看 [PARTS.md](PARTS.md)**：我要做什麼、用哪個零件、模型去哪找。
 
@@ -28,6 +28,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `indoor` | 室內燈光開場先算好、乘進零件，不用即時燈；給金屬和大理石一個能反光的房間 | 自己寫 |
 | `pause` | 暫停原因、切到背景、聲音跟著停和恢復、時間不暴衝 | 自己寫 |
 | `quality` | 太卡自動換輕一點的畫面，順了再換回來 | 自己寫 |
+| `budget` | 做不完的工作分幾格做：每格限定幾毫秒，近的先做，不要的可以抽掉 | 自己寫 |
 | `stats` + `server/stats.js` | 匿名統計：人數、有玩、玩完、停留、回訪、來源 | 自己寫 |
 | `room` + `server/room.js` | 連線房間：四碼房號、滿房、斷線自己接回原位、換房主、踢人、對時、限速 | 自己寫，跑在 Cloudflare Durable Objects |
 | `board` + `server/board.js` | 排行榜：每人留最好的一次，擋亂填、重送、快得不合理的時間 | 自己寫，跑在 Cloudflare D1 |
@@ -40,7 +41,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `dash` | 角落的儀表板：位置、避開瀏海、手機橫拿自動排成一列、值沒變就不動畫面；有哪幾行、長什麼樣由遊戲決定 | 自己寫 |
 | `share` | 分享和複製：手機開分享選單，電腦複製，舊瀏覽器也行 | 自己寫 |
 | `stream` | 先進場、再變漂亮：開場只等小圖，大圖和模型照重要順序在背景換上，抓不到就留著小的 | 自己寫，給 three.js |
-| `warmup` | 開場先把貼圖和材質準備好，中途出現新東西不會頓 | 自己寫，給 three.js |
+| `warmup` | 開場先把貼圖和材質準備好，中途出現新東西不會頓 | 自己寫，給 three.js（`WebGPURenderer` 用它的 `compileAsync`） |
 | `timing` | 效能紀錄：最慢的幾格在做什麼，玩家一鍵複製 | 自己寫 |
 
 ## 放進遊戲：兩種方式
@@ -165,7 +166,24 @@ timing.frame(ms); timing.part('模擬', () => step(dt));     // 每格第一行�
 copyButton.onclick = () => Partmoor.copyText(timing.text());   // 玩家貼給你，看得出是程式慢、還是中途才做材質
 ```
 
+走路中途才到的東西（新的一塊地圖、剛下載的模型），放進場景前先準備好：
+
+```js
+await warmup.prepare(tile); scene.add(tile);              // 一次一個，照順序；warmup.busy 看還有沒有
+```
+
+用 `WebGPURenderer`（r188 以上）時，著色器在旁邊編，不擋遊戲，可以邊玩邊熱身；這時給 `shadows: false`，不然影子會閃一下。
+
 中途改了畫質、影子或燈的數量，材質要重做：`warmup.reset()` 再 `run()` 一次。操作範例：`demo/basics.html`。
+
+## 一格做不完的工作
+
+```js
+const budget = Partmoor.createBudget({ ms: 4 });                 // 每格最多 4 毫秒，至少做一步
+budget.add(function* () { buildWalls(tile); yield; buildRoofs(tile); }, { order: distance, key: tile.id });   // 每個 yield 是可以停的地方
+budget.run();                                                    // 每格叫一次；載入畫面還在時 budget.run(Infinity)
+budget.drop(tile.id);                                            // 走遠了，不用做了
+```
 
 ## 線上設定檔
 
@@ -411,6 +429,10 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - 暫停時字幕自己跑完：`caption` 暫停就不計時。
 - 關掉分享視窗跳出「分享失敗」：那是玩家自己關的，`shareIt` 回 `closed`。
 - 熱身時把藏著的燈也打開，燈數變了，做好的材質全部不能用：`warmup` 不動燈。
+- `WebGPURenderer` 的影子圖，只有畫到「會被影子照到的東西」才會重畫，而且瀏覽器一格只畫一次：`warmup` 熱影子時旁邊放一個接影子的，一格一個。
+- `InstancedMesh` 的數量寫在 WebGPU 的著色器裡，熱身時畫 1 個，正式出場又編一次：`warmup` 用滿的數量編。
+- `WebGPURenderer` 的 `info.render.calls` 從開頁一直加上去，`info.programs` 沒有：`timing` 改看 `drawCalls` 和 `memory.programs`。
+- 圖片越慢、一格補越多張，結果更慢：用 `budget` 限時間，不要照經過的時間算張數。
 - 地面用一種貼圖平鋪，從空中看是一格一格：`layerGround` 同一張用兩種大小疊，第二張轉向，用雜訊換。
 - 樹種在格子中間再亂數一點，斜看還是一排一排：亂數要鋪滿整格（`forest`）。
 - 相鄰兩棵同種、同方向，一眼看出是複製的：每 3 × 3 格的方向錯開，測試會抓。
