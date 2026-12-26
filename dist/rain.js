@@ -1,4 +1,4 @@
-/* partmoor 0.9.0 rain | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.9.1 rain | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Rain around the camera in one draw call. The drops never have to be moved by the processor: the graphics card wraps them around the player.
@@ -47,5 +47,5 @@ function createRain(THREE, opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { RAIN_DEFAULTS, createRain });
-P.parts.rain = '0.9.0';
+P.parts.rain = '0.9.1';
 })();
