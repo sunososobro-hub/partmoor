@@ -124,7 +124,8 @@ function forestMaterial(THREE, TSL, u, { map, normalMap, far }) {
       const g = positionWorld.dFdx().cross(positionWorld.dFdy()).normalize(), f = g.dot(u.eye.sub(positionWorld).normalize()).abs(); a.mulAssign(mix(1, far ? smoothstep(.22, .58, f) : smoothstep(.04, .30, f), leaf));
     }
     a.mulAssign(n.greaterThanEqual(show.x).and(n.lessThan(show.y)).select(1, 0));
-    const c = t.rgb.mul(shade).toVar(), hue = mix(vec3(1.13, 1.04, .74), vec3(.80, .97, .98), tint.x.mul(.5).add(.5));
+    const c = t.rgb.mul(shade).toVar(); if (far) c.mulAssign(smoothstep(.022, .125, t.g).mul(.70).add(.50));   // a picture has no clumps that turn away from the sun: give it back their light and dark
+    const hue = mix(vec3(1.13, 1.04, .74), vec3(.80, .97, .98), tint.x.mul(.5).add(.5));
     c.mulAssign(mix(vec3(tint.y), hue.mul(tint.y).mul(branch.mul(.26).add(.87)), leaf)); return vec4(c, a);
   });
   m.colorNode = colour();
@@ -135,7 +136,7 @@ function forestMaterial(THREE, TSL, u, { map, normalMap, far }) {
     if (normalMap) w.addAssign(texture(normalMap, uv()).xyz.mul(2).sub(1).mul(vec3(1, 1, 0)).mul(.42));   // each leaf a little its own way; close enough to do it on the screen
     return w.normalize();
   })();
-  m.receivedShadowPositionNode = positionWorld.add(u.sun.mul(leaf.mul(far ? 2.5 : 1.1)));   // light gets through the outer metre of leaves
+  m.receivedShadowPositionNode = positionWorld.add(u.sun.mul(leaf.mul(far ? 1.5 : 1.1)));   // light gets through the outer metre of leaves
   class LeafLight extends THREE.PhongLightingModel {
     constructor() { super(false); }
     direct({ lightDirection, lightColor, reflectedLight }) {
