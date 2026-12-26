@@ -1,6 +1,6 @@
 // sound, horde, grass, water: the arithmetic. What they look like is in browser.mjs.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { hear, createLimiter, SOUND_DEFAULTS } from '../src/sound.js'; import { rowsAt } from '../src/horde.js'; import { sowChunk, placeRandom } from '../src/grass.js'; import { waveNoise } from '../src/water.js'; import { makeCode, cleanCode } from '../src/room.js';
+import { hear, createLimiter, SOUND_DEFAULTS } from '../src/sound.js'; import { rowsAt } from '../src/horde.js'; import { sowChunk, placeRandom, shareAt } from '../src/grass.js'; import { waveNoise } from '../src/water.js'; import { makeCode, cleanCode } from '../src/room.js';
 test('hearing: right is right, far is quiet, late and dull, beyond the range nothing', () => { const ear = { x: 0, y: 0, z: 0, fx: 0, fz: -1 }, at = (x, z) => hear(ear, { x, y: 0, z });
   assert.ok(at(10, 0).pan > .5 && at(-10, 0).pan < -.5 && Math.abs(at(0, -10).pan) < 1e-9); assert.ok(hear({ ...ear, fz: 1 }, { x: 10, y: 0, z: 0 }).pan < -.5, 'turned round');
   assert.ok(Math.abs(at(.05, 0).pan) < .05, 'a sound inside your head does not jump from ear to ear'); assert.ok(at(0, -5).gain > at(0, -50).gain && at(0, -5).cutoff > at(0, -50).cutoff); assert.ok(Math.abs(at(0, -34.3).delay - .1) < 1e-9);
@@ -15,3 +15,4 @@ test('grass: the same place grows the same tuft, squares meet without a gap or a
   let m = 0; for (let i = 0; i < 4000; i++) m += placeRandom(i, -i * 3, 1); assert.ok(Math.abs(m / 4000 - .5) < .03); });
 test('water noise repeats without a seam', () => { const n = 64, d = waveNoise(n), h = (x, y) => d[(y * n + x) * 4 + 2]; let seam = 0, inside = 0; for (let i = 0; i < n; i++) { seam = Math.max(seam, Math.abs(h(0, i) - h(n - 1, i)), Math.abs(h(i, 0) - h(i, n - 1))); for (let j = 1; j < n; j++) inside = Math.max(inside, Math.abs(h(j, i) - h(j - 1, i))); } assert.ok(seam <= inside + 1, `${seam} ${inside}`); });
 test('room codes', () => { for (let i = 0; i < 200; i++) assert.equal(cleanCode(makeCode(4)).length, 4); assert.equal(cleanCode(' ab-cd '), 'ABCD'); assert.equal(cleanCode('AB0D'), ''); assert.equal(cleanCode('abc'), ''); });
+test('grass: what is left of it far away', () => { assert.equal(shareAt(0, 40, 1), 1); assert.equal(shareAt(14, 40, .5), .5); assert.ok(Math.abs(shareAt(38, 40, 1) - .3) < 1e-9 && shareAt(26, 40, 1) < 1); });

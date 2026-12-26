@@ -174,7 +174,7 @@ copyButton.onclick = () => Partmoor.copyText(timing.text());   // 玩家貼給�
 await warmup.prepare(tile); scene.add(tile);              // 一次一個，照順序；warmup.busy 看還有沒有
 ```
 
-用 `WebGPURenderer`（r188 以上）時，著色器在旁邊編，不擋遊戲，可以邊玩邊熱身；這時給 `shadows: false`，不然影子會閃一下。
+用 `WebGPURenderer`（r188 以上）時，著色器在旁邊編，不擋遊戲，可以邊玩邊熱身；這時給 `shadows: false`，不然影子會閃一下。畫面先畫進一張圖再加效果的（`outdoor` 的 `finish`），給 `target: () => 那張圖`，不然編好的對不上。
 
 中途改了畫質、影子或燈的數量，材質要重做：`warmup.reset()` 再 `run()` 一次。操作範例：`demo/basics.html`。
 
@@ -296,6 +296,7 @@ const water = Partmoor.createWater(THREE, { size: [200, 40], at: [0, 0, -14], fl
 water.ring(0, rock.x, rock.z, .5); water.colors({ sky: day.horizon }); water.update(dt);
 const grass = Partmoor.createGrass(THREE, { height: groundHeight, density: (x, z) => onPath(x, z) ? 0 : 1 }); grass.update(dt, camera); grass.setAmount(.4);
 Partmoor.createGrass(THREE, { TSL, geometry, tall: .3, scale: (x, z) => 1, dryness: (x, z) => 0, origin: [x0, z0] });   // WebGPURenderer（r180 以上，THREE 是 three/webgpu）；很大的地圖用 origin，搬原點叫 setOrigin(x, z)；setWalker(x, y, z) 把腳邊的草撥開
+Partmoor.createGrass(THREE, { TSL, ready: (x0, z0, x1, z1) => tileVersion(x0, z0), cull: true });   // 地圖一塊一塊到的：還沒到回 false，之後回一個數字，數字變了那一格重長、舊的留到新的好；cull：鏡頭後面和遠處看不到的不送顯示卡，畫面一樣、三角形約剩三到六成
 Partmoor.mixGround(landMaterial, { map: concrete, height: null, size: 3, baseSize: 2 });   // 原本的 map 上再混一層；amount 可以自己寫 GLSL
 Partmoor.layerGround(landMaterial, { lines: 'float big = groundNoise(at / 17.);', layers: [{ map: soil, normal: soilN, size: 3 }, { map: gravel, size: 2, amount: 'smoothstep(.5, .7, big)', tint: [1, .95, .9] }] });   // 由下往上；材質自己有 map 就留在最底（路面），土只蓋邊緣
 // 不用 three.js：把 Partmoor.GROUND_GLSL 貼進自己的著色器，裡面有 groundNoise、groundBlend、groundTexture、groundTwoSizes、groundTilt、groundYard
@@ -328,6 +329,7 @@ forest.update(dt, camera); forest.setAmount(.6); forest.stats();                
 ```
 
 - **沒有邊界的地圖用 `createForestAround`**：不給 `area`，走到哪長到哪，樹種再多也只有兩次繪製（近的一次、遠的照片一次）。`ready(x0, z0, x1, z1)` 說那塊地載好沒有，回傳值變了就重種；座標很大的話給 `origin`，原點搬動時叫 `setOrigin`。影子圖用 `within(公尺)` 只畫近的那幾個。
+- 鏡頭跟在人後面：`uniforms.clear.value` 設成比人近一點的距離，擋在中間的枝葉就不畫（`createForestAround`）。
 - 地面材質是自己的，遠山樹冠用 `forestCanopy(THREE, TSL, { sun }).crowns(xz, normal, pixel)` 混進去；`createForestGround` 也是用它做的。
 - 路邊的坡（長草壓過路緣、灌木、半埋的石頭）：擺放用 `bankRules`，畫用兩個 `createForestAround`（草、石頭各一），一共 3 次繪製。看 `demo/bank.html`；模型在 meshmoor `nature/bank/`。
 
@@ -470,6 +472,7 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - `InstancedMesh` 的數量寫在 WebGPU 的著色器裡，熱身時畫 1 個，正式出場又編一次：`warmup` 用滿的數量編。
 - `WebGPURenderer` 的 `info.render.calls` 從開頁一直加上去，`info.programs` 沒有：`timing` 改看 `drawCalls` 和 `memory.programs`。
 - 圖片越慢、一格補越多張，結果更慢：用 `budget` 限時間，不要照經過的時間算張數。
+- 最輕的畫面剛好跑 30 格，被當成省電模式，跳回最重的就不動了：`quality` 跳回去後看到更慢，就知道不是限速。
 - 地面用一種貼圖平鋪，從空中看是一格一格：`layerGround` 同一張用兩種大小疊，第二張轉向，用雜訊換。
 - 用 `outdoor` 的空氣（`airNode`）時，不透明的東西透明度那一格放的是別的數字；材質又開 `alphaToCoverage` 的話，草和樹會變半透明，看得到後面的地：`createForestAround` 給 `coverage: false`（`forest`）。
 - 樹種在格子中間再亂數一點，斜看還是一排一排：亂數要鋪滿整格（`forest`）。

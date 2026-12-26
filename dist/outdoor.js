@@ -1,4 +1,4 @@
-/* partmoor 0.13.0 outdoor | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.14.0 outdoor | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Outdoor light for three.js games drawn with WebGPURenderer (r188 or newer; it falls back to WebGL 2 by itself): what `light` does for the
@@ -225,7 +225,7 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
         }
         if (looks) {
           const mean = gather(looks, at, z);
-          if (on.bounce) rgb.mulAssign(mix(vec3(1), mix(vec3(1), mix(vec3(.94, .95, .97), vec3(1.42, 1.24, .98), mean.y), float(c.bounce)), town.a.mul(smoothstep(c.fade[0], c.fade[1], z).oneMinus()).mul(U.night.oneMinus())));
+          if (on.bounce) rgb.mulAssign(mix(vec3(1), mix(vec3(1), mix(vec3(.94, .95, .97), vec3(1.42, 1.24, .98), mean.y), float(c.bounce)), town.a.mul(town.a).mul(smoothstep(c.fade[0], c.fade[1], z).oneMinus()).mul(U.night.oneMinus())));
           if (on.beams) rgb.assign(rgb.add(U.glow.mul(U.beams).mul(mean.x).mul(c.beams)).max(rgb.mul(.55)));
         }
         if (glare) rgb.addAssign(glare.rgb);
@@ -256,5 +256,5 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { OUTDOOR_KEYS, OUTDOOR_DEFAULTS, CONTACT_DEFAULTS, outdoorMoment, createOutdoorLight });
-P.parts.outdoor = '0.13.0';
+P.parts.outdoor = '0.14.0';
 })();

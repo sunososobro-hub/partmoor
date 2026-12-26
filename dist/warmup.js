@@ -1,4 +1,4 @@
-/* partmoor 0.13.0 warmup | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.14.0 warmup | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Gets the graphics card ready while the loading screen is still up. A model that has arrived is not ready: its pictures are sent and its
@@ -14,6 +14,7 @@
  *   renderer, scene, camera
  *   draw(scene, camera)   when the game draws in its own way (effects drawn afterwards need other shaders). Default: renderer.render
  *   budget                milliseconds of work before the screen gets a turn
+ *   target()              WebGPURenderer only: the RenderTarget the scene is drawn into, null for the screen. A shader built for one does not fit the other
  *   shadows               WebGPURenderer only: also draw what throws a shadow once, one a frame, for the shaders of the shadow maps
  * @returns warmup
  *   run({onProgress(0..1)})   -> {textures, kinds, failed}. Call it when everything is in the scene, before loading.done(). Later models: call
@@ -23,7 +24,7 @@
  *   busy                      true while something is being prepared
  *   reset()                   call it before run() after changing the picture quality, the shadows or the number of lights: these need new shaders
  */
-function createWarmup(THREE, { renderer, scene, camera, draw, budget = 12, shadows = true, rest } = {}) {
+function createWarmup(THREE, { renderer, scene, camera, draw, budget = 12, shadows = true, target = () => null, rest } = {}) {
   let sent = new WeakSet(), drawn = new Set(), last = Promise.resolve(), waiting = 0;
   const modern = !!renderer.isWebGPURenderer;
   const turn = rest || (() => new Promise(ok => { let done = false; const go = () => { if (!done) { done = true; ok(); } }; requestAnimationFrame(go); setTimeout(go, 100); }));   // a hidden tab gets no frames
@@ -56,18 +57,24 @@ function createWarmup(THREE, { renderer, scene, camera, draw, budget = 12, shado
     if (ground) put(ground, 'frustumCulled', false);
     put(one, 'frustumCulled', false); put(one.layers, 'mask', camera.layers.mask); if (one.isInstancedMesh && !one.count) put(one, 'count', 1);
     for (const m of list(one.material)) put(m, 'visible', true);
+    const into = modern ? renderer.getRenderTarget() : null; if (modern) renderer.setRenderTarget(target() || null);
     const view = renderer.getViewport(new THREE.Vector4()), cut = renderer.getScissor(new THREE.Vector4()), test = renderer.getScissorTest();
     try { renderer.setViewport(0, 0, 1, 1); renderer.setScissor(0, 0, 1, 1); renderer.setScissorTest(true); draw ? draw(scene, camera) : renderer.render(scene, camera); }
-    finally { renderer.setViewport(view); renderer.setScissor(cut); renderer.setScissorTest(test); for (const f of undo.reverse()) f(); }
+    finally { if (modern) renderer.setRenderTarget(into); renderer.setViewport(view); renderer.setScissor(cut); renderer.setScissorTest(test); for (const f of undo.reverse()) f(); }
   }
 
+  /** Beside the game, for the place where it will be drawn */
+  function compile(object) {
+    const was = renderer.getRenderTarget(); renderer.setRenderTarget(target() || null);
+    try { return renderer.compileAsync(object, camera, scene); } finally { renderer.setRenderTarget(was); }
+  }
   /** The same without drawing: what is asked for is put back at once, the shaders are ready when the promise is */
   function build(one) {
     const undo = [], put = (o, k, v) => { const old = o[k]; if (old !== v) { undo.push(() => { o[k] = old; }); o[k] = v; } };
     put(one, 'visible', true); put(one, 'frustumCulled', false); put(one.layers, 'mask', camera.layers.mask); if (one.isInstancedMesh) put(one, 'count', one.instanceMatrix.count);   // the number is part of the shader
     for (const c of one.children) put(c, 'visible', false);       // each has its own turn
     for (const m of list(one.material)) put(m, 'visible', true);
-    try { return renderer.compileAsync(one, camera, scene); } finally { for (const f of undo.reverse()) f(); }
+    try { return compile(one); } finally { for (const f of undo.reverse()) f(); }
   }
   /** The shaders of the shadow maps. three.js draws a map only while something it falls on is drawn, and once in a frame of the browser */
   async function throwShadows(casters) {
@@ -79,7 +86,7 @@ function createWarmup(THREE, { renderer, scene, camera, draw, budget = 12, shado
   async function ahead(object) {
     if (modern) {
       const culled = []; object.traverse(o => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });   // behind the camera now, in front of it the next moment
-      try { return renderer.compileAsync(object, camera, scene); } finally { for (const o of culled) o.frustumCulled = true; }
+      try { return compile(object); } finally { for (const o of culled) o.frustumCulled = true; }
     }
     const seen = object.visible; object.visible = false; scene.add(object);
     try { await api.run(); } finally { scene.remove(object); object.visible = seen; }
@@ -110,5 +117,5 @@ function createWarmup(THREE, { renderer, scene, camera, draw, budget = 12, shado
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createWarmup });
-P.parts.warmup = '0.13.0';
+P.parts.warmup = '0.14.0';
 })();
