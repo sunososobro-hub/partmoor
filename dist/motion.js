@@ -1,4 +1,4 @@
-/* partmoor 0.12.0 motion | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.12.2 motion | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* People that move like people, for bodies with bones: standing, walking and running go over into each other by the speed the body really has, feet
@@ -266,5 +266,5 @@ function createMotion({ motions, styles, near: most = 8, reach = 16, middle = 32
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { readMotions, createMotion });
-P.parts.motion = '0.12.0';
+P.parts.motion = '0.12.2';
 })();

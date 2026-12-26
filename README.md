@@ -174,7 +174,7 @@ copyButton.onclick = () => Partmoor.copyText(timing.text());   // 玩家貼給�
 await warmup.prepare(tile); scene.add(tile);              // 一次一個，照順序；warmup.busy 看還有沒有
 ```
 
-用 `WebGPURenderer`（r188 以上）時，著色器在旁邊編，不擋遊戲，可以邊玩邊熱身；這時給 `shadows: false`，不然影子會閃一下。
+用 `WebGPURenderer`（r188 以上）時，著色器在旁邊編，不擋遊戲，可以邊玩邊熱身；這時給 `shadows: false`，不然影子會閃一下。畫面先畫進一張圖再加效果的（`outdoor` 的 `finish`），給 `target: () => 那張圖`，不然編好的對不上。
 
 中途改了畫質、影子或燈的數量，材質要重做：`warmup.reset()` 再 `run()` 一次。操作範例：`demo/basics.html`。
 
@@ -461,6 +461,7 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - `InstancedMesh` 的數量寫在 WebGPU 的著色器裡，熱身時畫 1 個，正式出場又編一次：`warmup` 用滿的數量編。
 - `WebGPURenderer` 的 `info.render.calls` 從開頁一直加上去，`info.programs` 沒有：`timing` 改看 `drawCalls` 和 `memory.programs`。
 - 圖片越慢、一格補越多張，結果更慢：用 `budget` 限時間，不要照經過的時間算張數。
+- 最輕的畫面剛好跑 30 格，被當成省電模式，跳回最重的就不動了：`quality` 跳回去後看到更慢，就知道不是限速。
 - 地面用一種貼圖平鋪，從空中看是一格一格：`layerGround` 同一張用兩種大小疊，第二張轉向，用雜訊換。
 - 樹種在格子中間再亂數一點，斜看還是一排一排：亂數要鋪滿整格（`forest`）。
 - 材質不透明時 alpha 沒人用，可以拿來帶「這個顏色有幾成是環境光」，後面的接觸陰影才不會把曬到太陽的地方也弄髒；直接畫到畫布時要寫回 1，不然網頁底色會透上來（`outdoor`）。

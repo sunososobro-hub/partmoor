@@ -1,4 +1,4 @@
-/* partmoor 0.12.0 dash | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.12.2 dash | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* The small panel in a corner: kills, damage, health, time, money. The part decides where it sits, that it stays clear of the notch, how it
@@ -95,5 +95,5 @@ function createDash(opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { DASH_DEFAULTS, dashText, createDash });
-P.parts.dash = '0.12.0';
+P.parts.dash = '0.12.2';
 })();
