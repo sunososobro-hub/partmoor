@@ -34,3 +34,4 @@ export * from './timing.js';
 export * from './stream.js';
 export * from './people.js';
 export * from './motion.js';
+export * from './wear.js';

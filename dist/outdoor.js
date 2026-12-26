@@ -44,7 +44,7 @@ const CONTACT_DEFAULTS = {
   onSun: .3,                      // how much of it is seen where the sun shines straight on
   fade: [180, 320],               // metres from the camera
   glare: .1,
-  beams: .32, beamReach: 260, beamSteps: 14,   // light between the shadows in the air: strength, metres, looks along the way
+  beams: .4, beamReach: 260, beamSteps: 14,   // light between the shadows in the air: strength, metres, looks along the way
   bounce: 1, bounceReach: 5,                 // shade next to sunlit ground is lighter and warmer than deep shade: strength, metres
 };
 
@@ -192,13 +192,13 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
       }
       return lit;
     };
-    /** x: how much of the way to a place lies in the sun, times how much one sees of it; y: how much sun there is around the place */
+    /** x: how much of the way to a place lies in the sun (the haze is there already: a little more in the open, less behind a house), times how much one sees of it; y: how much sun there is around the place */
     const lookAtShadows = (list, want) => Fn(() => {
       const at = TSL.uv(), z = metres(depth.sample(at).r).toVar(), ray = toPlace(at).toVar(), noise = TSL.interleavedGradientNoise(TSL.screenCoordinate).toVar(), out = vec4(0, .5, 0, 1).toVar();
       if (want.beams) {
         const v = toWorld(ray, 0).toVar(), long = v.length(), way = z.mul(long).min(c.beamReach).toVar(), d = v.div(long), sum = float(0).toVar();
         for (let i = 0; i < c.beamSteps; i++) sum.addAssign(sunReaches(cameraPosition.add(d.mul(way.mul(noise.add(i).div(c.beamSteps)))), list));
-        out.x.assign(sum.div(c.beamSteps).mul(way.div(c.beamReach)).mul(pow(d.dot(U.toSun).mul(.5).add(.5), 5)));
+        out.x.assign(sum.div(c.beamSteps).sub(.7).mul(way.div(c.beamReach)).mul(pow(d.dot(U.toSun).mul(.5).add(.5), 5)));
       }
       if (want.bounce) {
         const t = vec2(2).div(vec2(textureSize(depth, 0))).toVar(), near = (x, y) => { const p = at.add(t.mul(vec2(x, y))); return toPlace(p).mul(metres(depth.sample(p).r)); }, here = ray.mul(z).toVar();
@@ -225,8 +225,8 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
         }
         if (looks) {
           const mean = gather(looks, at, z);
-          if (on.bounce) rgb.mulAssign(mix(vec3(1), mix(vec3(1), mix(vec3(.84, .85, .88), vec3(1.42, 1.24, .98), mean.y), float(c.bounce)), town.a.mul(smoothstep(c.fade[0], c.fade[1], z).oneMinus()).mul(U.night.oneMinus())));
-          if (on.beams) rgb.addAssign(U.glow.mul(U.beams).mul(mean.x).mul(c.beams));
+          if (on.bounce) rgb.mulAssign(mix(vec3(1), mix(vec3(1), mix(vec3(.94, .95, .97), vec3(1.42, 1.24, .98), mean.y), float(c.bounce)), town.a.mul(smoothstep(c.fade[0], c.fade[1], z).oneMinus()).mul(U.night.oneMinus())));
+          if (on.beams) rgb.assign(rgb.add(U.glow.mul(U.beams).mul(mean.x).mul(c.beams)).max(rgb.mul(.55)));
         }
         if (glare) rgb.addAssign(glare.rgb);
         return vec4(rgb, 1);

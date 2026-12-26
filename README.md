@@ -35,8 +35,9 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `board` + `server/board.js` | 排行榜：每人留最好的一次，擋亂填、重送、快得不合理的時間 | 自己寫，跑在 Cloudflare D1 |
 | `save` | 存檔：設定、最佳成績、進度、裝置編號；瀏覽器擋住或滿了也不會壞 | 自己寫 |
 | `random` | 有種子的亂數：同一個種子，地圖和人群每台都一樣；抽籤、加權、洗牌 | 自己寫，mulberry32 算法 |
-| `people` | 用編號生出不重複的台灣人：網格、骨架都是純陣列，資料在 meshmoor；可指定性別、年齡層，`outfit: "jacket"` 穿外套長袖 | 自己寫，沒有現成套件做這個 |
+| `people` | 用編號生出不重複的台灣人：網格、骨架都是純陣列，資料在 meshmoor；可指定性別、年齡層，`outfit: "jacket"` 穿外套長袖，`sleeves: true` 只把短袖換長袖 | 自己寫，沒有現成套件做這個 |
 | `motion` | 有骨頭的人怎麼動：站、走、跑照真的速度混合，腳踩住不滑、踩得到斜坡，肩膀和手比屁股晚一點，每人走法站姿不同；只吐數字，任何畫圖引擎都能用 | 自己寫；動作檔在 meshmoor |
+| `wear` | 貼在有骨架的人手腳上的東西（繃帶、傷口、臂章）：從骨頭往外找皮膚鋪一張小網格，每種身材、每個精細度都合身，骨頭權重跟皮膚一樣，用同一支著色器畫；只吐數字 | 自己寫；three.js 的 `DecalGeometry` 不帶骨頭權重，人一動就掉下來 |
 | `loop` | 主迴圈：遊戲每步時間固定，每格畫一次；切背景不會暴衝 | 自己寫 |
 | `caption` | 字幕、提示、警告：照字數停留、排隊、只說一次、暫停就停 | 自己寫 |
 | `dash` | 角落的儀表板：位置、避開瀏海、手機橫拿自動排成一列、值沒變就不動畫面；有哪幾行、長什麼樣由遊戲決定 | 自己寫 |
@@ -247,6 +248,15 @@ man.look = { x, y, z }; man.carry.R = 1; man.play('ZBite', { legs: false }); man
 motion.update(all, dt, camera.position);  motion.near = 4;                                                              // 太卡就調小：只有最近幾個人細算
 bag.position.copy(man.hand('R'));                                                                                       // 手在哪裡
 ```
+
+在手上貼一個傷口或繞一圈繃帶（`wear`）。拿到的網格跟 `people` 的同一種形狀，換一張貼圖、同一組骨頭畫就好：
+
+```js
+const bite = Partmoor.wearOn(who, { from: 'Forearm.L', to: 'Grip.L', at: .5, long: .1, around: .1, facing: [-.7, 0, .7], picture: [0, 0, .5, .5] });    // wounds.webp 左上格；材質要半透明、不寫深度
+const wrap = Partmoor.wearOn(who, { from: 'Forearm.R', to: 'Grip.R', long: .12, around: Infinity, facing: [.7, 0, .7], lift: .005, picture: [.5, .5, 1, 1] });   // 繞一整圈，不透明
+```
+
+人面向 +z，所以骨頭名字的 `.L` 在 -x，是**這個人自己的右手**；字幕要寫左手右手時別寫反。
 
 `man.bones` 是每根骨頭 3 列、每列 4 個數，已含轉向和身高。每人一列放進浮點貼圖（寬 = 骨頭數 × 3），著色器裡取頂點的四根骨頭：點 = Σ 權重 × (三列 · (x, y, z, 1))，再加上人的位置；WebGPU、WebGL2 都一樣。
 

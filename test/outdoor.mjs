@@ -31,7 +31,7 @@ try { for (const how of ['', '?gl']) {
   assert.ok(L(o.corner.foot) < L(o.day.foot) * .96 && Math.abs(L(o.corner.wall) - L(o.day.wall)) < 12, 'dark where wall meets ground, not on the wall: ' + say);
   assert.ok(Math.abs(L(o.grey.ground) - L(o.grey.lit)) < 25 && Math.abs(blue(o.grey.sky)) < 40, 'overcast: grey sky, no sharp shadow: ' + say);
   assert.ok(o.dusk.sky[0] > o.day.sky[0] - 40 && blue(o.dusk.sky) < blue(o.day.sky), say); assert.ok(L(o.night.lit) > 25 && L(o.night.lit) < L(o.day.lit) * .6, 'night: dark, but one sees the ground: ' + say);
-  assert.ok(L(o.beams.sky) >= L(o.dusk2.sky) && L(o.beams.lit) > L(o.dusk2.lit), 'light in the air: ' + say); assert.ok(L(o.bounce.wall) > L(o.day.wall) * .8 && Math.abs(L(o.bounce.lit) - L(o.day.lit)) < 14, 'bounce changes the shade, not the sun: ' + say);
+  assert.ok(L(o.beams.near) > L(o.dusk2.near) + 5 && Math.abs(L(o.beams.lit) - L(o.dusk2.lit)) < 12, 'light in the air far off, hardly any nearby: ' + say); assert.ok(L(o.bounce.wall) > L(o.day.wall) * .8 && Math.abs(L(o.bounce.lit) - L(o.day.lit)) < 14, 'bounce changes the shade, not the sun: ' + say);
   console.log('outdoor', o.webgpu ? 'WebGPU' : 'WebGL 2', 'ok'); if (process.env.SHOW) console.log(say);
 } } finally { await br.close(); srv.close(); }
 
