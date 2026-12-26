@@ -57,7 +57,7 @@ export function outdoorMoment(el, { clouds = 0, mist = 1, ...opts } = {}) {
   if (clouds > 0) {   // the sun's light spreads over the whole sky, brightest overhead
     const grey = (luminance(m.sun) * high * .4 + luminance([0, 1, 2].map(open))) / Math.PI * .8, tint = [.95, 1, 1.06];
     m.zenith = m.zenith.map((v, j) => lerp(v, grey * 1.12 * tint[j], clouds)); m.horizon = m.horizon.map((v, j) => lerp(v, grey * .84 * tint[j], clouds));
-    m.glow = m.glow.map(v => v * (1 - clouds)); m.sun = m.sun.map(v => v * (1 - .96 * clouds)); m.fill = m.fill.map(v => lerp(v, luminance(m.fill), clouds)); m.air *= 1 + clouds; m.mist = lerp(m.mist, Math.max(m.mist, 1 / 6000), clouds);
+    m.glow = m.glow.map(v => v * (1 - clouds)); m.sun = m.sun.map(v => v * (1 - .96 * clouds)); m.fill = m.fill.map((v, j) => lerp(v, luminance(m.fill) * lerp(1, [.86, 1, 1.35][j], smoothUp(2, -8, el)), clouds)); m.air *= 1 + clouds; m.mist = lerp(m.mist, Math.max(m.mist, 1 / 6000), clouds);
   }
   m.mist *= mist; m.clouds = clouds;
   m.moon = smoothUp(o.moonFrom[0], o.moonFrom[1], el) * (1 - .75 * clouds);
