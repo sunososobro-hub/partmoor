@@ -333,8 +333,8 @@ function createForestAround(THREE, TSL, opts) {
 /**
  * The crowns of a wood as they look from far away, for a ground material of your own; `createForestGround` is made with it.
  * @param {object} o  sun = a vec3 node that points to the sun;  size  6.2, metres from crown to crown
- * @returns {{crowns(xz, normal), wave(p)}}  crowns: xz = vec2, metres; normal = of the land, in the world -> {colour (linear), normal (world), lit 0..1 = how much sun gets there}.
- *   Call it outside a branch: it looks at the neighbouring pixels. wave = smooth noise 0..1, one bump per unit
+ * @returns {{crowns(xz, normal, pixel), wave(p)}}  crowns: xz = vec2, metres; normal = of the land, in the world; pixel = metres one pixel covers, needed inside a branch
+ *   -> {colour (linear), normal (world), lit 0..1 = how much sun gets there}. wave = smooth noise 0..1, one bump per unit
  */
 function forestCanopy(THREE, TSL, { sun, size = 6.2 }) {
   const { Fn, vec2, vec3, vec4, float, mix, smoothstep } = TSL, k = 1 / size;
@@ -346,8 +346,8 @@ function forestCanopy(THREE, TSL, { sun, size = 6.2 }) {
     return best;
   });
   const wave = Fn(([p]) => { const i = p.floor(), f = p.fract(), t = f.mul(f).mul(float(3).sub(f.mul(2))); return mix(mix(chance(i).x, chance(i.add(vec2(1, 0))).x, t.x), mix(chance(i.add(vec2(0, 1))).x, chance(i.add(vec2(1, 1))).x, t.x), t.y); });
-  return { wave, crowns(xz, normal) {
-    const q = xz.mul(k).toVar(), p = q.add(vec2(wave(q.mul(3.1)), wave(q.mul(3.1).add(37))).sub(.5).mul(.42)).toVar(), px = q.dFdx().length().max(q.dFdy().length()), soft = smoothstep(.35, 1.1, px).toVar();
+  return { wave, crowns(xz, normal, pixel) {
+    const q = xz.mul(k).toVar(), p = q.add(vec2(wave(q.mul(3.1)), wave(q.mul(3.1).add(37))).sub(.5).mul(.42)).toVar(), px = pixel ? pixel.mul(k) : q.dFdx().length().max(q.dFdy().length()), soft = smoothstep(.35, 1.1, px).toVar();
     const a = crowns(p).toVar(), b = crowns(p.mul(3.7).add(a.w.mul(17))).toVar(), h = a.x.add(b.x.sub(.55).mul(.30)).toVar(), flat = sun.xz.normalize(), rise = sun.y.div(sun.xz.length().max(.05));
     // is there a higher crown between here and the sun?
     let lit = float(1); for (const s of [.45, 1.0]) lit = lit.mul(float(1).sub(smoothstep(-.02, .22, crowns(p.add(flat.mul(s))).x.sub(h).sub(rise.mul(s * .62))).mul(.8)));
