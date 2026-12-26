@@ -19,5 +19,12 @@ try {
   assert.equal(await run({ versions: null }), PIN, 'offline: pin'); assert.equal(await run({ versions: { default: 'main' } }), PIN, 'only full commits are accepted');
   assert.equal(await run({ versions: v, dead: [B] }), PIN); assert.equal(await run({ versions: v, dead: [B, PIN] }), 'local'); assert.equal(await run({ versions: v, dead: [B, PIN, 'local'] }), 'rejected');
   assert.equal(await run({ versions: v, dead: [B + 'stats'] }), PIN, 'never a mix of two versions'); assert.equal(await run({ versions: v, opts: { parts: ['input'] } }), B + ':1', 'only what the game asks for');
+  const p = await br.newPage();
+  await p.route('**/*', r => r.request().url().endsWith('outdoor.js')
+    ? (r.request().url().includes('/local/') ? r.fulfill({ contentType: 'text/javascript', body: "globalThis.Partmoor.parts.outdoor='local'" }) : r.abort())
+    : r.fulfill({ contentType: 'text/html', body: '<!doctype html><head></head>' }));
+  await p.goto('https://game.test/'); await p.addScriptTag({ content: src });
+  const kept = await p.evaluate(o => { globalThis.Partmoor = { parts: { people: 'bundled', outdoor: 'stale' } }; return loadPartmoor('g', o).then(x => x.parts); }, { parts: ['outdoor'], keep: true, pin: PIN, local: '/local/', timeoutMs: 800 });
+  assert.deepEqual(kept, { people: 'bundled', outdoor: 'local' }, 'keep: other parts stay, a stale one does not count'); await p.close();
   console.log('loader: ok');
 } finally { await br.close(); }
