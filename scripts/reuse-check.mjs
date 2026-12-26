@@ -15,6 +15,7 @@ export const SIGNS = {
   save: [/\blocalStorage\s*\.\s*setItem\s*\(/g, '存檔'],
   random: [/0x6D2B79F5|\b1831565813\b/gi, '有種子的亂數'],
   share: [/\bnavigator\s*\.\s*(?:share|clipboard\s*\.\s*writeText)\s*\(/g, '分享或複製'],
+  drive: [/\bfunction\s+(?:stepDrive|stepVehicle|driveCar|updateCar)\s*\(/g, '上車和駕駛'],
   stats: [/\.sendBeacon\s*\(/g, '匿名統計'],
 };
 /** kind of file -> where it belongs */

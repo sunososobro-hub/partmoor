@@ -38,6 +38,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `people` | 用編號生出不重複的台灣人：網格、骨架都是純陣列，資料在 meshmoor；可指定性別、年齡層，`outfit: "jacket"` 穿外套長袖，`sleeves: true` 只把短袖換長袖 | 自己寫，沒有現成套件做這個 |
 | `motion` | 有骨頭的人怎麼動：站、走、跑照真的速度混合，腳踩住不滑、踩得到斜坡，肩膀和手比屁股晚一點，每人走法站姿不同；只吐數字，任何畫圖引擎都能用 | 自己寫；動作檔在 meshmoor |
 | `wear` | 貼在有骨架的人手腳上的東西（繃帶、傷口、臂章）：從骨頭往外找皮膚鋪一張小網格，每種身材、每個精細度都合身，骨頭權重跟皮膚一樣，用同一支著色器畫；只吐數字 | 自己寫；three.js 的 `DecalGeometry` 不帶骨頭權重，人一動就掉下來 |
+| `drive` | 上車、駕駛、下車：找最近的車、撞到東西就停、下車找空位、第一人稱和後方鏡頭、鍵盤和拇指同一套；只算數字，任何畫圖引擎都能用 | 自己寫 |
 | `loop` | 主迴圈：遊戲每步時間固定，每格畫一次；切背景不會暴衝 | 自己寫 |
 | `caption` | 字幕、提示、警告：照字數停留、排隊、只說一次、暫停就停 | 自己寫 |
 | `dash` | 角落的儀表板：上緣或下緣、一行可以當按鈕並標按鍵、位置、避開瀏海、手機橫拿自動排成一列、值沒變就不動畫面；有哪幾行、長什麼樣由遊戲決定 | 自己寫 |
@@ -186,6 +187,21 @@ budget.add(function* () { buildWalls(tile); yield; buildRoofs(tile); }, { order:
 budget.run();                                                    // 每格叫一次；載入畫面還在時 budget.run(Infinity)
 budget.drop(tile.id);                                            // 走遠了，不用做了
 ```
+
+## 上車、駕駛、下車
+
+`drive` 只算數字：畫車、按鈕和聲音由遊戲做。每台車的大小、速度、座位、鏡頭距離（`spec`）由遊戲給，欄位寫在 `src/drive.js` 開頭。長度是公尺，`scale` 是遊戲世界幾個單位算一公尺。
+
+```js
+const car = findVehicle(cars, x, z, reach, scale);            // cars：[{pose: {x, z, heading}, spec}]
+const state = createDriveState(car.pose);
+const stick = input.move;                                     // input 零件的拇指搖桿
+const hit = stepDrive(state, getDriveInput(keys, stick.x, stick.y), car.spec, seconds, scale, depth);
+const eye = getDriverEye(state, car.spec, ground, scale);     // 後方鏡頭用 getChaseCamera
+const out = getExitSpot(state, car.spec, radius, scale, isFree);   // null：卡住了，不能下車
+```
+
+鍵盤用 `KeyboardEvent.code`：W S A D 或方向鍵開，`Space` 手煞車。上下車和切換視角的鍵、按鈕由遊戲決定。
 
 ## 線上設定檔
 
@@ -417,6 +433,7 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - **連線：自己寫。** PartyKit 接近，但多綁一套部署工具；這裡只要一個檔。
 - **自動畫質：自己寫。** drei 的 PerformanceMonitor 做法接近，但要 React。detect-gpu 是用顯示卡型號猜起點，不會隨發燙調整。
 - **存檔、亂數、主迴圈、字幕、分享：自己寫。** 每個都只有幾十行，現成套件的重量都在這裡用不到的地方。亂數用公開的 mulberry32 算法。
+- **駕駛：自己寫。** 物理引擎的車（cannon-es、Rapier）要整個場景有碰撞體；這裡只要街上開得順、撞到會停，也不綁引擎。
 - **熱身：自己寫。** three.js 的 `compile()` 不管藏著的燈和陰影用的材質，也不會上傳貼圖；真的畫一次才保險。
 - **效能紀錄：自己寫。** stats.js 只給一個即時數字，看不到「卡的那一下在做什麼」，玩家也不能複製給你。
 
