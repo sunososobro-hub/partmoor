@@ -22,6 +22,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `rain` | 跟著鏡頭的雨，一次畫完，不吃主程式時間 | 自己寫，給 three.js |
 | `water` | 河、池塘、海：波紋、倒映天色、岸邊變淺、石頭和船旁的水沫 | 自己寫，給 three.js |
 | `grass` | 鏡頭周圍的草：同一個地方永遠長同一叢，遠處慢慢變少，會隨風擺；可換成 meshmoor 的草 | 自己寫，給 three.js |
+| `forest` | 整片山林：給範圍、地面高度、種子，長出疏密不一的樹和林下；近的有枝有葉，遠的是照片，換的時候不跳；葉子透光、隨風動；再遠直接在地面畫樹冠 | 自己寫，給 three.js r180 以上（WebGPU，不支援就自動退 WebGL 2） |
 | `ground` | 地面：幾張貼圖照雜訊混，接縫處高的先露出來；水泥地的格線、污漬、縫裡的草；一張貼圖鋪兩次看不出重複；`layerGround` 疊任意幾層並帶法線，還能蓋到路緣上。純 GLSL，另有 three.js 的接法 | 自己寫，任何 WebGL 2 都能用 |
 | `sound` | 聲音：點一下解鎖、遠近左右、遠的比較慢到也比較悶、同時太多會擋、音量和靜音；放檔案或現場合成 | 自己寫，用瀏覽器的 WebAudio |
 | `indoor` | 室內燈光開場先算好、乘進零件，不用即時燈；給金屬和大理石一個能反光的房間 | 自己寫 |
@@ -71,7 +72,7 @@ git commit -am "Release" && git push
 
 玩家大約 5 分鐘內拿到，已經開著的頁面要重新整理。
 
-會打包的專案也可以直接 `import` `src/index.js`。所有參數都寫在各檔案開頭。範例：`demo/index.html`（操作）、`demo/phone.html`（直拿橫拿、點一下、動作按鈕）、`demo/light.html`（打光，可以拉時間）、`demo/world.html`（小兵、草、水、雨、煙塵、聲音）。
+會打包的專案也可以直接 `import` `src/index.js`。所有參數都寫在各檔案開頭。範例：`demo/index.html`（操作）、`demo/phone.html`（直拿橫拿、點一下、動作按鈕）、`demo/light.html`（打光，可以拉時間）、`demo/world.html`（小兵、草、水、雨、煙塵、聲音）、`demo/forest.html`（山林，要能連網抓植物）。
 
 ## 操作、按鈕、載入
 
@@ -254,6 +255,23 @@ Partmoor.layerGround(landMaterial, { lines: 'float big = groundNoise(at / 17.);'
 // 不用 three.js：把 Partmoor.GROUND_GLSL 貼進自己的著色器，裡面有 groundNoise、groundBlend、groundTexture、groundTwoSizes、groundTilt、groundYard
 ```
 
+## 山林
+
+```js
+import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';                 // r180 以上；renderer 用 WebGPURenderer
+const assets = await Partmoor.loadForestPlants(THREE, name => gltf.loadAsync(plantUrl(name)));   // meshmoor nature/forest/<name>.glb，silvergrass 在 nature/
+const forest = Partmoor.createForest(THREE, TSL, { area: [-250, -250, 250, 250], assets, height: groundHeight, sun, seed: 7,
+  trees: (x, z) => offRoad(x, z) > 5 ? 1 : 0, plants: (x, z) => offRoad(x, z) > 3.5 ? 1 : 0, edge: (x, z) => offRoad(x, z) < 9 ? 1 : 0 });   // edge = 曬得到太陽的路邊：芒草、灌木、野花
+scene.add(forest.object); landMesh.material = Partmoor.createForestGround(THREE, TSL, { uniforms: forest.uniforms, cover: forest.coverMap(512), area: [-250, -250, 250, 250], maps: { humus: { c, n }, moss: { c, n } } });
+forest.update(dt, camera); forest.setAmount(.6); forest.stats();                                 // 每一幀；手機太卡就少種；三角形數和繪製次數
+```
+
+- 看實際的樣子：`demo/forest.html`（站在路上、林子裡、空中俯看；500 × 500 公尺，約 1.6 萬棵）。
+- 同一個座標永遠長同一棵，隔壁那塊用同一個種子就接得起來。只要規則不要畫面：`forestRules`，不用 three.js。
+- 柳杉從海拔 500 公尺開始混進來，竹子在 1,100 公尺以下；`cedar`、`bamboo` 可以自己給。
+- 地面網格 `position` 要是世界座標。遠處的地面會抬高到樹冠的高度，`levels` 最後一個數字和 `from` 要對得上。畫出來的樹冠是給 250 公尺以外看的，走到種樹範圍的邊緣會看出是一球一球：範圍要跟著玩家走，或種到走不到的地方。
+- 自己改葉子材質的話，不要讓 three.js 翻背面的法線：樹是整棵當一顆球打光，翻了會半棵發黑。
+
 ## 連線房間
 
 一個人的瀏覽器算遊戲（房主），或大家各自算同一套步驟，都可以：這裡只負責傳話和管人。
@@ -321,6 +339,7 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - **聲音：自己寫。** howler.js 還堪用，但要的「音速延遲、遠的變悶、每秒上限、現場合成」都得自己加，包起來比直接寫還長。
 - **一大群人：自己寫。** three.js 沒有內建「骨架動畫加大量複製」；現成的套件多半綁新版 three.js，遊戲還在 r128。
 - **水：自己寫。** three.js 的 Water 要把整個場景多畫一次，手機吃不消，也不知道哪裡深哪裡淺。
+- **山林：自己寫。** 現成的（ez-tree、three.js 的 BatchedMesh 範例）只管「一棵樹」或「很多個一樣的」，沒有種樹規則、三級換法和遠山。樹的模型在 meshmoor，也是自己做的。
 - **連線：自己寫。** PartyKit 接近，但多綁一套部署工具；這裡只要一個檔。
 - **自動畫質：自己寫。** drei 的 PerformanceMonitor 做法接近，但要 React。detect-gpu 是用顯示卡型號猜起點，不會隨發燙調整。
 - **存檔、亂數、主迴圈、字幕、分享：自己寫。** 每個都只有幾十行，現成套件的重量都在這裡用不到的地方。亂數用公開的 mulberry32 算法。
@@ -373,6 +392,10 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - 關掉分享視窗跳出「分享失敗」：那是玩家自己關的，`shareIt` 回 `closed`。
 - 熱身時把藏著的燈也打開，燈數變了，做好的材質全部不能用：`warmup` 不動燈。
 - 地面用一種貼圖平鋪，從空中看是一格一格：`layerGround` 同一張用兩種大小疊，第二張轉向，用雜訊換。
+- 樹種在格子中間再亂數一點，斜看還是一排一排：亂數要鋪滿整格（`forest`）。
+- 相鄰兩棵同種、同方向，一眼看出是複製的：每 3 × 3 格的方向錯開，測試會抓。
+- 遠的樹換成照片以後變禿、變黑：縮小的貼圖把透明門檻放寬，法線朝鏡頭鼓起來。
+- 在沒有螢幕的 Chromium 拍 WebGPU 畫布是空白的：畫進 `RenderTarget` 再讀出來；瀏覽器要加 `--use-vulkan=swiftshader --use-angle=vulkan --disable-vulkan-surface`。
 
 ### 3D 遊戲在手機上會頓（2026-12 真機紀錄抓到的）
 

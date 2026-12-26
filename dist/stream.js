@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 stream | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.8.0 stream | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Lets the player in first and makes the world prettier afterwards. The game starts with small copies of its pictures (about 10 KB each) and
@@ -72,5 +72,5 @@ function createStream({ renderer = null, atOnce = 3, gapMs = 60, smallMs = 8000,
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { loadPicture, createStream });
-P.parts.stream = '0.7.0';
+P.parts.stream = '0.8.0';
 })();

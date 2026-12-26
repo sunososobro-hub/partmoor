@@ -1,4 +1,4 @@
-/* partmoor 0.7.0 loading | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.8.0 loading | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Loading screen that tells the truth: it jumps to each step when that step really starts, creeps forward in between
@@ -55,5 +55,5 @@ function createLoading({ el = null, title = '', steps, first, text = {}, slowMs 
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createLoading });
-P.parts.loading = '0.7.0';
+P.parts.loading = '0.8.0';
 })();
