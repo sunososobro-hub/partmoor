@@ -26,7 +26,7 @@ export function createQuality(opts = {}) {
   const store = o.storage !== undefined ? o.storage : (() => { try { return globalThis.localStorage; } catch { return null; } })();
   const clamp = v => Math.max(0, Math.min(o.maxLevel, Math.round(v) || 0));
   let level = clamp(o.start), auto = true, fps = 0, last = null, t0 = 0, frames = 0, skipUntil = null;
-  let low = 0, high = 0, upWait = o.upAfter, raisedAt = -Infinity, before = null, capped = false;
+  let low = 0, high = 0, upWait = o.upAfter, raisedAt = -Infinity, before = null, capped = false, ruledOut = false;
 
   function read() {
     if (!o.storageKey || !store) return null;
@@ -42,12 +42,13 @@ export function createQuality(opts = {}) {
   function sample(t) {
     if (fps < o.lowFps) {
       high = 0;
+      if (capped && fps < o.capFps - o.capTolerance) { capped = false; ruledOut = true; }   // slower again with the rich picture: 30 was only a coincidence
       if (capped || ++low < o.downAfter) return;
       if (level < o.maxLevel) {
         if (before === null) before = level;
         if (t - raisedAt < o.upFailMs) upWait = Math.min(o.upAfterMax, upWait * 2);
         change(level + 1, 'slow', t);
-      } else if (before !== null && Math.abs(fps - o.capFps) <= o.capTolerance) {
+      } else if (!ruledOut && before !== null && Math.abs(fps - o.capFps) <= o.capTolerance) {
         // capped: exactly 30 even on the lightest picture means the phone itself is limiting (low power mode).
         // Looking worse buys nothing, so go back to where it started and stop trying.
         capped = true; const back = before; before = null; forget(); change(back, 'capped', t);
@@ -78,6 +79,6 @@ export function createQuality(opts = {}) {
     /** The player picked a level: use it and stop deciding. */
     force(v) { auto = false; level = clamp(v); low = high = 0; o.apply?.(level, 'forced'); },
     /** Back to deciding by itself. */
-    resumeAuto() { auto = true; low = high = 0; before = null; capped = false; skipUntil = last === null ? null : last + o.settleMs; },
+    resumeAuto() { auto = true; low = high = 0; before = null; capped = ruledOut = false; skipUntil = last === null ? null : last + o.settleMs; },
   };
 }
