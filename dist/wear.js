@@ -1,4 +1,4 @@
-/* partmoor 0.11.1 wear | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.12.1 wear | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Something that lies on a limb of a body with bones and bends with it: a bandage, a wound, an armband, a wrist watch's strap, a tattoo. A small sheet
@@ -69,5 +69,5 @@ function wearOn({ mesh, bones }, { from, to, at = .5, long = .1, around = .1, fa
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { wearOn });
-P.parts.wear = '0.11.1';
+P.parts.wear = '0.12.1';
 })();

@@ -1,4 +1,4 @@
-/* partmoor 0.11.1 light | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.12.1 light | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Outdoor lighting for three.js games: time of day (sun, moon, stars, sky, fog, exposure), film colour, layered haze,
@@ -165,5 +165,5 @@ function scaleLight({ renderer, sun, hemi }, k = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { GRADE_DEFAULTS, filmColor, HAZE_DEFAULTS, layeredHaze, softShadowEdge, followShadow, sunDirection, DAY_KEYS, DAYLIGHT_DEFAULTS, createDaylight, scaleLight });
-P.parts.light = '0.11.1';
+P.parts.light = '0.12.1';
 })();

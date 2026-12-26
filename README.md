@@ -14,6 +14,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `loading` | 載入畫面：照真的進度走，載不到就出現重新整理 | 自己寫 |
 | `config` | 讀線上設定檔，只收列出來的數字，超出範圍夾回 | 自己寫 |
 | `light` | 戶外打光：時辰（日月星、天空、霧、曝光）、電影色調、分層薄霧、跟著鏡頭的清楚影子、亮度倍率 | 自己寫，給 three.js |
+| `outdoor` | 戶外光照（WebGPU 版的 `light`）：陰影裡有天光和地面反上來的暖光、逆光發亮的霧、遠山一層一層退後、低處的薄霧、月光和星星、陰天、電影色調；可再加接觸陰影、反彈光、光束、光暈 | 自己寫，給 three.js r188 以上的 `WebGPURenderer`；接觸陰影、光暈用 three 的 GTAO、Bloom |
 | `models` | 從 R2 抓 meshmoor 的模型：版本由 meshmoor 決定，換模型不用改遊戲；抓不到就留著原本的方塊 | three.js 的 GLTFLoader 加一層 |
 | `batch` | 幾百面牆、幾百張椅子一次畫完；每一個可以有自己的亮度，之後還能單獨晃動或藏起來 | three.js 的 InstancedMesh 加一層 |
 | `crowd` | 很多個會走會跑的人：每人自己的骨架和節奏，換裝或變殭屍不跳動，遠的自動換簡單模型、少算動作 | three.js 的 AnimationMixer 加一層 |
@@ -300,6 +301,21 @@ Partmoor.layerGround(landMaterial, { lines: 'float big = groundNoise(at / 17.);'
 // 不用 three.js：把 Partmoor.GROUND_GLSL 貼進自己的著色器，裡面有 groundNoise、groundBlend、groundTexture、groundTwoSizes、groundTilt、groundYard
 ```
 
+### 戶外光照（WebGPU）
+
+```js
+const light = Partmoor.createOutdoorLight(THREE, TSL, { sun });      // sun：遊戲自己的 DirectionalLight，影子也是遊戲自己的
+scene.add(light.fill); scene.backgroundNode = light.skyNode; scene.fogNode = light.airNode; light.filmColor(renderer);   // 不要再放環境光、半球光
+light.apply({ toSun, toMoon, ground: 地面高度, clouds: 0, mist: 1 });   // 每一幀；太陽下山後 light.toLight 會換成月亮的方向
+sun.position.copy(sun.target.position).addScaledVector(light.toLight, 1000);
+const finish = light.finish({ renderer, scene, camera, ao, bloom, shadows: () => [sun.shadow] });   // ao、bloom：three/addons/tsl/display/ 的 GTAONode、BloomNode；弱的手機不要，照舊 renderer.render
+finish.set({ contact: true, bounce: true, beams: true, glare: true }); finish.render();             // 代替 renderer.render(scene, camera)
+```
+
+- 數字都在 `OUTDOOR_KEYS`（太陽每個高度一列，線性光），遊戲可以帶自己的表。
+- `contact` 牆腳和車底的暗、`bounce` 陰影靠近曬到太陽的地面時比較亮比較暖、`beams` 陰影之間的光束、`glare` 光暈。後兩樣只在太陽低的時候畫；`bounce`、`beams` 要影子圖，拿不到就自己關掉。串接陰影（CSM）的 `shadows` 由近到遠排。
+- 只要數字不要畫面：`outdoorMoment(太陽高度, { clouds, mist })`，不用 three.js。
+
 ## 山林
 
 ```js
@@ -446,6 +462,8 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - 最輕的畫面剛好跑 30 格，被當成省電模式，跳回最重的就不動了：`quality` 跳回去後看到更慢，就知道不是限速。
 - 地面用一種貼圖平鋪，從空中看是一格一格：`layerGround` 同一張用兩種大小疊，第二張轉向，用雜訊換。
 - 樹種在格子中間再亂數一點，斜看還是一排一排：亂數要鋪滿整格（`forest`）。
+- 材質不透明時 alpha 沒人用，可以拿來帶「這個顏色有幾成是環境光」，後面的接觸陰影才不會把曬到太陽的地方也弄髒；直接畫到畫布時要寫回 1，不然網頁底色會透上來（`outdoor`）。
+- WebGPURenderer 的普通材質，自己加的 `uniform` 改了值也不會更新（它只看材質自己的屬性）：每一幀會變的要 `.setGroup(renderGroup)`，也省掉每個物件各傳一次（`outdoor`）。
 - 相鄰兩棵同種、同方向，一眼看出是複製的：每 3 × 3 格的方向錯開，測試會抓。
 - 遠的樹換成照片以後變禿、變黑：縮小的貼圖把透明門檻放寬，法線朝鏡頭鼓起來。
 - 在沒有螢幕的 Chromium 拍 WebGPU 畫布是空白的：畫進 `RenderTarget` 再讀出來；瀏覽器要加 `--use-vulkan=swiftshader --use-angle=vulkan --disable-vulkan-surface`。
