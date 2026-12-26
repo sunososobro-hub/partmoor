@@ -266,6 +266,8 @@ scene.add(forest.object); landMesh.material = Partmoor.createForestGround(THREE,
 forest.update(dt, camera); forest.setAmount(.6); forest.stats();                                 // 每一幀；手機太卡就少種；三角形數和繪製次數
 ```
 
+- **沒有邊界的地圖用 `createForestAround`**：不給 `area`，走到哪長到哪，樹種再多也只有兩次繪製（近的一次、遠的照片一次）。`ready(x0, z0, x1, z1)` 說那塊地載好沒有，回傳值變了就重種；座標很大的話給 `origin`，原點搬動時叫 `setOrigin`。影子圖用 `within(公尺)` 只畫近的那幾個。
+- 地面材質是自己的，遠山樹冠用 `forestCanopy(THREE, TSL, { sun }).crowns(xz, normal, pixel)` 混進去；`createForestGround` 也是用它做的。
 - 看實際的樣子：`demo/forest.html`（站在路上、林子裡、空中俯看；500 × 500 公尺，約 1.6 萬棵）。
 - 同一個座標永遠長同一棵，隔壁那塊用同一個種子就接得起來。只要規則不要畫面：`forestRules`，不用 three.js。
 - 柳杉從海拔 500 公尺開始混進來，竹子在 1,100 公尺以下；`cedar`、`bamboo` 可以自己給。
