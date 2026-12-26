@@ -255,7 +255,7 @@ function forestSheet(THREE, TSL, plants, kinds, levels, size, eye, blend, sink) 
  *   origin                  [x, z] of the scene's 0, 0 in the coordinates of height(), trees() ...: keeps numbers small far from there. Move it with setOrigin
  *   around                  metres in every direction that are drawn though they are not in view, for their shadows
  *   most                    [near, far]: pieces of plants that fit at once
- *   again                   seconds after which ready() is asked again
+ *   again                   seconds after which ready() is asked again;  buildMs = time per frame for planting, more when frames take very long anyway
  * @returns {{object, near, far, uniforms, rules, update(dt, camera), setOrigin(x, z), setAmount(0..1), within(metres), busy, stats(), dispose()}}
  *   within(m) = {near, far}: how many instances of the two meshes stand nearer than that; the first ones are the nearest, so a small shadow map needs only those
  */
@@ -274,7 +274,7 @@ export function createForestAround(THREE, TSL, opts) {
     return { size, reach, tall, grow, levels, spots, squares: new Map(), next: 0, X: NaN, Z: NaN, asked: 0 };
   }
   const layers = [layer(o.chunk, end * 1.25, 27, (...r) => [...rules.big(...r), ...rules.young(...r)], o.levels), layer(o.underChunk, o.underLevels[2] * (1 + B), 3, rules.under, o.underLevels)], keyOf = (i, j) => (i + 8388608) * 16777216 + j + 8388608;
-  const origin = new THREE.Vector2(...(o.origin || [0, 0])), eye = uniforms.eye.value, frustum = new THREE.Frustum(), M = new THREE.Matrix4(), box = new THREE.Box3(), dir = new THREE.Vector3(), ahead = new THREE.Vector3(), was = { eye: new THREE.Vector3(Infinity, 0, 0), ahead: new THREE.Vector3(), lens: '' }; let amount = 1, dirty = true, clock = 0, marks = [];
+  const origin = new THREE.Vector2(...(o.origin || [0, 0])), eye = uniforms.eye.value, frustum = new THREE.Frustum(), M = new THREE.Matrix4(), box = new THREE.Box3(), dir = new THREE.Vector3(), ahead = new THREE.Vector3(), was = { eye: new THREE.Vector3(Infinity, 0, 0), ahead: new THREE.Vector3(), lens: '' }; let amount = 1, dirty = true, clock = 0, began = performance.now(), marks = [];
   const Step = 1.5, Turn = .03, Slack = 14;   // chosen again after so many metres or radians; until then this much more than the view is drawn
   function plant(l, i, j, x, z, state) {
     const s = l.size; if (l === layers[0]) rules.forget(x, z, x + s, z + s); const list = l.grow(x, z, x + s, z + s), data = new Float32Array(list.length * F); let lo = Infinity, hi = -Infinity; list.forEach((p, n) => { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y + l.tall * p.scale); data.set([p.x - x, p.y, p.z - z, p.scale, p.yaw, p.stretch, p.hue, p.bright, order.get(p.kind), hash(Math.round(p.x * 100), Math.round(p.z * 100), 7)], n * F); });
@@ -312,7 +312,7 @@ export function createForestAround(THREE, TSL, opts) {
     update(dt, camera) {
       uniforms.time.value = (uniforms.time.value + dt) % 3600; clock += dt; camera.updateMatrixWorld(); eye.setFromMatrixPosition(camera.matrixWorld);
       if (o.sun) uniforms.sun.value.copy(dir.subVectors(o.sun.position, o.sun.target.position).normalize());
-      const stop = performance.now() + o.buildMs; for (const l of layers) work(l, clock, stop);
+      const now = performance.now(), took = now - began; began = now; const stop = now + (took > 250 ? took / 4 : o.buildMs); for (const l of layers) work(l, clock, stop);
       const lens = camera.projectionMatrix.elements.slice(0, 6).join(); camera.getWorldDirection(ahead); if (!dirty && lens === was.lens && eye.distanceTo(was.eye) < Step && ahead.distanceTo(was.ahead) < Turn) return; dirty = false; was.lens = lens; was.eye.copy(eye); was.ahead.copy(ahead);
       M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(M, camera.coordinateSystem, camera.reversedDepth); for (const p of frustum.planes) p.constant += Slack;
       for (const s of sets) s.n = 0; marks = []; choose(layers[1]); choose(layers[0]);
