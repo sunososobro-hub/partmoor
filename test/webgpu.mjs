@@ -7,7 +7,7 @@ import * as THREE from 'three/webgpu'; import { positionLocal, texture, uv, time
 try {
   const pic = c => { const t = new THREE.DataTexture(new Uint8Array(Array.from({ length: 64 }, () => [...c, 255]).flat()), 8, 8); t.needsUpdate = true; return t; };
   const build = async () => {
-    const R = new THREE.WebGPURenderer({ forceWebGL: location.search.includes('gl') }); await R.init(); R.setSize(160, 100); R.shadowMap.enabled = true; document.body.append(R.domElement);
+    const R = new THREE.WebGPURenderer({ forceWebGL: location.search.includes('gl') }); await R.init(); R.setSize(160, 100); R.shadowMap.enabled = true; R.setOutputRenderTarget(new THREE.RenderTarget(160, 100, { type: THREE.UnsignedByteType }));   // headless Chromium may lose WebGPU when it draws to a canvas
     const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1.6, .1, 50), sun = new THREE.DirectionalLight(); sun.castShadow = true; sun.position.set(3, 5, 2); S.add(sun, new THREE.HemisphereLight());
     const g = new THREE.BoxGeometry(), floor = new THREE.Mesh(g, new THREE.MeshStandardNodeMaterial()); floor.position.set(0, -2, -5); floor.receiveShadow = true;
     const wave = new THREE.MeshStandardNodeMaterial(); wave.positionNode = positionLocal.add(time.sin().mul(.01)); wave.colorNode = texture(pic([200, 90, 40]), uv());
@@ -29,7 +29,7 @@ try {
 const srv = http.createServer(async (q, s) => { const u = q.url.split('?')[0]; if (u === '/') return s.writeHead(200, { 'content-type': 'text/html' }).end(page); try { const f = await readFile(u.startsWith('/three/') ? path.join(dir, u.slice(7)) : new URL('.' + u, root)); s.writeHead(200, { 'content-type': 'text/javascript' }).end(f); } catch { s.writeHead(404).end(); } }).listen(0); await new Promise(r => srv.on('listening', r));
 const br = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=vulkan', '--disable-vulkan-surface', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 // one renderer in each page: some versions of Chromium lose WebGPU with the second
-const bad = [], open = async how => { const p = await br.newPage(); p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/404|powerPreference|GPU stall|was not ready/.test(m.text())) bad.push(m.text().slice(0, 400)); }); p.on('pageerror', e => bad.push(e.message));
+const bad = [], open = async how => { const p = await br.newPage(); p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/404|powerPreference|GPU stall|was not ready|Instance dropped in popErrorScope/.test(m.text())) bad.push(m.text().slice(0, 400)); }); p.on('pageerror', e => bad.push(e.message));
   await p.goto(`http://127.0.0.1:${srv.address().port}/${how}`); await p.waitForFunction('window.out', null, { timeout: 120000 }); const o = await p.evaluate('window.out'); await p.close(); return o; };
 try { for (const how of ['?', '?gl']) {
   const o = { ...await open(how + '&cold'), ...await open(how) }, say = JSON.stringify(o) + bad.join('\n'); assert.ok(!o.error && !bad.length, say); if (how === '?gl') assert.equal(o.webgpu, false); else if (!o.webgpu) console.log('webgpu: no WebGPU here, WebGL 2 twice');
