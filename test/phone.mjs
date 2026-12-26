@@ -8,6 +8,9 @@ const bad = await fingers({ root, page: 'demo/phone.html', ready: '#act', exit: 
   await f.tap(W * .8, H * .4); f.check((await seen()).taps === 1, 'tap on the right half'); await f.tap(W * .25, H * .5); f.check((await seen()).taps === 2, 'tap on the half with the stick');
   await f.swipe(W * .9, H * .3, -90); s = await seen(); f.check(s.taps === 2 && s.yaw < -.3, 'a swipe turns the view and is not a tap'); await f.swipe(W * .25, H * .5, 0, -60); f.check((await seen()).taps === 2, 'a push on the stick is not a tap');
   await f.down(W * .8, H * .4); await f.page.waitForTimeout(450); await f.up(); f.check((await seen()).taps === 2, 'a long press is not a tap');
+  // drive: the same thumb that walks also drives
+  const car = () => f.page.evaluate(async () => { const d = await import('../src/drive.js'), m = demo.input.move, i = d.getDriveInput(new Set(), m.x, m.y), s = d.createDriveState({ x: 0, z: 0, heading: 0 }), spec = { length: 4, width: 2, maxSpeed: 16, reverseSpeed: 4, acceleration: 4, braking: 10, drag: 1.5, turnRadius: 5, grip: 6, lean: 0 }; for (let n = 0; n < 60; n++) d.stepDrive(s, i, spec, 1 / 60, 1, () => 0); return { speed: s.speed, x: s.x }; });
+  await f.down(W * .25, H * .6, 1); await f.move(W * .25, H * .6 - 60, 1); await f.page.waitForTimeout(60); let c = await car(); f.check(c.speed > 3, 'thumb up drives forward'); await f.move(W * .25 + 60, H * .6 - 30, 1); await f.page.waitForTimeout(60); c = await car(); f.check(c.x < 0, 'thumb right turns right'); await f.up(); await f.page.waitForTimeout(60); f.check((await car()).speed === 0, 'no thumb, no pedal');
   await f.down(W * .25, H * .5, 1); await f.move(W * .25, H * .5 - 60, 1); await f.tap(W * .8, H * .4, 2); await f.page.waitForTimeout(60); s = await seen(); f.check(s.taps === 3 && s.move.y > .99, 'tap while the other thumb keeps walking'); await f.up(); await f.page.waitForTimeout(60); f.check((await seen()).move.amount === 0, 'and stops');
   await f.down(W * .7, H * .4, 1); await f.down(W * .8, H * .4, 2); await f.up(1); await f.up(2); f.check((await seen()).taps === 5, 'two thumbs tapping over each other both count');
   await f.tapOn('#act'); s = await seen(); f.check(s.held === 1 && s.taps === 5, 'a button press is not a tap on the picture');
@@ -29,6 +32,7 @@ try {
   await p.mouse.click(900, 200); assert.equal(await p.evaluate(() => demo.seen.taps.length), 0, 'a mouse click is not a tap');
   await p.setViewportSize({ width: 600, height: 900 }); await p.waitForTimeout(200); assert.deepEqual(await p.evaluate(() => [demo.screen.kind, demo.screen.upright]), ['computer', true], 'a tall window is still a computer');
   await p.evaluate(() => dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }))); assert.equal(await p.evaluate(() => demo.screen.kind), 'upright', 'the first finger on a laptop with a touch screen'); assert.ok(await mid() > 400);
+  assert.deepEqual(await p.evaluate(async () => (await import('../src/drive.js')).getDriveInput(new Set(['KeyW', 'KeyD']))), { throttle: 1, steer: 1, handbrake: false }, 'keys drive on a computer');
   await p.evaluate(() => { demo.action.destroy(); demo.screen.destroy(); demo.input.destroy(); }); assert.equal(await p.evaluate(() => document.querySelector('#act').style.position), ''); assert.deepEqual(errs, []);
 } finally { await br.close(); site.close(); }
 console.log('phone: ok');

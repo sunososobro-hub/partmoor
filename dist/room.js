@@ -1,4 +1,4 @@
-/* partmoor 0.14.1 room | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.15.0 room | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Online rooms, browser side. Pairs with server/room.js. Connects with a short code, comes back by itself after a dropped line,
@@ -64,5 +64,5 @@ function createRoom(opts) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { ROOM_DEFAULTS, makeCode, cleanCode, createRoom });
-P.parts.room = '0.14.1';
+P.parts.room = '0.15.0';
 })();

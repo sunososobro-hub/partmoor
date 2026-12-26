@@ -1,4 +1,4 @@
-/* partmoor 0.14.1 loop | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.15.0 loop | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* The main loop. The game moves in equal small steps whatever the screen does, so a 120 Hz phone is not faster than a 60 Hz one and a jump
@@ -50,5 +50,5 @@ function createLoop(opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { LOOP_DEFAULTS, createLoop });
-P.parts.loop = '0.14.1';
+P.parts.loop = '0.15.0';
 })();
