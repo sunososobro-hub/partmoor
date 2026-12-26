@@ -61,6 +61,11 @@ test('timing: a hitch is blamed on the frame it happened in', () => {
   assert.equal(m.hitches.length, 1); const h = m.hitches[0]; assert.equal(h.label, 'fight'); assert.equal(Math.round(h.ms), 120); assert.equal(h.parts['模擬'], 91); assert.equal(h.shaders, 1); assert.equal(h.parts['裡面'], undefined, 'counted once');
   const s = m.stats(); assert.equal(s.frames, 151); assert.equal(s.hitches, 1); assert.ok(s.fps > 55 && s.fps < 60); assert.equal(s.calls, 40); assert.match(m.text(), /測試[\s\S]*最慢的 1 次[\s\S]*fight/);
 });
+test('timing: a renderer that comes later, and counts like WebGPURenderer', () => {
+  const m = createTiming({ now: () => 0 }), info = { render: { calls: 9000, drawCalls: 12, triangles: 600 }, memory: { textures: 1, programs: 4 } }; m.frame(0); m.frame(16); assert.equal(m.stats().calls, 0); m.reset();
+  m.renderer = { info, backend: { device: { adapterInfo: { vendor: 'acme', architecture: 'x1', description: '' } } } }; assert.match(m.text(), /顯卡：acme x1（WebGPU）/);
+  m.frame(0); m.frame(16); m.frame(32); info.memory.programs = 6; m.frame(132); assert.equal(m.stats().calls, 12, 'of one frame, not of all'); assert.equal(m.hitches[0].shaders, 2);
+});
 test('timing: pauses and hidden tabs are not hitches, old seconds are dropped', () => {
   const m = createTiming({ keep: 5 }); m.frame(0); m.frame(16); m.frame(null); m.frame(900); m.frame(916); m.frame(60000); m.frame(60016); assert.equal(m.hitches.length, 0); assert.equal(m.stats().frames, 1, 'only the last five seconds');
   for (let i = 0; i < 5000; i++) m.frame(70000 + i * 100); assert.ok(m.hitches.length <= 20); assert.ok(m.stats().frames <= 60); m.reset(); assert.equal(m.stats().frames, 0); assert.equal(m.part('x', () => 5), 5);
