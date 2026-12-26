@@ -165,6 +165,12 @@ timing.frame(ms); timing.part('模擬', () => step(dt));     // 每格第一行�
 copyButton.onclick = () => Partmoor.copyText(timing.text());   // 玩家貼給你，看得出是程式慢、還是中途才做材質
 ```
 
+走路中途才到的東西（新的一塊地圖、剛下載的模型），放進場景前先準備好：
+
+```js
+await warmup.prepare(tile); scene.add(tile);              // 一次一個，照順序；warmup.busy 看還有沒有
+```
+
 用 `WebGPURenderer`（r188 以上）時，著色器在旁邊編，不擋遊戲，可以邊玩邊熱身；這時給 `shadows: false`，不然影子會閃一下。
 
 中途改了畫質、影子或燈的數量，材質要重做：`warmup.reset()` 再 `run()` 一次。操作範例：`demo/basics.html`。

@@ -15,10 +15,13 @@
  * @returns warmup
  *   run({onProgress(0..1)})   -> {textures, kinds, failed}. Call it when everything is in the scene, before loading.done(). Later models: call
  *                                it again, only what is new is done
+ *   prepare(object)           -> a promise. For what arrives while the player is walking: its shaders are built and its vertices and pictures sent before
+ *                             you put it into the scene. One after the other; never rejects (what fails is only drawn with a hitch)
+ *   busy                      true while something is being prepared
  *   reset()                   call it before run() after changing the picture quality, the shadows or the number of lights: these need new shaders
  */
 export function createWarmup(THREE, { renderer, scene, camera, draw, budget = 12, shadows = true, rest } = {}) {
-  let sent = new WeakSet(), drawn = new Set();
+  let sent = new WeakSet(), drawn = new Set(), last = Promise.resolve(), waiting = 0;
   const modern = !!renderer.isWebGPURenderer;
   const turn = rest || (() => new Promise(ok => { let done = false; const go = () => { if (!done) { done = true; ok(); } }; requestAnimationFrame(go); setTimeout(go, 100); }));   // a hidden tab gets no frames
   const list = m => (Array.isArray(m) ? m : [m]).filter(Boolean), now = () => performance.now();
@@ -69,7 +72,22 @@ export function createWarmup(THREE, { renderer, scene, camera, draw, budget = 12
     if (on && ground) for (const o of casters) { const was = renderer.info.frame; for (let i = 0; i < 20 && renderer.info.frame === was; i++) await turn(); if (o.parent) example(o, ground); }
   }
 
-  return {
+  /** All of one object that is not in the scene yet */
+  async function ahead(object) {
+    if (modern) {
+      const culled = []; object.traverse(o => { if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; } });   // behind the camera now, in front of it the next moment
+      try { return renderer.compileAsync(object, camera, scene); } finally { for (const o of culled) o.frustumCulled = true; }
+    }
+    const seen = object.visible; object.visible = false; scene.add(object);
+    try { await api.run(); } finally { scene.remove(object); object.visible = seen; }
+  }
+
+  const api = {
+    get busy() { return waiting > 0; },
+    prepare(object) {
+      waiting++; last = last.then(() => ahead(object)).catch(e => console.warn(`warmup: "${object.name || object.type}" was not ready before it was drawn`, e)).then(() => { waiting--; });
+      return last;
+    },
     async run({ onProgress } = {}) {
       const { textures, examples } = look(), all = textures.length + examples.length, out = { textures: 0, kinds: 0, failed: 0 }; let n = 0, t = now();
       const slice = async () => { n++; if (now() - t >= budget) { onProgress?.(n / all); await turn(); t = now(); } };
@@ -84,4 +102,5 @@ export function createWarmup(THREE, { renderer, scene, camera, draw, budget = 12
     },
     reset() { drawn = new Set(); },
   };
+  return api;
 }

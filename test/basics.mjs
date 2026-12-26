@@ -42,10 +42,12 @@ try {
     const cold = build(); cold.R.render(cold.S, cold.cam); const c0 = counts(cold); reveal(cold); cold.R.render(cold.S, cold.cam); const c1 = counts(cold);
     const q = build(), state = () => { const o = []; q.S.traverse(x => o.push([x.visible, x.layers.mask, x.frustumCulled, x.count])); return JSON.stringify([o, q.R.getViewport(new T.Vector4()), q.R.getScissor(new T.Vector4()), q.R.getScissorTest()]); }, before = state(), bar = [];
     const warm = Partmoor.createWarmup(T, { renderer: q.R, scene: q.S, camera: q.cam, budget: 0 }), one = await warm.run({ onProgress: v => bar.push(v) }), same = state() === before, w0 = counts(q), two = await warm.run(); reveal(q); q.R.render(q.S, q.cam); const w1 = counts(q);
-    warm.reset(); const three_ = await warm.run(); return { c0, c1, w0, w1, one, two, again: three_.kinds, same, bar };
+    warm.reset(); const three_ = await warm.run();
+    const late = new T.Mesh(new T.SphereGeometry(1, 8, 6), new T.MeshToonMaterial()), l0 = counts(q); await warm.prepare(late); const l1 = counts(q), out = !late.parent && late.visible; late.position.z = -4; q.S.add(late); q.R.render(q.S, q.cam); const l2 = counts(q); return { l0, l1, l2, out, c0, c1, w0, w1, one, two, again: three_.kinds, same, bar };
   });
   assert.ok(r.c1[0] > r.c0[0] && r.c1[1] > r.c0[1], 'without it things are made in the middle of the game ' + JSON.stringify(r)); assert.deepEqual(r.w1, r.w0, 'with it nothing new is made ' + JSON.stringify(r)); assert.equal(r.same, true, 'everything is put back');
   assert.equal(r.one.failed, 0); assert.equal(r.one.textures, 4); assert.equal(r.one.kinds, 5); assert.deepEqual(r.two, { textures: 0, kinds: 0, failed: 0 }); assert.equal(r.again, 5); assert.equal(r.bar.at(-1), 1); assert.ok(r.bar.every((v, i) => !i || v >= r.bar[i - 1]));
+  assert.ok(r.l1[0] > r.l0[0] && r.out, 'prepared before it is in the scene ' + JSON.stringify(r)); assert.deepEqual(r.l2, r.l1);
   // stream: a real three.js texture starts small and grows without a gap
   await w.addScriptTag({ url: site.url + 'dist/stream.js' });
   const g = await w.evaluate(async () => { const T = THREE, pic = (n, c) => { const d = document.createElement('canvas'); d.width = d.height = n; const x = d.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, n, n); return d.toDataURL(); };
