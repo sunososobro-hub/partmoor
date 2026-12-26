@@ -2,7 +2,7 @@
 
 - 這裡只放「每款網頁遊戲都要、跟玩法無關」的零件。玩法、畫面、美術都留在各遊戲；模型在 meshmoor。
 - 做新零件前先找現成的：授權可公開再散布、不綁框架、還有人維護，就用它，這裡只包一層。結論寫進 README 的「用現成還是自己寫」。
-- `src/` 裡一個零件一個檔，彼此不互相 import。只有 `light`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`grass`、`ground`、`forest`、`indoor`、`warmup` 碰 three.js，而且由遊戲把自己的 THREE 傳進來，這裡不 import、不綁版本；對不上的著色器要提醒並保持原樣，不可以換一半。
+- `src/` 裡一個零件一個檔，彼此不互相 import。只有 `light`、`outdoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`grass`、`ground`、`forest`、`indoor`、`warmup` 碰 three.js，而且由遊戲把自己的 THREE 傳進來，這裡不 import、不綁版本；對不上的著色器要提醒並保持原樣，不可以換一半。
 - **已經公開的名字、參數、預設值、回傳形狀不能改名、刪掉或換意思，只能新增。** 非改不可就加新名字，舊的留著。用線上載入的遊戲不重新部署就會拿到新版。
 - 改 `src/` 後：`npm run build`，`dist/` 一起提交，然後 `npm test` 和 `npm run test:browser` 都要過。
 - **每個零件都要顧電腦、手機直拿、手機橫拿。** 新零件和改動三種都要試過；跟操作或畫面位置有關的，在 `test/phone.mjs` 用真的手指跑直拿和橫拿，再加一段電腦。

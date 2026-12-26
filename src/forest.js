@@ -107,13 +107,13 @@ export async function loadForestPlants(THREE, load, kinds = Object.keys(FOREST_K
 }
 
 /** The leaves and bark: one material for all near plants, one for the far pictures. `from` = where the shader finds a corner of a plant, see forestSheet; without it in the geometry. */
-function forestMaterial(THREE, TSL, u, { map, normalMap, far, from }) {
+function forestMaterial(THREE, TSL, u, { map, normalMap, far, from, coverage = true }) {
   const { Fn, attribute, uv, texture, varying, vec2, vec3, vec4, float, positionWorld, cameraViewMatrix, normalView, positionViewDirection, diffuseColor, interleavedGradientNoise, screenCoordinate, mix, smoothstep, sin, cos } = TSL;
   const { position: positionGeometry, normal: normalGeometry, place, at, look, show: shown, move, colour: painted } = from || { position: TSL.positionGeometry, normal: TSL.normalGeometry, place: uv(), at: attribute('plantAt', 'vec4'), look: attribute('plantLook', 'vec4'), show: attribute('plantShow', 'vec2'), move: attribute('uv1', 'vec2'), colour: attribute('color', 'vec4') };
   const show = varying(shown), shade = varying(painted).rgb, spot = from ? varying(place) : place, pictured = from ? spot.x.greaterThan(-4) : null;   // in a sheet, plants without a picture stand beside those with one
   const turn = v => { const c = cos(look.x), s = sin(look.x); return vec3(v.x.mul(c).add(v.z.mul(s)), v.y, v.z.mul(c).sub(v.x.mul(s))); };
   const leaf = varying(smoothstep(.02, .05, move.x)), branch = varying(move.y), tint = varying(look.zw), nWorld = varying(turn(normalGeometry)), up = varying(positionGeometry.y);
-  const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide, alphaTest: .5 }); m.shadowSide = THREE.DoubleSide; m.alphaToCoverage = true;
+  const m = new THREE.MeshLambertNodeMaterial({ side: THREE.DoubleSide, alphaTest: .5 }); m.shadowSide = THREE.DoubleSide; m.alphaToCoverage = coverage;
   m.positionNode = Fn(() => {
     const p = turn(positionGeometry.mul(vec3(1, look.y, 1))).mul(at.w).toVar(), h = p.y.max(0), slow = sin(u.time.mul(.8).sub(at.x.mul(u.wind.x).add(at.z.mul(u.wind.y)).mul(.055))), own = sin(u.time.mul(1.7).add(at.x.mul(1.3)).add(at.z.mul(2.1)));
     p.xz.addAssign(u.wind.mul(slow.mul(.6).add(own.mul(.3)).add(.55)).mul(h.div(12).pow(1.6)).mul(.22).mul(u.sway));
@@ -263,16 +263,17 @@ function forestSheet(THREE, TSL, plants, kinds, levels, size, eye, blend, sink) 
  *   origin                  [x, z] of the scene's 0, 0 in the coordinates of height(), trees() ...: keeps numbers small far from there. Move it with setOrigin
  *   around                  metres in every direction that are drawn though they are not in view, for their shadows
  *   most                    [near, far]: pieces of plants that fit at once
+ *   coverage                soft edges of the leaves with MSAA. false when the alpha of the picture means something else, as with `outdoor`: its `finish` would show holes
  *   again                   seconds after which ready() is asked again;  buildMs = time per frame for planting, more when frames take very long anyway
  * @returns {{object, near, far, uniforms, rules, update(dt, camera), setOrigin(x, z), setAmount(0..1), within(metres), busy, stats(), dispose()}}
  *   within(m) = {near, far}: how many instances of the two meshes throw a shadow and stand nearer than that. They are the first ones in the buffers, so a shadow map needs only those
  */
 export function createForestAround(THREE, TSL, opts) {
-  const o = { ...FOREST_DEFAULTS, around: 40, most: [26000, 26000], again: 1, buildMs: 3, ...opts }, { plants, maps } = o.assets, kinds = Object.keys(plants), rules = forestRules({ ...o, kinds }), object = new THREE.Group(), W = Math.hypot(...o.wind) || 1, B = o.blend, height = o.height || (() => 0), ready = o.ready || (() => true);
+  const o = { ...FOREST_DEFAULTS, around: 40, most: [26000, 26000], coverage: true, again: 1, buildMs: 3, ...opts }, { plants, maps } = o.assets, kinds = Object.keys(plants), rules = forestRules({ ...o, kinds }), object = new THREE.Group(), W = Math.hypot(...o.wind) || 1, B = o.blend, height = o.height || (() => 0), ready = o.ready || (() => true);
   const uniforms = { time: TSL.uniform(0), eye: TSL.uniform(new THREE.Vector3()), sun: TSL.uniform(new THREE.Vector3(.4, .8, .4)), wind: TSL.uniform(new THREE.Vector2(o.wind[0] / W, o.wind[1] / W)), sway: TSL.uniform(o.sway), glow: TSL.uniform(1) };
   const end = o.levels[2] * (1 + B), small = kinds.map(k => FOREST_KINDS[k] === 'under'), F = 10, order = new Map(kinds.map((k, i) => [k, i])), S = 12;
   const sets = [[[0, 1], 32, maps.near, maps.normal], [[2], 26, maps.far, null]].map(([levels, size, map, normalMap], far) => {
-    const { from, pieces, sheet } = forestSheet(THREE, TSL, plants, kinds, levels, size, uniforms.eye, B, o.sink), material = forestMaterial(THREE, TSL, uniforms, { map, normalMap, far: !!far, from }), g = new THREE.InstancedBufferGeometry();
+    const { from, pieces, sheet } = forestSheet(THREE, TSL, plants, kinds, levels, size, uniforms.eye, B, o.sink), material = forestMaterial(THREE, TSL, uniforms, { map, normalMap, far: !!far, from, coverage: o.coverage }), g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from({ length: size * 12 }, (_, i) => i % 3 ? 0 : i / 3), 3)); g.setIndex(Array.from({ length: size * 6 }, (_, i) => (i / 6 | 0) * 4 + [0, 1, 2, 0, 2, 3][i % 6])); const all = new THREE.InstancedInterleavedBuffer(new Float32Array(o.most[far] * S), S); all.setUsage(THREE.DynamicDrawUsage); ['plantAt', 'plantLook', 'plantPiece'].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(all, 4, i * 4))); g.instanceCount = 0;
     const mesh = new THREE.Mesh(g, material); mesh.name = far ? 'forestFar' : 'forestNear'; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.castShadow = !far || o.farShadow; mesh.receiveShadow = true; mesh.visible = false; object.add(mesh); return { mesh, g, all, pieces, sheet, size, max: o.most[far], n: 0 };
   });
