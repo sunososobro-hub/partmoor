@@ -1,4 +1,4 @@
-/* partmoor 0.11.0 save | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.12.0 save | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Remembers things on this device: settings, best times, how far the player got. Never throws. Where the browser blocks storage (private
@@ -54,5 +54,5 @@ function createSave(game, { storage } = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createSave });
-P.parts.save = '0.11.0';
+P.parts.save = '0.12.0';
 })();

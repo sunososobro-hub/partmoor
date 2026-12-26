@@ -30,7 +30,8 @@
 | 字幕、提示、警告、toast | `caption` |
 | 左上角儀表板：殺敵、傷害、血量、時間、錢 | `dash` |
 | 分享、複製連結、複製成績 | `share` |
-| 開場先熱身，中途出現新東西不會頓 | `warmup` |
+| 開場先熱身，中途出現新東西不會頓 | `warmup`（`WebGLRenderer`、`WebGPURenderer` 都行） |
+| 邊走邊載：大塊的工作切成小步，每格只花幾毫秒 | `budget` |
 | 抓哪裡在卡，讓玩家一鍵複製效能紀錄 | `timing` |
 | 太陽、天空、時辰、霧、影子、電影色調 | `light`（`WebGPURenderer` 用 `outdoor`） |
 | 陰影不灰不黑、遠山退後、逆光的霧、月光、陰天、牆腳和車底的接觸陰影 | `outdoor`（three.js r188 以上、`WebGPURenderer`） |
