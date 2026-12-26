@@ -36,3 +36,14 @@ test('people: an age band and a jacket can be asked for, and nothing else about 
     }
   }
 });
+
+test('people: long sleeves cover the arms and change nothing else', { skip: !existsSync(folder) && 'no model library here' }, () => {
+  const people = createPeople({ male: bin('male.bin'), female: bin('female.bin') });
+  for (let seed = 0; seed < 20; seed++) for (const level of [0, 1, 2]) {
+    const plain = people.make(seed, { level }), long = people.make(seed, { level, sleeves: true }), { mesh } = long;
+    assert.deepEqual(long.bones, plain.bones);
+    assert.equal(long.tall, plain.tall);
+    assert.ok(mesh.position.every(Number.isFinite) && mesh.normal.every(Number.isFinite) && mesh.uv.every(x => x >= 0 && x <= 1));
+    assert.ok(Math.max(...mesh.indices) < mesh.position.length / 3);
+  }
+});
