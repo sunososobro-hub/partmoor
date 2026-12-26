@@ -1,4 +1,4 @@
-/* partmoor 0.12.0 forest | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.12.1 forest | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* A wood on a hillside: give it a rectangle, the height of the ground and a seed, and it plants the trees and what grows under them.
@@ -284,5 +284,5 @@ function createForestGround(THREE, TSL, opts) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { FOREST_DEFAULTS, FOREST_KINDS, forestRules, forestLevels, loadForestPlants, createForest, createForestGround });
-P.parts.forest = '0.12.0';
+P.parts.forest = '0.12.1';
 })();

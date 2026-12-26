@@ -1,4 +1,4 @@
-/* partmoor 0.12.0 crowd | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.12.1 crowd | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* People with bones: many of them, each at its own point of a motion, with simpler bodies further away.
@@ -73,5 +73,5 @@ function createCrowd(THREE, { clips, distances = [7, 18], fade = .22, height = 1
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { levelFor, createCrowd });
-P.parts.crowd = '0.12.0';
+P.parts.crowd = '0.12.1';
 })();

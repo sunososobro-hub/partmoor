@@ -10,6 +10,7 @@ test('gets better again after a hot spell', () => { const r = rig(); r.run(12, l
 test('a device on the edge does not flip back and forth', () => { const r = rig(); r.run(1200, l => l ? 60 : 30); assert.ok(r.log.length < 16, r.log.join()); });
 test('a hidden tab is not a slow device', () => { const r = rig(); r.run(6, 60); for (let i = 0; i < 30; i++) { r.jump(60000); r.run(.5, 60); } assert.equal(r.q.level, 0); });
 test('phone capped at 30 keeps the good picture', () => { const r = rig(); r.run(120, 30); assert.equal(r.q.level, 0); assert.ok(r.q.capped); assert.equal(r.log.at(-1), 'capped0'); });
+test('one that happens to reach 30 on the lightest picture is not capped', () => { const r = rig(); r.run(200, l => [18, 22, 30][l]); assert.equal(r.q.level, 2, r.log.join()); assert.ok(!r.q.capped); assert.equal(r.log.filter(x => x.startsWith('capped')).length, 1, 'tried once'); });
 test('truly slow phone stays light', () => { const r = rig(); r.run(120, l => 15 + l * 4); assert.equal(r.q.level, 2); assert.ok(!r.q.capped); });
 test('remembered level is used, then forgotten', () => { const s = mem(); let now = 1e12; const o = { storage: s, storageKey: 'q', now: () => now, keepMs: 1000 };
   const r = rig(o); r.run(10, l => l ? 50 : 20); assert.equal(r.q.level, 1); assert.deepEqual(rig(o).log, ['saved1']); now += 2000; assert.deepEqual(rig(o).log, ['start0']); s.m.q = '{bad'; assert.deepEqual(rig(o).log, ['start0']); });
