@@ -1,4 +1,4 @@
-/* partmoor 0.11.0 particles | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.12.0 particles | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Dust, smoke, spray and sparks: thousands of soft puffs in one draw call. Every puff moves on the processor, so it can start anywhere;
@@ -82,5 +82,5 @@ function createParticles(THREE, { max = 600, wind = [0, 0], floor = -Infinity, r
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { PUFFS, createParticles });
-P.parts.particles = '0.11.0';
+P.parts.particles = '0.12.0';
 })();
