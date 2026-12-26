@@ -1,4 +1,4 @@
-/* partmoor 0.11.0 warmup | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.13.0 warmup | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Gets the graphics card ready while the loading screen is still up. A model that has arrived is not ready: its pictures are sent and its
@@ -110,5 +110,5 @@ function createWarmup(THREE, { renderer, scene, camera, draw, budget = 12, shado
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createWarmup });
-P.parts.warmup = '0.11.0';
+P.parts.warmup = '0.13.0';
 })();

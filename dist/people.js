@@ -1,4 +1,4 @@
-/* partmoor 0.11.0 people | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.13.0 people | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Different Taiwanese people from a number: face (38 sliders), age, weight, height, skin, hair and clothes. The same number gives the same person on
@@ -245,5 +245,5 @@ function createPeople({ male, female }) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createPeople });
-P.parts.people = '0.11.0';
+P.parts.people = '0.13.0';
 })();
