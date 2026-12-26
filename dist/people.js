@@ -1,4 +1,4 @@
-/* partmoor 0.9.1 people | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.10.0 people | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Different Taiwanese people from a number: face (38 sliders), age, weight, height, skin, hair and clothes. The same number gives the same person on
@@ -32,12 +32,18 @@ function chance(seed) {
 
 const rgb = h => [(h >> 16 & 255) / 255, (h >> 8 & 255) / 255, (h & 255) / 255];
 
-/** Who number `seed` is. `sex` 'male' | 'female' fixes it. */
-function describe(seed, sex) {
+const AGES = { young: [0, .28], middle: [.34, .34], old: [.72, .28] };       // age band -> where `p.age` starts and how far it goes
+// the `jacket` outfit: what somebody who expects trouble puts on
+const COATS = [0x5c6846, 0x3d4654, 0x6e5238, 0x44463f, 0x7a3b32, 0x2f4a5c, 0x8a8170], CARGO = [0x3f4436, 0x2f4260, 0x544a3a, 0x2b2c31, 0x6b604a], BOOTS = [0x3a2e24, 0x26262a, 0x5b5348];
+
+/** Who number `seed` is. `sex` 'male' | 'female' fixes it, `age` 'young' | 'middle' | 'old' keeps them in that band. */
+function describe(seed, sex, age) {
   const random = chance(seed), bell = () => { let s = 0; for (let i = 0; i < 6; i++) s += random(); return (s - 3) * 1.414; }, pick = list => list[Math.floor(random() * list.length)];
   const coin = random() < .5; sex ??= coin ? 'female' : 'male';
   const old = random() < .22, p = { seed, sex, old };
-  p.age = old ? .72 + .28 * random() : Math.min(.68, Math.pow(random(), 1.4) * .75);
+  const drawn = random(), band = AGES[age];                                  // one draw either way: the rest of the person stays
+  if (band) p.old = age === 'old';
+  p.age = band ? band[0] + band[1] * drawn : old ? .72 + .28 * drawn : Math.min(.68, Math.pow(drawn, 1.4) * .75);
   p.weight = Math.max(-1, Math.min(1, .35 * bell()));
   p.sliders = Array.from({ length: 38 }, () => [bell(), bell() * .1]);
   const [low, high] = TALL[sex];
@@ -47,7 +53,7 @@ function describe(seed, sex) {
   p.hair = pick(sex === 'male' ? (p.age > .6 ? ['crop', 'part', 'thin', 'thin'] : ['crop', 'part', 'crop', 'part', 'perm']) : (p.age > .6 ? ['perm', 'perm', 'tied', 'crop'] : ['bob', 'long', 'tied', 'long', 'bob']));
   p.hairKind = random();
   const grey = 1 + random(), dye = rgb(HAIR[random() < .92 ? 0 : 1]);
-  p.hairColor = (old ? [.62, .6, .58] : p.age > .55 ? [.35 * grey, .33 * grey, .32 * grey] : dye).map(x => Math.min(1.5, x * 1.35));
+  p.hairColor = (p.old ? [.62, .6, .58] : p.age > .55 ? [.35 * grey, .33 * grey, .32 * grey] : dye).map(x => Math.min(1.5, x * 1.35));
   p.top = rgb(pick(TOPS)); p.legs = rgb(pick(LEGS)); p.shoes = rgb(pick(SHOES));
   const look = random();
   p.cloth = sex === 'female' && look < .3 ? 'floral' : look < .42 ? 'stripe' : look < .54 && sex === 'male' ? 'check' : 'plain';
@@ -108,7 +114,61 @@ function hairOf(q, m) {
   return out;
 }
 
-function meshOf(data, p, level) {
+/** The part of a piece where `value` (one number per point) is not negative, cut cleanly along the line where it is zero */
+function clip(a, value) {
+  const count = a.p.length / 3, shade = i => a.shade ? (a.shade instanceof Uint8Array ? a.shade[i] / 200 : a.shade[i]) : 1;
+  const out = { p: [], n: [], uv: [], t: [], ji: [], jw: [], shade: [] }, kept = new Map();
+  const point = (i, j, f) => {                                                // on the way from point i to point j
+    const key = f === 0 ? i : count + Math.min(i, j) * count + Math.max(i, j);
+    let at = kept.get(key);
+    if (at !== undefined) return at;
+    at = out.p.length / 3; kept.set(key, at);
+    for (let k = 0; k < 3; k++) { out.p.push(a.p[i * 3 + k] * (1 - f) + a.p[j * 3 + k] * f); out.n.push(a.n[i * 3 + k] * (1 - f) + a.n[j * 3 + k] * f); }
+    for (let k = 0; k < 2; k++) out.uv.push(a.uv[i * 2 + k] * (1 - f) + a.uv[j * 2 + k] * f);
+    const near = f < .5 ? i : j;
+    for (let k = 0; k < 4; k++) { out.ji.push(a.ji[near * 4 + k]); out.jw.push(a.jw[near * 4 + k]); }
+    out.shade.push(shade(i) * (1 - f) + shade(j) * f);
+    return at;
+  };
+  for (let c = 0; c < a.t.length; c += 3) {
+    const tri = [a.t[c], a.t[c + 1], a.t[c + 2]], polygon = [];
+    for (let e = 0; e < 3; e++) {
+      const i = tri[e], j = tri[(e + 1) % 3];
+      if (value[i] >= 0) polygon.push(point(i, i, 0));
+      if ((value[i] >= 0) !== (value[j] >= 0)) polygon.push(point(i, j, value[i] / (value[i] - value[j])));
+    }
+    for (let k = 2; k < polygon.length; k++) out.t.push(polygon[0], polygon[k - 1], polygon[k]);
+  }
+  return { p: Float32Array.from(out.p), n: Float32Array.from(out.n), uv: Float32Array.from(out.uv), t: out.t, ji: Uint8Array.from(out.ji), jw: Uint8Array.from(out.jw), shade: Float32Array.from(out.shade), colour: a.colour };
+}
+
+/** every point `by` metres out along its normal */
+const swell = (a, by) => ({ ...a, p: a.p.map((x, i) => x + a.n[i] * by) });
+const each = (a, f) => Float32Array.from({ length: a.p.length / 3 }, (_, i) => f(a.p[i * 3], a.p[i * 3 + 1], a.p[i * 3 + 2], i));
+
+/** An open jacket with long sleeves over the T-shirt, a belt and soles: made from the body's own pieces, nothing more to download */
+function dress(pieces, p) {
+  const random = chance(p.seed * 7 + 3), pick = list => list[Math.floor(random() * list.length)];
+  const coat = rgb(pick(COATS)), trousers = rgb(pick(CARGO)), boots = rgb(pick(BOOTS)), dim = (c, f) => c.map(x => x * f);
+  const { shirt, legs, shoes, arms } = pieces, [cx, cy] = CLOTHS.plain;
+  const cloth = a => ({ ...a, uv: a.uv.map((_, i) => i % 2 ? (cy + 40 + (a.p[(i >> 1) * 3 + 1] * 260 % 150 + 150) % 150) / ATLAS[1] : (cx + 30 + (a.p[(i >> 1) * 3] * 260 % 60 + 60) % 60) / ATLAS[0]) });
+  const opening = y => .034 + Math.max(0, y - 1.18) * .2;
+  const open = each(shirt, (x, y, z) => Math.max(Math.abs(x) - opening(y), -z));            // the back is whole
+  const jacket = { ...cloth(clip(swell(shirt, .012), open)), colour: coat };
+  const front = swell(shirt, .016);
+  const trim = { ...clip(clip(front, each(shirt, (x, y, z) => Math.min(Math.abs(x) - opening(y), z))), each(clip(front, each(shirt, (x, y, z) => Math.min(Math.abs(x) - opening(y), z))), (x, y) => opening(y) + .014 - Math.abs(x))), colour: dim(coat, .55) };
+  const hand = each(arms, (x, y, z, i) => { let w = 0; for (let k = 0; k < 4; k++) if (arms.ji[i * 4 + k] % 6 === 2) w += arms.jw[i * 4 + k]; return w / 255; });   // the two grip bones, 8 and 14
+  // fuller towards the shoulder, so that it runs into the jacket's short upper sleeve without a step
+  const loose = { ...arms, p: arms.p.map((x, i) => x + arms.n[i] * (.012 + .016 * Math.max(0, Math.min(1, (arms.p[i - i % 3 + 1] - .92) / .22)))) };
+  const sleeves = { ...cloth(clip(loose, hand.map(w => .45 - w))), colour: coat };
+  const cuffs = swell(arms, .015), cuffHand = hand.map(w => .45 - w), band = clip(cuffs, cuffHand);
+  const cuff = { ...cloth(clip(band, each(band, (x, y) => .885 - y))), colour: dim(coat, .6) };
+  const waist = each(legs, (x, y) => y - .875);
+  return [shirt, { ...legs, colour: trousers }, { ...shoes, colour: boots }, arms, jacket, trim, sleeves, cuff,
+    { ...clip(swell(legs, .006), waist), colour: [.16, .13, .11] }, { ...clip(swell(shoes, .005), each(shoes, (x, y) => .022 - y)), colour: [.78, .76, .7] }];
+}
+
+function meshOf(data, p, level, outfit) {
   const pieces = [], head = headOf(data, p), age = p.age < .32 ? 0 : p.age < .7 ? 1 : 2, row = p.sex === 'male' ? 0 : 1;
   const add = (q, at, uv, colour) => pieces.push({ p: at, n: normalsOf(at, q.t, q.weld), uv, t: q.t, ji: q.ji, jw: q.jw, colour, shade: q.c });
   let q = data.parts['head' + level];
@@ -119,6 +179,7 @@ function meshOf(data, p, level) {
   const styles = data.hair.filter(h => h.startsWith(p.hair)), style = styles.length ? styles[Math.floor(p.hairKind * styles.length)] : data.hair[0];
   pieces.push({ ...hairOf(data.parts[`hair_${style}_${level}`], head), colour: p.hairColor });
   if (p.hair === 'tied' && (q = data.parts['bun' + level])) add(q, follow(q, head), q.uv, p.hairColor);
+  const worn = {};
   for (const kind of ['shirt', 'legs', 'shoes', 'arms']) {
     q = data.parts[kind + level];
     const at = new Float32Array(q.P), weights = [p.age * Q, Math.max(0, p.weight) * Q, Math.max(0, -p.weight) * Q];
@@ -130,7 +191,9 @@ function meshOf(data, p, level) {
       for (let i = 0; i < uv.length; i += 2) { uv[i] = (cloth[0] + 2 + q.uv[i] * (CLOTH_PX[0] - 4)) / ATLAS[0]; uv[i + 1] = (cloth[1] + 2 + q.uv[i + 1] * (CLOTH_PX[1] - 4)) / ATLAS[1]; }
     }
     add(q, at, uv, kind === 'arms' ? p.skin.map((x, i) => x * data.arm[age][i] / .8) : kind === 'shirt' ? p.top : p[kind]);
+    worn[kind] = pieces.pop();
   }
+  pieces.push(...(outfit === 'jacket' ? dress(worn, p) : Object.values(worn)));
   let vertices = 0, corners = 0;
   for (const a of pieces) { vertices += a.p.length / 3; corners += a.t.length; }
   const mesh = { position: new Float32Array(vertices * 3), normal: new Float32Array(vertices * 3), uv: new Float32Array(vertices * 2), color: new Float32Array(vertices * 3), joints: new Uint8Array(vertices * 4), weights: new Uint8Array(vertices * 4), indices: new Uint32Array(corners) };
@@ -154,20 +217,21 @@ function bonesOf(data, p) {
 
 /**
  * @param {object} o  male, female: the two .bin files as ArrayBuffer
- * @returns people.make(seed, {level, sex}) -> {sex, tall, mesh: {position, normal, uv, color, joints, weights (0..255), indices}, bones}
+ * @returns people.make(seed, {level, sex, age, outfit}) -> {sex, age (0..1), weight (-1..1), tall, mesh: {position, normal, uv, color, joints, weights (0..255), indices}, bones}
  *   level 0 near (about 10k triangles), 1 middle, 2 far
+ *   age 'young' | 'middle' | 'old' keeps the person in that band; outfit 'jacket' puts an open jacket, long sleeves, cargo trousers and soled shoes on them
  */
 function createPeople({ male, female }) {
   const files = { male: unpack(male), female: unpack(female) };
   return {
-    make(seed, { level = 1, sex } = {}) {
-      const p = describe(seed, sex), data = files[p.sex];
-      return { sex: p.sex, tall: p.tall, mesh: meshOf(data, p, level), bones: bonesOf(data, p) };
+    make(seed, { level = 1, sex, age, outfit } = {}) {
+      const p = describe(seed, sex, age), data = files[p.sex];
+      return { sex: p.sex, age: p.age, weight: p.weight, tall: p.tall, mesh: meshOf(data, p, level, outfit), bones: bonesOf(data, p) };
     },
   };
 }
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createPeople });
-P.parts.people = '0.9.1';
+P.parts.people = '0.10.0';
 })();
