@@ -63,6 +63,8 @@ function forestRules(opts = {}) {
   const nearTrunk = (x, z, d) => { const i = Math.floor(x / o.spacing), j = Math.floor(z / o.spacing); for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const b = stands(i + u, j + v); if (b && Math.hypot(b.x - x, b.z - z) < d) return true; } return false; };
   return {
     thick,
+    /** trees() has a new answer in this rectangle */
+    forget(x0, z0, x1, z1) { const s = o.spacing; for (let j = Math.floor(z0 / s) - 2; j <= Math.floor(z1 / s) + 2; j++) for (let i = Math.floor(x0 / s) - 2; i <= Math.floor(x1 / s) + 2; i++) memo.delete((i + 8388608) * 16777216 + j + 8388608); },
     big: (...r) => over(o.spacing, ...r, (i, j) => { const a = stands(i, j), kind = a && bigKind(a, i, j); return kind ? { kind, x: a.x, y: height(a.x, a.z) - .08, z: a.z, scale: a.scale, ...look(i, j, S + 30) } : null; }),
     young: (...r) => over(o.young, ...r, (i, j) => {
       const x = (i + hash(i, j, S + 40)) * o.young, z = (j + hash(i, j, S + 41)) * o.young, e = edge(x, z), t = thick(x, z);
@@ -278,7 +280,7 @@ function createForestAround(THREE, TSL, opts) {
   const origin = new THREE.Vector2(...(o.origin || [0, 0])), eye = uniforms.eye.value, frustum = new THREE.Frustum(), M = new THREE.Matrix4(), box = new THREE.Box3(), dir = new THREE.Vector3(), ahead = new THREE.Vector3(), was = { eye: new THREE.Vector3(Infinity, 0, 0), ahead: new THREE.Vector3(), lens: '' }; let amount = 1, dirty = true, clock = 0, marks = [];
   const Step = 1.5, Turn = .03, Slack = 14;   // chosen again after so many metres or radians; until then this much more than the view is drawn
   function plant(l, i, j, x, z, state) {
-    const s = l.size, list = l.grow(x, z, x + s, z + s), data = new Float32Array(list.length * F); let lo = Infinity, hi = -Infinity; list.forEach((p, n) => { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y + l.tall * p.scale); data.set([p.x - x, p.y, p.z - z, p.scale, p.yaw, p.stretch, p.hue, p.bright, order.get(p.kind), hash(Math.round(p.x * 100), Math.round(p.z * 100), 7)], n * F); });
+    const s = l.size; if (l === layers[0]) rules.forget(x, z, x + s, z + s); const list = l.grow(x, z, x + s, z + s), data = new Float32Array(list.length * F); let lo = Infinity, hi = -Infinity; list.forEach((p, n) => { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y + l.tall * p.scale); data.set([p.x - x, p.y, p.z - z, p.scale, p.yaw, p.stretch, p.hue, p.bright, order.get(p.kind), hash(Math.round(p.x * 100), Math.round(p.z * 100), 7)], n * F); });
     l.squares.set(keyOf(i, j), { i, j, x, z, data, lo: list.length ? lo - 1 : 0, hi: list.length ? hi : 0, state }); if (list.length) dirty = true;
   }
   function work(l, now, stop) {
