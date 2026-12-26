@@ -354,11 +354,12 @@ export const BANK_STONES = ['bank_boulder', 'bank_slab', 'bank_shard'];
  *   cover(x, z)    0..1, how much may grow: 0 on roads, in houses, on concrete
  *   edge(x, z)     metres to the edge of the nearest road
  *   dry(x, z, h)   0 green .. 1 straw; stony(x, z) 0..1.. how many stones, 1 = usual; kinds = names that are there; seed
+ *   light          how light the plants are, 1 = as they come
  *   tuft, sweep, bush, stone, pebble   metres from one to the next
  * @returns {{plants: {big, young, under}, stones: {big, under}}}
  */
 export function bankRules(opts = {}) {
-  const o = { seed: 1, tuft: .56, sweep: 1.75, bush: 2.3, stone: 3.1, pebble: .72, ...opts }, S = (o.seed | 0) * 89 + 4000, height = o.height || (() => 0), cover = o.cover || (() => 1), edge = o.edge || (() => 99), dry = o.dry || (() => 0), stony = o.stony || (() => 1), has = k => !o.kinds || o.kinds.includes(k), pick = (l, r) => { l = l.filter(([k, w]) => w > 0 && has(k)); return l.length ? pickOf(l, r) : null; };
+  const o = { seed: 1, tuft: .56, sweep: 1.75, bush: 2.3, stone: 3.1, pebble: .72, light: 1, ...opts }, S = (o.seed | 0) * 89 + 4000, height = o.height || (() => 0), cover = o.cover || (() => 1), edge = o.edge || (() => 99), dry = o.dry || (() => 0), stony = o.stony || (() => 1), has = k => !o.kinds || o.kinds.includes(k), pick = (l, r) => { l = l.filter(([k, w]) => w > 0 && has(k)); return l.length ? pickOf(l, r) : null; };
   const rise = (x, z) => { const e = .8; return [(height(x + e, z) - height(x - e, z)) / (2 * e), (height(x, z + e) - height(x, z - e)) / (2 * e)].map(v => Math.max(-1.6, Math.min(1.6, v))); };
   /** 0 on an even slope .. 1 where it is flatter below than above: that is where stones come to rest */
   const foot = (x, z, [sx, sz]) => { const s = Math.hypot(sx, sz); if (s < .12) return 0; const d = 2.4, u = sx / s * d, v = sz / s * d, h = height(x, z); return smooth(.03, .5, (height(x + u, z + v) - h) / d - (h - height(x - u, z - v)) / d); };
@@ -366,7 +367,7 @@ export function bankRules(opts = {}) {
   const tall = (x, z) => .66 + .62 * smooth(.28, .74, noise(x / 9, z / 9, S + 1) * .65 + noise(x / 2.7, z / 2.7, S + 2) * .35);     // high and low, in patches of a few metres
   const bare = (x, z) => smooth(.23, .33, noise(x / 3.4, z / 3.4, S + 3) * .7 + noise(x / 1.1, z / 1.1, S + 4) * .3);               // a few open spots with earth and stones
   const bushy = (x, z) => smooth(.50, .72, noise(x / 17, z / 17, S + 5) * .6 + noise(x / 6, z / 6, S + 6) * .4);
-  const grown = (kind, x, z, r, scale) => { const [sx, sz] = rise(x, z), h = height(x, z), d = dry(x, z, h), tone = noise(x / 13, z / 13, S + 7); return { kind, x, y: h - .03, z, scale, yaw: r(20) * 6.2832, stretch: .85 + .3 * r(21), hue: (r(22) - .5) * 1.1 + (tone - .5) * 1.3 - d * 2.6, bright: (.80 + .36 * r(23)) * (.90 + .2 * tone) * (1 + d * .25), sx, sz }; };
+  const grown = (kind, x, z, r, scale) => { const [sx, sz] = rise(x, z), h = height(x, z), d = dry(x, z, h), tone = noise(x / 13, z / 13, S + 7); return { kind, x, y: h - .03, z, scale, yaw: r(20) * 6.2832, stretch: .85 + .3 * r(21), hue: (r(22) - .5) * 1.1 + (tone - .5) * 1.3 - d * (/grass|sweep/.test(kind) ? 1.9 : .5), bright: (.80 + .36 * r(23)) * (.90 + .2 * tone) * o.light, sx, sz }; };
   const lying = (kind, x, z, r, scale, deep) => { const [sx, sz] = rise(x, z); return { kind, x, y: height(x, z) - deep * scale, z, scale, yaw: r(20) * 6.2832, stretch: .8 + .35 * r(21), hue: 0, bright: .60 + .42 * r(22), sx: sx * .8, sz: sz * .8 }; };
   return {
     plants: {
@@ -376,7 +377,7 @@ export function bankRules(opts = {}) {
         return grown(kind, x, z, r, (/grass/.test(kind) ? .80 + .45 * r(5) : .38 + .3 * r(5)) * t * (1 - .16 * kerb));
       }),
       big: (...a) => over(o.sweep, ...a, S + 200, (x, z, r) => {
-        const c = cover(x, z), e = edge(x, z); if (e < 1.1 || r(3) >= c * (.25 + .75 * bare(x, z)) || !has('bank_sweep')) return null; return grown('bank_sweep', x, z, r, (.82 + .4 * r(5)) * (.35 + .65 * tall(x, z)));
+        const c = cover(x, z), e = edge(x, z); if (e < .55 || r(3) >= c * (.25 + .75 * bare(x, z)) || !has('bank_sweep')) return null; return grown('bank_sweep', x, z, r, (.82 + .4 * r(5)) * (.35 + .65 * tall(x, z)) * (.6 + .4 * smooth(.5, 2, e)));
       }),
       young: (...a) => over(o.bush, ...a, S + 300, (x, z, r) => {
         const c = cover(x, z), e = edge(x, z), w = bushy(x, z); if (e < 1.3 || r(3) >= c * (.05 + .72 * w) * smooth(1.2, 4, e)) return null;
