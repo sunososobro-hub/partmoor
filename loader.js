@@ -4,10 +4,12 @@
  *   const P = await loadPartmoor('my-game', { parts: ['input', 'quality'], pin: '<40-character commit>', local: './partmoor/' });
  *
  * Order: versions.json (the game's own line, else "default") -> pin -> local folder. All parts always come from the same version.
+ * keep: true is for a game that also bundles other parts: only the parts asked for are forgotten between attempts, the rest of
+ * globalThis.Partmoor stays. A game that imports this file instead of using a script tag finds globalThis.loadPartmoor.
  * Rejects only if every one of them fails. */
 async function loadPartmoor(game, opts = {}) {
   const repo = 'sunososobro-hub/partmoor', sha = v => typeof v === 'string' && /^[0-9a-f]{40}$/.test(v);
-  const o = { parts: ['input', 'pause', 'quality', 'stats'], pin: null, local: null, timeoutMs: 2500,
+  const o = { parts: ['input', 'pause', 'quality', 'stats'], pin: null, local: null, timeoutMs: 2500, keep: false,
     versions: `https://raw.githubusercontent.com/${repo}/main/versions.json`, cdn: `https://cdn.jsdelivr.net/gh/${repo}@`, ...opts };
   const script = src => new Promise((ok, bad) => {
     const s = document.createElement('script');
@@ -23,7 +25,8 @@ async function loadPartmoor(game, opts = {}) {
   if (o.local) from.push(o.local);
   let last = new Error('partmoor: no version to load');
   for (const dir of from) {
-    delete globalThis.Partmoor;   // never mix parts of two versions
+    if (!o.keep) delete globalThis.Partmoor;   // never mix parts of two versions
+    else for (const p of o.parts) delete globalThis.Partmoor?.parts[p];
     try {
       await Promise.all(o.parts.map(p => script(`${dir}${p}.js`)));
       const P = globalThis.Partmoor;
@@ -33,3 +36,4 @@ async function loadPartmoor(game, opts = {}) {
   }
   throw last;
 }
+globalThis.loadPartmoor = loadPartmoor;

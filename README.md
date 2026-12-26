@@ -67,6 +67,8 @@ node scripts/vendor.mjs ../my-game/partmoor input buttons loading
 const P = await loadPartmoor('my-game', { parts: ['quality', 'stats'], pin: '<40 碼 commit>', local: './partmoor/' });
 ```
 
+遊戲同時把別的零件打包在裡面時，加 `keep: true`：換版本時只丟掉這次要載的零件，其他的留著。
+
 ```sh
 node scripts/release.mjs my-game            # 只有這款換到目前的 commit（要先推上 main）
 node scripts/release.mjs default            # 沒有自己一行的遊戲全部換
@@ -438,6 +440,8 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - **效能紀錄：自己寫。** stats.js 只給一個即時數字，看不到「卡的那一下在做什麼」，玩家也不能複製給你。
 
 ## 已經踩過的坑
+
+- `loader` 換版本前會丟掉整個 `globalThis.Partmoor`：遊戲打包在裡面的其他零件跟著不見。這種遊戲給 `keep: true`。
 
 - 加長袖時手臂的布直接沿用皮膚的 UV 會染上膚色；袖子和手要切成兩片，各用各的圖。
 
