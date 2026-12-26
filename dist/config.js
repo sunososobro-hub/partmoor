@@ -1,4 +1,4 @@
-/* partmoor 0.12.2 config | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.13.0 config | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Numbers you want to change without a new deploy. Reads one or more JSON files, later files win key by key, keeps only the keys the
@@ -27,5 +27,5 @@ async function loadConfig({ files, section, limits, timeoutMs = 20000 }) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { cleanNumbers, loadConfig });
-P.parts.config = '0.12.2';
+P.parts.config = '0.13.0';
 })();

@@ -296,6 +296,7 @@ const water = Partmoor.createWater(THREE, { size: [200, 40], at: [0, 0, -14], fl
 water.ring(0, rock.x, rock.z, .5); water.colors({ sky: day.horizon }); water.update(dt);
 const grass = Partmoor.createGrass(THREE, { height: groundHeight, density: (x, z) => onPath(x, z) ? 0 : 1 }); grass.update(dt, camera); grass.setAmount(.4);
 Partmoor.createGrass(THREE, { TSL, geometry, tall: .3, scale: (x, z) => 1, dryness: (x, z) => 0, origin: [x0, z0] });   // WebGPURenderer（r180 以上，THREE 是 three/webgpu）；很大的地圖用 origin，搬原點叫 setOrigin(x, z)；setWalker(x, y, z) 把腳邊的草撥開
+Partmoor.createGrass(THREE, { TSL, ready: (x0, z0, x1, z1) => tileVersion(x0, z0), cull: true });   // 地圖一塊一塊到的：還沒到回 false，之後回一個數字，數字變了那一格重長、舊的留到新的好；cull：鏡頭後面和遠處看不到的不送顯示卡，畫面一樣、三角形約剩三到六成
 Partmoor.mixGround(landMaterial, { map: concrete, height: null, size: 3, baseSize: 2 });   // 原本的 map 上再混一層；amount 可以自己寫 GLSL
 Partmoor.layerGround(landMaterial, { lines: 'float big = groundNoise(at / 17.);', layers: [{ map: soil, normal: soilN, size: 3 }, { map: gravel, size: 2, amount: 'smoothstep(.5, .7, big)', tint: [1, .95, .9] }] });   // 由下往上；材質自己有 map 就留在最底（路面），土只蓋邊緣
 // 不用 three.js：把 Partmoor.GROUND_GLSL 貼進自己的著色器，裡面有 groundNoise、groundBlend、groundTexture、groundTwoSizes、groundTilt、groundYard

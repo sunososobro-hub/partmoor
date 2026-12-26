@@ -1,4 +1,4 @@
-/* partmoor 0.12.2 input | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.13.0 input | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Movement and look for first-person games: touch stick + drag to look, mouse look with pointer lock, held keys.
@@ -185,5 +185,5 @@ function createInput(el, opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { INPUT_DEFAULTS, stickVector, createInput });
-P.parts.input = '0.12.2';
+P.parts.input = '0.13.0';
 })();

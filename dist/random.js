@@ -1,4 +1,4 @@
-/* partmoor 0.12.2 random | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.13.0 random | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Chance that can be repeated: the same seed gives the same map, the same crowd, the same match on every device. Use it for anything that is
@@ -43,5 +43,5 @@ function createRandom(seed = 1) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { seedOf, createRandom });
-P.parts.random = '0.12.2';
+P.parts.random = '0.13.0';
 })();
