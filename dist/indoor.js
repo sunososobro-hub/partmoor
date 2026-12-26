@@ -1,4 +1,4 @@
-/* partmoor 0.8.0 indoor | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.11.0 indoor | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Indoor lighting without a single real-time lamp: how bright and what colour each spot is gets worked out once while the scene is
@@ -46,5 +46,5 @@ function roomReflection(THREE, renderer, { wall = '#5a4632', lamp = '#ffdca8', p
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createLampLight, roomReflection });
-P.parts.indoor = '0.8.0';
+P.parts.indoor = '0.11.0';
 })();

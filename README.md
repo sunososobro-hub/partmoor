@@ -1,6 +1,6 @@
 # partmoor
 
-Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, 3D sound, big animated armies, dust and spray, rain, water, grass, online rooms, high scores, saves, repeatable chance, the main loop, captions, a corner panel for numbers, sharing, warming up the graphics card, frame timing. No framework. Code comments are in English; this page is in Traditional Chinese.
+Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, 3D sound, big animated armies, dust and spray, rain, water, grass, online rooms, high scores, saves, repeatable chance, the main loop, captions, a corner panel for numbers, sharing, warming up the graphics card, frame timing, work spread over frames. No framework. Code comments are in English; this page is in Traditional Chinese.
 
 **做遊戲的代理先看 [PARTS.md](PARTS.md)**：我要做什麼、用哪個零件、模型去哪找。
 
@@ -21,25 +21,28 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `particles` | 煙塵、濃煙、水花、火星，幾百顆一次畫完 | 自己寫，給 three.js |
 | `rain` | 跟著鏡頭的雨，一次畫完，不吃主程式時間 | 自己寫，給 three.js |
 | `water` | 河、池塘、海：波紋、倒映天色、岸邊變淺、石頭和船旁的水沫 | 自己寫，給 three.js |
-| `grass` | 鏡頭周圍的草：同一個地方永遠長同一叢，遠處慢慢變少，會隨風擺；可換成 meshmoor 的草 | 自己寫，給 three.js |
+| `grass` | 鏡頭周圍的草：同一個地方永遠長同一叢，遠處慢慢變少，會隨風擺；可換成 meshmoor 的草；`WebGPURenderer` 也能用，人走過會撥開 | 自己寫，給 three.js |
 | `forest` | 整片山林：給範圍、地面高度、種子，長出疏密不一的樹和林下；近的有枝有葉，遠的是照片，換的時候不跳；葉子透光、隨風動；再遠直接在地面畫樹冠 | 自己寫，給 three.js r180 以上（WebGPU，不支援就自動退 WebGL 2） |
 | `ground` | 地面：幾張貼圖照雜訊混，接縫處高的先露出來；水泥地的格線、污漬、縫裡的草；一張貼圖鋪兩次看不出重複；`layerGround` 疊任意幾層並帶法線，還能蓋到路緣上。純 GLSL，另有 three.js 的接法 | 自己寫，任何 WebGL 2 都能用 |
 | `sound` | 聲音：點一下解鎖、遠近左右、遠的比較慢到也比較悶、同時太多會擋、音量和靜音；放檔案或現場合成 | 自己寫，用瀏覽器的 WebAudio |
 | `indoor` | 室內燈光開場先算好、乘進零件，不用即時燈；給金屬和大理石一個能反光的房間 | 自己寫 |
 | `pause` | 暫停原因、切到背景、聲音跟著停和恢復、時間不暴衝 | 自己寫 |
 | `quality` | 太卡自動換輕一點的畫面，順了再換回來 | 自己寫 |
+| `budget` | 做不完的工作分幾格做：每格限定幾毫秒，近的先做，不要的可以抽掉 | 自己寫 |
 | `stats` + `server/stats.js` | 匿名統計：人數、有玩、玩完、停留、回訪、來源 | 自己寫 |
 | `room` + `server/room.js` | 連線房間：四碼房號、滿房、斷線自己接回原位、換房主、踢人、對時、限速 | 自己寫，跑在 Cloudflare Durable Objects |
 | `board` + `server/board.js` | 排行榜：每人留最好的一次，擋亂填、重送、快得不合理的時間 | 自己寫，跑在 Cloudflare D1 |
 | `save` | 存檔：設定、最佳成績、進度、裝置編號；瀏覽器擋住或滿了也不會壞 | 自己寫 |
 | `random` | 有種子的亂數：同一個種子，地圖和人群每台都一樣；抽籤、加權、洗牌 | 自己寫，mulberry32 算法 |
-| `people` | 用編號生出不重複的台灣人：網格、骨架都是純陣列，資料在 meshmoor | 自己寫，沒有現成套件做這個 |
+| `people` | 用編號生出不重複的台灣人：網格、骨架都是純陣列，資料在 meshmoor；可指定性別、年齡層，`outfit: "jacket"` 穿外套長袖，`sleeves: true` 只把短袖換長袖 | 自己寫，沒有現成套件做這個 |
+| `motion` | 有骨頭的人怎麼動：站、走、跑照真的速度混合，腳踩住不滑、踩得到斜坡，肩膀和手比屁股晚一點，每人走法站姿不同；只吐數字，任何畫圖引擎都能用 | 自己寫；動作檔在 meshmoor |
+| `wear` | 貼在有骨架的人手腳上的東西（繃帶、傷口、臂章）：從骨頭往外找皮膚鋪一張小網格，每種身材、每個精細度都合身，骨頭權重跟皮膚一樣，用同一支著色器畫；只吐數字 | 自己寫；three.js 的 `DecalGeometry` 不帶骨頭權重，人一動就掉下來 |
 | `loop` | 主迴圈：遊戲每步時間固定，每格畫一次；切背景不會暴衝 | 自己寫 |
 | `caption` | 字幕、提示、警告：照字數停留、排隊、只說一次、暫停就停 | 自己寫 |
 | `dash` | 角落的儀表板：位置、避開瀏海、手機橫拿自動排成一列、值沒變就不動畫面；有哪幾行、長什麼樣由遊戲決定 | 自己寫 |
 | `share` | 分享和複製：手機開分享選單，電腦複製，舊瀏覽器也行 | 自己寫 |
 | `stream` | 先進場、再變漂亮：開場只等小圖，大圖和模型照重要順序在背景換上，抓不到就留著小的 | 自己寫，給 three.js |
-| `warmup` | 開場先把貼圖和材質準備好，中途出現新東西不會頓 | 自己寫，給 three.js |
+| `warmup` | 開場先把貼圖和材質準備好，中途出現新東西不會頓 | 自己寫，給 three.js（`WebGPURenderer` 用它的 `compileAsync`） |
 | `timing` | 效能紀錄：最慢的幾格在做什麼，玩家一鍵複製 | 自己寫 |
 
 ## 放進遊戲：兩種方式
@@ -164,7 +167,24 @@ timing.frame(ms); timing.part('模擬', () => step(dt));     // 每格第一行�
 copyButton.onclick = () => Partmoor.copyText(timing.text());   // 玩家貼給你，看得出是程式慢、還是中途才做材質
 ```
 
+走路中途才到的東西（新的一塊地圖、剛下載的模型），放進場景前先準備好：
+
+```js
+await warmup.prepare(tile); scene.add(tile);              // 一次一個，照順序；warmup.busy 看還有沒有
+```
+
+用 `WebGPURenderer`（r188 以上）時，著色器在旁邊編，不擋遊戲，可以邊玩邊熱身；這時給 `shadows: false`，不然影子會閃一下。
+
 中途改了畫質、影子或燈的數量，材質要重做：`warmup.reset()` 再 `run()` 一次。操作範例：`demo/basics.html`。
+
+## 一格做不完的工作
+
+```js
+const budget = Partmoor.createBudget({ ms: 4 });                 // 每格最多 4 毫秒，至少做一步
+budget.add(function* () { buildWalls(tile); yield; buildRoofs(tile); }, { order: distance, key: tile.id });   // 每個 yield 是可以停的地方
+budget.run();                                                    // 每格叫一次；載入畫面還在時 budget.run(Infinity)
+budget.drop(tile.id);                                            // 走遠了，不用做了
+```
 
 ## 線上設定檔
 
@@ -215,6 +235,30 @@ scene.add(a.object); a.play('Walk', { speed: 1.1 });     // 每一幀：a.tint(.
 a.play('Turn', { at: 1.2 });                              // 倒地、爬起來這種由遊戲計時的動作，直接指定秒數
 ```
 
+街上幾十個身材都不同的人，走路不滑步（`motion`，不用 three.js；60 人、8 個細算，一格約 0.2 毫秒，在 Node 量的）：
+
+```js
+const people = Partmoor.createPeople({ male, female }), motion = Partmoor.createMotion({
+  motions: { ...Partmoor.readMotions(clips), ...Partmoor.readMotions(moves) },            // people_clips.glb、people_moves.glb 的 ArrayBuffer；同名的後面蓋前面
+  styles: { living: { still: ['Stand', 'StandBack', 'StandHips'], moves: ['Walk', 'Jog', 'Run'] }, undead: { still: ['ZIdle'], moves: ['ZWalk'] } }, near: 8 });
+const who = people.make(7), body = motion.body(who.bones), man = motion.person(body, { style: 'living', seed: 7 });   // body 同一種身材共用一份
+man.x = x; man.y = ground; man.z = z; man.turn = Math.atan2(dx, dz); man.scale = who.tall;                             // 每一格由遊戲給；站、走、跑自己看速度決定
+man.look = { x, y, z }; man.carry.R = 1; man.play('ZBite', { legs: false }); man.play('Turn', { from: .05, to: .3, hold: true });
+motion.update(all, dt, camera.position);  motion.near = 4;                                                              // 太卡就調小：只有最近幾個人細算
+bag.position.copy(man.hand('R'));                                                                                       // 手在哪裡
+```
+
+在手上貼一個傷口或繞一圈繃帶（`wear`）。拿到的網格跟 `people` 的同一種形狀，換一張貼圖、同一組骨頭畫就好：
+
+```js
+const bite = Partmoor.wearOn(who, { from: 'Forearm.L', to: 'Grip.L', at: .5, long: .1, around: .1, facing: [-.7, 0, .7], picture: [0, 0, .5, .5] });    // wounds.webp 左上格；材質要半透明、不寫深度
+const wrap = Partmoor.wearOn(who, { from: 'Forearm.R', to: 'Grip.R', long: .12, around: Infinity, facing: [.7, 0, .7], lift: .005, picture: [.5, .5, 1, 1] });   // 繞一整圈，不透明
+```
+
+人面向 +z，所以骨頭名字的 `.L` 在 -x，是**這個人自己的右手**；字幕要寫左手右手時別寫反。
+
+`man.bones` 是每根骨頭 3 列、每列 4 個數，已含轉向和身高。每人一列放進浮點貼圖（寬 = 骨頭數 × 3），著色器裡取頂點的四根骨頭：點 = Σ 權重 × (三列 · (x, y, z, 1))，再加上人的位置；WebGPU、WebGL2 都一樣。
+
 遊戲要自己載入 three.js 和 `GLTFLoader`。在 meshmoor 的 `games/<遊戲>/version.json` 決定用哪一版。在 three.js r128 上測過。
 
 ## 聲音
@@ -250,6 +294,7 @@ const rain = Partmoor.createRain(THREE); rain.update(dt, camera, { amount: .6, w
 const water = Partmoor.createWater(THREE, { size: [200, 40], at: [0, 0, -14], flow: [.8, 0], bank: .14, depth: (x, z) => 0 - groundHeight(x, z) });
 water.ring(0, rock.x, rock.z, .5); water.colors({ sky: day.horizon }); water.update(dt);
 const grass = Partmoor.createGrass(THREE, { height: groundHeight, density: (x, z) => onPath(x, z) ? 0 : 1 }); grass.update(dt, camera); grass.setAmount(.4);
+Partmoor.createGrass(THREE, { TSL, geometry, tall: .3, scale: (x, z) => 1, dryness: (x, z) => 0, origin: [x0, z0] });   // WebGPURenderer（r180 以上，THREE 是 three/webgpu）；很大的地圖用 origin，搬原點叫 setOrigin(x, z)；setWalker(x, y, z) 把腳邊的草撥開
 Partmoor.mixGround(landMaterial, { map: concrete, height: null, size: 3, baseSize: 2 });   // 原本的 map 上再混一層；amount 可以自己寫 GLSL
 Partmoor.layerGround(landMaterial, { lines: 'float big = groundNoise(at / 17.);', layers: [{ map: soil, normal: soilN, size: 3 }, { map: gravel, size: 2, amount: 'smoothstep(.5, .7, big)', tint: [1, .95, .9] }] });   // 由下往上；材質自己有 map 就留在最底（路面），土只蓋邊緣
 // 不用 three.js：把 Partmoor.GROUND_GLSL 貼進自己的著色器，裡面有 groundNoise、groundBlend、groundTexture、groundTwoSizes、groundTilt、groundYard
@@ -350,6 +395,8 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 
 ## 已經踩過的坑
 
+- 加長袖時手臂的布直接沿用皮膚的 UV 會染上膚色；袖子和手要切成兩片，各用各的圖。
+
 - 台灣連 Cloudflare 免費方案常被接到美國，來回 0.14 秒、每秒約 1 MB：7 MB 的遊戲第一次開要 8 秒，在自己電腦上看不出來。只等小圖就放人進場（`stream`），彼此不相干的下載同時開始，不要一個等一個。測試時要模擬慢網路。
 - 手指從左邊緣開始滑，手機會當成返回：離邊緣 20 px 內不收。
 - 切到背景或開選單時手指、按鍵還按著，回來角色自己走：一律放開。
@@ -376,6 +423,7 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - 統計每個事件寫一列會吃光免費額度：30 秒一包，按天加總。
 - 陌生人亂送事件名稱灌爆資料表：只收名單上的，標籤種類有上限。
 - 查統計的金鑰放在網址會留在紀錄裡：只收標頭。
+- 腳踩地時鎖住腳踝，腳跟抬起那半步就會打滑或膝蓋亂抖：腳踝本來就會動，要鎖的是碰到地的那一點（先腳跟、後腳掌）。`motion` 這樣做，測試量每公尺滑多少。
 - 骨架模型直接 `clone()`，每個人都掛在第一個人的骨頭上，一起動：`crowd` 會替每個人重接骨架。
 - 人躺下時包圍球還停在站姿，走近就整個人消失：`crowd` 把包圍球放大到躺著也算在內。
 - 真的人物模型帶表情變形，加上每人的資料就超過顯示卡 16 個欄位，整批不見：`horde` 關掉變形。方塊人測不出來，要拿真模型測。
@@ -393,6 +441,10 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - 暫停時字幕自己跑完：`caption` 暫停就不計時。
 - 關掉分享視窗跳出「分享失敗」：那是玩家自己關的，`shareIt` 回 `closed`。
 - 熱身時把藏著的燈也打開，燈數變了，做好的材質全部不能用：`warmup` 不動燈。
+- `WebGPURenderer` 的影子圖，只有畫到「會被影子照到的東西」才會重畫，而且瀏覽器一格只畫一次：`warmup` 熱影子時旁邊放一個接影子的，一格一個。
+- `InstancedMesh` 的數量寫在 WebGPU 的著色器裡，熱身時畫 1 個，正式出場又編一次：`warmup` 用滿的數量編。
+- `WebGPURenderer` 的 `info.render.calls` 從開頁一直加上去，`info.programs` 沒有：`timing` 改看 `drawCalls` 和 `memory.programs`。
+- 圖片越慢、一格補越多張，結果更慢：用 `budget` 限時間，不要照經過的時間算張數。
 - 地面用一種貼圖平鋪，從空中看是一格一格：`layerGround` 同一張用兩種大小疊，第二張轉向，用雜訊換。
 - 樹種在格子中間再亂數一點，斜看還是一排一排：亂數要鋪滿整格（`forest`）。
 - 相鄰兩棵同種、同方向，一眼看出是複製的：每 3 × 3 格的方向錯開，測試會抓。
