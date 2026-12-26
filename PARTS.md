@@ -41,6 +41,7 @@
 | 下雨 | `rain` |
 | 河、池塘、海 | `water` |
 | 草地 | `grass` |
+| 整片山林：樹、林下、路邊的芒草、遠山的樹冠 | `forest`（three.js r180 以上、`WebGPURenderer`；植物在 meshmoor `nature/forest/`） |
 | 地面：水泥、土、雜草混在一起，不重複、不用畫遮罩 | `ground`（GLSL，不用 three.js 也行；好幾層一起用 `layerGround`） |
 | 音效、背景聲、遠近左右、爆炸聲、腳步聲 | `sound` |
 | 暫停、切到背景、每格時間 | `pause` |
@@ -49,7 +50,7 @@
 | 多人連線、房號、斷線重連 | `room` 加 `server/room.js` |
 | 排行榜 | `board` 加 `server/board.js` |
 
-除了 `light`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`grass`、`warmup` 要 three.js，其他任何網頁遊戲都能用。
+除了 `light`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`grass`、`forest`、`warmup` 要 three.js，其他任何網頁遊戲都能用。
 
 ## 找模型、貼圖、音效
 

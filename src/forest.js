@@ -7,15 +7,16 @@
 
 export const FOREST_DEFAULTS = {
   seed: 1,
-  spacing: 5.1,                 // metres between big trees where the wood is thickest
+  spacing: 4.5,                 // metres between big trees where the wood is thickest
   young: 3.2,                   // the same for the young trees between them
-  under: 1.15,                  // the same for ferns and shrubs
+  under: 1.05,                  // the same for ferns and shrubs
   levels: [30, 85, 340],        // metres: branches -> fewer branches -> pictures -> gone (the ground is drawn as crowns from there)
   underLevels: [11, 26, 58],
-  blend: .12,                   // how much of a distance is used to change over
+  blend: .07,                   // how much of a distance is used to change over
   chunk: 24, underChunk: 8,     // metres; what is behind the camera is skipped in squares this big
   buildMs: 2,                   // time per frame for newly reached undergrowth
   wind: [.8, .6], sway: 1,      // direction, strength
+  sink: 11,                     // metres a tree goes down into the drawn crowns at the last distance, instead of fading; 0 = fade
   farShadow: true,              // the pictures throw shadows too
 };
 /** Everything that can grow, and where it likes to be. big / young / under = which layer; a game may leave kinds out. */
@@ -40,14 +41,15 @@ export function forestRules(opts = {}) {
   const cedar = o.cedar || ((x, z, h) => smooth(500, 1200, h)), bamboo = o.bamboo || ((x, z, h) => .8 * (1 - smooth(700, 1100, h)));
   // two sizes of unevenness: whole thickets and clearings, and gaps of a few trees
   const thick = (x, z) => Math.max(0, Math.min(1, .74 + 1.15 * (noise(x / 74, z / 74, S + 1) - .5) + .75 * (noise(x / 19, z / 19, S + 2) - .5)));
-  const look = (i, j, s) => ({ yaw: hash(i, j, s) * 6.2832, stretch: .88 + .26 * hash(i, j, s + 1), hue: hash(i, j, s + 2) * 2 - 1, bright: .82 + .36 * hash(i, j, s + 3) });
+  const mod3 = v => (v % 3 + 3) % 3, look = (i, j, s) => ({ yaw: ([0, 5, 1, 6, 2, 7, 3, 8, 4][mod3(i) * 3 + mod3(j)] + hash(i, j, s) * .7) * .69813,   // two of a kind side by side always face different ways
+     stretch: .88 + .26 * hash(i, j, s + 1), hue: hash(i, j, s + 2) * 2 - 1, bright: .82 + .36 * hash(i, j, s + 3) });
   const memo = new Map(), cell = (layer, i, j, make) => { const k = layer + i + ',' + j; let v = memo.get(k); if (v === undefined) { if (memo.size > 60000) memo.clear(); memo.set(k, v = make()); } return v; };
   function bigAt(i, j) { return cell('b', i, j, () => {
     const x = (i + hash(i, j, S + 10)) * o.spacing, z = (j + hash(i, j, S + 11)) * o.spacing, t = thick(x, z);
-    if (hash(i, j, S + 12) >= trees(x, z) * smooth(.10, .34, t)) return null;
-    return { x, z, t, rank: hash(i, j, S + 13), scale: (.70 + .72 * hash(i, j, S + 14) ** 2.6) * (.86 + .22 * t) };   // most are middling, a few are giants
+    if (hash(i, j, S + 12) >= trees(x, z) * smooth(.08, .28, t)) return null;
+    return { x, z, t, rank: hash(i, j, S + 13), scale: (.76 + .70 * hash(i, j, S + 14) ** 2.6) * (.86 + .22 * t) };   // most are middling, a few are giants
   }); }
-  const stands = (i, j) => { const a = bigAt(i, j); if (!a) return null; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const b = (u || v) && bigAt(i + u, j + v); if (b && b.rank > a.rank && Math.hypot(a.x - b.x, a.z - b.z) < o.spacing * .34 * (a.scale + b.scale)) return null; } return a; };
+  const stands = (i, j) => { const a = bigAt(i, j); if (!a) return null; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const b = (u || v) && bigAt(i + u, j + v); if (b && b.rank > a.rank && Math.hypot(a.x - b.x, a.z - b.z) < o.spacing * .32 * (a.scale + b.scale)) return null; } return a; };
   function bigKind(a, i, j) {
     const h = height(a.x, a.z), c = cedar(a.x, a.z, h) * smooth(.34, .52, noise(a.x / 60, a.z / 60, S + 20) * .7 + .3 * hash(i, j, S + 21) + cedar(a.x, a.z, h) * .15), b = bamboo(a.x, a.z, h) * smooth(.63, .71, noise(a.x / 31, a.z / 31, S + 22)), r = hash(i, j, S + 23);
     if (r < b && has('bamboo_clump')) return 'bamboo_clump';
@@ -66,7 +68,7 @@ export function forestRules(opts = {}) {
     }),
     under: (...r) => over(o.under, ...r, (i, j) => {
       const x = (i + hash(i, j, S + 60)) * o.under, z = (j + hash(i, j, S + 61)) * o.under, e = edge(x, z), t = thick(x, z), sun = Math.max(e, 1 - smooth(.12, .5, t)), clump = noise(x / 4.5, z / 4.5, S + 62);
-      if (hash(i, j, S + 63) >= plants(x, z) * (.42 + .58 * Math.max(sun, smooth(.35, .6, clump))) || nearTrunk(x, z, .45)) return null;
+      if (hash(i, j, S + 63) >= plants(x, z) * (.60 + .40 * Math.max(sun, smooth(.35, .6, clump))) || nearTrunk(x, z, .45)) return null;
       const g = noise(x / 7, z / 7, S + 64), l = only([['silvergrass', sun * (g > .5 ? 1.1 : .12)], ['weed_flower', sun * (g < .55 ? 1 : .2)], ['shrub_wild', .18 + .5 * sun], ['fern_clump', (1 - sun) * (g > .45 ? 1.1 : .5) + .06], ['giant_taro', (1 - sun) * (g < .42 ? .6 : .07)]]);
       if (!l.length) return null; const kind = pickOf(l, hash(i, j, S + 65));
       return { kind, x, y: height(x, z) - .03, z, scale: (kind === 'silvergrass' ? .55 : .6) + .75 * hash(i, j, S + 66) ** 1.4, ...look(i, j, S + 70) };
@@ -78,7 +80,7 @@ export function forestRules(opts = {}) {
  * Which copies of a plant to draw at a distance: [[level, from, to], ...]. A pixel with a number between from and to belongs to that copy,
  * so while one dissolves into the next every pixel is drawn exactly once and nothing jumps.
  */
-export function forestLevels(d, levels, blend = .12) {
+export function forestLevels(d, levels, blend = .07) {
   const t = levels.map(b => smooth(b * (1 - blend), b * (1 + blend), d)), out = [];
   for (let k = 0; k < levels.length; k++) { const from = t[k], to = k ? t[k - 1] : 1; if (to > from + 1e-4) out.push([k, from, to]); }
   return out;
@@ -122,7 +124,7 @@ function forestMaterial(THREE, TSL, u, { map, normalMap, far }) {
       const g = positionWorld.dFdx().cross(positionWorld.dFdy()).normalize(), f = g.dot(u.eye.sub(positionWorld).normalize()).abs(); a.mulAssign(mix(1, far ? smoothstep(.22, .58, f) : smoothstep(.04, .30, f), leaf));
     }
     a.mulAssign(n.greaterThanEqual(show.x).and(n.lessThan(show.y)).select(1, 0));
-    const c = t.rgb.mul(shade).toVar(), hue = mix(vec3(1.22, 1.05, .66), vec3(.80, .96, 1.0), tint.x.mul(.5).add(.5));
+    const c = t.rgb.mul(shade).toVar(), hue = mix(vec3(1.13, 1.04, .74), vec3(.80, .97, .98), tint.x.mul(.5).add(.5));
     c.mulAssign(mix(vec3(tint.y), hue.mul(tint.y).mul(branch.mul(.26).add(.87)), leaf)); return vec4(c, a);
   });
   m.colorNode = colour();
@@ -183,8 +185,9 @@ export function createForest(THREE, TSL, opts) {
   function place(a, levels) {
     for (let p = 0; p < a.length; p += F) {
       if (a[p + 9] >= amount) continue; const d = Math.hypot(a[p] - eye.x, a[p + 1] - eye.y, a[p + 2] - eye.z) * (levels === o.levels ? 1 / Math.max(.6, Math.min(1.25, a[p + 3])) : 1), end = levels[2] * (1 + o.blend); if (d > end) continue;
-      for (const [level, from, to] of forestLevels(d, levels, o.blend)) {
-        const s = sets[a[p + 8]][level]; if (s.n >= s.max) continue; const i = s.n++; s.at.array.set(a.subarray(p, p + 4), i * 4); s.look.array.set(a.subarray(p + 4, p + 8), i * 4); s.show.array[i * 2] = from; s.show.array[i * 2 + 1] = to >= 1 ? 2 : to;
+      const gone = o.sink && levels === o.levels ? smooth(end * .82, end, d) : 0;
+      for (const [level, from, to] of forestLevels(d, o.sink && levels === o.levels ? [levels[0], levels[1], end * 2] : levels, o.blend)) {
+        const s = sets[a[p + 8]][level]; if (s.n >= s.max) continue; const i = s.n++; s.at.array.set(a.subarray(p, p + 4), i * 4); s.at.array[i * 4 + 1] -= gone * o.sink; s.look.array.set(a.subarray(p + 4, p + 8), i * 4); s.show.array[i * 2] = from; s.show.array[i * 2 + 1] = to >= 1 ? 2 : to;
       }
     }
   }
@@ -229,13 +232,13 @@ export function createForest(THREE, TSL, opts) {
  *   maps       {humus: {c, n}, moss: {c, n}}  repeating textures: earth with leaves, and moss
  *   cover      `forest.coverMap()`, with `area` = the forest's rectangle; outside it counts as wood everywhere
  *   wood       Fn(vec2 world xz) -> 0..1, instead: where there is wood (for hills with fields and villages)
- *   from       [250, 340] metres: where the crowns take over from the trees; end at levels[2] of the forest
+ *   from       [280, 340] metres: where the crowns take over from the trees; end at levels[2] of the forest
  *   tall       9, metres the ground is raised there;  size  6.2, metres from crown to crown
  *   paint      Fn({colour, normal, xz}) -> {colour, normal}: roads, paths, fields on top of the ground near by
  */
 export function createForestGround(THREE, TSL, opts) {
   const { Fn, texture, vec2, vec3, vec4, float, positionLocal, positionWorld, normalWorldGeometry, cameraViewMatrix, normalView, diffuseColor, mix, smoothstep, varying, property } = TSL;
-  const o = { from: [250, 340], tall: 9, size: 6.2, ...opts }, u = o.uniforms, m = new THREE.MeshLambertNodeMaterial(), sun = u.sun, k = 1 / o.size;
+  const o = { from: [280, 340], tall: 9, size: 6.2, ...opts }, u = o.uniforms, m = new THREE.MeshLambertNodeMaterial(), sun = u.sun, k = 1 / o.size;
   const inside = Fn(([p]) => { const [x0, z0, x1, z1] = o.area || [0, 0, 0, 0], e = float(8); return smoothstep(float(x0), e.add(x0), p.x).mul(smoothstep(float(z0), e.add(z0), p.y)).mul(float(1).sub(smoothstep(float(x1).sub(e), float(x1), p.x))).mul(float(1).sub(smoothstep(float(z1).sub(e), float(z1), p.y))); });
   const cover = Fn(([p]) => { const [x0, z0, x1, z1] = o.area || [0, 0, 1, 1], here = o.cover ? texture(o.cover, p.sub(vec2(x0, z0)).div(vec2(x1 - x0, z1 - z0))).level(0).r : float(0), wood = o.wood ? o.wood(p) : float(1); return mix(wood, here, o.cover ? inside(p) : 0); });
   const far = Fn(([p, y]) => { const d = u.eye.distance(vec3(p.x, y, p.y)), t = smoothstep(float(o.from[0]), float(o.from[1]), d); return o.area ? mix(1, t, inside(p)) : t; });
@@ -255,17 +258,19 @@ export function createForestGround(THREE, TSL, opts) {
   const ground = xz => {                                  // humus with moss on it, both twice at different sizes so that nothing repeats
     const two = (t, s) => mix(texture(t, xz.mul(s)), texture(t, vec2(xz.y, xz.x.negate()).mul(s * .37).add(.31)), .42), a = wave(xz.mul(.11)).mul(.6).add(wave(xz.mul(.47)).mul(.4)), mossy = smoothstep(.40, .66, a), hc = two(o.maps.humus.c, .34), mc = two(o.maps.moss.c, .29), under = cover(xz);
     const c = mix(hc.rgb.mul(vec3(.62, .56, .46)), mc.rgb.mul(vec3(.52, .62, .50)), mossy), damp = mix(1, .62, under), n = mix(two(o.maps.humus.n, .34).xy, two(o.maps.moss.n, .29).xy, mossy).mul(2).sub(1);
-    return { colour: c.mul(damp).mul(wave(xz.mul(.031)).mul(.35).add(.82)), normal: normalWorldGeometry.add(vec3(n.x, 0, n.y.negate()).mul(.9)).normalize() };
+    // too far off for ferns and shrubs: the ground takes their colour
+    const away = smoothstep(26, 62, u.eye.distance(positionWorld)), green = vec3(.052, .078, .022).mul(wave(xz.mul(.9)).mul(.7).add(wave(xz.mul(.23)).mul(.6)).add(.25)).mul(mix(1, .55, under));
+    return { colour: mix(c.mul(damp).mul(wave(xz.mul(.031)).mul(.35).add(.82)), green, away.mul(.88)), normal: normalWorldGeometry.add(vec3(n.x, 0, n.y.negate()).mul(.9)).normalize() };
   };
   m.colorNode = Fn(() => {
-    const xz = positionWorld.xz, p = xz.mul(k), near = ground(xz), painted = o.paint ? o.paint({ ...near, xz }) : near;
-    const lift = far(xz, positionWorld.y).mul(smoothstep(.2, .6, cover(xz))).toVar(), px = p.dFdx().length().max(p.dFdy().length()), soft = smoothstep(.35, 1.1, px).toVar();
-    const a = crowns(p).toVar(), b = crowns(p.mul(3.3).add(a.w.mul(17))).toVar(), h = a.x.add(b.x.sub(.55).mul(.16)).toVar(), flat = sun.xz.normalize(), rise = sun.y.div(sun.xz.length().max(.05));
+    const xz = positionWorld.xz, q = xz.mul(k), p = q.add(vec2(wave(q.mul(3.1)), wave(q.mul(3.1).add(37))).sub(.5).mul(.42)).toVar(), near = ground(xz), painted = o.paint ? o.paint({ ...near, xz }) : near;
+    const lift = far(xz, positionWorld.y).mul(smoothstep(.2, .6, cover(xz))).toVar(), px = q.dFdx().length().max(q.dFdy().length()), soft = smoothstep(.35, 1.1, px).toVar();
+    const a = crowns(p).toVar(), b = crowns(p.mul(3.7).add(a.w.mul(17))).toVar(), h = a.x.add(b.x.sub(.55).mul(.30)).toVar(), flat = sun.xz.normalize(), rise = sun.y.div(sun.xz.length().max(.05));
     // is there a higher crown between here and the sun?
     let lit = float(1); for (const s of [.45, 1.0]) lit = lit.mul(float(1).sub(smoothstep(-.02, .22, crowns(p.add(flat.mul(s))).x.sub(h).sub(rise.mul(s * .62))).mul(.8)));
-    const deep = smoothstep(.12, .80, h), patch = wave(xz.div(58)), warm = mix(vec3(1.20, 1.05, .70), vec3(.80, .96, 1.0), a.w.mul(.6).add(patch.mul(.4)));
-    const c = vec3(.060, .087, .0245).mul(warm).mul(a.w.mul(7.7).fract().mul(.42).add(.80)).mul(deep.mul(.92).add(.22)).mul(b.x.mul(.5).add(.74));
-    const mean = vec3(.049, .071, .0205).mul(mix(vec3(1.10, 1.02, .85), vec3(.90, .98, 1.0), patch)), n = normalWorldGeometry.mul(.9).add(vec3(a.y.add(b.y.mul(.35)), .25, a.z.add(b.z.mul(.35)))).normalize();
+    const deep = smoothstep(.12, .80, h), patch = wave(xz.div(58)), warm = mix(vec3(1.12, 1.04, .76), vec3(.80, .97, .98), a.w.mul(.6).add(patch.mul(.4)));
+    const c = vec3(.060, .087, .0245).mul(warm).mul(a.w.mul(7.7).fract().mul(.42).add(.80)).mul(deep.mul(.92).add(.22)).mul(b.x.mul(.95).add(.42));
+    const mean = vec3(.049, .071, .0205).mul(mix(vec3(1.10, 1.02, .85), vec3(.90, .98, 1.0), patch)), n = normalWorldGeometry.mul(.9).add(vec3(a.y.add(b.y.mul(.7)), .25, a.z.add(b.z.mul(.7)))).normalize();
     SUNNY.assign(mix(1, mix(lit, .72, soft), lift)); NORMAL.assign(mix(painted.normal, mix(n, normalWorldGeometry, soft.mul(.8)), lift).normalize()); return vec4(mix(painted.colour, mix(c, mean, soft), lift), 1);
   })();
   m.normalNode = Fn(() => cameraViewMatrix.mul(vec4(NORMAL, 0)).xyz.normalize())();
