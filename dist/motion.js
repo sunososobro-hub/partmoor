@@ -1,4 +1,4 @@
-/* partmoor 0.9.0 motion | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.9.1 motion | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* People that move like people, for bodies with bones: standing, walking and running go over into each other by the speed the body really has, feet
@@ -194,13 +194,14 @@ function createMotion({ motions, styles, near: most = 8, reach = 16, middle = 32
       }
     }
     // ---- what is this person's own, and what follows late
+    for (const k of [0, 1]) if (bags[k] && !whole) for (const [bone, part] of [[b.arms[k], .9 - .55 * go], [b.elbows[k], .9 - .2 * go], [b.hands[k], .6]]) { const o = bone * 4, f = 1 - bags[k] * part; for (let j = 0; j < 3; j++) Q[o + j] *= f; if (Q[o + 3] < 0) for (let j = 0; j < 4; j++) Q[o + j] *= -1; Q[o + 3] = Math.max(Q[o + 3], .05); unit(Q, o); }   // a weight pulls the arm straight down, whatever the pose does with it
     const self = 1 - whole, lagC = near(S[0] - m.yaw), lagA = near(S[2] - S[0]);
     let headY = clamp(near(m.turn - m.yaw), -.7, .7), headX = 0;
     if (m.look) { const lx = m.look.x - m.x, lz = m.look.z - m.z, a = near(Math.atan2(lx, lz) - m.yaw); if (Math.abs(a) < 2.1) { headY = clamp(a, -1.15, 1.15); headX = clamp(-Math.atan2(m.look.y - m.y - 1.5 * scale, Math.hypot(lx, lz)), -.5, .6); } }
     spring(S, 10, headY, 8, .95, Math.min(dt, .06)); spring(S, 12, headX, 7, 1, Math.min(dt, .06));
     extra(b.chest, (own.bend + S[4]) * self, (lagC + S[10] * .22) * self, (own.side + S[6]) * self);
     extra(b.head, (own.head - own.bend * .7 - S[4] * .6 + S[12]) * self, (S[10] * .78 - lagC * .8) * self, (own.tilt - S[6] * .8) * self);
-    for (const k of [0, 1]) { const s = k ? 1 : -1, c = bags[k]; extra(b.arms[k], (S[8] * (1 - c * .6) + lagA * .9 * s) * self, 0, s * (own.armsOut + Math.min(.22, Math.abs(spin) * .045) + c * .06) * self); if (c) { const o = b.elbows[k] * 4; for (let j = 0; j < 3; j++) Q[o + j] *= 1 - c * .7; unit(Q, o); } extra(b.elbows[k], -Math.max(-.1, S[8] * .5) * self, 0, 0); extra(b.legs[k][0], 0, own.toes * s * self, own.wide * s * self); extra(b.legs[k][2], 0, 0, -own.wide * s * self); }
+    for (const k of [0, 1]) { const s = k ? 1 : -1, c = bags[k]; extra(b.arms[k], (S[8] * (1 - c * .6) + lagA * .9 * s) * self, 0, s * (own.armsOut + Math.min(.22, Math.abs(spin) * .045) + c * .06) * self); extra(b.elbows[k], -Math.max(-.1, S[8] * .5) * self, 0, 0); extra(b.legs[k][0], 0, own.toes * s * self, own.wide * s * self); extra(b.legs[k][2], 0, 0, -own.wide * s * self); }
     // ---- feet
     const c = Math.cos(m.yaw), s = Math.sin(m.yaw), sx = m.slopeX * c - m.slopeZ * s, sz = m.slopeX * s + m.slopeZ * c;   // the ground's rise, seen by the body
     m.fine += ((m.detail && !whole ? 1 : 0) - m.fine) * (1 - Math.exp(-dt * 7)); const fine = fresh && m.detail ? m.fine = 1 : m.fine;
@@ -265,5 +266,5 @@ function createMotion({ motions, styles, near: most = 8, reach = 16, middle = 32
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { readMotions, createMotion });
-P.parts.motion = '0.9.0';
+P.parts.motion = '0.9.1';
 })();

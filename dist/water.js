@@ -1,4 +1,4 @@
-/* partmoor 0.9.0 water | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.9.1 water | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* A river, a pond or the sea: moving waves, sky in the surface, clear at the edge and dark where it is deep, foam at the bank and around things.
@@ -88,5 +88,5 @@ function createWater(THREE, opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { WATER_DEFAULTS, waveNoise, createWater });
-P.parts.water = '0.9.0';
+P.parts.water = '0.9.1';
 })();

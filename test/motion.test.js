@@ -64,7 +64,7 @@ test('motion: feet follow a slope, a fall is played once and held, a bag hangs s
   const motion = createMotion({ motions: readMotions(file()), styles: STYLE }), body = motion.body(bones), man = motion.person(body, { seed: 3 }); man.slopeZ = .25; man.turn = Math.PI / 2;
   for (let i = 0; i < 120; i++) motion.update([man], dt, man);
   for (const n of ['Foot.L', 'Foot.R']) { const k = bones.findIndex(b => b.name === n), [x, y, z] = point(man, k, body.at[k * 3], 0, body.at[k * 3 + 2]); assert.ok(Math.abs(y - z * .25) < .03, `${n} is ${(y - z * .25).toFixed(3)} off the slope`); void x; }
-  man.slopeZ = 0; man.carry.R = 1; assert.ok(man.hand('R').y > .6);
+  man.slopeZ = 0;
   man.play('Fall', { hold: true }); for (let i = 0; i < 120; i++) motion.update([man], dt, man); const lying = point(man, 2, ...bones[2].at); assert.ok(lying[1] < .4, 'still standing'); assert.equal(man.playing, 'Fall');
   man.stop(.2); for (let i = 0; i < 60; i++) motion.update([man], dt, man); assert.equal(man.playing, null); assert.ok(point(man, 2, ...bones[2].at)[1] > 1.3);
   assert.throws(() => man.play('Dance'), /no motion/);
@@ -75,4 +75,9 @@ const clips = new URL('../../meshmoor/styles/modern/realistic/characters/', impo
 test('motion: the motions of the library fit', { skip: !existsSync(new URL('people_moves.glb', clips)) && 'no model library here' }, () => {
   const motions = { ...readMotions(bin('people_clips.glb')), ...readMotions(bin('people_moves.glb')) }, motion = createMotion({ motions, styles: { living: { still: ['Stand', 'StandBack', 'StandHips'], moves: ['Walk', 'Jog', 'Run'] }, dead: { still: ['ZIdle'], moves: ['ZWalk'] } } }), body = motion.body(bones);
   for (const [style, speed, part] of [['living', 1.2, .05], ['living', 3.2, .08], ['living', 6.5, .12], ['dead', .75, .08]]) { const { slip, frames, walked } = slips(motion, body, motion.person(body, { style, seed: 5 }), (m, t) => { m.x = t * speed; m.turn = Math.PI / 2; }, 4); if (process.env.SHOW) console.log(style, speed, frames, (slip / walked).toFixed(3)); assert.ok(slip < walked * part, `${style} at ${speed}: slides ${(slip / walked * 100).toFixed(0)} %`); }
+});
+
+test('motion: a bag pulls the arm down, also of somebody who stands with his hands on his hips', { skip: !existsSync(new URL('people_moves.glb', clips)) && 'no model library here' }, () => {
+  const motion = createMotion({ motions: readMotions(bin('people_moves.glb')), styles: { hips: { still: ['StandHips'], moves: ['Walk'] } } }), body = motion.body(bones), man = motion.person(body, { seed: 1 }), side = () => { for (let i = 0; i < 90; i++) motion.update([man], dt, man); const hand = man.hand('R'), i = body.arms[1], [x, y] = point(man, i, ...bones[i].at); return [hand.x - x, y - hand.y]; };
+  const [, up] = side(); man.carry = { L: 0, R: 1 }; const [out, down] = side(); assert.ok(up < .4 && down > .42 && Math.abs(out) < .16, JSON.stringify({ up, out, down }));
 });
