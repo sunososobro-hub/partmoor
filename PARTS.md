@@ -40,7 +40,7 @@
 | 煙、塵土、水花、火星、爆炸 | `particles` |
 | 下雨 | `rain` |
 | 河、池塘、海 | `water` |
-| 草地 | `grass` |
+| 草地 | `grass`（`WebGPURenderer` 給 `TSL`） |
 | 整片山林：樹、林下、路邊的芒草、遠山的樹冠 | `forest`（three.js r180 以上、`WebGPURenderer`；植物在 meshmoor `nature/forest/`） |
 | 地面：水泥、土、雜草混在一起，不重複、不用畫遮罩 | `ground`（GLSL，不用 three.js 也行；好幾層一起用 `layerGround`） |
 | 音效、背景聲、遠近左右、爆炸聲、腳步聲 | `sound` |
