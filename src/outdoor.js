@@ -161,6 +161,7 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
    * screen. One extra full-screen draw, plus those of the steps that are on. Without it (weak phones) render the scene as usual.
    * @param {object} p  scene, camera, renderer; ao (three/addons/tsl/display/GTAONode.js), bloom (…/BloomNode.js): leave out what is not wanted;
    *   shadows: () => the LightShadows of the sun, nearest first (one, or those of a cascade), for beams and bounce
+   *   contact: { quality: 'mobile' } opts into a narrower four-tap depth-aware reconstruction; the default is unchanged.
    * @returns set({contact, glare, beams, bounce}) switches steps on or off (glare and beams are drawn only while the sun is low), render() draws instead of renderer.render(scene, camera), dispose()
    */
   light.finish = ({ renderer, scene, camera, ao, bloom, shadows = () => [], samples = 4, contact: C = {} }) => {
@@ -176,6 +177,19 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
         const p = start.add(vec2(i, j)).mul(texel).toVar(), q = vec2(1).sub(p.sub(at).div(texel).abs().div(2.5)).max(0);
         const w = exp(metres(depth.sample(p).r).sub(z).abs().div(z.mul(.012).add(.03)).negate()).mul(q.x).mul(q.y).toVar();
         sum.addAssign(map.sample(p).mul(w)); weight.addAssign(w);
+      }
+      return sum.div(weight).toVar();
+    };
+    // Mobile contact only: use the four surrounding AO texel centres rather than the wide 4 x 4 filter.
+    // Keep the depth comparison so a wall does not smear its AO onto a distant surface. If none of
+    // the taps represent this surface, prefer no AO to a dark halo. No extra target or draw is needed.
+    const gatherContactMobile = (map, at, z) => {
+      const texel = vec2(1).div(vec2(textureSize(map, 0))).toVar(), start = floor(at.div(texel).sub(.5)).add(.5).toVar();
+      const sum = float(1e-3).toVar(), weight = float(1e-3).toVar();
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+        const p = start.add(vec2(i, j)).mul(texel).toVar(), q = vec2(1).sub(p.sub(at).div(texel).abs()).max(0);
+        const w = exp(metres(depth.sample(p).r).sub(z).abs().div(z.mul(.012).add(.03)).negate()).mul(q.x).mul(q.y).toVar();
+        sum.addAssign(map.sample(p).r.mul(w)); weight.addAssign(w);
       }
       return sum.div(weight).toVar();
     };
@@ -217,7 +231,7 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
       material.fragmentNode = Fn(() => {
         const at = screenUV, town = color.sample(at).toVar(), rgb = town.rgb.toVar(), z = metres(depth.sample(at).r).toVar();
         if (shade) {
-          const open = gather(shade.getTextureNode(), at, z).r.clamp(0, 1), dark = mix(1, pow(open, c.strength), smoothstep(c.fade[0], c.fade[1], z).oneMinus());
+          const map = shade.getTextureNode(), open = (c.quality === 'mobile' ? gatherContactMobile(map, at, z) : gather(map, at, z).r).clamp(0, 1), dark = mix(1, pow(open, c.strength), smoothstep(c.fade[0], c.fade[1], z).oneMinus());
           rgb.mulAssign(mix(1, dark, town.a.mul(1 - c.onSun).add(c.onSun)));
         }
         if (looks) {
