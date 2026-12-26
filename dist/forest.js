@@ -230,16 +230,24 @@ function createForest(THREE, TSL, opts) {
   };
 }
 
-/** Copies of several plants laid out in one picture of numbers, so that one draw call grows them all: every copy is cut into pieces of `size` triangles and
+/** Triangles two by two: leaves and bark are made of four-cornered faces, so 4 corners do for what are 6 otherwise. A lonely triangle gets a second one without a surface */
+function forestQuads(I) {
+  const out = []; for (let i = 0; i < I.length; i += 3) {
+    const a = [I[i], I[i + 1], I[i + 2]], b = i + 3 < I.length ? [I[i + 3], I[i + 4], I[i + 5]] : []; let quad;
+    for (let u = 0; u < 3 && !quad; u++) for (let v = 0; v < b.length && !quad; v++) if (a[u] === b[v] && a[(u + 2) % 3] === b[(v + 1) % 3]) quad = [a[u], a[(u + 1) % 3], a[(u + 2) % 3], b[(v + 2) % 3]];
+    if (quad) i += 3; out.push(...(quad || [a[0], a[1], a[2], a[2]]));
+  } return out;
+}
+/** Copies of several plants laid out in one picture of numbers, so that one draw call grows them all: every copy is cut into pieces of `size` faces and
  *  each piece is one instance. pieces[kind][level] = [first corner of a piece, ...] */
 function forestSheet(THREE, TSL, plants, kinds, levels, size, eye, blend, sink) {
   const W = 3 * 512, pieces = kinds.map(() => []), corners = []; let n = 0;
   kinds.forEach((kind, k) => { for (const level of levels) {
-    const g = plants[kind][level], I = g.index.array, list = pieces[k][level] = []; for (let i = 0; i < I.length; i += size * 3) { list.push(n); corners.push([g, I, i]); n += size * 3; }
+    const g = plants[kind][level], I = forestQuads(g.index.array), list = pieces[k][level] = []; for (let i = 0; i < I.length; i += size * 4) { list.push(n); corners.push([g, I, i]); n += size * 4; }
   } });
   const H = Math.ceil(n * 3 / W), data = new Float32Array(W * H * 4), v = new THREE.Vector4();
-  corners.forEach(([g, I, from], c) => { const { position: P, normal: N, uv: U, uv1: M, color: C } = g.attributes; for (let i = 0; i < size * 3 && from + i < I.length; i++) {   // what is left over stays 0: a triangle without a surface
-    const q = I[from + i], o = (c * size * 3 + i) * 12; v.fromBufferAttribute(C, q); const paint = Math.round(Math.min(1, v.x) * 255) + Math.round(Math.min(1, v.y) * 255) * 256 + Math.round(Math.min(1, v.z) * 255) * 65536;
+  corners.forEach(([g, I, from], c) => { const { position: P, normal: N, uv: U, uv1: M, color: C } = g.attributes; for (let i = 0; i < size * 4 && from + i < I.length; i++) {   // what is left over stays 0: a triangle without a surface
+    const q = I[from + i], o = (c * size * 4 + i) * 12; v.fromBufferAttribute(C, q); const paint = Math.round(Math.min(1, v.x) * 255) + Math.round(Math.min(1, v.y) * 255) * 256 + Math.round(Math.min(1, v.z) * 255) * 65536;
     data.set([P.getX(q), P.getY(q), P.getZ(q), M.getX(q), N.getX(q), N.getY(q), N.getZ(q), M.getY(q), g.userData.plain ? -9 : U.getX(q), g.userData.plain ? 0 : U.getY(q), paint, 0], o);
   } });
   const sheet = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.FloatType); sheet.needsUpdate = true;
@@ -260,15 +268,15 @@ function forestSheet(THREE, TSL, plants, kinds, levels, size, eye, blend, sink) 
  *   most                    [near, far]: pieces of plants that fit at once
  *   again                   seconds after which ready() is asked again;  buildMs = time per frame for planting, more when frames take very long anyway
  * @returns {{object, near, far, uniforms, rules, update(dt, camera), setOrigin(x, z), setAmount(0..1), within(metres), busy, stats(), dispose()}}
- *   within(m) = {near, far}: how many instances of the two meshes stand nearer than that; the first ones are the nearest, so a small shadow map needs only those
+ *   within(m) = {near, far}: how many instances of the two meshes throw a shadow and stand nearer than that. They are the first ones in the buffers, so a shadow map needs only those
  */
 function createForestAround(THREE, TSL, opts) {
   const o = { ...FOREST_DEFAULTS, around: 40, most: [26000, 26000], again: 1, buildMs: 3, ...opts }, { plants, maps } = o.assets, kinds = Object.keys(plants), rules = forestRules({ ...o, kinds }), object = new THREE.Group(), W = Math.hypot(...o.wind) || 1, B = o.blend, height = o.height || (() => 0), ready = o.ready || (() => true);
   const uniforms = { time: TSL.uniform(0), eye: TSL.uniform(new THREE.Vector3()), sun: TSL.uniform(new THREE.Vector3(.4, .8, .4)), wind: TSL.uniform(new THREE.Vector2(o.wind[0] / W, o.wind[1] / W)), sway: TSL.uniform(o.sway), glow: TSL.uniform(1) };
   const end = o.levels[2] * (1 + B), small = kinds.map(k => FOREST_KINDS[k] === 'under'), F = 10, order = new Map(kinds.map((k, i) => [k, i])), S = 12;
-  const sets = [[[0, 1], 64, maps.near, maps.normal], [[2], 48, maps.far, null]].map(([levels, size, map, normalMap], far) => {
+  const sets = [[[0, 1], 32, maps.near, maps.normal], [[2], 26, maps.far, null]].map(([levels, size, map, normalMap], far) => {
     const { from, pieces, sheet } = forestSheet(THREE, TSL, plants, kinds, levels, size, uniforms.eye, B, o.sink), material = forestMaterial(THREE, TSL, uniforms, { map, normalMap, far: !!far, from }), g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from({ length: size * 9 }, (_, i) => i % 3 ? 0 : i / 3), 3)); const all = new THREE.InstancedInterleavedBuffer(new Float32Array(o.most[far] * S), S); all.setUsage(THREE.DynamicDrawUsage); ['plantAt', 'plantLook', 'plantPiece'].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(all, 4, i * 4))); g.instanceCount = 0;
+    g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from({ length: size * 12 }, (_, i) => i % 3 ? 0 : i / 3), 3)); g.setIndex(Array.from({ length: size * 6 }, (_, i) => (i / 6 | 0) * 4 + [0, 1, 2, 0, 2, 3][i % 6])); const all = new THREE.InstancedInterleavedBuffer(new Float32Array(o.most[far] * S), S); all.setUsage(THREE.DynamicDrawUsage); ['plantAt', 'plantLook', 'plantPiece'].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(all, 4, i * 4))); g.instanceCount = 0;
     const mesh = new THREE.Mesh(g, material); mesh.name = far ? 'forestFar' : 'forestNear'; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.castShadow = !far || o.farShadow; mesh.receiveShadow = true; mesh.visible = false; object.add(mesh); return { mesh, g, all, pieces, sheet, size, max: o.most[far], n: 0 };
   });
   /** One kind of squares: the trees, or what grows under them */
@@ -297,7 +305,8 @@ function createForestAround(THREE, TSL, opts) {
   function put(set, kind, level, a, p, x, y, z, from, to, gone) {
     const A = set.all.array; for (const first of set.pieces[kind][level]) { if (set.n >= set.max) return; let w = set.n++ * S; A[w++] = x; A[w++] = y; A[w++] = z; for (let i = 3; i < 8; i++) A[w++] = a[p + i]; A[w++] = from; A[w++] = to; A[w++] = first; A[w] = gone; }
   }
-  function choose(l) {
+  /** @param only the levels to choose now: what stands first in the buffers is what throws shadows */
+  function choose(l, only) {
     const trees = l === layers[0], L = l.levels, sx = Math.max(-60, Math.min(60, -uniforms.sun.value.x / Math.max(.05, uniforms.sun.value.y) * l.tall)), sz = Math.max(-60, Math.min(60, -uniforms.sun.value.z / Math.max(.05, uniforms.sun.value.y) * l.tall));
     for (const [i, j, far] of l.spots) {
       const q = l.squares.get(keyOf(l.X + i, l.Z + j)); if (!q || !q.data.length) continue; const x0 = q.x - origin.x, z0 = q.z - origin.y, a = q.data, m = trees ? 6 : 2;
@@ -305,7 +314,7 @@ function createForestAround(THREE, TSL, opts) {
       if (!frustum.intersectsBox(box) && (!trees || box.distanceToPoint(eye) > o.around)) continue;
       for (let p = 0; p < a.length; p += F) {
         if (a[p + 9] >= amount) continue; const x = a[p] + x0, y = a[p + 1], z = a[p + 2] + z0, k = trees ? Math.max(.6, Math.min(1.25, a[p + 3])) : 1, d = Math.hypot(x - eye.x, y - eye.y, z - eye.z), last = L[2] * (1 + B) * k; if (d - Step > last) continue;
-        for (let level = 0; level < 3; level++) { const from = level ? L[level - 1] * k : 0, to = level < 2 ? L[level] * k : trees && o.sink ? 1e6 : L[2] * k; if (d + Step < from * (1 - B) || d - Step > to * (1 + B)) continue; put(sets[level < 2 ? 0 : 1], a[p + 8], level, a, p, x, y, z, from, to, level === 2 && trees && o.sink ? last : 0); }
+        for (const level of only) { const from = level ? L[level - 1] * k : 0, to = level < 2 ? L[level] * k : trees && o.sink ? 1e6 : L[2] * k; if (d + Step < from * (1 - B) || d - Step > to * (1 + B)) continue; put(sets[level < 2 ? 0 : 1], a[p + 8], level, a, p, x, y, z, from, to, level === 2 && trees && o.sink ? last : 0); }
       }
       if (trees) marks.push(far - l.size, sets[0].n, sets[1].n);
     }
@@ -318,16 +327,16 @@ function createForestAround(THREE, TSL, opts) {
       const now = performance.now(), took = now - began; began = now; const stop = now + (took > 250 ? took / 4 : o.buildMs); for (const l of layers) work(l, clock, stop);
       const lens = camera.projectionMatrix.elements.slice(0, 6).join(); camera.getWorldDirection(ahead); if (!dirty && lens === was.lens && eye.distanceTo(was.eye) < Step && ahead.distanceTo(was.ahead) < Turn) return; dirty = false; was.lens = lens; was.eye.copy(eye); was.ahead.copy(ahead);
       M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(M, camera.coordinateSystem, camera.reversedDepth); for (const p of frustum.planes) p.constant += Slack;
-      for (const s of sets) s.n = 0; marks = []; choose(layers[1]); choose(layers[0]);
+      for (const s of sets) s.n = 0; marks = []; choose(layers[1], [0]); choose(layers[0], [0, 1, 2]); marks.push(1e9, sets[0].n, sets[1].n); choose(layers[1], [1, 2]);
       for (const s of sets) { s.g.instanceCount = s.n; s.mesh.visible = s.n > 0; if (s.n) { s.all.clearUpdateRanges(); s.all.addUpdateRange(0, s.n * S); s.all.needsUpdate = true; } }
     },
     /** The scene's 0, 0 is now here. Nothing is planted again */
     setOrigin(x, z) { if (x === origin.x && z === origin.y) return; origin.set(x, z); dirty = true; was.eye.x = Infinity; },
     /** for weak machines, see `quality`: a share of the plants is left out, always the same ones first */
     setAmount(k) { amount = Math.max(0, Math.min(1, k)); dirty = true; },
-    within(m) { for (let i = 0; i < marks.length; i += 3) if (marks[i] > m) return i ? { near: marks[i - 2], far: marks[i - 1] } : { near: 0, far: 0 }; return { near: sets[0].n, far: sets[1].n }; },
+    within(m) { let i = 0; while (i < marks.length - 3 && marks[i + 3] <= m) i += 3; return { near: marks[i + 1] || 0, far: marks[i + 2] || 0 }; },
     /** what the last update put on the screen (without shadows) */
-    stats() { let triangles = 0, calls = 0, trees = 0; for (const s of sets) if (s.n) { calls++; triangles += s.n * s.size; } for (const q of layers[0].squares.values()) trees += q.data.length / F; return { triangles, calls, pieces: sets.map(s => s.n), trees }; },
+    stats() { let triangles = 0, calls = 0, trees = 0; for (const s of sets) if (s.n) { calls++; triangles += s.n * s.size * 2; } for (const q of layers[0].squares.values()) trees += q.data.length / F; return { triangles, calls, pieces: sets.map(s => s.n), trees }; },
     dispose() { for (const s of sets) { s.g.dispose(); s.sheet.dispose(); s.mesh.material.dispose(); } object.removeFromParent(); },
   };
 }
