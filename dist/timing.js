@@ -1,4 +1,4 @@
-/* partmoor 0.12.1 timing | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.12.2 timing | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Finds out why a game stutters on somebody else's phone. Counts every frame, remembers the slowest ones with what the game was doing then,
@@ -91,5 +91,5 @@ function createTiming(opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { TIMING_DEFAULTS, createTiming });
-P.parts.timing = '0.12.1';
+P.parts.timing = '0.12.2';
 })();
