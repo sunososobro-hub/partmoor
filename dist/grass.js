@@ -1,4 +1,4 @@
-/* partmoor 0.14.0 grass | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.14.1 grass | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Grass that follows the camera: only the ground around the player has any, the same tuft always grows in the same place, and it thins out
@@ -24,7 +24,7 @@ function sowChunk(cx, cz, { chunk, perM2, size, density, scale }) {
   const side = Math.max(1, Math.round(chunk * Math.sqrt(perM2))), step = chunk / side, out = [];
   for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
     const gx = cx * side + i, gz = cz * side + j, x = (gx + placeRandom(gx, gz, 1)) * step, z = (gz + placeRandom(gx, gz, 2)) * step;
-    if (placeRandom(gx, gz, 3) >= (density ? density(x, z) : 1)) continue;
+    const lot = placeRandom(gx, gz, 3); if (lot >= (density ? density(x, z, lot) : 1)) continue;
     out.push(x, z, placeRandom(gx, gz, 4) * 6.2832, (size[0] + (size[1] - size[0]) * placeRandom(gx, gz, 5)) * (scale ? scale(x, z) : 1), placeRandom(gx, gz, 6));
   }
   return out;
@@ -68,6 +68,7 @@ function grassNodes(THREE, TSL, u, { material, tall, gust, dryShare, vertexColor
  * @param {object} o  GRASS_DEFAULTS plus
  *   height(x, z)   height of the ground
  *   density(x, z)  0..1, leave it out for grass everywhere. Return 0 on paths, floors and in water
+ *                  A third argument, 0..1, is what density has to be above for this tuft to grow: once it is clear that it is not, costly questions need not be asked
  *   scale(x, z)    how tall it grows there, 1 = `size`     dryness(x, z)  0..1, how much of `dry` is in its colour there, next to `dryShare`
  *   TSL            three/tsl, for WebGPURenderer (then THREE is three/webgpu). `material` is a node material; without one, `geometry` is drawn in root, tip and dry
  *   origin         [x, z] for big maps: the scene's own zero, in the coordinates that height, density and scale are asked in
@@ -154,5 +155,5 @@ function createGrass(THREE, opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { GRASS_DEFAULTS, placeRandom, sowChunk, tuftGeometry, shareAt, createGrass });
-P.parts.grass = '0.14.0';
+P.parts.grass = '0.14.1';
 })();
