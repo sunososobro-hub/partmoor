@@ -8,13 +8,15 @@ const go = seconds => { for (let i = 0; i < seconds * 60; i++) demo.drive(1 / 60
 const site = await serve(root), url = site.url + 'demo/drive.html';
 const bad = await fingers({ url: 'about:blank', exit: false, out, phones: { up: [390, 760], side: [844, 390], 'small up': [320, 480], 'small side': [667, 320] }, async play(f) {
   const { W, H, page } = f; await page.route('**/three.min.js', r => r.fulfill(body)); await page.goto(url + '?still'); await page.waitForSelector('#ride');
+  // until the page has felt the fingers: the browser hands over a moving finger only with its next picture, and on a slow machine that takes longer than any fixed wait
+  const felt = want => page.waitForFunction(want, null, { timeout: 30000, polling: 30 });
   const stickX = W * .22, stickY = H * .7;
   await f.clear('#brake', ['#t', '#top']); await f.shot('drive-1');
-  await f.down(stickX, stickY, 1); await f.move(stickX, stickY - 60, 1); await page.waitForTimeout(80); let s = await f.get(go, 1.5); f.check(s.speed > 6 && Math.abs(s.x) < .01, 'thumb up drives straight on');
-  await f.move(stickX + 45, stickY - 45, 1); await page.waitForTimeout(80); s = await f.get(go, .7); f.check(s.x < -.2 && s.roll < -.01, 'thumb right turns right and the body leans out'); await f.shot('drive-2');
-  await f.down(...await f.middle('#brake'), 2); await page.waitForTimeout(80); s = await f.get(go, .5); f.check(s.slide > .8, `the other thumb pulls the handbrake: it slides ${s.slide.toFixed(1)}`); await f.shot('drive-3'); await f.up(); await page.waitForTimeout(80);
+  await f.down(stickX, stickY, 1); await f.move(stickX, stickY - 60, 1); await felt(() => demo.control().throttle > .9); let s = await f.get(go, 1.5); f.check(s.speed > 6 && Math.abs(s.x) < .01, 'thumb up drives straight on');
+  await f.move(stickX + 45, stickY - 45, 1); await felt(() => demo.control().steer > .5); s = await f.get(go, .7); f.check(s.x < -.2 && s.roll < -.01, 'thumb right turns right and the body leans out'); await f.shot('drive-2');
+  await f.down(...await f.middle('#brake'), 2); await felt(() => demo.control().handbrake); s = await f.get(go, .5); f.check(s.slide > .8, `the other thumb pulls the handbrake: it slides ${s.slide.toFixed(1)}`); await f.shot('drive-3'); await f.up(); await felt(() => !demo.control().handbrake && demo.control().throttle === 0);
   f.check(!(await f.get(() => demo.control().handbrake)) && (await f.get(() => demo.control().throttle)) === 0, 'and lets go of both');
-  await f.tapOn('#home'); await f.tapOn('#ride'); await f.down(stickX, stickY, 1); await f.move(stickX + 40, stickY - 48, 1); await page.waitForTimeout(80); s = await f.get(go, 2); f.check(await f.get(() => demo.kind) === 'bike' && s.lean > .2, 'the motorbike leans into the bend'); await f.shot('drive-4'); await f.up();
+  await f.tapOn('#home'); await f.tapOn('#ride'); await f.down(stickX, stickY, 1); await f.move(stickX + 40, stickY - 48, 1); await felt(() => demo.control().steer > .5); s = await f.get(go, 2); f.check(await f.get(() => demo.kind) === 'bike' && s.lean > .2, 'the motorbike leans into the bend'); await f.shot('drive-4'); await f.up();
   await f.turn(); await f.get(go, .1); await f.clear('#brake', ['#t', '#top']); await f.shot('drive-5');
 } });
 
