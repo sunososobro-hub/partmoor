@@ -1,0 +1,69 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>partmoor 跌倒翻滾</title>
+<style>html,body,canvas,button{touch-action:none}html,body{margin:0;height:100%;overflow:hidden;background:#17303a;color:#fff;font:15px/1.45 system-ui,sans-serif}canvas{position:fixed;inset:0;width:100%;height:100%}
+#top{position:fixed;left:calc(12px + env(safe-area-inset-left));right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}#top button{pointer-events:auto;font:inherit;min-height:44px;padding:0 14px;border:0;border-radius:6px;background:#f0e2bd;color:#2a2010}
+#t{position:fixed;left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));max-width:min(60vw,420px);pointer-events:none;white-space:pre-line;text-shadow:0 1px 3px #000}
+#hit{font:700 20px/1 system-ui,sans-serif;width:96px;height:96px;padding:0;border:0;border-radius:50%;background:#ffd76a;color:#222}</style>
+<canvas id="c"></canvas><div id="top"><button id="many"></button><button id="force"></button><button id="place"></button><button id="up">爬起來</button><button id="home">重來</button></div><div id="t"></div><button id="hit">撞</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../dist/screen.js"></script><script src="../dist/input.js"></script><script src="../dist/buttons.js"></script><script src="../dist/pause.js"></script><script src="../dist/light.js"></script><script src="../dist/ragdoll.js"></script>
+<script>
+const $ = i => document.getElementById(i), P = Partmoor, still = /[?&]still/.test(location.search);
+// ---- what a game writes itself: how hard, how high ----
+const FORCES = [['輕推', { speed: 3, up: 0, height: 1.2 }], ['機車撞', { speed: 7, up: 2, height: .5 }], ['汽車撞', { speed: 12, up: 4, height: .45 }]];
+const PLACES = [['平地', () => 0], ['斜坡', (x, z) => .32 * z], ['草叢土堆', (x, z) => .28 * Math.sin(x * .9) * Math.cos(z * .7) + .12 * Math.sin(x * 2.3 + z * 1.7)]];
+const WALL = { x: 0, z: 9, w: 5, d: .2, h: .75 }, COLOURS = ['#3f6d8c', '#a4553c', '#5d7a4a', '#8a6a9c'];
+let place = 0, force = 1, count = 4;
+const ground = (x, z, y = -9) => { const top = PLACES[place][1](WALL.x, WALL.z) + WALL.h; return y > top - .15 && Math.abs(x - WALL.x) < WALL.w && Math.abs(z - WALL.z) < WALL.d ? top : PLACES[place][1](x, z); };   // the wall has a top
+/** How deep a circle is in the wall. The ragdoll also says how high it is: over the wall is free */
+function depth(x, z, r, y) { if (y - r > ground(WALL.x, WALL.z) + WALL.h) return 0; const ax = Math.abs(x - WALL.x) - WALL.w, az = Math.abs(z - WALL.z) - WALL.d; return Math.max(0, r - (ax > 0 && az > 0 ? Math.hypot(ax, az) : Math.max(ax, az))); }
+// ---- a body with the bones of `people`, drawn as stiff pieces, so this page needs no model ----
+const BONES = [['Root', -1, 0, 0, 0], ['Chest', 0, 0, 1.068, -.033], ['Head', 1, 0, 1.471, 0]];
+for (const [s, x] of [['L', -1], ['R', 1]]) { const n = BONES.length; BONES.push([`Thigh.${s}`, 0, .116 * x, .884, -.016], [`Shin.${s}`, n, .14 * x, .508, .016], [`Foot.${s}`, n + 1, .145 * x, .067, -.012], [`UpperArm.${s}`, 1, .168 * x, 1.333, -.005], [`Forearm.${s}`, n + 3, .217 * x, 1.102, -.009], [`Grip.${s}`, n + 4, .255 * x, .88, .004]); }
+const bones = BONES.map(([name, parent, ...at]) => ({ name, parent, at }));
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, preserveDrawingBuffer: still }); renderer.shadowMap.enabled = true; P.filmColor(THREE, renderer); P.layeredHaze(THREE); P.softShadowEdge(THREE);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .1, 9000), sun = new THREE.DirectionalLight(), hemi = new THREE.HemisphereLight(), dir = new THREE.Vector3(); scene.background = new THREE.Color(); scene.fog = new THREE.Fog(0, 1, 2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.far = 2000; scene.add(sun, sun.target, hemi);
+const day = P.createDaylight(THREE, { renderer, scene, sun, hemi }), sky = new THREE.Mesh(new THREE.SphereGeometry(6500, 32, 16), day.sky); sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
+const mat = (color, more) => new THREE.MeshLambertMaterial({ color, ...more }), shadow = P.followShadow(THREE, { sun, camera, radius: 22 });
+/** a bar with round ends from a to b, in the resting body */
+function bar(a, b, r, r2 = r, flat = 1) {
+  const A = new THREE.Vector3(...a), way = new THREE.Vector3(...b).sub(A), l = way.length(), line = []; for (let i = 0; i <= 6; i++) { const t = -Math.PI / 2 + i / 12 * Math.PI; line.push(new THREE.Vector2(Math.cos(t) * r, Math.sin(t) * r)); } for (let i = 0; i <= 6; i++) { const t = i / 12 * Math.PI; line.push(new THREE.Vector2(Math.max(0, Math.cos(t) * r2), l + Math.sin(t) * r2)); }
+  return new THREE.LatheGeometry(line, 14).scale(1, 1, flat).applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.normalize()))).translate(...a);
+}
+function build(colour) {
+  const cloth = mat(colour), skin = mat('#c99a78'), dark = mat('#2f3540'), shoe = mat('#e2ded2'), hair = mat('#221a16'), at = n => bones.find(b => b.name === n).at, meshes = [];
+  const add = (bone, geometry, material) => { const o = new THREE.Mesh(geometry, material); o.matrixAutoUpdate = false; o.castShadow = o.receiveShadow = true; o.frustumCulled = false; scene.add(o); meshes.push([o, bones.findIndex(b => b.name === bone)]); };
+  add('Root', bar([-.055, .92, 0], [.055, .92, 0], .11), dark); add('Root', bar([0, .95, 0], [0, 1.08, -.005], .125, .125, .85), cloth); add('Chest', bar([0, 1.1, -.005], [0, 1.3, 0], .13, .15, .8), cloth); add('Chest', bar([-.13, 1.37, 0], [.13, 1.37, 0], .07), cloth); add('Chest', bar([0, 1.38, 0], [0, 1.5, .005], .05), skin);
+  add('Head', bar([0, 1.56, .025], [0, 1.62, .01], .085, .1), skin); add('Head', bar([0, 1.6, -.02], [0, 1.65, -.012], .093, .1), hair); add('Head', bar([0, 1.575, .1], [0, 1.59, .108], .018), skin);
+  for (const s of ['.L', '.R']) { const h = at('Thigh' + s), k = at('Shin' + s), f = at('Foot' + s), u = at('UpperArm' + s), e = at('Forearm' + s), g = at('Grip' + s); add('Thigh' + s, bar(h, k, .085, .062), dark); add('Shin' + s, bar(k, [f[0], f[1] + .05, f[2]], .06, .042), dark); add('Foot' + s, bar([f[0], .04, f[2] - .03], [f[0] * 1.02, .032, f[2] + .15], .04, .032), shoe); add('UpperArm' + s, bar(u, e, .062, .045), cloth); add('Forearm' + s, bar(e, g, .042, .03), skin); add('Grip' + s, bar([g[0], g[1] - .02, g[2]], [g[0], g[1] - .08, g[2] + .012], .034, .03), skin); }
+  return { set(man) { const M = man.bones; for (const [o, b] of meshes) { const i = b * 12; o.matrix.set(M[i], M[i + 1], M[i + 2], M[i + 3] + man.x, M[i + 4], M[i + 5], M[i + 6], M[i + 7] + man.y, M[i + 8], M[i + 9], M[i + 10], M[i + 11] + man.z, 0, 0, 0, 1); o.matrixWorldNeedsUpdate = true; } }, show(on) { for (const [o] of meshes) o.visible = on; } };
+}
+const looks = COLOURS.map(build), grid = document.createElement('canvas'); grid.width = grid.height = 128; { const g = grid.getContext('2d'); g.fillStyle = '#7c8162'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 1600; i++) { const v = i * 37 % 40; g.fillStyle = `rgba(${95 + v},${105 + v},${60 + v},.4)`; g.fillRect(i * 71 % 128, i * i * 13 % 128, 2, 2); } g.strokeStyle = 'rgba(240,235,210,.5)'; g.strokeRect(0, 0, 128, 128); }
+const tiles = new THREE.CanvasTexture(grid); tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping; tiles.repeat.set(80, 80); tiles.anisotropy = 8;
+const land = new THREE.Mesh(new THREE.PlaneGeometry(80, 80, 200, 200).rotateX(-Math.PI / 2), mat('#fff', { map: tiles })), wall = new THREE.Mesh(new THREE.BoxGeometry(WALL.w * 2, 3, WALL.d * 2), mat('#b9b2a0')); land.receiveShadow = wall.castShadow = wall.receiveShadow = true; scene.add(land, wall);
+// ---- the bodies ----
+let dolls, men = [], yaw = -2.2, pitch = .34, spent = 0, knocked = 0; const focus = new THREE.Vector3(0, 1, 1);
+function home() {
+  dolls = P.createRagdolls({ ground, depth, friction: place === 2 ? 1.2 : .8 }); men = Array.from({ length: count }, (_, i) => { const x = (i - (count - 1) / 2) * 1.5, z = -(i % 2) * .8; return dolls.stand(bones, { x, y: ground(x, z), z, turn: [0, Math.PI, 1.6, -.8][i], scale: [1, .94, 1.05, .9][i] }); });
+  const p = land.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, ground(p.getX(i), p.getZ(i))); p.needsUpdate = true; land.geometry.computeVertexNormals(); wall.position.set(WALL.x, ground(WALL.x, WALL.z) + WALL.h - 1.5, WALL.z); looks.forEach((l, i) => l.show(i < count)); focus.set(0, ground(0, 0) + .9, 0); knocked = 0;
+}
+function names() { $('many').textContent = `${count} 個人`; $('force').textContent = FORCES[force][0]; $('place').textContent = PLACES[place][0]; }
+function hit() { const f = FORCES[force][1]; men.forEach((man, i) => { const side = (i * 1.7 % 1 - .5) * .5; dolls.fall(man, { push: { x: Math.sin(side) * f.speed, y: f.up, z: Math.cos(side) * f.speed }, height: f.height, spin: (i % 3 - 1) * f.speed * .15 }); }); }
+function rise() { for (const d of dolls.all) d.rise(); }
+const screen_ = P.createScreen({ onChange: () => size() }), input = P.createInput($('c'), { pointerLock: false, leftFrac: 0, drawStick: false, onLook(dx, dy) { yaw += dx; pitch = Math.max(.03, Math.min(1.3, pitch + dy)); } });
+P.guardTouch([$('hit')]); P.press($('hit'), { down: hit }); P.placeAction($('hit'), { side: 'right', bottom: 48 });
+const DOES = { many() { count = count === 4 ? 1 : 4; names(); home(); }, force() { force = (force + 1) % FORCES.length; names(); }, place() { place = (place + 1) % PLACES.length; names(); home(); }, up: rise, home };
+for (const id in DOES) P.press($(id), { down: DOES[id] });      // on the way down, not `click`: Chrome drops the click of a tap right after a swipe
+for (const b of document.querySelectorAll('button')) b.addEventListener('click', () => b.blur()); addEventListener('keydown', e => { if (e.repeat) return; if (e.code === 'Space') hit(); if (e.code === 'KeyE') rise(); if (e.code === 'KeyR') home(); });
+function move(dt) { const t = performance.now(); dolls.update(dt); if (dolls.moving) spent += (performance.now() - t - spent) * .06; for (const d of dolls.all) knocked = Math.max(knocked, d.knock); }
+function draw() {
+  men.forEach((m, i) => looks[i].set(m)); let x = 0, y = 0, z = 0; for (const m of men) { const d = dolls.get(m); x += m.x / count; y += (d ? d.y : m.y + .9) / count; z += m.z / count; } focus.lerp(dir.set(x, Math.max(y, ground(x, z) + .4), z), still ? 1 : .08);
+  const away = (count > 1 ? 8.6 : 4.6) * (innerWidth < innerHeight ? 1.25 : 1), c = Math.cos(pitch), cx = focus.x + Math.cos(yaw) * c * away, cz = focus.z + Math.sin(yaw) * c * away; camera.position.set(cx, Math.max(focus.y + Math.sin(pitch) * away, ground(cx, cz) + .4), cz); camera.lookAt(focus);
+  camera.fov = screen_.fov({ across: 66, min: 44, max: 68 }); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); day.apply(P.sunDirection(15.4, dir, { latitude: 24, declination: 5 }), dir); shadow(); sky.position.copy(camera.position); renderer.render(scene, camera);
+  const says = { falling: '翻滾中', lying: '躺著', rising: '爬起來', up: '站好了' }, states = [...new Set(men.map(m => says[dolls.get(m)?.state ?? 'up']))].join('、');
+  $('t').textContent = `${states}　每格 ${spent.toFixed(2)} 毫秒${knocked > .5 ? `\n最重一下 ${knocked.toFixed(1)} 公尺／秒` : ''}\n${screen_.touch ? '拖曳看四周' : '空白鍵撞、E 爬起來、R 重來，滑鼠拖曳看四周'}`;
+}
+function size() { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; }
+home(); names(); size(); const clock = P.createClock();
+Object.assign(window, { demo: { move, draw, hit, rise, home, ground, get men() { return men; }, get dolls() { return dolls; }, get place() { return place; }, get force() { return force; }, set yaw(v) { yaw = v; } } });
+if (still) draw(); else requestAnimationFrame(function loop(ms) { requestAnimationFrame(loop); move(clock.tick(ms)); draw(); });
+</script></html>
