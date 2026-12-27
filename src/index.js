@@ -23,6 +23,7 @@ export * from './grime.js';
 export * from './lens.js';
 export * from './forest.js';
 export * from './sound.js';
+export * from './engine.js';
 export * from './room.js';
 export * from './board.js';
 export * from './save.js';
