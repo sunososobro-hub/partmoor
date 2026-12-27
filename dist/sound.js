@@ -36,7 +36,7 @@ function createLimiter(max) { let t = -1e9, n = 0; return now => { if (now - t >
  *   loop(name, {at, volume})      -> {set({at, volume}, seconds), stop(seconds)}
  *   noise({...}) / tone({...})    made on the spot, see below
  *   hum({type, frequency, q, volume})   endless filtered noise (wind, rain, river) -> the same handle as loop()
- *   muffle(0..1)                  1 = under water
+ *   muffle(0..1)                  1 = under water; what is plugged into `direct` stays clear
  *   setGroup(group, 0..1)         a volume knob of its own for the sounds whose table entry (or add) says `group`; from the next play on
  *   add(name, buffers, {volume})  sounds the game has already unpacked itself; replaces what was there
  *   out                           the node everything goes through, for a game's own nodes (null before the first tap)
@@ -44,9 +44,10 @@ function createLimiter(max) { let t = -1e9, n = 0; return now => { if (now - t >
  */
 function createSound(opts = {}) {
   const o = { ...SOUND_DEFAULTS, ...opts }, ear = { x: 0, y: 0, z: 0, fx: 0, fz: -1 }, bank = new Map(), groups = new Map(), allow = createLimiter(o.maxPerSecond);
-  let ac = null, master, mask, noiseBuffer, volume = o.volume, muted = false, dull = 0, waiting = [];
+  let ac = null, master, clear, mask, noiseBuffer, volume = o.volume, muted = false, dull = 0, waiting = [];
   const now = () => ac.currentTime, ready = () => ac && ac.state !== 'closed';
   const level = () => (muted ? 0 : volume) * (1 - .4 * dull);
+  const direct = () => (muted ? 0 : volume);   // muffle does not touch it
   const glide = (p, v, s = .05) => p.setTargetAtTime(v, now(), Math.max(.001, s));
 
   function open() {
@@ -55,6 +56,7 @@ function createSound(opts = {}) {
     const squash = ac.createDynamicsCompressor(); squash.threshold.value = -16; squash.ratio.value = 6;   // many at once must not crackle
     master = ac.createGain(); master.gain.value = level(); mask = ac.createBiquadFilter(); mask.type = 'lowpass'; mask.frequency.value = 20000;
     master.connect(mask); mask.connect(squash); squash.connect(ac.destination);
+    clear = ac.createGain(); clear.gain.value = direct(); clear.connect(squash);
     noiseBuffer = ac.createBuffer(1, Math.round(ac.sampleRate * o.noiseSeconds), ac.sampleRate); const d = noiseBuffer.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, 22050); s.connect(ac.destination); s.start();   // iPhone: something has to play during the tap itself
     return true;
@@ -84,15 +86,17 @@ function createSound(opts = {}) {
   const sound = {
     get context() { return ac; },
     get out() { return master || null; },
+    /** Like `out`, but muffle() leaves it alone: what is heard from inside, such as the engine of the car one sits in. */
+    get direct() { return clear || null; },
     get on() { return !!ac && ac.state === 'running'; },
     get names() { return [...bank.keys()]; },
     start() { if (!ac && !open()) return false; if (ac.state !== 'running') ac.resume?.()?.catch?.(() => {}); for (const f of waiting.splice(0)) f(); return true; },
     setEar(e) {
       if (e.isCamera) { const m = e.matrixWorld.elements; ear.x = m[12]; ear.y = m[13]; ear.z = m[14]; ear.fx = -m[8]; ear.fz = -m[10]; if (Math.hypot(ear.fx, ear.fz) < 1e-3) { ear.fx = m[4]; ear.fz = m[6]; } } else Object.assign(ear, e);
     },
-    setVolume(v) { volume = Math.max(0, Math.min(1, v)); if (ready()) glide(master.gain, level()); },
+    setVolume(v) { volume = Math.max(0, Math.min(1, v)); if (ready()) glide(master.gain, level()); if (ready()) glide(clear.gain, direct()); },
     setGroup(group, v) { groups.set(group, Math.max(0, Math.min(1, v))); },
-    mute(on = true) { muted = !!on; if (ready()) glide(master.gain, level()); },
+    mute(on = true) { muted = !!on; if (ready()) { glide(master.gain, level()); glide(clear.gain, direct()); } },
     muffle(k) { k = Math.max(0, Math.min(1, k)); if (Math.abs(k - dull) < .01 && k !== 0 && k !== 1 || k === dull) return; dull = k; if (ready()) { glide(mask.frequency, 20000 * .009 ** k); glide(master.gain, level()); } },
 
     /** May be called before the first tap: the files are fetched now and unpacked as soon as sound is allowed. */
