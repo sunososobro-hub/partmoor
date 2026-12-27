@@ -1,0 +1,92 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>partmoor 開車手感</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#17303a;color:#fff;font:15px/1.45 system-ui,sans-serif}canvas{position:fixed;inset:0;width:100%;height:100%}
+#top{position:fixed;left:calc(12px + env(safe-area-inset-left));right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}#top button{pointer-events:auto;font:inherit;min-height:44px;padding:0 14px;border:0;border-radius:6px;background:#f0e2bd;color:#2a2010}
+#t{position:fixed;left:calc(14px + env(safe-area-inset-left));top:calc(64px + env(safe-area-inset-top));pointer-events:none;white-space:pre-line;text-shadow:0 1px 3px #000}
+#brake{font:700 18px/1 system-ui,sans-serif;width:96px;height:96px;padding:0;border:0;border-radius:50%;background:#ffd76a;color:#222}[hidden]{display:none!important}</style>
+<canvas id="c"></canvas><div id="top"><button id="ride"></button><button id="feel"></button><button id="home">回起點</button></div><div id="t"></div><button id="brake" hidden>手煞車</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../dist/screen.js"></script><script src="../dist/input.js"></script><script src="../dist/buttons.js"></script><script src="../dist/pause.js"></script><script src="../dist/light.js"></script><script src="../dist/drive.js"></script>
+<script>
+const $ = i => document.getElementById(i), P = Partmoor, still = /[?&]still/.test(location.search);
+// ---- the numbers: a game writes its own ----
+const feel = { response: 25, slip: .3, handbrakeGrip: .35, handbrakeBrake: .4, slope: 1, dive: .05, roll: .07, bounce: .35, jolt: .1 };
+const camera_ = { wide: 14, lag: .22, shake: .3 };
+const SPECS = {
+  car: { length: 4.4, width: 1.8, maxSpeed: 22, reverseSpeed: 5, acceleration: 6, braking: 11, drag: 1.6, turnRadius: 5, grip: 8, lean: 0, eye: { left: .4, up: 1.2, forward: 0 }, chase: { back: 7.5, up: 1.7 }, feel, camera: camera_ },
+  bike: { length: 1.9, width: .7, maxSpeed: 19, reverseSpeed: 1.5, acceleration: 7, braking: 10, drag: 1.6, turnRadius: 2.2, grip: 9, lean: .35, eye: { left: 0, up: 1.45, forward: 0 }, chase: { back: 4.4, up: 1.4 }, feel: { ...feel, roll: undefined, bank: .65, dive: .07, stiffness: 8, damping: .6, jolt: .14 }, camera: camera_ },
+};
+const PLAIN = Object.fromEntries(Object.entries(SPECS).map(([k, { feel, camera, ...old }]) => [k, old]));
+// ---- the yard: a flat place with a hill to one side, walls round it, blocks and poles ----
+const HALF = 90, ground = (x, z) => 7 * Math.exp(-(((x + 46) / 17) ** 2 + ((z - 8) / 26) ** 2)) + 2.2 * Math.exp(-(((x - 52) / 9) ** 2 + ((z - 30) / 9) ** 2));
+const boxes = [[0, HALF, HALF, .5, 1.2], [0, -HALF, HALF, .5, 1.2], [HALF, 0, .5, HALF, 1.2], [-HALF, 0, .5, HALF, 1.2], [22, 34, 6, 1.25, 2.6], [30, 12, 1.25, 6, 2.6], [-8, 52, 6, 1.25, 2.6], [14, -30, 12, .3, 1], [-14, -44, .3, 12, 1], [40, -40, 5, 5, 4]];
+const poles = [...Array.from({ length: 7 }, (_, i) => [0, 22 + i * 9 - (i > 2 ? -9 : 0), .25]), ...Array.from({ length: 6 }, (_, i) => [-34 + i * 7, -62, .25])];
+function depth(x, z, r) {
+  let sum = 0;
+  for (const [bx, bz, w, d] of boxes) { const ax = Math.abs(x - bx) - w, az = Math.abs(z - bz) - d; sum += Math.max(0, r - (ax > 0 && az > 0 ? Math.hypot(ax, az) : Math.max(ax, az))); }
+  for (const [px, pz, pr] of poles) sum += Math.max(0, pr + r - Math.hypot(x - px, z - pz));
+  return sum;
+}
+// ---- the picture ----
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, preserveDrawingBuffer: still }); renderer.shadowMap.enabled = true; P.filmColor(THREE, renderer); P.layeredHaze(THREE); P.softShadowEdge(THREE);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .1, 9000), sun = new THREE.DirectionalLight(), hemi = new THREE.HemisphereLight(), dir = new THREE.Vector3(); scene.background = new THREE.Color(); scene.fog = new THREE.Fog(0, 1, 2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.far = 2000; scene.add(sun, sun.target, hemi);
+const day = P.createDaylight(THREE, { renderer, scene, sun, hemi }), sky = new THREE.Mesh(new THREE.SphereGeometry(6500, 32, 16), day.sky); sky.renderOrder = -1; sky.frustumCulled = false; scene.add(sky);
+const mat = (color, more) => new THREE.MeshLambertMaterial({ color, ...more }), put = (to, g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; to.add(o); return o; }, box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const paper = document.createElement('canvas'); paper.width = paper.height = 256; { const g = paper.getContext('2d'); g.fillStyle = '#77766f'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 5000; i++) { const v = 95 + i * 37 % 45; g.fillStyle = `rgba(${v},${v},${v - 5},.35)`; g.fillRect(i * 71 % 256, i * i * 13 % 256, 2, 2); } g.strokeStyle = '#d8d3bf'; g.lineWidth = 2; g.strokeRect(0, 0, 256, 256); }
+const tiles = new THREE.CanvasTexture(paper); tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping; tiles.repeat.set(HALF / 5, HALF / 5); tiles.anisotropy = 8;
+const land = new THREE.PlaneGeometry(HALF * 2, HALF * 2, 180, 180).rotateX(-Math.PI / 2), lp = land.attributes.position; for (let i = 0; i < lp.count; i++) lp.setY(i, ground(lp.getX(i), lp.getZ(i))); land.computeVertexNormals(); put(scene, land, mat('#fff', { map: tiles }), 0, 0, 0).castShadow = false;
+put(scene, new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), mat('#6f7350'), 0, -.3, 0).castShadow = false;
+boxes.forEach(([x, z, w, d, h], i) => put(scene, box(w * 2, h, d * 2), mat(i < 4 ? '#b9b2a0' : ['#a4553c', '#4f7a80', '#c39a4a'][i % 3]), x, ground(x, z) + h / 2, z));
+poles.forEach(([x, z, r], i) => { const y = ground(x, z); put(scene, new THREE.CylinderGeometry(r, r, 1.1, 12), mat(i % 2 ? '#e9e4d6' : '#d2552f'), x, y + .55, z); });
+const dark = mat('#1d1f21'), glass = mat('#2b3a42');
+/** Boxes and rings, so this page needs no model. `turned` holds what the springs move, `front` the wheels that steer */
+function build(kind) {
+  const root = new THREE.Group(), body = new THREE.Group(), front = [], wheels = [], bike = kind === 'bike', wheel = (x, z, r, w, steers) => { const hold = new THREE.Group(), g = new THREE.CylinderGeometry(r, r, w, 20).rotateZ(Math.PI / 2), o = put(hold, g, dark, 0, 0, 0); put(o, box(w + .02, r * 1.1, .07), mat('#b8b8b4'), 0, 0, 0); hold.position.set(x, r, z); (bike ? body : root).add(hold); wheels.push([o, r]); if (steers) front.push(hold); };
+  root.rotation.order = body.rotation.order = 'YXZ'; root.add(body);
+  if (bike) {
+    const red = mat('#c8402c'); wheel(0, .66, .27, .11, true); wheel(0, -.62, .27, .12, false);
+    put(body, box(.34, .1, .6), dark, 0, .33, .08); put(body, box(.36, .42, .72), red, 0, .55, -.48); put(body, box(.32, .1, .74), dark, 0, .8, -.42); put(body, box(.4, .62, .12), red, 0, .62, .48).rotation.x = -.25; put(body, box(.66, .05, .06), dark, 0, 1.02, .4); put(body, box(.2, .16, .12), mat('#f4f0dd'), 0, .93, .5);
+    const cloth = mat('#2f4d6b'), skin = mat('#c99a78'); put(body, box(.4, .56, .24), cloth, 0, 1.12, -.26).rotation.x = .12; for (const s of [-1, 1]) { put(body, box(.14, .14, .48), mat('#3a3a3a'), s * .13, .86, -.04); put(body, box(.13, .5, .14), mat('#3a3a3a'), s * .13, .62, .17); put(body, box(.1, .1, .6), cloth, s * .25, 1.16, .08).rotation.x = .3; } put(body, new THREE.SphereGeometry(.17, 16, 12), mat('#eee9da'), 0, 1.56, -.2); put(body, box(.2, .1, .06), skin, 0, 1.52, -.06);
+  } else {
+    const paint = mat('#2f6f8f'); for (const s of [-1, 1]) { wheel(s * .78, 1.32, .33, .22, true); wheel(s * .78, -1.32, .33, .22, false); }
+    put(body, box(1.72, .52, 4.3), paint, 0, .62, 0); put(body, box(1.5, .5, 2.1), glass, 0, 1.1, -.25); put(body, box(1.42, .06, 1.8), paint, 0, 1.38, -.25);
+    for (const s of [-1, 1]) { put(body, box(.34, .14, .06), mat('#f8f3dc'), s * .6, .7, 2.15); put(body, box(.34, .14, .06), mat('#b3261e'), s * .6, .7, -2.15); } put(body, box(1.74, .16, .1), dark, 0, .42, 2.13); put(body, box(1.74, .16, .1), dark, 0, .42, -2.13);
+  }
+  scene.add(root); return { root, body, front, wheels };
+}
+const LOOKS = { car: build('car'), bike: build('bike') };
+const MARKS = 500, marks = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#111', transparent: true, opacity: .4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), MARKS), spot = new THREE.Object3D(); marks.frustumCulled = false; marks.count = 0; scene.add(marks); let laid = 0;
+const shadow = P.followShadow(THREE, { sun, camera, radius: 45 });
+// ---- driving ----
+let kind = 'car', heavy = true, state, cam, yaw = 0, pitch = .12, idle = 9, braking = false, last = null;
+const spec = () => (heavy ? SPECS : PLAIN)[kind];
+function home() { state = P.createDriveState({ x: 0, z: -20, heading: 0 }); cam = P.createDriveCamera(state); yaw = 0; last = null; laid = marks.count = 0; }
+function names() { $('ride').textContent = kind === 'car' ? '換機車' : '換汽車'; $('feel').textContent = heavy ? '手感：新' : '手感：原本'; for (const k in LOOKS) LOOKS[k].root.visible = k === kind; }
+const screen_ = P.createScreen({ onChange: () => { size(); hands(); } });
+const input = P.createInput($('c'), { pointerLock: false, onLook(dx, dy) { yaw += dx; pitch = Math.max(-.05, Math.min(1.2, pitch + dy)); idle = 0; } });
+P.guardTouch([$('brake')]); P.press($('brake'), { down() { braking = true; }, up() { braking = false; } }); P.placeAction($('brake'), { side: 'right', bottom: 48 });
+function hands() { $('brake').hidden = !screen_.touch; }
+$('ride').onclick = () => { kind = kind === 'car' ? 'bike' : 'car'; names(); home(); }; $('feel').onclick = () => { heavy = !heavy; names(); const { x, z, heading, speed } = state; state = Object.assign(P.createDriveState({ x, z, heading }), { speed }); cam = P.createDriveCamera(state); }; $('home').onclick = home;
+for (const b of document.querySelectorAll('#top button')) b.addEventListener('click', () => b.blur());   // or Space would press it again
+const CODES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
+function control() { const keys = new Set(CODES.filter(input.held)), moving = [...keys].some(k => k !== 'Space'), m = input.move, by = P.getDriveInput(keys, moving ? 0 : m.x, moving ? 0 : m.y); by.handbrake ||= braking; return by; }
+function drive(dt, by = control()) {
+  const s = spec(), hit = P.stepDrive(state, by, s, dt, 1, depth, { ground }); P.stepDriveCamera(cam, state, s, dt); if (hit > 1) last = { hit, side: state.hit };
+  const slide = Math.abs(state.slide ?? 0); if (slide > .7 || (by.handbrake && Math.abs(state.speed) > 2)) for (const [l, f] of kind === 'car' ? [[.78, -1.32], [-.78, -1.32]] : [[0, -.62]]) { const [x, z] = P.getVehiclePoint(state, l, f, 1); spot.position.set(x, ground(x, z) + .02, z); spot.rotation.y = state.heading + Math.atan2(state.slide ?? 0, state.speed); spot.scale.set(kind === 'car' ? .2 : .1, 1, Math.hypot(state.speed, slide) * dt + .02); spot.updateMatrix(); marks.setMatrixAt(laid++ % MARKS, spot.matrix); marks.count = Math.min(laid, MARKS); marks.instanceMatrix.needsUpdate = true; }
+  // the view swings back behind the vehicle once nobody holds it
+  idle += dt; if (idle > 1.2) { yaw *= Math.exp(-3 * dt); pitch += (.12 - pitch) * (1 - Math.exp(-2 * dt)); }
+}
+function draw() {
+  const s = spec(), look = LOOKS[kind], { x, z, heading } = state, y = ground(x, z), [ax, az] = P.getVehiclePoint(state, 1, 0, 1), [bx, bz] = P.getVehiclePoint(state, -1, 0, 1), [fx, fz] = P.getVehiclePoint(state, 0, 1, 1), [rx, rz] = P.getVehiclePoint(state, 0, -1, 1);
+  look.root.position.set(x, y, z); look.root.rotation.set(-Math.atan2(ground(fx, fz) - ground(rx, rz), 2), heading, kind === 'car' ? Math.atan2(ground(ax, az) - ground(bx, bz), 2) : 0);
+  look.body.rotation.set(state.pitch ?? 0, 0, (state.roll ?? 0) + state.lean); for (const w of look.front) w.rotation.y = -state.steer * .45; for (const [w, r] of look.wheels) w.rotation.x = state.run / r;
+  const way = P.getForwardYaw(cam.heading) + yaw, at = P.getChaseCamera(state, s, y, way, pitch, 1, (px, py, pz) => py < ground(px, pz) + .3 || (py < 2.6 && depth(px, pz, .2) > 0));
+  camera.position.set(at.x - Math.sin(way) * cam.x, at.y + cam.y, at.z + Math.cos(way) * cam.x); camera.up.set(0, 1, 0); camera.lookAt(camera.position.x + Math.cos(way) * Math.cos(pitch), camera.position.y - Math.sin(pitch), camera.position.z + Math.sin(way) * Math.cos(pitch)); camera.rotateZ(cam.roll);
+  camera.fov = screen_.fov({ across: 78, min: 55, max: 74 }) + cam.wide; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); day.apply(P.sunDirection(15.6, dir, { latitude: 24, declination: 5 }), dir); shadow(); sky.position.copy(camera.position); renderer.render(scene, camera);
+  const slide = Math.round(Math.atan2(Math.abs(state.slide ?? 0), Math.max(.5, Math.abs(state.speed))) * 57.3);
+  $('t').textContent = `${Math.round(Math.abs(state.speed) * 3.6)} 公里／時${slide > 2 ? `　側滑 ${slide}°` : ''}${last ? `\n上次撞擊 ${last.hit.toFixed(1)} 公尺／秒${last.side ? (Math.abs(last.side.forward) < s.length / 4 ? '' : last.side.forward > 0 ? '，車頭' : '，車尾') : ''}` : ''}\n${screen_.touch ? '左拇指開車，右邊拖曳看四周' : 'WASD 或方向鍵開車，空白鍵手煞車，滑鼠拖曳看四周'}`;
+}
+function size() { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; }
+home(); names(); size(); hands(); const clock = P.createClock(); addEventListener('blur', () => { braking = false; });
+Object.assign(window, { demo: { drive, draw, control, home, input, SPECS, get state() { return state; }, get cam() { return cam; }, get last() { return last; }, get kind() { return kind; }, get heavy() { return heavy; } } });
+if (still) draw(); else requestAnimationFrame(function loop(ms) { requestAnimationFrame(loop); drive(clock.tick(ms)); draw(); });
+</script></html>

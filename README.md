@@ -43,7 +43,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `stills` | 只會畫靜止網格時用：讀動作檔取定格、在 CPU 上套骨頭、活人步改喪屍步 | 從鐵皮末日搬來 |
 | `sit` | 人坐在座墊上、手握把手、手指握起來、腳踩踏板；座位尺寸由遊戲給 | 從鐵皮末日搬來 |
 | `wear` | 貼在有骨架的人手腳上的東西（繃帶、傷口、臂章）：從骨頭往外找皮膚鋪一張小網格，每種身材、每個精細度都合身，骨頭權重跟皮膚一樣，用同一支著色器畫；只吐數字 | 自己寫；three.js 的 `DecalGeometry` 不帶骨頭權重，人一動就掉下來 |
-| `drive` | 上車、駕駛、下車：找最近的車、撞到東西就停、下車找空位、第一人稱和後方鏡頭、鍵盤和拇指同一套；只算數字，任何畫圖引擎都能用 | 自己寫 |
+| `drive` | 上車、駕駛、下車：找最近的車、撞到東西就停、下車找空位、第一人稱和後方鏡頭、鍵盤和拇指同一套；給 `spec.feel` 就有慣性、側滑、壓車、坡度、撞擊反彈，給 `spec.camera` 鏡頭會跟著甩和震；只算數字，任何畫圖引擎都能用 | 自己寫（完整物理引擎對手機太重，手感也難調） |
 | `loop` | 主迴圈：遊戲每步時間固定，每格畫一次；切背景不會暴衝 | 自己寫 |
 | `caption` | 字幕、提示、警告：照字數停留、排隊、只說一次、暫停就停 | 自己寫 |
 | `dash` | 角落的儀表板：上緣或下緣、一行可以當按鈕並標按鍵、位置、避開瀏海、手機橫拿自動排成一列、值沒變就不動畫面；有哪幾行、長什麼樣由遊戲決定 | 自己寫 |
@@ -84,7 +84,7 @@ git commit -am "Release" && git push
 
 玩家大約 5 分鐘內拿到，已經開著的頁面要重新整理。
 
-會打包的專案也可以直接 `import` `src/index.js`。所有參數都寫在各檔案開頭。範例：`demo/index.html`（操作）、`demo/phone.html`（直拿橫拿、點一下、動作按鈕）、`demo/light.html`（打光，可以拉時間）、`demo/world.html`（小兵、草、水、雨、煙塵、聲音）、`demo/forest.html`（山林，要能連網抓植物）。
+會打包的專案也可以直接 `import` `src/index.js`。所有參數都寫在各檔案開頭。範例：`demo/index.html`（操作）、`demo/phone.html`（直拿橫拿、點一下、動作按鈕）、`demo/light.html`（打光，可以拉時間）、`demo/world.html`（小兵、草、水、雨、煙塵、聲音）、`demo/forest.html`（山林，要能連網抓植物）、`demo/drive.html`（汽車和機車的手感，可以切回原本的比）。
 
 ## 操作、按鈕、載入
 
@@ -209,6 +209,25 @@ const out = getExitSpot(state, car.spec, radius, scale, isFree);   // null：卡
 ```
 
 鍵盤用 `KeyboardEvent.code`：W S A D 或方向鍵開，`Space` 手煞車。上下車和切換視角的鍵、按鈕由遊戲決定。
+
+### 手感：慣性、側滑、壓車、撞擊
+
+不給 `spec.feel` 和 `spec.camera`，每個數字都跟以前一模一樣（測試逐位元比）。給了才有，裡面每一項不寫就是關。完整欄位在 `src/drive.js` 開頭。
+
+```js
+const feel = { response: 25, slip: .3, handbrakeGrip: .35, handbrakeBrake: .4, slope: 1, dive: .05, roll: .07, bounce: .35, jolt: .1 };
+const car = { ...spec, feel, camera: { wide: 14, lag: .22, shake: .3 } };
+const bike = { ...spec, feel: { ...feel, roll: undefined, bank: .65 }, camera: car.camera };   // 兩輪往內壓車，角度在 state.lean
+const camera = createDriveCamera(state);                      // 上車時一次
+const hit = stepDrive(state, input, car, seconds, scale, depth, { ground });   // ground(x, z)：地面高度，世界單位，算坡度用
+stepDriveCamera(camera, state, car, seconds);
+body.rotation.set(state.pitch, 0, state.roll + state.lean);   // 車身：點頭、側傾；車頭朝 +z、左邊是 +x
+if (hit > 6) crash(state.hit);                                // {speed, x, z（車被推的方向）, left, forward（撞在車上哪裡，公尺）}
+const view = getChaseCamera(state, car, y, getForwardYaw(camera.heading), pitch, scale, isBlocked);   // 再加 camera.x、camera.y、camera.roll，視角加 camera.wide 度
+```
+
+- `depth` 要說得出「多深」，反彈方向才準；只會回答有沒有撞到的，就照原路彈回去。
+- 撞多大力算摔車、扣多少體力由遊戲決定，這裡只回報力道和方向。
 
 ## 線上設定檔
 
@@ -526,6 +545,8 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - 樹種在格子中間再亂數一點，斜看還是一排一排：亂數要鋪滿整格（`forest`）。
 - 材質不透明時 alpha 沒人用，可以拿來帶「這個顏色有幾成是環境光」，後面的接觸陰影才不會把曬到太陽的地方也弄髒；直接畫到畫布時要寫回 1，不然網頁底色會透上來（`outdoor`）。
 - WebGPURenderer 的普通材質，自己加的 `uniform` 改了值也不會更新（它只看材質自己的屬性）：每一幀會變的要 `.setGroup(renderGroup)`，也省掉每個物件各傳一次（`outdoor`）。
+- 車貼著牆一直磨，每一小步都准許多深一點點，磨久了就鑽進牆裡：已經碰到時不准再深（`drive` 的 `feel`）。
+- 上坡起步被坡度往後拉一點點，就被當成「正在倒車」一直踩煞車，永遠起不了步：引擎直接跟坡度對拉，煞車和阻力才是先拉再擋（`drive` 的 `feel`）。
 - 相鄰兩棵同種、同方向，一眼看出是複製的：每 3 × 3 格的方向錯開，測試會抓。
 - 遠的樹換成照片以後變禿、變黑：縮小的貼圖把透明門檻放寬，法線朝鏡頭鼓起來。
 - 在沒有螢幕的 Chromium 拍 WebGPU 畫布是空白的：畫進 `RenderTarget` 再讀出來；瀏覽器要加 `--use-vulkan=swiftshader --use-angle=vulkan --disable-vulkan-surface`。

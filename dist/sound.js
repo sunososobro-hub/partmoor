@@ -1,4 +1,4 @@
-/* partmoor 0.20.0 sound | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.21.0 sound | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Sound that works on phones and in 3D: woken by the first tap, near and far, left and right, one volume knob, files or made on the spot.
@@ -143,5 +143,5 @@ function createSound(opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { SOUND_DEFAULTS, hear, createLimiter, createSound });
-P.parts.sound = '0.20.0';
+P.parts.sound = '0.21.0';
 })();
