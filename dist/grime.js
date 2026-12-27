@@ -1,4 +1,4 @@
-/* partmoor 0.19.0 grime | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.20.0 grime | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Dirt on what stands and lies outdoors, worked out per pixel, no pictures: mud splashed along the foot of a wall, streaks the rain has drawn
@@ -53,5 +53,5 @@ function grimeNodes(TSL, { groundNoise }) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { GRIME, grimeNodes });
-P.parts.grime = '0.19.0';
+P.parts.grime = '0.20.0';
 })();

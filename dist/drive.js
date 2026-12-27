@@ -1,4 +1,4 @@
-/* partmoor 0.19.0 drive | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.20.0 drive | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Getting into a vehicle, driving it and getting out again, on a keyboard or a thumb stick. Numbers only: no drawing, no engine.
@@ -193,5 +193,5 @@ const getForwardYaw = (heading) => Math.PI / 2 - heading;
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createDriveState, getVehiclePoint, getFootprint, stepDrive, getDistanceToVehicle, findVehicle, getExitSpot, getDriveInput, getDriverEye, getChaseCamera, getForwardYaw });
-P.parts.drive = '0.19.0';
+P.parts.drive = '0.20.0';
 })();
