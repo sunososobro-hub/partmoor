@@ -31,18 +31,19 @@ function createLimiter(max) { let t = -1e9, n = 0; return now => { if (now - t >
  * @returns sound
  *   start()                       call from every tap or key press that starts or continues the game (phones demand a tap)
  *   setEar({x, y, z, fx, fz})     every frame, or setEar(camera) with a three.js camera
- *   load(table, urlOf)            table = {name: {files: [..], volume, loop}}; urlOf(file) -> address. Resolves to the names that arrived
+ *   load(table, urlOf)            table = {name: {files: [..], volume, loop, group}}; urlOf(file) -> address. Resolves to the names that arrived
  *   play(name, {at, volume, rate, pitch})   at = {x, y, z}; without it the sound is right here. pitch .1 = up to 10% higher or lower each time
  *   loop(name, {at, volume})      -> {set({at, volume}, seconds), stop(seconds)}
  *   noise({...}) / tone({...})    made on the spot, see below
  *   hum({type, frequency, q, volume})   endless filtered noise (wind, rain, river) -> the same handle as loop()
  *   muffle(0..1)                  1 = under water
+ *   setGroup(group, 0..1)         a volume knob of its own for the sounds whose table entry (or add) says `group`; from the next play on
  *   add(name, buffers, {volume})  sounds the game has already unpacked itself; replaces what was there
  *   out                           the node everything goes through, for a game's own nodes (null before the first tap)
  *   play, noise and tone also take `near` and `range` for one sound: a gate being rammed carries further than a footstep
  */
 function createSound(opts = {}) {
-  const o = { ...SOUND_DEFAULTS, ...opts }, ear = { x: 0, y: 0, z: 0, fx: 0, fz: -1 }, bank = new Map(), allow = createLimiter(o.maxPerSecond);
+  const o = { ...SOUND_DEFAULTS, ...opts }, ear = { x: 0, y: 0, z: 0, fx: 0, fz: -1 }, bank = new Map(), groups = new Map(), allow = createLimiter(o.maxPerSecond);
   let ac = null, master, mask, noiseBuffer, volume = o.volume, muted = false, dull = 0, waiting = [];
   const now = () => ac.currentTime, ready = () => ac && ac.state !== 'closed';
   const level = () => (muted ? 0 : volume) * (1 - .4 * dull);
@@ -90,6 +91,7 @@ function createSound(opts = {}) {
       if (e.isCamera) { const m = e.matrixWorld.elements; ear.x = m[12]; ear.y = m[13]; ear.z = m[14]; ear.fx = -m[8]; ear.fz = -m[10]; if (Math.hypot(ear.fx, ear.fz) < 1e-3) { ear.fx = m[4]; ear.fz = m[6]; } } else Object.assign(ear, e);
     },
     setVolume(v) { volume = Math.max(0, Math.min(1, v)); if (ready()) glide(master.gain, level()); },
+    setGroup(group, v) { groups.set(group, Math.max(0, Math.min(1, v))); },
     mute(on = true) { muted = !!on; if (ready()) glide(master.gain, level()); },
     muffle(k) { k = Math.max(0, Math.min(1, k)); if (Math.abs(k - dull) < .01 && k !== 0 && k !== 1 || k === dull) return; dull = k; if (ready()) { glide(mask.frequency, 20000 * .009 ** k); glide(master.gain, level()); } },
 
@@ -98,21 +100,21 @@ function createSound(opts = {}) {
       const files = Object.entries(table).flatMap(([name, e]) => (e.files || [e.file]).filter(Boolean).map(f => ({ name, e, f })));
       const raw = await Promise.all(files.map(async x => { try { const r = await fetch(urlOf(x.f)); if (!r.ok) throw new Error(r.status); return { ...x, data: await r.arrayBuffer() }; } catch (err) { console.warn(`sound: ${x.f} did not load (${err.message})`); return null; } }));
       if (!ready()) await new Promise(ok => waiting.push(ok));
-      await Promise.all(raw.filter(Boolean).map(async x => { try { const b = await ac.decodeAudioData(x.data); if (!bank.has(x.name)) bank.set(x.name, { list: [], volume: x.e.volume ?? 1, last: -1 }); bank.get(x.name).list.push(b); } catch { console.warn(`sound: ${x.f} is not a sound file`); } }));
+      await Promise.all(raw.filter(Boolean).map(async x => { try { const b = await ac.decodeAudioData(x.data); if (!bank.has(x.name)) bank.set(x.name, { list: [], volume: x.e.volume ?? 1, group: x.e.group, last: -1 }); bank.get(x.name).list.push(b); } catch { console.warn(`sound: ${x.f} is not a sound file`); } }));
       return [...bank.keys()];
     },
-    add(name, buffers, { volume = 1 } = {}) { const list = [].concat(buffers).filter(Boolean); if (list.length) bank.set(name, { list, volume, last: -1 }); return list.length > 0; },
+    add(name, buffers, { volume = 1, group } = {}) { const list = [].concat(buffers).filter(Boolean); if (list.length) bank.set(name, { list, volume, group, last: -1 }); return list.length > 0; },
     has: name => bank.has(name),
     /** true when it was really started */
     play(name, { at = null, volume = 1, rate = 1, pitch = 0, near, range } = {}) {
       const e = bank.get(name), law = lawOf(near, range); if (!ready() || !e || at && !hear(ear, at, law) || !allow(now())) return false;
       let i = Math.floor(Math.random() * e.list.length); if (e.list.length > 1 && i === e.last) i = (i + 1) % e.list.length; e.last = i;   // never the same take twice in a row
       const s = ac.createBufferSource(), r = route(s, at, law); s.buffer = e.list[i]; s.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * pitch);
-      r.shape.gain.value = e.volume * volume; s.onended = () => r.off(); s.start(now() + r.h.delay); return true;
+      r.shape.gain.value = e.volume * volume * (groups.get(e.group) ?? 1); s.onended = () => r.off(); s.start(now() + r.h.delay); return true;
     },
     loop(name, { at = null, volume = 1 } = {}) {
       const e = bank.get(name); if (!ready() || !e) return SILENT;
-      const s = ac.createBufferSource(); s.buffer = e.list[0]; return endless(s, at, e.volume * volume);
+      const s = ac.createBufferSource(); s.buffer = e.list[0]; return endless(s, at, e.volume * volume * (groups.get(e.group) ?? 1));
     },
     hum({ type = 'lowpass', frequency = 400, q = .7, volume = .05, at = null } = {}) {
       if (!ready()) return SILENT;
