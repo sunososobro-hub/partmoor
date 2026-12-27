@@ -36,3 +36,6 @@ export * from './people.js';
 export * from './motion.js';
 export * from './wear.js';
 export * from './drive.js';
+export * from './actors.js';
+export * from './stills.js';
+export * from './sit.js';
