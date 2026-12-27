@@ -355,6 +355,7 @@ finish.set({ contact: true, bounce: true, beams: true, glare: true }); finish.re
 ```
 
 - 數字都在 `OUTDOOR_KEYS`（太陽每個高度一列，線性光），遊戲可以帶自己的表。
+- 只想讓陰影亮一點或暗一點：`light.apply({ ..., fillPower: 1.3 })`，乘在所有不是太陽、月亮直射的光上，天空的樣子不變。每一幀都要給，不給就是 1。改 `light.fill.intensity` 沒有用。
 - `contact` 牆腳和車底的暗、`bounce` 陰影靠近曬到太陽的地面時比較亮比較暖、`beams` 陰影之間的光束、`glare` 光暈。後兩樣只在太陽低的時候畫；`bounce`、`beams` 要影子圖，拿不到就自己關掉。串接陰影（CSM）的 `shadows` 由近到遠排。
 - 手機可選 `light.finish({ ..., contact: { quality: 'mobile' } })`：GTAO 保持半解析度及原本的樣本、半徑和強度，只把接觸陰影的 16 點深度感知重建改成 4 點（不影響反彈光、光束或預設模式）。較窄的濾波有機會看見更多取樣噪聲，請依裝置選用。
 - 只要數字不要畫面：`outdoorMoment(太陽高度, { clouds, mist })`，不用 three.js。
