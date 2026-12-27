@@ -41,3 +41,4 @@ export * from './drive.js';
 export * from './actors.js';
 export * from './stills.js';
 export * from './sit.js';
+export * from './ragdoll.js';

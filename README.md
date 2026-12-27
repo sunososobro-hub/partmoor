@@ -44,6 +44,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `sit` | 人坐在座墊上、手握把手、手指握起來、腳踩踏板；座位尺寸由遊戲給 | 從鐵皮末日搬來 |
 | `wear` | 貼在有骨架的人手腳上的東西（繃帶、傷口、臂章）：從骨頭往外找皮膚鋪一張小網格，每種身材、每個精細度都合身，骨頭權重跟皮膚一樣，用同一支著色器畫；只吐數字 | 自己寫；three.js 的 `DecalGeometry` 不帶骨頭權重，人一動就掉下來 |
 | `drive` | 上車、駕駛、下車：找最近的車、撞到東西就停、下車找空位、第一人稱和後方鏡頭、鍵盤和拇指同一套；給 `spec.feel` 就有慣性、側滑、壓車、坡度、撞擊反彈，給 `spec.camera` 鏡頭會跟著甩和震；只算數字，任何畫圖引擎都能用 | 自己寫（完整物理引擎對手機太重，手感也難調） |
+| `ragdoll` | 人被撞飛、摔車、倒地：從當下的姿勢鬆掉，照力道飛出、翻滾、貼著地面停下，再爬起來或躺著；膝蓋手肘不反折、不穿地；地面和牆由遊戲用函式給；只算數字，任何畫圖引擎都能用 | 自己寫（Rapier、cannon-es 要多載一整套引擎，關節限制和「絕不穿地」還是得自己補） |
 | `loop` | 主迴圈：遊戲每步時間固定，每格畫一次；切背景不會暴衝 | 自己寫 |
 | `caption` | 字幕、提示、警告：照字數停留、排隊、只說一次、暫停就停 | 自己寫 |
 | `dash` | 角落的儀表板：上緣或下緣、一行可以當按鈕並標按鍵、位置、避開瀏海、手機橫拿自動排成一列、值沒變就不動畫面；有哪幾行、長什麼樣由遊戲決定 | 自己寫 |
@@ -84,7 +85,7 @@ git commit -am "Release" && git push
 
 玩家大約 5 分鐘內拿到，已經開著的頁面要重新整理。
 
-會打包的專案也可以直接 `import` `src/index.js`。所有參數都寫在各檔案開頭。範例：`demo/index.html`（操作）、`demo/phone.html`（直拿橫拿、點一下、動作按鈕）、`demo/light.html`（打光，可以拉時間）、`demo/world.html`（小兵、草、水、雨、煙塵、聲音）、`demo/forest.html`（山林，要能連網抓植物）、`demo/drive.html`（汽車和機車的手感，可以切回原本的比）。
+會打包的專案也可以直接 `import` `src/index.js`。所有參數都寫在各檔案開頭。範例：`demo/index.html`（操作）、`demo/phone.html`（直拿橫拿、點一下、動作按鈕）、`demo/light.html`（打光，可以拉時間）、`demo/world.html`（小兵、草、水、雨、煙塵、聲音）、`demo/ragdoll.html`（撞飛、翻滾、爬起來）、`demo/forest.html`（山林，要能連網抓植物）、`demo/drive.html`（汽車和機車的手感，可以切回原本的比）。
 
 ## 操作、按鈕、載入
 
@@ -228,6 +229,25 @@ const view = getChaseCamera(state, car, y, getForwardYaw(camera.heading), pitch,
 
 - `depth` 要說得出「多深」，反彈方向才準；只會回答有沒有撞到的，就照原路彈回去。
 - 撞多大力算摔車、扣多少體力由遊戲決定，這裡只回報力道和方向。
+
+## 被撞飛、跌倒、爬起來
+
+`ragdoll` 接 `motion` 的人，寫回同一份 `man.bones`，原本怎麼畫就怎麼畫。推力和速度是公尺／秒；位置和 `depth` 用遊戲世界的單位，`man.scale` 是一公尺幾個單位。完整欄位在 `src/ragdoll.js` 開頭。
+
+```js
+const dolls = Partmoor.createRagdolls({ ground: (x, z, y) => height, depth: (x, z, radius, y) => deep, friction: .8 });   // depth 跟 drive 同一個函式；地上濕滑 .4、草叢 1.2
+const doll = dolls.fall(man, { push: { x, y, z }, height: .5, spin: 0 });     // 力道多大、撞在離腳幾公尺：撞腿頭往後甩，撞胸口往前撲
+motion.update(men, dt, eye); dolls.update(dt);                                // 每格，順序不能反
+if (doll.knock > 3) thud(doll.knock);                                         // 這一格身體撞到地或牆多重
+if (doll.state === 'lying' && doll.time > 1) doll.rise();                     // falling → lying → rising → up；不叫 rise 就一直躺著
+if (doll.state === 'up') dolls.release(man);                                  // 站好了，還給遊戲
+```
+
+- 倒地期間不要改 `man.x`、`y`、`z`；鏡頭跟 `doll.x`、`y`、`z`（屁股的位置）。`rise()` 之後 `man` 已經在要站起來的地方，等 `up` 再讓他走。
+- 不用 `motion` 的：`dolls.stand(bones, { x, y, z, turn, scale })` 做一個站著的人，`bones` 是 `people.make()` 給的那份。
+- 躺著、倒下、爬起來的途中都能再撞一次：再叫 `fall` 或 `doll.push`。
+- 撞多大力才跌、扣多少體力由遊戲決定。人跟人不會互相擋。身體是用球去碰地的，衣服可能陷進地面幾公分；很薄的牆角、樓梯邊也可能露出一點。
+- 四個人同時翻滾，一格約 0.2 毫秒（在 Node 量的）；躺好之後不花時間，也不再問地面高度。
 
 ## 線上設定檔
 
@@ -547,6 +567,10 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - WebGPURenderer 的普通材質，自己加的 `uniform` 改了值也不會更新（它只看材質自己的屬性）：每一幀會變的要 `.setGroup(renderGroup)`，也省掉每個物件各傳一次（`outdoor`）。
 - 車貼著牆一直磨，每一小步都准許多深一點點，磨久了就鑽進牆裡：已經碰到時不准再深（`drive` 的 `feel`）。
 - 上坡起步被坡度往後拉一點點，就被當成「正在倒車」一直踩煞車，永遠起不了步：引擎直接跟坡度對拉，煞車和阻力才是先拉再擋（`drive` 的 `feel`）。
+- 倒地的人剛好碰到路緣或樓梯邊，一步之內被推出十幾公分，等於用槍打出去：推出的速度要有上限，畫面上另外把整個人抬到地面上（`ragdoll`）。
+- 倒地的人卡在樓梯邊一直抖，永遠不算停：除了看速度，也要看一秒內有沒有真的移動（`ragdoll`）。
+- 爬起來時每格把 `man.x` 改成屁股的位置，`motion` 就以為他在走，越走越遠：人的位置定在要站的地方，只動骨頭（`ragdoll`）。
+- 手指剛拖完畫面馬上點按鈕，`click` 有時不會來（模擬觸控的 Chrome 抓到的）：遊戲按鈕用 `press`，按下就動作（`demo/ragdoll.html`）。
 - 相鄰兩棵同種、同方向，一眼看出是複製的：每 3 × 3 格的方向錯開，測試會抓。
 - 遠的樹換成照片以後變禿、變黑：縮小的貼圖把透明門檻放寬，法線朝鏡頭鼓起來。
 - 在沒有螢幕的 Chromium 拍 WebGPU 畫布是空白的：畫進 `RenderTarget` 再讀出來；瀏覽器要加 `--use-vulkan=swiftshader --use-angle=vulkan --disable-vulkan-surface`。
