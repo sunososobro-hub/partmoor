@@ -1,4 +1,4 @@
-/* partmoor 0.19.0 drive | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.20.0 drive | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Getting into a vehicle, driving it and getting out again, on a keyboard or a thumb stick. Numbers only: no drawing, no engine.
@@ -12,7 +12,33 @@
  *   lean (radians two wheels lean at most, 0 for the rest), eye {left, up, forward}, chase {back, up},
  *   steerRate (how fast the wheel follows, default 6), leanRate (default 5)
  * state = createDriveState({x, z, heading});  every frame: stepDrive(state, getDriveInput(keys, stickX, stickY), spec, seconds, scale, depth)
- *   depth(x, z, radius) -> how deep that circle is in something solid, world units, 0 when free */
+ *   depth(x, z, radius) -> how deep that circle is in something solid, world units, 0 when free
+ *
+ * spec.feel: weight, sliding, bumps. Without it everything is as described above; with it each number left out switches its own thing off.
+ *   response        m/s³: how fast a pedal takes hold. Letting go is immediate
+ *   slip            the nose turns this much harder than the tyres hold (0.3 = 30 %), so fast corners drift. 0: only bumps and the handbrake slide
+ *   handbrakeGrip   share of `grip` left with the handbrake on, handbrakeBrake: share of `braking` it has. Both 1 when left out
+ *   align           how strongly a sliding vehicle turns back to where it is going, 1/s (2)
+ *   slope           share of gravity that pulls it along a slope; needs `ground`
+ *   dive            radians the nose goes down at full braking, half of it up at full throttle
+ *   roll            radians the body leans out of a bend at the limit of its grip (cars)
+ *   bank            radians it leans into the bend at that limit (two wheels), in place of `lean`; comes out in state.lean
+ *   stiffness, damping   of the springs under dive, roll and bank: radians/s (9), share of critical (0.5)
+ *   bounce          share of the speed into a wall that comes back, 0..1. Left out: it stops dead. Slower than 1 m/s nothing comes back
+ *   scrape          share of the speed along the wall lost in a hard hit (0.2)
+ *   twist           how freely a hit off the middle turns the vehicle, 0..1 (0.4); settle: how fast that dies out, 1/s (3)
+ *   jolt            how hard a hit shakes the body on its springs, rad/s per m/s
+ * stepDrive(..., depth, { ground }):  ground(x, z) -> height, world units
+ * With feel the state also has:
+ *   slide   m/s to the left, next to `speed` ahead;  spin   rad/s from a hit
+ *   pitch   radians, nose down is positive;  roll   radians, to the right is positive, like `lean`;  grade   radians, uphill is positive
+ *   hit     null, or the hardest hit of this frame: { speed (m/s into it, what stepDrive returns), x, z (unit vector, the way the vehicle is pushed),
+ *           left, forward (where on the vehicle, meters from its middle) }
+ *
+ * The camera's weight: camera = createDriveCamera(state);  every frame, after stepDrive: stepDriveCamera(camera, state, spec, seconds)
+ * spec.camera, each left out = off: wide (degrees more at top speed), lag (seconds it trails the turn), maxLag (radians, 0.6),
+ *   shake (meters at the hardest), shakeSpeed (the hit that gives that, m/s, 10), shakeSeconds (0.5)
+ *   camera.heading   for getForwardYaw;  camera.wide   degrees to add to the angle of view;  camera.x, y   meters to the side and up;  camera.roll   radians */
 
 /** Longer steps than this could jump through a wall, meters */
 const Step = 0.25;
@@ -66,7 +92,10 @@ function getSpeed(speed, { throttle, handbrake }, spec, seconds) {
 }
 
 /** One frame of driving. What is in the way stops the vehicle. @returns the speed it hit something with, meters per second, or 0 */
-function stepDrive(state, input, spec, seconds, scale, depth) {
+function stepDrive(state, input, spec, seconds, scale, depth, { ground } = {}) {
+    if (spec.feel) {
+        return stepFeel(state, input, spec, seconds, scale, depth, ground);
+    }
     state.speed = getSpeed(state.speed, input, spec, seconds);
     state.steer = towards(state.steer, clamp(input.steer, -1, 1), (spec.steerRate ?? 6) * seconds);
     const radius = Math.max(spec.turnRadius, state.speed * state.speed / spec.grip);
@@ -107,6 +136,258 @@ function stepDrive(state, input, spec, seconds, scale, depth) {
         }
     }
     return 0;
+}
+
+const Gravity = 9.81;
+/** Below this speed into a wall it stays against it, m/s: or it would tremble there */
+const Resting = 1;
+/** Harder hits do not throw the body any further, m/s */
+const HardestJolt = 14;
+
+/** Speed after the pedals and the slope, along the vehicle */
+function getHeavySpeed(state, input, spec, seconds) {
+    const { response, slope = 0, handbrakeBrake = 1 } = spec.feel;
+    const pull = slope * Gravity * Math.sin(state.grade);
+    // The engine works against the slope; brakes and drag only hold, so there the slope pulls first and they stop what is left.
+    // Left alone on a slope it stays, like a car in gear
+    const isDriven = !input.handbrake && input.throttle * state.speed >= 0 && input.throttle !== 0;
+    const isParked = !input.handbrake && input.throttle === 0 && Math.abs(state.speed) < 0.3;
+    const rolled = isParked ? 0 : pull * seconds;
+    const speed = isDriven ? state.speed : state.speed - rolled;
+    const after = isDriven ? rolled : 0;
+    // An engine that also has to climb does not reach the same speed
+    const climb = clamp(1 - pull / spec.acceleration, 0.15, 1.4);
+    const drop = clamp(1 + pull / spec.acceleration, 0.15, 1.4);
+    const own = slope === 0 && handbrakeBrake === 1 ? spec : {
+        ...spec,
+        maxSpeed: spec.maxSpeed * climb,
+        reverseSpeed: spec.reverseSpeed * drop,
+        braking: spec.braking * (input.handbrake ? handbrakeBrake : 1)
+    };
+    const asked = getSpeed(speed, input, own, seconds);
+    if (!isDriven && state.speed === 0 && asked === 0) {
+        // standing, and what holds it is stronger than the slope
+        return [0, 0];
+    }
+    if (response === undefined) {
+        return [asked - after, (asked - speed) / seconds];
+    }
+    const force = (asked - speed) / seconds;
+    const from = force * state.push > 0 ? state.push : 0;
+    state.push = Math.abs(force) < Math.abs(from) ? force : towards(from, force, response * seconds);
+    return [speed + state.push * seconds - after, state.push];
+}
+
+/** A damped spring in steps short enough to stay calm on a slow phone */
+function swing(state, name, rate, target, { stiffness = 9, damping = 0.5 }, seconds) {
+    const count = Math.ceil(seconds * 120);
+    const step = seconds / count;
+    for (let i = 0; i < count; i++) {
+        state[rate] += ((target - state[name]) * stiffness * stiffness - 2 * damping * stiffness * state[rate]) * step;
+        state[name] += state[rate] * step;
+    }
+}
+
+/** The way out of what `pose` is in, and the circle that is deepest in it */
+function getContact(pose, spec, scale, depth, moveX, moveZ) {
+    const e = 0.05 * scale;
+    let x = 0;
+    let z = 0;
+    let deepest = null;
+    let most = 0;
+    for (const circle of getFootprint(pose, spec, scale)) {
+        const here = depth(circle.x, circle.z, circle.radius);
+        if (here > 0) {
+            x += depth(circle.x - e, circle.z, circle.radius) - depth(circle.x + e, circle.z, circle.radius);
+            z += depth(circle.x, circle.z - e, circle.radius) - depth(circle.x, circle.z + e, circle.radius);
+        }
+        if (here > most) {
+            most = here;
+            deepest = circle;
+        }
+    }
+    let length = Math.hypot(x, z);
+    if (length < 1e-6 * scale) {
+        // `depth` does not say which way: back where it came from
+        [x, z, length] = [-moveX, -moveZ, Math.hypot(moveX, moveZ)];
+    }
+    x /= length;
+    z /= length;
+    const at = deepest ?? { x: pose.x, z: pose.z, radius: 0 };
+    return { x, z, armX: (at.x - pose.x - x * at.radius) / scale, armZ: (at.z - pose.z - z * at.radius) / scale };
+}
+
+function stepFeel(state, input, spec, seconds, scale, depth, ground) {
+    const { feel } = spec;
+    const { slip = 0, handbrakeGrip = 1, align = 2, slope = 0, dive, roll, bank, bounce, scrape = 0.2, twist = 0.4, settle = 3, jolt = 0 } = feel;
+    for (const name of ['slide', 'spin', 'push', 'pitch', 'pitchRate', 'roll', 'rollRate', 'leanRate', 'grade']) {
+        state[name] ??= 0;
+    }
+    state.hit = null;
+    if (!(seconds > 0)) {
+        return 0;
+    }
+    if (ground) {
+        const [ax, az] = getVehiclePoint(state, 0, spec.length / 2, scale);
+        const [bx, bz] = getVehiclePoint(state, 0, -spec.length / 2, scale);
+        state.grade = Math.atan2(ground(ax, az) - ground(bx, bz), spec.length * scale);
+    } else {
+        state.grade = 0;
+    }
+    // It can only move sideways when something can make it
+    const isLoose = slip > 0 || bounce !== undefined || handbrakeGrip < 1;
+    const [speed, push] = getHeavySpeed(state, input, spec, seconds);
+    state.speed = speed;
+    state.steer = towards(state.steer, clamp(input.steer, -1, 1), (spec.steerRate ?? 6) * seconds);
+
+    const curve = -state.steer / Math.max(spec.turnRadius, speed * speed / (spec.grip * (1 + slip)));
+    const total = speed * speed + state.slide * state.slide;
+    // sine times cosine of the angle it slides at: nothing when it goes straight, forwards or backwards
+    const back = total > 0.01 ? align * (input.handbrake ? handbrakeGrip : 1) * speed * state.slide / total : 0;
+    const turning = speed * curve + (isLoose ? back : 0) + state.spin;
+    let sin = Math.sin(state.heading);
+    let cos = Math.cos(state.heading);
+    let vx = sin * speed + cos * state.slide;
+    let vz = cos * speed - sin * state.slide;
+
+    const steps = Math.ceil(Math.max(Math.hypot(speed, state.slide) * seconds / Step, Math.abs(state.spin) * seconds * spec.length / 2 / Step));
+    const time = seconds / steps;
+    let now = steps > 0 ? getDepth(state, spec, scale, depth) : 0;
+    // Rubbing along something for a minute may not work its way into it, a little every step
+    const room = () => (isLoose && now > 0.02 * scale ? 1e-6 : Touch) * scale;
+    let kickPitch = 0;
+    let kickRoll = 0;
+    let hits = 0;
+    for (let i = 0; i < steps; i++) {
+        const turned = turning * time;
+        const middle = state.heading + turned / 2;
+        const at = (part, turn, x, z) => ({ x: state.x + x * time * part * scale, z: state.z + z * time * part * scale, heading: state.heading + turn * part });
+        const next = isLoose ? at(1, turned, vx, vz) : at(1, turned, Math.sin(middle) * speed, Math.cos(middle) * speed);
+        const straight = isLoose ? at(1, 0, vx, vz) : at(1, 0, Math.sin(state.heading) * speed, Math.cos(state.heading) * speed);
+        const run = (isLoose ? Math.sign(speed) * Math.hypot(vx, vz) : speed) * time;
+        let moved = false;
+        for (const pose of [next, straight]) {
+            const then = getDepth(pose, spec, scale, depth);
+            if (then <= now + room()) {
+                Object.assign(state, pose);
+                state.run += run;
+                now = then;
+                moved = true;
+                break;
+            }
+        }
+        if (moved) {
+            continue;
+        }
+        const moveX = (straight.x - state.x) / scale / time;
+        const moveZ = (straight.z - state.z) / scale / time;
+        const contact = getContact(straight, spec, scale, depth, moveX, moveZ);
+        let into = -(moveX * contact.x + moveZ * contact.z);
+        if (!(into > 0)) {
+            // it was already leaving that wall: something behind it is in the way
+            const fast = Math.hypot(moveX, moveZ) || 1;
+            Object.assign(contact, { x: -moveX / fast, z: -moveZ / fast });
+            into = Math.hypot(moveX, moveZ);
+        }
+        sin = Math.sin(state.heading);
+        cos = Math.cos(state.heading);
+        if (into > (state.hit?.speed ?? 0)) {
+            state.hit = {
+                speed: into, x: contact.x, z: contact.z,
+                left: contact.armX * cos - contact.armZ * sin, forward: contact.armX * sin + contact.armZ * cos
+            };
+        }
+        kickPitch -= (contact.x * sin + contact.z * cos) * into;
+        kickRoll += (contact.x * cos - contact.z * sin) * into;
+        if (bounce === undefined) {
+            vx = vz = state.spin = 0;
+            break;
+        }
+        // Up to the wall first, so that it does not turn back in front of it
+        let part = 0;
+        for (let half = 0.5; half > 0.05; half /= 2) {
+            const pose = at(part + half, 0, moveX, moveZ);
+            if (getDepth(pose, spec, scale, depth) <= now + room()) {
+                part += half;
+            }
+        }
+        Object.assign(state, at(part, 0, moveX, moveZ));
+        // A hit off the middle goes partly into turning it
+        const arm = contact.armZ * contact.x - contact.armX * contact.z;
+        const inertia = (spec.length * spec.length + spec.width * spec.width) / 12;
+        const strike = into * (1 + (into > Resting ? bounce : 0)) / (1 + twist * arm * arm / inertia);
+        const along = Math.max(0, 1 - scrape * into / Math.max(into, Math.hypot(vx, vz)));
+        const alongX = (vx + contact.x * into) * along;
+        const alongZ = (vz + contact.z * into) * along;
+        vx = alongX + contact.x * (strike - into);
+        vz = alongZ + contact.z * (strike - into);
+        state.spin += twist * arm * strike / inertia;
+        // boxed in: the rest of this frame changes nothing
+        if (++hits === 4) {
+            break;
+        }
+    }
+
+    sin = Math.sin(state.heading);
+    cos = Math.cos(state.heading);
+    // m/s² the tyres push it sideways, to the left is positive
+    let hold = speed * turning;
+    if (isLoose || state.hit) {
+        state.speed = vx * sin + vz * cos;
+        const slide = vx * cos - vz * sin;
+        const grip = spec.grip * (input.handbrake ? handbrakeGrip : 1);
+        state.slide = towards(slide, 0, grip * seconds);
+        hold = (state.slide - slide) / seconds;
+    }
+    state.spin *= Math.exp(-settle * seconds);
+    if (Math.abs(state.spin) < 0.001) {
+        state.spin = 0;
+    }
+
+    // The body on its springs
+    const side = clamp(hold / spec.grip, -1, 1);
+    const thrown = clamp(kickPitch, -HardestJolt, HardestJolt) * jolt;
+    const tipped = clamp(kickRoll, -HardestJolt, HardestJolt) * jolt;
+    if (dive !== undefined || jolt) {
+        state.pitchRate += thrown;
+        swing(state, 'pitch', 'pitchRate', (dive ?? 0) * clamp(-push / spec.braking, -0.5, 1), feel, seconds);
+    }
+    if (bank !== undefined) {
+        state.leanRate += tipped;
+        swing(state, 'lean', 'leanRate', -bank * side, feel, seconds);
+    } else {
+        const lean = spec.lean * state.steer * clamp(Math.abs(state.speed) / (spec.maxSpeed / 2), 0, 1);
+        state.lean = towards(state.lean, lean, (spec.leanRate ?? 5) * spec.lean * seconds);
+        if (roll !== undefined || jolt) {
+            state.rollRate += tipped;
+            swing(state, 'roll', 'rollRate', (roll ?? 0) * side, feel, seconds);
+        }
+    }
+    return state.hit?.speed ?? 0;
+}
+
+function createDriveCamera({ heading }) {
+    return { heading, wide: 0, x: 0, y: 0, roll: 0, shock: 0, time: 0 };
+}
+
+/** One frame of the camera's weight, after stepDrive */
+function stepDriveCamera(camera, state, spec, seconds) {
+    const { wide = 0, lag = 0, maxLag = 0.6, shake = 0, shakeSpeed = 10, shakeSeconds = 0.5 } = spec.camera ?? {};
+    const behind = (state.heading - camera.heading) * (lag > 0 ? Math.exp(-seconds / lag) : 0);
+    camera.heading = state.heading - clamp(behind, -maxLag, maxLag);
+    const fast = clamp(Math.hypot(state.speed, state.slide ?? 0) / spec.maxSpeed, 0, 1);
+    // the square: nothing in town traffic, all of it at full speed
+    camera.wide += (wide * fast * fast - camera.wide) * (1 - Math.exp(-3 * seconds));
+    camera.time += seconds;
+    const hit = state.hit?.speed ?? 0;
+    camera.shock = Math.max(camera.shock - seconds / shakeSeconds, hit > Resting ? Math.min(1, hit / shakeSpeed) : 0, 0);
+    const force = shake * camera.shock * camera.shock;
+    // uneven waves instead of chance: the same hit looks the same twice
+    const wave = (a, b) => (Math.sin(camera.time * a) + Math.sin(camera.time * b + 1.3)) / 2;
+    camera.x = force * wave(61, 97);
+    camera.y = force * wave(73, 113);
+    camera.roll = force * 0.15 * wave(53, 83);
+    return camera;
 }
 
 /** Meters from a point of the world to the side of the vehicle, 0 inside it */
@@ -192,6 +473,6 @@ function getChaseCamera({ x, z }, { chase }, ground, yaw, pitch, scale, isBlocke
 const getForwardYaw = (heading) => Math.PI / 2 - heading;
 
 const P = globalThis.Partmoor ??= { parts: {} };
-Object.assign(P, { createDriveState, getVehiclePoint, getFootprint, stepDrive, getDistanceToVehicle, findVehicle, getExitSpot, getDriveInput, getDriverEye, getChaseCamera, getForwardYaw });
-P.parts.drive = '0.19.0';
+Object.assign(P, { createDriveState, getVehiclePoint, getFootprint, stepDrive, createDriveCamera, stepDriveCamera, getDistanceToVehicle, findVehicle, getExitSpot, getDriveInput, getDriverEye, getChaseCamera, getForwardYaw });
+P.parts.drive = '0.20.0';
 })();
