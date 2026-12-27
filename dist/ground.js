@@ -1,11 +1,11 @@
-/* partmoor 0.16.0 ground | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.17.0 ground | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Ground made of several textures: concrete yards with weeds in the joints, bare soil, lawn. The textures are in the shared model library
  * (`base/textures/ground`, `surface`). Three ideas: patches come from noise, so nobody paints a mask; where two grounds meet the higher
  * one shows first, so grass stands out of the cracks instead of fading; one texture is laid twice at different places, so it does not repeat.
  * GROUND_GLSL is plain GLSL for WebGL 2 and works in any renderer. mixGround() puts one more ground into a three.js material, layerGround()
- * any number of them with their bumps; nothing is imported here. */
+ * any number of them with their bumps. groundNodes() is the same in TSL, for WebGPURenderer. Nothing is imported here. */
 
 /** Functions only, no uniforms. Everything is in metres. Keep positions below about 40 000 m, or the noise gets coarse. */
 const GROUND_GLSL = `
@@ -61,6 +61,55 @@ vec2 groundTilt(sampler2D normals, vec2 at, float size, float swap, vec2 dx, vec
   vec2 a = swap < 1. ? textureGrad(normals, at / size, dx / size, dy / size).xy * 2. - 1. : vec2(0.);
   return swap > 0. ? mix(a, (textureGrad(normals, t * at + .37, t * dx, t * dy).xy * 2. - 1.) * GROUND_TURN, swap) : a;
 }`;
+
+const groundKits = new WeakMap();
+/**
+ * GROUND_GLSL in the shader language of three.js (r180 or newer, WebGPURenderer): same names, same numbers. How to draw only; sizes, shares and
+ * colours come from the game. Call the results inside Fn(). One set per copy of three.js: ask as often as you like.
+ * @param {object} TSL  three/tsl
+ * @returns {object}
+ *   groundHash(p), groundNoise(p)                 0..1
+ *   groundBlend(amount, below, above, soft)       share of the upper ground, 0..1
+ *   groundPlace(at)                               { at, dx, dy, pixel }: where a pixel is, in metres, and how that changes to the next ones. Make it outside any If()
+ *   groundTexture(map, layer, place, size)        the texture twice, no visible repeats. layer: of an array texture, or null for a plain one. May stand inside an If()
+ *   groundYard(at, concreteShare, pixel)          x: concrete, y: weeds, z: brightness of the concrete
+ *   paintLine(distance, halfWidth, pixel)         share of a painted line, 0..1. distance: metres to its middle; a line thinner than a pixel gets fainter, it does not flicker
+ */
+function groundNodes(TSL) {
+  // functions with a name may be in a shader only once, so a second set would not compile next to the first
+  if (groundKits.has(TSL.Fn)) return groundKits.get(TSL.Fn);
+  const { Fn, texture, vec2, vec3, float, uint, ivec2, uvec2, bitXor, floor, fract, mix, smoothstep, dFdx, dFdy, fwidth } = TSL;
+  const groundHash = Fn(([p]) => {
+    const q = uvec2(ivec2(p)).mul(uvec2(1597334673, 3812015801)).toVar(), n = bitXor(q.x, q.y).mul(uint(1597334673));
+    return float(n.shiftRight(uint(8))).div(16777215);
+  }).setLayout({ name: 'groundHash', type: 'float', inputs: [{ name: 'p', type: 'vec2' }] });
+  const groundNoise = Fn(([p]) => {
+    const i = floor(p).toVar(), f = fract(p).toVar(); f.assign(f.mul(f).mul(float(3).sub(f.mul(2))));
+    return mix(mix(groundHash(i), groundHash(i.add(vec2(1, 0))), f.x), mix(groundHash(i.add(vec2(0, 1))), groundHash(i.add(vec2(1, 1))), f.x), f.y);
+  }).setLayout({ name: 'groundNoise', type: 'float', inputs: [{ name: 'p', type: 'vec2' }] });
+  const groundBlend = (amount, heightBelow, heightAbove, soft) => {
+    const s = float(soft); return smoothstep(s.negate(), s, float(heightAbove).sub(heightBelow).add(float(amount).mul(2).sub(1).mul(s.add(1))));
+  };
+  const groundPlace = at => ({ at, dx: dFdx(at).toVar(), dy: dFdy(at).toVar(), pixel: fwidth(at).length().toVar() });
+  const turn = v => vec2(v.y, v.x.negate()).mul(.83);
+  const groundTexture = (map, layer, { at, dx, dy }, size) => {
+    const a = at.div(size).toVar(), x = dx.div(size), y = dy.div(size), look = (uv, gx, gy) => { const t = texture(map, uv); return (layer === null ? t : t.depth(layer)).grad(gx, gy); };
+    return mix(look(a, x, y), look(turn(a).add(.37), turn(x), turn(y)), smoothstep(.35, .65, groundNoise(a.mul(.45)))).toVar();
+  };
+  const groundYard = (at, concreteShare, pixel) => {
+    const noise = (size, shift = 0) => groundNoise(at.div(size).add(shift)), wide = float(pixel);
+    const big = noise(23).mul(.6).add(noise(9, 40).mul(.28)).add(noise(2.3, 80).mul(.12)), concrete = smoothstep(-.02, .02, big.sub(mix(.75, .25, concreteShare)));
+    const weeds = noise(5.5, 11).mul(.65).add(noise(1.3, 60).mul(.35)).toVar(), near = smoothstep(.04, .25, wide).oneMinus();
+    const slab = fract(at.div(3.6)).sub(.5).abs().mul(3.6).toVar(), joint = smoothstep(.01, wide.max(.025).add(.01), float(1.8).sub(slab.x.max(slab.y))).oneMinus().mul(near).toVar();
+    const tone = float(1).sub(smoothstep(.45, .8, noise(4, 25)).mul(.22)).sub(noise(.7).mul(.1)).sub(groundHash(floor(at.div(3.6).add(.5))).mul(.1)).toVar();
+    return vec3(concrete.mul(joint.mul(smoothstep(.5, .66, weeds)).mul(.85).oneMinus()), smoothstep(.3, .75, weeds), mix(tone, tone.mul(.6), joint)).toVar();
+  };
+  const paintLine = (distance, halfWidth, pixel) => {
+    const wide = float(pixel), half = float(halfWidth), soft = wide.mul(.7).max(.012);
+    return smoothstep(half.sub(soft), half.add(soft), distance).oneMinus().mul(half.mul(2).div(wide.max(.001)).min(1));
+  };
+  const kit = { groundHash, groundNoise, groundBlend, groundPlace, groundTexture, groundYard, paintLine }; groundKits.set(TSL.Fn, kit); return kit;
+}
 
 /**
  * Lay a second ground over the `map` of a three.js material (Lambert, Standard, Phong or Basic). Changes the material: hand over a copy.
@@ -145,6 +194,6 @@ function layerGround(material, { layers, lines = '', soft = .15, drift = .25 }) 
 }
 
 const P = globalThis.Partmoor ??= { parts: {} };
-Object.assign(P, { GROUND_GLSL, mixGround, layerGround });
-P.parts.ground = '0.16.0';
+Object.assign(P, { GROUND_GLSL, groundNodes, mixGround, layerGround });
+P.parts.ground = '0.17.0';
 })();
