@@ -37,8 +37,10 @@
  *
  * The camera's weight: camera = createDriveCamera(state);  every frame, after stepDrive: stepDriveCamera(camera, state, spec, seconds)
  * spec.camera, each left out = off: wide (degrees more at top speed), lag (seconds it trails the turn), maxLag (radians, 0.6),
- *   shake (meters at the hardest), shakeSpeed (the hit that gives that, m/s, 10), shakeSeconds (0.5)
- *   camera.heading   for getForwardYaw;  camera.wide   degrees to add to the angle of view;  camera.x, y   meters to the side and up;  camera.roll   radians */
+ *   shake (meters at the hardest), shakeSpeed (the hit that gives that, m/s, 10), shakeSeconds (0.5),
+ *   look (radians the driver's eyes turn into the bend at full lock), buzz (meters the engine shakes the seat)
+ *   camera.heading   for getForwardYaw;  camera.wide   degrees to add to the angle of view;  camera.x, y   meters to the side and up;  camera.roll   radians
+ *   camera.look   radians to add to the heading for the driver's own eyes;  camera.buzz   meters up for them */
 
 /** Longer steps than this could jump through a wall, meters */
 const Step = 0.25;
@@ -367,12 +369,12 @@ function stepFeel(state, input, spec, seconds, scale, depth, ground) {
 }
 
 function createDriveCamera({ heading }) {
-    return { heading, wide: 0, x: 0, y: 0, roll: 0, shock: 0, time: 0 };
+    return { heading, wide: 0, x: 0, y: 0, roll: 0, shock: 0, time: 0, look: 0, buzz: 0 };
 }
 
 /** One frame of the camera's weight, after stepDrive */
 function stepDriveCamera(camera, state, spec, seconds) {
-    const { wide = 0, lag = 0, maxLag = 0.6, shake = 0, shakeSpeed = 10, shakeSeconds = 0.5 } = spec.camera ?? {};
+    const { wide = 0, lag = 0, maxLag = 0.6, shake = 0, shakeSpeed = 10, shakeSeconds = 0.5, look = 0, buzz = 0 } = spec.camera ?? {};
     const behind = (state.heading - camera.heading) * (lag > 0 ? Math.exp(-seconds / lag) : 0);
     camera.heading = state.heading - clamp(behind, -maxLag, maxLag);
     const fast = clamp(Math.hypot(state.speed, state.slide ?? 0) / spec.maxSpeed, 0, 1);
@@ -387,6 +389,11 @@ function stepDriveCamera(camera, state, spec, seconds) {
     camera.x = force * wave(61, 97);
     camera.y = force * wave(73, 113);
     camera.roll = force * 0.15 * wave(53, 83);
+    // into the bend only while rolling forward, and straight again as the wheel comes back
+    const into = -(state.steer ?? 0) * look * clamp(state.speed / 3, 0, 1);
+    camera.look += (into - camera.look) * (1 - Math.exp(-4 * seconds));
+    // idling is felt too, and more as it goes faster
+    camera.buzz = buzz * (0.5 + fast / 2) * wave(151, 211);
     return camera;
 }
 

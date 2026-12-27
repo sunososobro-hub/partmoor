@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { createDriveState, findVehicle, getDistanceToVehicle, getDriveInput, getExitSpot, stepDrive } from '../src/drive.js';
+import { createDriveCamera, createDriveState, findVehicle, getDistanceToVehicle, getDriveInput, getExitSpot, stepDrive, stepDriveCamera } from '../src/drive.js';
 const near = (a, b) => assert.ok(Math.abs(a - b) < 0.005, `${a} is not ${b}`);
 
 const Car = {
@@ -119,4 +119,21 @@ test('steps out on the left, or where there is room', () => {
 test('reads keys and the thumb the same way', () => {
 	assert.deepEqual(getDriveInput(new Set(['KeyW', 'KeyA', 'Space'])), {throttle: 1, steer: -1, handbrake: true});
 	assert.deepEqual(getDriveInput(new Set(), 0.5, -1), {throttle: -1, steer: 0.5, handbrake: false});
+});
+
+test('the driver looks into the bend and feels the engine, only when asked', () => {
+    const spec = { maxSpeed: 20, camera: { look: 0.2, buzz: 0.01 } };
+    const state = createDriveState({ x: 0, z: 0, heading: 0 });
+    Object.assign(state, { speed: 10, steer: 1 });
+    const camera = createDriveCamera(state), plain = createDriveCamera(state);
+    for (let i = 0; i < 120; i++) {
+        stepDriveCamera(camera, state, spec, 1 / 60);
+        stepDriveCamera(plain, state, { maxSpeed: 20 }, 1 / 60);
+    }
+    assert.ok(Math.abs(camera.look + 0.2) < 0.001);
+    assert.ok(Math.abs(camera.buzz) <= 0.01 && camera.buzz !== 0);
+    assert.ok(plain.look === 0 && plain.buzz === 0);
+    state.steer = 0;
+    for (let i = 0; i < 120; i++) stepDriveCamera(camera, state, spec, 1 / 60);
+    assert.ok(Math.abs(camera.look) < 0.001);
 });
