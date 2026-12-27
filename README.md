@@ -25,6 +25,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `grass` | 鏡頭周圍的草：同一個地方永遠長同一叢，遠處慢慢變少，會隨風擺；可換成 meshmoor 的草；`WebGPURenderer` 也能用，人走過會撥開 | 自己寫，給 three.js |
 | `forest` | 整片山林：給範圍、地面高度、種子，長出疏密不一的樹和林下；近的有枝有葉，遠的是照片，換的時候不跳；葉子透光、隨風動；再遠直接在地面畫樹冠 | 自己寫，給 three.js r180 以上（WebGPU，不支援就自動退 WebGL 2） |
 | `ground` | 地面：幾張貼圖照雜訊混，接縫處高的先露出來；水泥地的格線、污漬、縫裡的草；一張貼圖鋪兩次看不出重複；`layerGround` 疊任意幾層並帶法線，還能蓋到路緣上。純 GLSL，另有 three.js 的接法；`groundNodes` 是同一套算式的 TSL 版（`WebGPURenderer`），多一個畫線 | 自己寫，任何 WebGL 2 都能用 |
+| `grime` | 髒污：牆腳濺的泥、雨水往下流的痕、污漬、鋪面上的大塊濕斑和小斑；顏色、大小、泥的高度、每一種的強度都是參數，也能給 uniform 邊玩邊調；回傳一個乘在顏色上的值，哪面牆髒由遊戲用 `strength` 決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer` |
 | `sound` | 聲音：點一下解鎖、遠近左右、遠的比較慢到也比較悶、同時太多會擋、音量（總的和分組）和靜音；放檔案或現場合成 | 自己寫，用瀏覽器的 WebAudio |
 | `indoor` | 室內燈光開場先算好、乘進零件，不用即時燈；給金屬和大理石一個能反光的房間 | 自己寫 |
 | `pause` | 暫停原因、切到背景、聲音跟著停和恢復、時間不暴衝 | 自己寫 |
@@ -324,6 +325,9 @@ Partmoor.layerGround(landMaterial, { lines: 'float big = groundNoise(at / 17.);'
 const { groundPlace, groundTexture, groundYard, paintLine } = Partmoor.groundNodes(TSL);   // WebGPURenderer（r180 以上）；數字和 GLSL 版一樣。在 Fn() 裡用：
 const place = groundPlace(positionWorld.xz.toVar()), yard = groundYard(place.at, .5, place.pixel), stone = groundTexture(map, null, place, 3);   // 陣列貼圖把 null 換成第幾層
 const white = paintLine(toMiddle.abs(), .075, place.pixel);   // 離線中間幾公尺、半寬、一個像素幾公尺
+const { wallGrime, groundGrime } = Partmoor.grimeNodes(TSL, Partmoor.groundNodes(TSL));   // 雜訊從 ground 來。一樣在 Fn() 裡用，乘在還是 sRGB 的顏色上：
+color.mulAssign(wallGrime(vec2(alongInWindows, upInFloors), dirty.mul(glass.mul(.7).oneMinus()), { footHeight: .32, streak: .5, color: [.68, .64, .57] }));   // 不給第三個就是預設（GRIME.wall）；strength 0 是乾淨
+color.mulAssign(groundGrime(place.at, .8, { size: 1.5 }));   // 公尺
 ```
 
 ### 戶外光照（WebGPU）

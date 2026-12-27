@@ -19,6 +19,7 @@ export * from './rain.js';
 export * from './water.js';
 export * from './grass.js';
 export * from './ground.js';
+export * from './grime.js';
 export * from './forest.js';
 export * from './sound.js';
 export * from './room.js';
