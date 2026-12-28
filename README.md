@@ -357,6 +357,9 @@ air.burst('dust', { x, y, z, count: 30, radius: 1 }); air.update(dt, camera);   
 const rain = Partmoor.createRain(THREE); rain.update(dt, camera, { amount: .6, wind: [1.5, 0] });
 const water = Partmoor.createWater(THREE, { size: [200, 40], at: [0, 0, -14], flow: [.8, 0], bank: .14, depth: (x, z) => 0 - groundHeight(x, z) });
 water.ring(0, rock.x, rock.z, .5); water.colors({ sky: day.horizon }); water.update(dt);
+// 可選：createWater 的 sunGlint: { direction: [0,.25,-1], color: '#fff2cf', strength: 1, gloss: 180 }
+// direction 為水面朝太陽的方向；可隨日夜更新 water.uniforms.uSunDir.value.copy(toSun).normalize()。
+// 不給 sunGlint 時舊 shader 不變；手機可不開。使用既有波浪法線，不增加貼圖或繪製次數。
 const grass = Partmoor.createGrass(THREE, { height: groundHeight, density: (x, z) => onPath(x, z) ? 0 : 1 }); grass.update(dt, camera); grass.setAmount(.4);
 Partmoor.createGrass(THREE, { TSL, geometry, tall: .3, scale: (x, z) => 1, dryness: (x, z) => 0, origin: [x0, z0] });   // WebGPURenderer（r180 以上，THREE 是 three/webgpu）；很大的地圖用 origin，搬原點叫 setOrigin(x, z)；setWalker(x, y, z) 把腳邊的草撥開
 Partmoor.createGrass(THREE, { TSL, ready: (x0, z0, x1, z1) => tileVersion(x0, z0), cull: true });   // 地圖一塊一塊到的：還沒到回 false，之後回一個數字，數字變了那一格重長、舊的留到新的好；cull：鏡頭後面和遠處看不到的不送顯示卡，畫面一樣、三角形約剩三到六成
@@ -543,6 +546,7 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - 人躺下時包圍球還停在站姿，走近就整個人消失：`crowd` 把包圍球放大到躺著也算在內。
 - 真的人物模型帶表情變形，加上每人的資料就超過顯示卡 16 個欄位，整批不見：`horde` 關掉變形。方塊人測不出來，要拿真模型測。
 - 染軍隊顏色連臉一起染紅：`horde` 用 `tinted` 指定哪些部位染。
+- 水面只倒映天空顏色，晴天缺少沿波峰移動的日光亮帶：可選 `water.sunGlint`（建立時的參數），不另畫一次場景。
 - 煙塵用「點」畫，中心一出畫面整團消失：`particles` 改用面。
 - 上千支箭同時響會爆音又卡：`sound` 每秒有上限，總輸出有壓縮。
 - 斷線重連變成新玩家、房主換人：`room` 給每個位子一把鑰匙，回來還是同一號。
