@@ -3,7 +3,7 @@
 給所有做遊戲的代理。順序固定，照做：
 
 1. **找**：下面兩張表。程式零件在這裡（partmoor），模型、貼圖、音效在 [meshmoor](https://github.com/sunososobro-hub/meshmoor)。
-2. **有就用。** 參數寫在 `src/<零件>.js` 最上面，用法在 [README](README.md)。
+2. **有就用。** 參數寫在零件檔最上面（在哪個資料夾看 [src/ 目錄](#src-目錄)），用法在 [README](README.md)。
 3. **差一點**（少一個選項、少一個顏色）：去共用倉庫補，只新增、不改舊名字，再回來用。沒有寫入權限就在那個倉庫開一張 issue，遊戲先用現有的。
 4. **沒有，但別款也會用到**：做成零件放進共用倉庫，再回來用。
 5. **只有這款用得到**（玩法、劇情、關卡）：自己寫。如果跟表裡的東西同類，在 PR 內文留一行 `自己寫 <零件名>：<為什麼現成的不行>`；沒有 PR 就寫在 commit。
@@ -11,6 +11,21 @@
 不要為了這條去重寫已經能跑的舊程式。要換成零件，另開一張單做。
 
 **不能外流的**：這兩個倉庫都是公開的。私有遊戲的原始碼、企劃、名字不要貼進來，要參考就重新寫一份通用的。遊戲自己寫明「不能外流」的素材，只准拿、不准放。
+
+## src/ 目錄
+
+| 資料夾 | 放什麼 | 零件 |
+|---|---|---|
+| `src/control/` | 輸入、按鈕、版面、主迴圈 | `screen` `input` `buttons` `pause` `loop` |
+| `src/data/` | 存檔、亂數、線上數字 | `save` `random` `config` |
+| `src/people/` | 人、動作、布娃娃、載具、人群 | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` |
+| `src/world/land/` | 地、草、林、水、成批的東西 | `ground` `grass` `forest` `grime` `water` `batch` |
+| `src/world/sky/` | 天光、室內燈、雨、煙塵 | `light` `outdoor` `indoor` `rain` `particles` |
+| `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `engine` `lens` `caption` `dash` |
+| `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
+| `src/net/` | 房間、排行、統計、分享 | `room` `board` `stats` `share` |
+
+`src/<零件>.js` 是舊路徑的轉接檔，只有一行 `export *`；改東西改資料夾裡那份。`dist/<零件>.js` 沒有分資料夾。
 
 ## 我要做…… → 用這個（程式）
 

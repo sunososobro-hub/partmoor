@@ -89,7 +89,7 @@ git commit -am "Release" && git push
 
 玩家大約 5 分鐘內拿到，已經開著的頁面要重新整理。
 
-會打包的專案也可以直接 `import` `src/index.js`。所有參數都寫在各檔案開頭。範例：`demo/index.html`（操作）、`demo/phone.html`（直拿橫拿、點一下、動作按鈕）、`demo/light.html`（打光，可以拉時間）、`demo/world.html`（小兵、草、水、雨、煙塵、聲音）、`demo/ragdoll.html`（撞飛、翻滾、爬起來）、`demo/forest.html`（山林，要能連網抓植物）、`demo/drive.html`（汽車和機車的手感，可以切回原本的比）。
+會打包的專案也可以直接 `import` `src/index.js`。實作依用途放在 `src/` 的資料夾（[目錄](PARTS.md#src-目錄)），所有參數都寫在各檔案開頭；舊路徑 `src/<零件>.js` 照樣能用。範例：`demo/index.html`（操作）、`demo/phone.html`（直拿橫拿、點一下、動作按鈕）、`demo/light.html`（打光，可以拉時間）、`demo/world.html`（小兵、草、水、雨、煙塵、聲音）、`demo/ragdoll.html`（撞飛、翻滾、爬起來）、`demo/forest.html`（山林，要能連網抓植物）、`demo/drive.html`（汽車和機車的手感，可以切回原本的比）。
 
 ## 操作、按鈕、載入
 
@@ -202,7 +202,7 @@ budget.drop(tile.id);                                            // 走遠了，
 
 ## 上車、駕駛、下車
 
-`drive` 只算數字：畫車、按鈕和聲音由遊戲做。每台車的大小、速度、座位、鏡頭距離（`spec`）由遊戲給，欄位寫在 `src/drive.js` 開頭。長度是公尺，`scale` 是遊戲世界幾個單位算一公尺。
+`drive` 只算數字：畫車、按鈕和聲音由遊戲做。每台車的大小、速度、座位、鏡頭距離（`spec`）由遊戲給，欄位寫在 `src/people/drive.js` 開頭。長度是公尺，`scale` 是遊戲世界幾個單位算一公尺。
 
 ```js
 const car = findVehicle(cars, x, z, reach, scale);            // cars：[{pose: {x, z, heading}, spec}]
@@ -217,7 +217,7 @@ const out = getExitSpot(state, car.spec, radius, scale, isFree);   // null：卡
 
 ### 手感：慣性、側滑、壓車、撞擊
 
-不給 `spec.feel` 和 `spec.camera`，每個數字都跟以前一模一樣（測試逐位元比）。給了才有，裡面每一項不寫就是關。完整欄位在 `src/drive.js` 開頭。
+不給 `spec.feel` 和 `spec.camera`，每個數字都跟以前一模一樣（測試逐位元比）。給了才有，裡面每一項不寫就是關。完整欄位在 `src/people/drive.js` 開頭。
 
 ```js
 const feel = { response: 25, slip: .3, handbrakeGrip: .35, handbrakeBrake: .4, slope: 1, dive: .05, roll: .07, bounce: .35, jolt: .1 };
