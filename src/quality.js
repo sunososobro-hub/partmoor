@@ -1,5 +1,6 @@
 /* Watches the frame rate and decides when to use a lighter or a richer picture. It never touches the picture:
- * your apply(level) does. Level 0 is the best, maxLevel the lightest. Call tick(ms) once per drawn frame. */
+ * your apply(level) does. Level 0 is the best, maxLevel the lightest. Call tick(ms) once per drawn frame.
+ * With `load`, apply(level, why, spared) also tells which need not be spared as much ('code', 'card' or null): keep that half one level better. */
 
 export const QUALITY_DEFAULTS = {
   maxLevel: 2,
@@ -16,28 +17,39 @@ export const QUALITY_DEFAULTS = {
   capFps: 30, capTolerance: 2,   // see "capped" below
   storageKey: null,          // remember the level under this name; null = do not remember
   keepMs: 12 * 3600e3,       // then forget it, so one bad evening does not mean an ugly game forever
+  version: null,             // a level remembered under another version of the game is of no use: a new one may be faster or slower
+  load: null,                // () => ({code, card}): milliseconds a frame takes the page and the graphics card (card null = unknown)
+  farFaster: 2, fastEnough: 14,   // findSpared: so much faster than the other one, and with room to spare for thirty frames
 };
 
+/** Which of the two is far faster than the other, so it need not be spared as much -> 'code' | 'card' | null */
+export function findSpared({ code, card } = {}, opts = {}) {
+  const o = { ...QUALITY_DEFAULTS, ...opts };
+  if (card === null || !(code > 0) || !(card > 0)) return null;
+  return card * o.farFaster < code && card < o.fastEnough ? 'card' : code * o.farFaster < card && code < o.fastEnough ? 'code' : null;
+}
+
 /**
- * @param {object} opts  QUALITY_DEFAULTS plus apply(level, why); why = start | saved | slow | fast | capped | forced
+ * @param {object} opts  QUALITY_DEFAULTS plus apply(level, why, spared); why = start | saved | slow | fast | capped | forced
  */
 export function createQuality(opts = {}) {
   const o = { ...QUALITY_DEFAULTS, ...opts }, now = o.now || Date.now;
   const store = o.storage !== undefined ? o.storage : (() => { try { return globalThis.localStorage; } catch { return null; } })();
   const clamp = v => Math.max(0, Math.min(o.maxLevel, Math.round(v) || 0));
   let level = clamp(o.start), auto = true, fps = 0, last = null, t0 = 0, frames = 0, skipUntil = null;
-  let low = 0, high = 0, upWait = o.upAfter, raisedAt = -Infinity, before = null, capped = false, ruledOut = false;
+  let low = 0, high = 0, upWait = o.upAfter, raisedAt = -Infinity, before = null, capped = false, ruledOut = false, spared = null;
 
   function read() {
     if (!o.storageKey || !store) return null;
-    try { const s = JSON.parse(store.getItem(o.storageKey)), age = now() - s.at; return Number.isInteger(s.level) && age >= 0 && age < o.keepMs ? clamp(s.level) : null; } catch { return null; }
+    try { const s = JSON.parse(store.getItem(o.storageKey)), age = now() - s.at; return Number.isInteger(s.level) && (o.version === null || s.version === o.version) && age >= 0 && age < o.keepMs ? clamp(s.level) : null; } catch { return null; }
   }
-  function save() { if (o.storageKey && store) try { store.setItem(o.storageKey, JSON.stringify({ level, at: now() })); } catch { /* full or blocked */ } }
+  function save() { if (o.storageKey && store) try { store.setItem(o.storageKey, JSON.stringify({ level, at: now(), ...(o.version !== null && { version: o.version }) })); } catch { /* full or blocked */ } }
   function forget() { if (o.storageKey && store) try { store.removeItem(o.storageKey); } catch { /* blocked */ } }
   function change(v, why, t) {
     level = clamp(v); low = high = 0; frames = 0; t0 = t; skipUntil = t + o.settleMs;
     if (why === 'slow' || why === 'fast') save();
-    o.apply?.(level, why);
+    if (why === 'slow' && o.load) spared = findSpared(o.load(), o);
+    o.apply?.(level, why, spared);
   }
   function sample(t) {
     if (fps < o.lowFps) {
@@ -62,12 +74,13 @@ export function createQuality(opts = {}) {
 
   const saved = read();
   if (saved !== null) level = saved;
-  o.apply?.(level, saved !== null ? 'saved' : 'start');
+  o.apply?.(level, saved !== null ? 'saved' : 'start', spared);
   return {
     get level() { return level; },
     get fps() { return fps; },
     get auto() { return auto; },
     get capped() { return capped; },
+    get spared() { return spared; },
     tick(ms) {
       if (skipUntil === null) skipUntil = ms + o.warmupMs;
       if (last === null || ms - last > o.gapMs || ms < last) { last = t0 = ms; frames = 0; return; }
@@ -77,7 +90,7 @@ export function createQuality(opts = {}) {
       if (auto && ms >= skipUntil) sample(ms);
     },
     /** The player picked a level: use it and stop deciding. */
-    force(v) { auto = false; level = clamp(v); low = high = 0; o.apply?.(level, 'forced'); },
+    force(v) { auto = false; level = clamp(v); low = high = 0; spared = null; o.apply?.(level, 'forced', spared); },
     /** Back to deciding by itself. */
     resumeAuto() { auto = true; low = high = 0; before = null; capped = ruledOut = false; skipUntil = last === null ? null : last + o.settleMs; },
   };

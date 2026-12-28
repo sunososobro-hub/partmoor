@@ -17,6 +17,7 @@ export const SIGNS = {
   share: [/\bnavigator\s*\.\s*(?:share|clipboard\s*\.\s*writeText)\s*\(/g, '分享或複製'],
   drive: [/\bfunction\s+(?:stepDrive|stepVehicle|driveCar|updateCar)\s*\(/g, '上車和駕駛'],
   ragdoll: [/\bfunction\s+(?:step|solve|simulate)Ragdolls?\s*\(|\bclass\s+\w*Ragdoll\w*|\bRAPIER\s*\.\s*init\b|\bnew\s+CANNON\s*\.\s*World\b/g, '跌倒翻滾、物理引擎'],
+  pictures: [/\bresizeQuality\s*:/g, '在旁邊開圖和縮圖'],
   stats: [/\.sendBeacon\s*\(/g, '匿名統計'],
 };
 /** kind of file -> where it belongs */

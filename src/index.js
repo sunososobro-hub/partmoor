@@ -14,6 +14,7 @@ export * from './quality.js';
 export * from './budget.js';
 export * from './sendless.js';
 export * from './keepshaders.js';
+export * from './pictures.js';
 export * from './stats.js';
 export * from './horde.js';
 export * from './particles.js';

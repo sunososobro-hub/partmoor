@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { createQuality } from '../src/quality.js';
+import { createQuality, findSpared } from '../src/quality.js';
 const mem = () => { const m = {}; return { m, getItem: k => m[k] ?? null, setItem: (k, v) => { m[k] = v; }, removeItem: k => { delete m[k]; } }; };
 function rig(o = {}) { const log = []; let t = 0; const q = createQuality({ storage: null, apply: (l, w) => log.push(w + l), ...o });
   return { q, log, run(secs, fps) { const end = t + secs * 1000; while (t < end) { const f = typeof fps === 'function' ? fps(q.level) : fps; t += 1000 / f; q.tick(t); } }, jump(ms) { t += ms; } }; }
@@ -15,3 +15,8 @@ test('truly slow phone stays light', () => { const r = rig(); r.run(120, l => 15
 test('remembered level is used, then forgotten', () => { const s = mem(); let now = 1e12; const o = { storage: s, storageKey: 'q', now: () => now, keepMs: 1000 };
   const r = rig(o); r.run(10, l => l ? 50 : 20); assert.equal(r.q.level, 1); assert.deepEqual(rig(o).log, ['saved1']); now += 2000; assert.deepEqual(rig(o).log, ['start0']); s.m.q = '{bad'; assert.deepEqual(rig(o).log, ['start0']); });
 test('forced level stays', () => { const r = rig(); r.q.force(2); r.run(200, 60); assert.equal(r.q.level, 2); r.q.resumeAuto(); r.run(60, 60); assert.equal(r.q.level, 0); });
+test('the side that is far faster is spared; forced and another version forget it', () => {
+  assert.equal(findSpared({ code: 40, card: 10 }), 'card'); assert.equal(findSpared({ code: 8, card: 30 }), 'code'); assert.equal(findSpared({ code: 31, card: 24 }), null); assert.equal(findSpared({ code: 40, card: null }), null);
+  const seen = [], r = rig({ load: () => ({ code: 40, card: 10 }), apply: (l, w, spared) => seen.push(spared) }); r.run(10, 20); assert.equal(seen.at(-1), 'card'); assert.equal(r.q.spared, 'card'); r.q.force(1); assert.equal(seen.at(-1), null);
+  const s = mem(), o = { storage: s, storageKey: 'q', version: 'a' }; rig(o).run(10, l => l ? 50 : 20); assert.deepEqual(rig(o).log, ['saved1']); assert.deepEqual(rig({ ...o, version: 'b' }).log, ['start0']);
+});

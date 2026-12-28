@@ -1,4 +1,4 @@
-/* partmoor 0.23.0 warmup | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.24.0 warmup | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Gets the graphics card ready while the loading screen is still up. A model that has arrived is not ready: its pictures are sent and its
@@ -21,13 +21,17 @@
  *                                it again, only what is new is done
  *   prepare(object)           -> a promise. For what arrives while the player is walking: its shaders are built and its vertices and pictures sent before
  *                             you put it into the scene. One after the other; never rejects (what fails is only drawn with a hitch)
+ *   waiting(object)          -> the promise of a prepare() still under way that has one of its materials, or null. Who shares a material with it
+ *                             waits for that too: in the picture too soon it sends the pictures in the middle of a frame
  *   busy                      true while something is being prepared
  *   reset()                   call it before run() after changing the picture quality, the shadows or the number of lights: these need new shaders
  */
 function createWarmup(THREE, { renderer, scene, camera, draw, budget = 12, shadows = true, target = () => null, rest } = {}) {
   let sent = new WeakSet(), drawn = new Set(), last = Promise.resolve(), waiting = 0;
+  const coming = new Map();   // material -> the newest prepare() that has it
   const modern = !!renderer.isWebGPURenderer;
   const turn = rest || (() => new Promise(ok => { let done = false; const go = () => { if (!done) { done = true; ok(); } }; requestAnimationFrame(go); setTimeout(go, 100); }));   // a hidden tab gets no frames
+  const materials = object => { const all = new Set(), add = o => { if (o.material) for (const m of list(o.material)) all.add(m); }; object.traverse ? object.traverse(add) : add(object); return all; };
   const list = m => (Array.isArray(m) ? m : [m]).filter(Boolean), now = () => performance.now();
   // two things of one kind share a shader
   const kind = (o, m) => [m.uuid, m.version, o.isInstancedMesh ? 'i' : '', o.instanceColor ? 'c' : '', o.isSkinnedMesh ? 's' + (o.skeleton?.bones.length || 0) : '', o.receiveShadow ? 'r' : '', o.castShadow ? 'w' : '',
@@ -95,9 +99,13 @@ function createWarmup(THREE, { renderer, scene, camera, draw, budget = 12, shado
   const api = {
     get busy() { return waiting > 0; },
     prepare(object) {
-      waiting++; last = last.then(() => ahead(object)).catch(e => console.warn(`warmup: "${object.name || object.type}" was not ready before it was drawn`, e)).then(() => { waiting--; });
-      return last;
+      const mine = materials(object);
+      waiting++; const done = last = last.then(() => ahead(object)).catch(e => console.warn(`warmup: "${object.name || object.type}" was not ready before it was drawn`, e))
+        .then(() => { waiting--; for (const m of mine) if (coming.get(m) === done) coming.delete(m); });
+      for (const m of mine) coming.set(m, done);
+      return done;
     },
+    waiting(object) { let newest = null; for (const m of materials(object)) newest = coming.get(m) || newest; return newest; },
     async run({ onProgress } = {}) {
       const { textures, examples } = look(), all = textures.length + examples.length, out = { textures: 0, kinds: 0, failed: 0 }; let n = 0, t = now();
       const slice = async () => { n++; if (now() - t >= budget) { onProgress?.(n / all); await turn(); t = now(); } };
@@ -117,5 +125,5 @@ function createWarmup(THREE, { renderer, scene, camera, draw, budget = 12, shado
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createWarmup });
-P.parts.warmup = '0.23.0';
+P.parts.warmup = '0.24.0';
 })();
