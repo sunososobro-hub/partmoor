@@ -130,8 +130,27 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
     const d = normalize(positionWorldDirection).toVar(), s = d.dot(U.toSun), m = d.dot(U.toMoon), c = skyAt(d).toVar();
     c.addAssign(U.disc.mul(smoothstep(.99992, .99997, s).add(pow(s.max(0), 1500).mul(.04))));
     c.addAssign(U.moonDisc.mul(smoothstep(.99982, .99988, m).add(pow(m.max(0), 300).mul(.035))));
-    const cell = floor(d.mul(420)), h = hash(cell.dot(vec3(1, 157, 113)).add(40000));
-    c.addAssign(vec3(.8, .87, 1).mul(U.stars.mul(smoothstep(.9985, 1, h)).mul(smoothstep(.02, .3, d.y))));
+    if (opts.naturalStars === true) {
+      TSL.If(U.stars.greaterThan(0), () => {
+        // Octahedral hemisphere coordinates, with a stable irregular star within each occupied cell.
+        // A circular PSF and derivative-sized footprint replace the old bright voxel edges.
+        const p = d.xz.div(d.abs().dot(vec3(1)).max(1e-4)).mul(320).toVar();
+        const cell = floor(p).toVar(), seed = cell.add(512).dot(TSL.vec2(1, 1024)).toVar();
+        const h = hash(seed).toVar(), bright = h.sub(.992).div(.008).clamp(0, 1).toVar();
+        const centre = TSL.vec2(hash(seed.add(1031)), hash(seed.add(2053))).mul(.32).add(.34);
+        const radius = bright.mul(.10).add(.14).toVar();
+        const pixel = TSL.fwidth(p.x).max(TSL.fwidth(p.y)).toVar();
+        const footprint = radius.max(pixel.mul(.65)).min(.33).toVar();
+        const shape = smoothstep(footprint.mul(.2), footprint, p.sub(cell).sub(centre).length()).oneMinus();
+        // Conserve the light of a subpixel star rather than growing a glaring disk on phones.
+        const flux = radius.div(footprint).pow(2).mul(bright.pow(2).mul(.26).add(bright.mul(.035)));
+        const tint = mix(vec3(1, .88, .78), vec3(.78, .88, 1), hash(seed.add(3079)));
+        c.addAssign(tint.mul(U.stars.mul(flux).mul(shape).mul(smoothstep(.02, .3, d.y))));
+      });
+    } else {
+      const cell = floor(d.mul(420)), h = hash(cell.dot(vec3(1, 157, 113)).add(40000));
+      c.addAssign(vec3(.8, .87, 1).mul(U.stars.mul(smoothstep(.9985, 1, h)).mul(smoothstep(.02, .3, d.y))));
+    }
     if (cloudMap) {
       const scale = cloudLayer.scale ?? .24, strength = clamp01(cloudLayer.strength ?? 1);
       // Project onto a distant horizontal layer: clouds flatten towards the horizon.
