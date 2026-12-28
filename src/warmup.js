@@ -28,7 +28,7 @@ export function createWarmup(THREE, { renderer, scene, camera, draw, budget = 12
   const coming = new Map();   // material -> the newest prepare() that has it
   const modern = !!renderer.isWebGPURenderer;
   const turn = rest || (() => new Promise(ok => { let done = false; const go = () => { if (!done) { done = true; ok(); } }; requestAnimationFrame(go); setTimeout(go, 100); }));   // a hidden tab gets no frames
-  const materials = object => { const all = new Set(), add = o => { if (o.material) for (const m of list(o.material)) all.add(m); }; object.traverse ? object.traverse(add) : add(object); return all; };
+  const materials = object => { const all = new Set(), add = o => { if (o.material) for (const m of list(o.material)) all.add(m); }; try { object.traverse ? object.traverse(add) : add(object); } catch { /* prepare() never rejects: ahead() says what is wrong */ } return all; };
   const list = m => (Array.isArray(m) ? m : [m]).filter(Boolean), now = () => performance.now();
   // two things of one kind share a shader
   const kind = (o, m) => [m.uuid, m.version, o.isInstancedMesh ? 'i' : '', o.instanceColor ? 'c' : '', o.isSkinnedMesh ? 's' + (o.skeleton?.bones.length || 0) : '', o.receiveShadow ? 'r' : '', o.castShadow ? 'w' : '',

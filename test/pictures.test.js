@@ -14,3 +14,7 @@ test('warmup: who shares a material with what is being prepared waits for it', a
   const w = createWarmup({}, { renderer, scene: {}, camera: {} });
   assert.equal(w.waiting(mesh), null); const first = w.prepare(mesh); assert.equal(w.waiting({ material }), first); assert.equal(w.waiting({ material: {} }), null); await first; assert.equal(w.waiting(mesh), null);
 });
+test('warmup: an object that cannot be walked through still does not reject', async () => {
+  const renderer = { isWebGPURenderer: true, getRenderTarget: () => null, setRenderTarget() {}, compileAsync: async () => {} }, warn = console.warn; console.warn = () => {};
+  try { await createWarmup({}, { renderer, scene: {}, camera: {} }).prepare({ traverse() { throw new Error('no'); } }); } finally { console.warn = warn; }
+});
