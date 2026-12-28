@@ -39,6 +39,8 @@
 | 分享、複製連結、複製成績 | `share` |
 | 開場先熱身，中途出現新東西不會頓 | `warmup`（`WebGLRenderer`、`WebGPURenderer` 都行） |
 | 邊走邊載：大塊的工作切成小步，每格只花幾毫秒 | `budget` |
+| 站著不動也一直重送資料給顯示卡（`WebGPURenderer`） | `sendless` |
+| 走到新地方、開門才現編著色器而頓一下（`WebGPURenderer`） | `keepshaders` |
 | 抓哪裡在卡，讓玩家一鍵複製效能紀錄 | `timing` |
 | 太陽、天空、時辰、霧、影子、電影色調 | `light`（`WebGPURenderer` 用 `outdoor`） |
 | 陰影不灰不黑、遠山退後、逆光的霧、月光、陰天、牆腳和車底的接觸陰影 | `outdoor`（three.js r188 以上、`WebGPURenderer`） |
@@ -63,7 +65,7 @@
 | 多人連線、房號、斷線重連 | `room` 加 `server/room.js` |
 | 排行榜 | `board` 加 `server/board.js` |
 
-除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`grass`、`grime`、`lens`、`forest`、`warmup` 要 three.js，其他任何網頁遊戲都能用。
+除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`grass`、`grime`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders` 要 three.js，其他任何網頁遊戲都能用。
 
 ## 找模型、貼圖、音效
 
