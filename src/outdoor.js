@@ -48,6 +48,32 @@ export const CONTACT_DEFAULTS = {
 const lerp = (a, b, k) => a + (b - a) * k, clamp01 = x => Math.max(0, Math.min(1, x)), smoothUp = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const luminance = c => c[0] * .2126 + c[1] * .7152 + c[2] * .0722;
 
+// Deterministic seamless cloud density, baked once. The sky samples it, rather than
+// running six octaves of noise per pixel or drawing another full-screen pass.
+function cloudDensityTexture(THREE) {
+  const size = 256, data = new Uint8Array(size * size);
+  const grid = (x, y, n) => {
+    let h = Math.imul(x & (n - 1), 0x1f123bb5) ^ Math.imul(y & (n - 1), 0x5f356495) ^ Math.imul(n, 0x2c1b3c6d);
+    h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+  };
+  const noise = (x, y, n) => {
+    x *= n; y *= n;
+    const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
+    return lerp(lerp(grid(i, j, n), grid(i + 1, j, n), a), lerp(grid(i, j + 1, n), grid(i + 1, j + 1, n), a), b);
+  };
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    let sum = 0, weight = 0, a = 1;
+    for (let n = 4; n <= 128; n *= 2, a *= .56) { sum += a * noise(x / size, y / size, n); weight += a; }
+    data[y * size + x] = Math.round(clamp01((sum / weight - .5) * 1.5 + .5) * 255);
+  }
+  const map = new THREE.DataTexture(data, size, size, THREE.RedFormat);
+  map.name = 'Outdoor / cloud density'; map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter; map.generateMipmaps = true;
+  map.needsUpdate = true;
+  return map;
+}
+
 /** The numbers of one moment, without three.js: `el` height of the sun in degrees, `clouds` 0 clear to 1 overcast, `mist` times the usual mist. */
 export function outdoorMoment(el, { clouds = 0, mist = 1, ...opts } = {}) {
   const o = { ...OUTDOOR_DEFAULTS, ...opts }, { keys } = o; let i = 0; while (i < keys.length - 2 && el < keys[i + 1].el) i++;
@@ -90,12 +116,33 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
     const up = d.y.max(0), away = exp(up.mul(-4.5)), toward = d.dot(U.toSun).max(0), side = normalize(vec3(d.x, 0, d.z).add(1e-5)).dot(normalize(vec3(U.toSun.x, 0, U.toSun.z).add(1e-5))).mul(.5).add(.5);
     return mix(U.zenith, U.horizon, away).add(U.glow.mul(pow(toward, 6).mul(.5).add(pow(toward, 60).mul(.6)).mul(away.mul(.75).add(.25)).add(side.mul(side).mul(exp(up.mul(-8))).mul(.4))));
   };
+  // The opt-in layer is only in the visible sky, never in skyAt (used by every
+  // lit surface and the fog). Existing callers get exactly the original shader.
+  const cloudLayer = opts.cloudLayer, cloudMap = cloudLayer && (cloudLayer.strength ?? 1) > 0 ? cloudDensityTexture(THREE) : null;
+  const cloudCover = cloudMap ? uniform(0) : null;
   const skyNode = Fn(() => {
     const d = normalize(positionWorldDirection).toVar(), s = d.dot(U.toSun), m = d.dot(U.toMoon), c = skyAt(d).toVar();
     c.addAssign(U.disc.mul(smoothstep(.99992, .99997, s).add(pow(s.max(0), 1500).mul(.04))));
     c.addAssign(U.moonDisc.mul(smoothstep(.99982, .99988, m).add(pow(m.max(0), 300).mul(.035))));
     const cell = floor(d.mul(420)), h = hash(cell.dot(vec3(1, 157, 113)).add(40000));
     c.addAssign(vec3(.8, .87, 1).mul(U.stars.mul(smoothstep(.9985, 1, h)).mul(smoothstep(.02, .3, d.y))));
+    if (cloudMap) {
+      const scale = cloudLayer.scale ?? .24, strength = clamp01(cloudLayer.strength ?? 1);
+      // Project onto a distant horizontal layer: clouds flatten towards the horizon.
+      const uv = d.xz.div(d.y.max(.06)).mul(scale).add(TSL.vec2(.37, .61)).toVar();
+      const density = TSL.texture(cloudMap, uv).r.toVar();
+      const facing = TSL.texture(cloudMap, uv.add(U.toSun.xz.mul(.025))).r;
+      const edge = density.sub(facing).mul(4).clamp(0, 1);
+      const threshold = mix(.72, .19, cloudCover).toVar();
+      const opacity = smoothstep(threshold, threshold.add(.14), density).mul(smoothstep(.04, .16, d.y)).mul(smoothstep(0, .12, cloudCover)).mul(strength);
+      // Thick interiors scatter less light; the edge facing the sun glows. Use
+      // the current sky and glow colours so dusk is warm and night stays dark.
+      const thick = smoothstep(threshold, threshold.add(.28), density);
+      const base = lum(U.horizon).mul(mix(1.55, .72, thick));
+      const silver = edge.mul(U.night.oneMinus()).mul(cloudCover.oneMinus()).mul(.9);
+      const cloud = vec3(base).add(vec3(lum(U.zenith)).mul(silver)).add(U.glow.mul(s.max(0).mul(.6).add(edge.mul(.8))));
+      c.assign(mix(c, cloud, opacity.clamp(0, 1)));
+    }
     return vec4(c, 0);
   })();
 
@@ -131,6 +178,7 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
   const set = (u, a, k = 1) => u.value.setRGB(a[0] * k, a[1] * k, a[2] * k), real = new THREE.Vector3();
   const light = {
     fill: new FillLight(), skyNode, airNode, skyAt, airTo, uniforms: U, moment: null,
+    ...(cloudMap ? { cloudLayerTexture: cloudMap } : {}),
     /** unit vector to the sun, at night to the moon: where the game puts its DirectionalLight */
     toLight: new THREE.Vector3(0, 1, 0),
     /** Film colour as the renderer's tone mapping: a soft shoulder that keeps the colours of daylight, and a light grade. */
@@ -149,6 +197,7 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
       real.copy(toSun).normalize(); const el = Math.asin(Math.max(-1, Math.min(1, real.y))) * 180 / Math.PI, m = light.moment = outdoorMoment(el, { ...o, clouds, mist });
       U.toSun.value.copy(real); if (toMoon && toMoon.y > .25 * toMoon.length()) U.toMoon.value.copy(toMoon).normalize(); else U.toMoon.value.set(...o.moonDir).normalize();
       for (const n of ['zenith', 'horizon', 'glow', 'ground', 'fill']) set(U[n], m[n]);
+      if (cloudCover) cloudCover.value = clamp01(clouds);
       const open = 1 - clouds; set(U.disc, m.sun, 6 * open * smoothUp(-1.5, .5, el)); set(U.moonDisc, [.85, .9, 1], 1.4 * open * smoothUp(2, -8, el));
       U.beams.value = m.beams = smoothUp(-1, 3, el) * smoothUp(26, 11, el) * open; U.fillPower.value = fillPower; U.air.value = m.air; U.mist.value = m.mist; U.base.value = ground; U.stars.value = o.stars * .9 * open * smoothUp(-7, -14, el); U.night.value = m.night;
       const isNight = el < o.moonFrom[0]; light.toLight.copy(isNight ? U.toMoon.value : real); light.toLight.y = Math.max(.04, light.toLight.y); light.toLight.normalize();
