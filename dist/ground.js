@@ -25,6 +25,21 @@ float groundBlend(float amount, float heightBelow, float heightAbove, float soft
   float d = heightAbove - heightBelow + (amount * 2. - 1.) * (1. + soft);
   return smoothstep(-soft, soft, d);
 }
+// Snow coverage, not a colour. Place, height, line, edge, patch and detail are metres;
+// slope is rise over run, pixel is metres covered by a pixel. The game chooses the
+// snow region, height band, patch sizes, steepness limits and bare-rock share.
+float groundSnow(vec2 at, float height, float slope, float pixel, float line, float edge,
+  float patchSize, float detailSize, float steepStart, float steepEnd, float rockShare) {
+  float up = (height - line) / max(edge, .001);
+  float rock = smoothstep(steepStart, max(steepStart + .001, steepEnd), max(slope, 0.)) * clamp(rockShare, 0., 1.);
+  // Most of the mountain is outside the transition: no noise or texture lookups there.
+  if (up <= -1.7) return 0.;
+  if (up >= 1.7) return 1. - rock;
+  float p = max(patchSize, .001), d = max(detailSize, .001);
+  float wide = (groundNoise(at / p) - .5) * 1.2 * (1. - smoothstep(p * .3, p * .8, pixel));
+  float fine = (groundNoise(at / d + 31.) - .5) * .6 * (1. - smoothstep(d * .3, d * .8, pixel));
+  return smoothstep(-.65, .65, up + wide + fine) * (1. - rock);
+}
 // The texture twice, turned and shifted, mixed by noise: no visible repeats. size: metres per tile
 vec4 groundTexture(sampler2D map, vec2 at, float size) {
   vec2 a = at / size, b = vec2(a.y, -a.x) * .83 + .37;
@@ -70,6 +85,7 @@ const groundKits = new WeakMap();
  * @returns {object}
  *   groundHash(p), groundNoise(p)                 0..1
  *   groundBlend(amount, below, above, soft)       share of the upper ground, 0..1
+ *   groundSnow(at, height, slope, pixel, line, edge, patch, detail, steepStart, steepEnd, rockShare)  snow coverage, 0..1
  *   groundPlace(at)                               { at, dx, dy, pixel }: where a pixel is, in metres, and how that changes to the next ones. Make it outside any If()
  *   groundTexture(map, layer, place, size)        the texture twice, no visible repeats. layer: of an array texture, or null for a plain one. May stand inside an If()
  *   groundYard(at, concreteShare, pixel)          x: concrete, y: weeds, z: brightness of the concrete
@@ -78,7 +94,7 @@ const groundKits = new WeakMap();
 function groundNodes(TSL) {
   // functions with a name may be in a shader only once, so a second set would not compile next to the first
   if (groundKits.has(TSL.Fn)) return groundKits.get(TSL.Fn);
-  const { Fn, texture, vec2, vec3, float, uint, ivec2, uvec2, bitXor, floor, fract, mix, smoothstep, dFdx, dFdy, fwidth } = TSL;
+  const { Fn, If, texture, vec2, vec3, float, uint, ivec2, uvec2, bitXor, floor, fract, mix, smoothstep, dFdx, dFdy, fwidth } = TSL;
   const groundHash = Fn(([p]) => {
     const q = uvec2(ivec2(p)).mul(uvec2(1597334673, 3812015801)).toVar(), n = bitXor(q.x, q.y).mul(uint(1597334673));
     return float(n.shiftRight(uint(8))).div(16777215);
@@ -89,6 +105,18 @@ function groundNodes(TSL) {
   }).setLayout({ name: 'groundNoise', type: 'float', inputs: [{ name: 'p', type: 'vec2' }] });
   const groundBlend = (amount, heightBelow, heightAbove, soft) => {
     const s = float(soft); return smoothstep(s.negate(), s, float(heightAbove).sub(heightBelow).add(float(amount).mul(2).sub(1).mul(s.add(1))));
+  };
+  const groundSnow = (at, height, slope, pixel, line, edge, patch, detail, steepStart, steepEnd, rockShare) => {
+    const up = float(height).sub(line).div(float(edge).max(.001)).toVar();
+    const start = float(steepStart), rock = smoothstep(start, float(steepEnd).max(start.add(.001)), float(slope).max(0)).mul(float(rockShare).clamp(0, 1)).toVar();
+    const cover = smoothstep(-.65, .65, up).mul(rock.oneMinus()).toVar();
+    If(up.abs().lessThan(1.7), () => {
+      const p = float(patch).max(.001), d = float(detail).max(.001);
+      const wide = groundNoise(at.div(p)).sub(.5).mul(1.2).mul(smoothstep(p.mul(.3), p.mul(.8), pixel).oneMinus());
+      const fine = groundNoise(at.div(d).add(31)).sub(.5).mul(.6).mul(smoothstep(d.mul(.3), d.mul(.8), pixel).oneMinus());
+      cover.assign(smoothstep(-.65, .65, up.add(wide).add(fine)).mul(rock.oneMinus()));
+    });
+    return cover;
   };
   const groundPlace = at => ({ at, dx: dFdx(at).toVar(), dy: dFdy(at).toVar(), pixel: fwidth(at).length().toVar() });
   const turn = v => vec2(v.y, v.x.negate()).mul(.83);
@@ -108,7 +136,7 @@ function groundNodes(TSL) {
     const wide = float(pixel), half = float(halfWidth), soft = wide.mul(.7).max(.012);
     return smoothstep(half.sub(soft), half.add(soft), distance).oneMinus().mul(half.mul(2).div(wide.max(.001)).min(1));
   };
-  const kit = { groundHash, groundNoise, groundBlend, groundPlace, groundTexture, groundYard, paintLine }; groundKits.set(TSL.Fn, kit); return kit;
+  const kit = { groundHash, groundNoise, groundBlend, groundSnow, groundPlace, groundTexture, groundYard, paintLine }; groundKits.set(TSL.Fn, kit); return kit;
 }
 
 /**
