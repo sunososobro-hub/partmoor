@@ -376,6 +376,18 @@ const white = paintLine(toMiddle.abs(), .075, place.pixel);   // 離線中間幾
 const { groundSnow } = Partmoor.groundNodes(TSL);
 const snow = groundSnow(place.at, elevation, slope, place.pixel, snowLine, edgeWidth, patchSize, detailSize, steepStart, steepEnd, rockShare);
 color.assign(mix(color, snowColor, snow)); // 雪色由遊戲決定；GLSL 版 groundSnow 的參數相同
+// 通用山地覆蓋：在 Fn() 內，以已存在的地表明暗 mixedCoarse 和遊戲地理資料作輸入。
+const profile = {
+  heightRange: [1000, 2200], raggedHeight: 320, slopeRange: [.25, .7],
+  distanceRange: [250, 650], usageRange: [.02, .15], patchSize: [160, 240], patchOffset: 7,
+  gentleColors: [[.32, .24, .18], [.47, .39, .31]], steepColors: [[.2, .22, .24], [.38, .4, .42]],
+  brightnessRange: [.6, 1.4], brightnessMix: .5,
+};
+const mountain = Partmoor.groundAlpine(TSL, {at: relativeXZ, height: elevation, slope, distance, usage, coarse: mixedCoarse}, profile);
+color.assign(mix(color, mountain.color, mountain.amount));
+forestCover.mulAssign(mountain.amount.oneMinus());
+// CPU 點地材質查詢：相同 profile，at 是數字 [x,z]，其他數字輸入也照 shader。
+const share = Partmoor.groundAlpineShare({at: [x, z], height: h, slope: rise, distance: away, usage: built}, profile);
 const { wallGrime, groundGrime } = Partmoor.grimeNodes(TSL, Partmoor.groundNodes(TSL));   // 雜訊從 ground 來。一樣在 Fn() 裡用，乘在還是 sRGB 的顏色上：
 color.mulAssign(wallGrime(vec2(alongInWindows, upInFloors), dirty.mul(glass.mul(.7).oneMinus()), { footHeight: .32, streak: .5, color: [.68, .64, .57] }));   // 不給第三個就是預設（GRIME.wall）；strength 0 是乾淨
 color.mulAssign(groundGrime(place.at, .8, { size: 1.5 }));   // 公尺
@@ -579,6 +591,7 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - 圖片越慢、一格補越多張，結果更慢：用 `budget` 限時間，不要照經過的時間算張數。
 - 最輕的畫面剛好跑 30 格，被當成省電模式，跳回最重的就不動了：`quality` 跳回去後看到更慢，就知道不是限速。
 - 地面用一種貼圖平鋪，從空中看是一格一格：`layerGround` 同一張用兩種大小疊，第二張轉向，用雜訊換。
+- 高山遠處全是同色植被：`groundAlpine` 接收遊戲的海拔、坡度、距離、土地使用、色盤；與 `groundAlpineShare` 共用過渡公式。可用 `bounds: [minX, minZ, maxX, maxZ]` 與 `enabled` 限制區域；不讀新貼圖。若已有 TSL 同名雜訊函式，傳入第四參數（CPU 第三參數為相應數值噪音），避免重複定義。僅 WebGPURenderer（含 WebGL2 fallback）。
 - 海拔積雪切出一道白線，遠看細斑閃爍：`groundSnow` 讓雪線隨世界位置和坡度變化，細斑小於像素時漸淡，過渡區外不算雜訊；海拔與位置必須使用同一套公尺尺度，雪區範圍由遊戲決定。
 - 星空看起來像白色方形像素：選用 `naturalStars`，星點有圓形漸層、錯落位置及亮度分布；預設及其他光照不變。
 - 夜間全畫面曝光拉高，星空也洗白：選用 `nightFill` 只補物體的陰影光，白天與預設模式維持原樣。
