@@ -54,6 +54,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `warmup` | 開場先把貼圖和材質準備好，中途出現新東西不會頓 | 自己寫，給 three.js（`WebGPURenderer` 用它的 `compileAsync`） |
 | `sendless` | 沒變的資料不重送顯示卡 | 自己寫，給 three.js 的 `WebGPURenderer`（改它內部的函式，對不上就不動） |
 | `keepshaders` | 編過的著色器留著；沒編好的晚幾格出現，不卡住整個畫面 | 自己寫，同上 |
+| `pictures` | 圖片在旁邊的執行緒開、縮、讀像素；做不到就在頁面做或回 `null` | 自己寫 |
 | `timing` | 效能紀錄：最慢的幾格在做什麼，玩家一鍵複製 | 自己寫 |
 
 ## 放進遊戲：兩種方式
@@ -599,3 +600,4 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 ## 授權
 
 MIT，見 `LICENSE`。內含的 nipplejs 也是 MIT，見 `vendor/nipplejs.LICENSE`。
+- 用文字做的 worker 沒有自己的網址，相對路徑抓不到東西：`pictures` 先換成完整網址再送過去。

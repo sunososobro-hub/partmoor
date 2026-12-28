@@ -41,6 +41,7 @@
 | 邊走邊載：大塊的工作切成小步，每格只花幾毫秒 | `budget` |
 | 站著不動也一直重送資料給顯示卡（`WebGPURenderer`） | `sendless` |
 | 走到新地方、開門才現編著色器而頓一下（`WebGPURenderer`） | `keepshaders` |
+| 圖片在旁邊的執行緒開和縮，不卡主畫面 | `pictures` |
 | 抓哪裡在卡，讓玩家一鍵複製效能紀錄 | `timing` |
 | 太陽、天空、時辰、霧、影子、電影色調 | `light`（`WebGPURenderer` 用 `outdoor`） |
 | 陰影不灰不黑、遠山退後、逆光的霧、月光、陰天、牆腳和車底的接觸陰影 | `outdoor`（three.js r188 以上、`WebGPURenderer`） |
@@ -60,7 +61,7 @@
 | 密錄器、監視器那種鏡頭：魚眼、色差、暗角、顆粒、銳化、轉頭的動態模糊；走路和開槍的鏡頭晃動；進出室內的曝光適應 | `lens`（畫面那半要 `WebGPURenderer`；晃動 `createShake`、曝光 `stepExposure` 不用 three.js） |
 | 音效、背景聲、遠近左右、爆炸聲、腳步聲 | `sound` |
 | 暫停、切到背景、每格時間 | `pause` |
-| 手機太卡自動降畫質 | `quality` |
+| 手機太卡自動降畫質（分得出程式慢還是顯卡慢） | `quality` |
 | 多少人玩、玩多久、有沒有玩完 | `stats` 加 `server/stats.js`（`auto: true` 就不用在遊戲裡叫它；多款收在一起用 `overview`） |
 | 多人連線、房號、斷線重連 | `room` 加 `server/room.js` |
 | 排行榜 | `board` 加 `server/board.js` |
