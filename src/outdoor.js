@@ -32,6 +32,7 @@ export const OUTDOOR_DEFAULTS = {
   mistHeight: 90,              // metres above the ground around the camera where only a third of the mist is left
   blue: .6,                    // how blue shadows are, 1 = as the bare sky
   stars: 1,
+  nightFill: 1,                // optional extra light on things at night, not on the sky (0..3, 1 leaves the picture alone)
   film: { saturation: 1.04, curve: .2, shadows: [.985, .995, 1.03], highlights: [1.03, 1, .965] },
 };
 
@@ -74,7 +75,8 @@ function cloudDensityTexture(THREE) {
   return map;
 }
 
-/** The numbers of one moment, without three.js: `el` height of the sun in degrees, `clouds` 0 clear to 1 overcast, `mist` times the usual mist. */
+/** The numbers of one moment, without three.js: `el` height of the sun in degrees, `clouds` 0 clear to 1 overcast,
+ * `mist` times the usual mist, `nightFill` (0..3) times the shadow fill at full night, 1 leaves it unchanged. */
 export function outdoorMoment(el, { clouds = 0, mist = 1, ...opts } = {}) {
   const o = { ...OUTDOOR_DEFAULTS, ...opts }, { keys } = o; let i = 0; while (i < keys.length - 2 && el < keys[i + 1].el) i++;
   const A = keys[i], B = keys[i + 1], k = clamp01((A.el - el) / (A.el - B.el)), mix = n => Array.isArray(A[n]) ? A[n].map((a, j) => lerp(a, B[n][j], k)) : lerp(A[n], B[n], k);
@@ -88,6 +90,10 @@ export function outdoorMoment(el, { clouds = 0, mist = 1, ...opts } = {}) {
   m.mist *= mist; m.clouds = clouds;
   m.moon = smoothUp(o.moonFrom[0], o.moonFrom[1], el) * (1 - .75 * clouds);
   m.night = smoothUp(0, -10, el);
+  // Keep exposure, stars, sky, fog and the direct moonlight untouched. Only the diffuse
+  // light already sent to surfaces changes; no extra shader or render pass is needed.
+  const nightFill = Number.isFinite(o.nightFill) ? Math.max(0, Math.min(3, o.nightFill)) : 1;
+  if (nightFill !== 1 && m.night > 0) m.fill = m.fill.map(v => v * lerp(1, nightFill, m.night));
   // What the ground sends back: sun and sky on it, times its colour
   m.ground = o.albedo.map((a, j) => a * ((m.sun[j] * high + o.moon[j] * m.moon * .7) * o.lit + open(j) + m.fill[j]) / Math.PI);
   return m;
@@ -96,7 +102,7 @@ export function outdoorMoment(el, { clouds = 0, mist = 1, ...opts } = {}) {
 /**
  * @param {object} o  sun (DirectionalLight, its colour and strength are set here; the game places it along `toLight`), and any of OUTDOOR_DEFAULTS
  * @returns fill (a light: add it to the scene, instead of any ambient or hemisphere light), skyNode, airNode (for scene.backgroundNode and
- *   scene.fogNode), filmColor(renderer), apply({toSun, toMoon, ground, clouds, mist, fillPower}), toLight, moment, uniforms, skyAt(direction)
+ *   scene.fogNode), filmColor(renderer), apply({toSun, toMoon, ground, clouds, mist, fillPower, nightFill}), toLight, moment, uniforms, skyAt(direction)
  */
 export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
   const o = { ...OUTDOOR_DEFAULTS, ...opts, film: { ...OUTDOOR_DEFAULTS.film, ...opts.film } };
@@ -192,9 +198,10 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
       renderer.library.addToneMapping(tone, THREE.CustomToneMapping); renderer.toneMapping = THREE.CustomToneMapping; light.renderer = renderer;
     },
     /** toSun, toMoon: vectors to them (any length). ground: height of the land around the camera, where the mist lies.
-     *  fillPower: times all light that does not come straight from the sun or moon; the sky one sees stays as it is. */
-    apply({ toSun, toMoon, ground = 0, clouds = 0, mist = 1, fillPower = 1 }) {
-      real.copy(toSun).normalize(); const el = Math.asin(Math.max(-1, Math.min(1, real.y))) * 180 / Math.PI, m = light.moment = outdoorMoment(el, { ...o, clouds, mist });
+     *  fillPower: times all light that does not come straight from the sun or moon; the sky one sees stays as it is.
+     *  nightFill: override the night-only shadow fill multiplier for this frame. */
+    apply({ toSun, toMoon, ground = 0, clouds = 0, mist = 1, fillPower = 1, nightFill = o.nightFill }) {
+      real.copy(toSun).normalize(); const el = Math.asin(Math.max(-1, Math.min(1, real.y))) * 180 / Math.PI, m = light.moment = outdoorMoment(el, { ...o, clouds, mist, nightFill });
       U.toSun.value.copy(real); if (toMoon && toMoon.y > .25 * toMoon.length()) U.toMoon.value.copy(toMoon).normalize(); else U.toMoon.value.set(...o.moonDir).normalize();
       for (const n of ['zenith', 'horizon', 'glow', 'ground', 'fill']) set(U[n], m[n]);
       if (cloudCover) cloudCover.value = clamp01(clouds);

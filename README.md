@@ -372,6 +372,10 @@ Partmoor.layerGround(landMaterial, { lines: 'float big = groundNoise(at / 17.);'
 const { groundPlace, groundTexture, groundYard, paintLine } = Partmoor.groundNodes(TSL);   // WebGPURenderer（r180 以上）；數字和 GLSL 版一樣。在 Fn() 裡用：
 const place = groundPlace(positionWorld.xz.toVar()), yard = groundYard(place.at, .5, place.pixel), stone = groundTexture(map, null, place, 3);   // 陣列貼圖把 null 換成第幾層
 const white = paintLine(toMiddle.abs(), .075, place.pixel);   // 離線中間幾公尺、半寬、一個像素幾公尺
+// 可選：雪的比例 0..1，海拔、坡度、像素尺度、雪線與過渡寬度、兩種斑塊尺寸、露岩斜度及比例由遊戲給。
+const { groundSnow } = Partmoor.groundNodes(TSL);
+const snow = groundSnow(place.at, elevation, slope, place.pixel, snowLine, edgeWidth, patchSize, detailSize, steepStart, steepEnd, rockShare);
+color.assign(mix(color, snowColor, snow)); // 雪色由遊戲決定；GLSL 版 groundSnow 的參數相同
 const { wallGrime, groundGrime } = Partmoor.grimeNodes(TSL, Partmoor.groundNodes(TSL));   // 雜訊從 ground 來。一樣在 Fn() 裡用，乘在還是 sRGB 的顏色上：
 color.mulAssign(wallGrime(vec2(alongInWindows, upInFloors), dirty.mul(glass.mul(.7).oneMinus()), { footHeight: .32, streak: .5, color: [.68, .64, .57] }));   // 不給第三個就是預設（GRIME.wall）；strength 0 是乾淨
 color.mulAssign(groundGrime(place.at, .8, { size: 1.5 }));   // 公尺
@@ -402,6 +406,8 @@ finish.set({ contact: true, bounce: true, beams: true, glare: true }); finish.re
 
 - 數字都在 `OUTDOOR_KEYS`（太陽每個高度一列，線性光），遊戲可以帶自己的表。
 - 只想讓陰影亮一點或暗一點：`light.apply({ ..., fillPower: 1.3 })`，乘在所有不是太陽、月亮直射的光上，天空的樣子不變。每一幀都要給，不給就是 1。改 `light.fill.intensity` 沒有用。
+- 只提高夜間地面的辨識度：`createOutdoorLight(THREE, TSL, { sun, nightFill: 1.8 })`，或在 `light.apply` 當幀指定。`nightFill` 0–3，預設 1；日落後漸入，只改既有陰影補光與地面反光，不改天空、月光、霧、曝光或繪製次數。各遊戲自己選擇倍率。
+- 雪線和夜間補光的固定測試山景：`TERRAIN_COMPARE=./shots node test/terrain-compare.mjs`，輸出桌面、直向及橫向的 WebGPU／WebGL 2 對照，不需要地圖或美術素材。
 - `contact` 牆腳和車底的暗、`bounce` 陰影靠近曬到太陽的地面時比較亮比較暖、`beams` 陰影之間的光束、`glare` 光暈。後兩樣只在太陽低的時候畫；`bounce`、`beams` 要影子圖，拿不到就自己關掉。串接陰影（CSM）的 `shadows` 由近到遠排。
 - 手機可選 `light.finish({ ..., contact: { quality: 'mobile' } })`：GTAO 保持半解析度及原本的樣本、半徑和強度，只把接觸陰影的 16 點深度感知重建改成 4 點（不影響反彈光、光束或預設模式）。較窄的濾波有機會看見更多取樣噪聲，請依裝置選用。
 - 可選 `createOutdoorLight(THREE, TSL, { sun, cloudLayer: true })`：原本的 `clouds`（0 晴至 1 陰）同時控制可見雲層，雲緣隨太陽方向受光、地平線淡出，夜裡不會變成白雲。也可給 `cloudLayer: { scale: 0.24, strength: 0.8 }`（正數 scale 控制雲團大小，0–1 strength 控制混合，0 不建貼圖）。預設關閉，不動既有光照、霧、反射或地面影子；不是體積雲，也不投雲影。只在天空多取樣一張 256×256 R8 貼圖兩次，無新繪製步驟；卸下此光照零件後呼叫 `light.cloudLayerTexture?.dispose()`。
@@ -572,6 +578,8 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - 圖片越慢、一格補越多張，結果更慢：用 `budget` 限時間，不要照經過的時間算張數。
 - 最輕的畫面剛好跑 30 格，被當成省電模式，跳回最重的就不動了：`quality` 跳回去後看到更慢，就知道不是限速。
 - 地面用一種貼圖平鋪，從空中看是一格一格：`layerGround` 同一張用兩種大小疊，第二張轉向，用雜訊換。
+- 海拔積雪切出一道白線，遠看細斑閃爍：`groundSnow` 讓雪線隨世界位置和坡度變化，細斑小於像素時漸淡，過渡區外不算雜訊；海拔與位置必須使用同一套公尺尺度，雪區範圍由遊戲決定。
+- 夜間全畫面曝光拉高，星空也洗白：選用 `nightFill` 只補物體的陰影光，白天與預設模式維持原樣。
 - 用 `outdoor` 的空氣（`airNode`）時，不透明的東西透明度那一格放的是別的數字；材質又開 `alphaToCoverage` 的話，草和樹會變半透明，看得到後面的地：`createForestAround` 給 `coverage: false`（`forest`）。
 - 樹種在格子中間再亂數一點，斜看還是一排一排：亂數要鋪滿整格（`forest`）。
 - 材質不透明時 alpha 沒人用，可以拿來帶「這個顏色有幾成是環境光」，後面的接觸陰影才不會把曬到太陽的地方也弄髒；直接畫到畫布時要寫回 1，不然網頁底色會透上來（`outdoor`）。
