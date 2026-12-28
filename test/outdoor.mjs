@@ -72,7 +72,7 @@ window.compareClouds = async (width, height, samples) => {
   const clouds = createOutdoorLight(THREE, TSL, { cloudLayer: true }), zero = createOutdoorLight(THREE, TSL, { cloudLayer: { strength: 0 } });
   R.setSize(width, height); rt.setSize(width, height);
   camera.aspect = width / height; camera.lookAt(0, 7, -12); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  const sky = [light, clouds], nodes = sky.map(l => l.skyNode);
+  const sky = [light, clouds], nodes = [...sky,zero].map(l => l.skyNode);
   const setWeather = (cover, el = 22) => {
     const e = el * Math.PI / 180, az = .32;
     const toSun = V.set(Math.sin(az)*Math.cos(e), Math.sin(e), -Math.cos(az)*Math.cos(e));
@@ -83,7 +83,11 @@ window.compareClouds = async (width, height, samples) => {
   const autoReset = R.info.autoReset; R.info.autoReset = false;
   const draw = i => { R.info.reset(); scene.backgroundNode = nodes[i]; R.render(scene, camera); };
   const sync = () => R.readRenderTargetPixelsAsync(rt, 0, 0, 1, 1);
-  const pixels = async i => { draw(i); const d = await R.readRenderTargetPixelsAsync(rt, 0, 0, width, height), stride = d.length / height;
+  const pixels = async i => {
+    // renderGroup uniforms are refreshed per animation frame, not per call.
+    // Wait for two frames just as the legacy outdoor test does after weather changes.
+    for (let n=0;n<2;n++) { await new Promise(requestAnimationFrame); draw(i); }
+    const d = await R.readRenderTargetPixelsAsync(rt, 0, 0, width, height), stride = d.length / height;
     const px = new Uint8ClampedArray(width * height * 4);
     for (let y = 0; y < height; y++) { const row = (R.backend.isWebGPUBackend ? y : height-1-y) * stride; px.set(d.slice(row,row+width*4),y*width*4); }
     return px;
@@ -91,12 +95,18 @@ window.compareClouds = async (width, height, samples) => {
   const difference = (a,b,from=0,to=a.length) => { let changed=0,max=0,total=0; for(let i=from;i<to;i+=4) { const d=Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2]); changed+=d>12; max=Math.max(max,d); total+=d; } return {changed,max,mean:total/((to-from)*.75)}; };
   const count = () => ({calls:R.info.render.drawCalls,triangles:R.info.render.triangles,textures:R.info.memory.textures,textureBytes:R.info.memory.texturesSize});
   setWeather(.44); const before=await pixels(0), legacy=count(), after=await pixels(1), enhanced=count();
+  // Three updates a shadow map at most once per animation frame. Async readback
+  // may cross that boundary for only one mode. Count the ordinary scene draws
+  // synchronously with the SAME already-rendered shadow map, then restore it.
+  const autoShadow = sun.shadow.autoUpdate, needsShadow = sun.shadow.needsUpdate;
+  sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = false;
+  for (const [i, stats] of [[0,legacy],[1,enhanced]]) {
+    draw(i); stats.calls = R.info.render.drawCalls; stats.triangles = R.info.render.triangles;
+  }
+  sun.shadow.autoUpdate = autoShadow; sun.shadow.needsUpdate = needsShadow;
   setWeather(0); const clear=difference(await pixels(0),await pixels(1));
   setWeather(.44);
-  scene.backgroundNode=zero.skyNode; R.render(scene,camera);
-  const z=await R.readRenderTargetPixelsAsync(rt,0,0,width,height);
-  draw(0); const v=await R.readRenderTargetPixelsAsync(rt,0,0,width,height);
-  const zeroStrength=difference(z,v);
+  const zeroStrength=difference(await pixels(2),await pixels(0));
   // The bottom fifth is the exact same ground and lighting, never the cloud shader.
   const ground=difference(before,after,Math.floor(height*.8)*width*4);
   setWeather(.44,-20); const nightBefore=await pixels(0),nightAfter=await pixels(1);
