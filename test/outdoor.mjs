@@ -66,12 +66,60 @@ out.day = await shot(45, 0); out.corner = await shot(45, 0, {}, { contact: true 
   }));
   return { metrics, png: canvas.toDataURL('image/png').split(',')[1] };
 };
+window.compareClouds = async (width, height, samples) => {
+  // Both pictures use the same scene, sky parameters, lighting, camera and renderer;
+  // only the sky background node changes. No separate scene or fill lights required.
+  const clouds = createOutdoorLight(THREE, TSL, { cloudLayer: true }), zero = createOutdoorLight(THREE, TSL, { cloudLayer: { strength: 0 } });
+  R.setSize(width, height); rt.setSize(width, height);
+  camera.aspect = width / height; camera.lookAt(0, 7, -12); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  const sky = [light, clouds], nodes = sky.map(l => l.skyNode);
+  const setWeather = (cover, el = 22) => {
+    const e = el * Math.PI / 180, az = .32;
+    const toSun = V.set(Math.sin(az)*Math.cos(e), Math.sin(e), -Math.cos(az)*Math.cos(e));
+    for (const l of [...sky,zero]) l.apply({toSun, clouds: cover});
+    sun.position.copy(light.toLight).multiplyScalar(200);
+  };
+  R.setOutputRenderTarget(rt); light.uniforms.share.value = 0;
+  const autoReset = R.info.autoReset; R.info.autoReset = false;
+  const draw = i => { R.info.reset(); scene.backgroundNode = nodes[i]; R.render(scene, camera); };
+  const sync = () => R.readRenderTargetPixelsAsync(rt, 0, 0, 1, 1);
+  const pixels = async i => { draw(i); const d = await R.readRenderTargetPixelsAsync(rt, 0, 0, width, height), stride = d.length / height;
+    const px = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y++) { const row = (R.backend.isWebGPUBackend ? y : height-1-y) * stride; px.set(d.slice(row,row+width*4),y*width*4); }
+    return px;
+  };
+  const difference = (a,b,from=0,to=a.length) => { let changed=0,max=0,total=0; for(let i=from;i<to;i+=4) { const d=Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2]); changed+=d>12; max=Math.max(max,d); total+=d; } return {changed,max,mean:total/((to-from)*.75)}; };
+  const count = () => ({calls:R.info.render.drawCalls,triangles:R.info.render.triangles,textures:R.info.memory.textures,textureBytes:R.info.memory.texturesSize});
+  setWeather(.44); const before=await pixels(0), legacy=count(), after=await pixels(1), enhanced=count();
+  setWeather(0); const clear=difference(await pixels(0),await pixels(1));
+  setWeather(.44);
+  scene.backgroundNode=zero.skyNode; R.render(scene,camera);
+  const z=await R.readRenderTargetPixelsAsync(rt,0,0,width,height);
+  draw(0); const v=await R.readRenderTargetPixelsAsync(rt,0,0,width,height);
+  const zeroStrength=difference(z,v);
+  // The bottom fifth is the exact same ground and lighting, never the cloud shader.
+  const ground=difference(before,after,Math.floor(height*.8)*width*4);
+  setWeather(.44,-20); const nightBefore=await pixels(0),nightAfter=await pixels(1);
+  const skyMean = a=>{let sum=0,n=Math.floor(height*.15)*width; for(let i=0;i<n*4;i+=4) sum+=(a[i]+a[i+1]+a[i+2])/3; return sum/n;};
+  const night={before:skyMean(nightBefore),after:skyMean(nightAfter)};
+  setWeather(.44);
+  for(let j=0;j<3;j++) for(let i=0;i<2;i++){draw(i);await sync();}
+  const times=[[],[]];
+  for(let j=0;j<samples;j++)for(let k=0;k<2;k++){const i=(j+k)%2;await new Promise(requestAnimationFrame);const t=performance.now();draw(i);await sync();times[i].push(performance.now()-t);}
+  const quantile=(a,p)=>[...a].sort((x,y)=>x-y)[Math.floor((a.length-1)*p)];
+  const canvas=document.createElement('canvas');canvas.width=width*2;canvas.height=height+34;const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#161a20';ctx.fillRect(0,0,canvas.width,34);ctx.fillStyle='white';ctx.font='bold 15px sans-serif';ctx.fillText('BEFORE | gradient sky',10,22);ctx.fillText('AFTER | sunlit cloud layer',width+10,22);
+  ctx.putImageData(new ImageData(before,width,height),0,34);ctx.putImageData(new ImageData(after,width,height),width,34);
+  scene.backgroundNode=light.skyNode;R.render(scene,camera);R.setOutputRenderTarget(null);R.info.autoReset=autoReset;clouds.cloudLayerTexture.dispose();
+  return {legacy, enhanced, clear,zeroStrength,ground,night,change:difference(before,after),none:!light.cloudLayerTexture&&!zero.cloudLayerTexture,textureBytes:clouds.cloudLayerTexture.image.data.byteLength,medianMs:times.map(a=>quantile(a,.5)),p95Ms:times.map(a=>quantile(a,.95)),png:canvas.toDataURL('image/png').split(',')[1]};
+};
 window.out = out;
 } catch (e) { window.out = { error: e.stack || String(e) }; }
 </script>`;
 const srv = http.createServer(async (q, s) => { const u = q.url.split('?')[0]; if (u === '/') return s.writeHead(200, { 'content-type': 'text/html' }).end(page); try { s.writeHead(200, { 'content-type': 'text/javascript' }).end(await readFile(u.startsWith('/three/') ? path.join(dir, u.slice(7)) : new URL('.' + u, root))); } catch { s.writeHead(404).end(); } }).listen(0); await new Promise(r => srv.on('listening', r));
 const br = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=vulkan', '--disable-vulkan-surface', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const outputDir = process.env.OUTDOOR_CONTACT_COMPARE, reports = [];
+const outputDir = process.env.OUTDOOR_CONTACT_COMPARE, reports = [], cloudDir = process.env.OUTDOOR_CLOUD_COMPARE, cloudReports = [];
+if (cloudDir) await mkdir(cloudDir, { recursive: true });
 if (outputDir) await mkdir(outputDir, { recursive: true });
 try { for (const how of ['', '?gl']) {
   const p = await br.newPage(), bad = []; p.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) bad.push(m.text().slice(0, 400)); }); p.on('pageerror', e => bad.push(e.message)); await p.goto(`http://127.0.0.1:${srv.address().port}/${how}`); await p.waitForFunction('window.out', null, { timeout: 240000 }); const o = await p.evaluate('window.out'); const say = JSON.stringify({ o, bad });
@@ -82,6 +130,22 @@ try { for (const how of ['', '?gl']) {
     const report = { backend, view, width, height, ...result.metrics };
     reports.push(report); console.log('outdoor contact comparison', JSON.stringify(report));
     await writeFile(path.join(outputDir, 'metrics.json'), JSON.stringify(reports, null, 2));
+  }
+  for (const [view,width,height] of [['desktop',640,400],['portrait',360,640],['landscape',640,360]]) {
+    const {png,...result}=await p.evaluate(([w,h,n])=>window.compareClouds(w,h,n),[width,height,cloudDir?15:5]);
+    const backend=how?'webgl':(o.webgpu?'webgpu':'webgl-fallback');
+    const report={backend,view,width,height,...result}; cloudReports.push(report);
+    const detail=JSON.stringify(report);
+    assert.ok(result.none && result.clear.max <= 3 && result.zeroStrength.max <= 3,'clear / disabled preserves legacy pixels: '+detail);
+    assert.ok(result.change.changed > width*height*.015,'clouds must be visible: '+detail);
+    assert.ok(result.ground.max <= 3,'ground and lighting unchanged: '+detail);
+    assert.ok(result.night.after <= result.night.before+8,'cloud layer must not brighten night sky: '+detail);
+    assert.ok(result.legacy.calls>0,'draw count was recorded: '+detail);
+    assert.equal(result.legacy.calls,result.enhanced.calls,'no extra draw calls: '+detail);
+    assert.equal(result.legacy.triangles,result.enhanced.triangles,'no extra geometry: '+detail);
+    assert.equal(result.textureBytes,65536,'one R8 density map');
+    if(cloudDir){await writeFile(path.join(cloudDir,backend+'-'+view+'.png'),Buffer.from(png,'base64'));await writeFile(path.join(cloudDir,'metrics.json'),JSON.stringify(cloudReports,null,2));}
+    console.log('outdoor cloud comparison',detail);
   }
   const L = c => c[0] * .3 + c[1] * .59 + c[2] * .11, blue = c => c[2] - c[0];
   for (const k of ['day', 'corner', 'mobile', 'front', 'grey', 'dusk', 'night']) assert.ok(Object.values(o[k]).every(c => c[3] === 255), 'the page must not shine through: ' + say);
