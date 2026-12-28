@@ -29,6 +29,7 @@ export function waveNoise(size = 128, seed = 1) {
  * @param {object} o  WATER_DEFAULTS plus
  *   depth(x, z) -> metres of water at that place (world position), below 0 = dry land. Leave it out for deep water everywhere
  *   at = [x, y, z] middle of the surface
+ *   sunGlint = { direction: [x,y,z], color, strength, gloss } enables an analytic sun reflection; omitted = old shader
  * @returns {{object, uniforms, update(dt), ring(i, x, z, radius, strength), remap(), colors({...})}}
  *   ring: foam around a rock, a boat or a wading player; i = 0 .. rings-1, strength 0 takes it away
  *   colors: for example colors({ sky: day.horizon }) after the light part has set the time of day
@@ -44,6 +45,18 @@ export function createWater(THREE, opts = {}) {
   const encode = THREE.ShaderChunk.colorspace_fragment ? 'colorspace_fragment' : 'encodings_fragment', color = n => ({ value: new THREE.Color(o[n]) });
   const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uDrift: { value: new THREE.Vector2() }, uTime: { value: 0 }, uWaves: { value: o.waves }, uClear: { value: o.clear }, uBank: { value: o.bank }, uArea: { value: new THREE.Vector4(o.at[0], o.at[2], W, D) },
     uShallow: color('shallow'), uDeep: color('deep'), uSky: color('sky'), uHill: color('hill'), uFoam: color('foam'), uRing: { value: Array.from({ length: o.rings }, () => new THREE.Vector4(0, 0, 1, 0)) }, tBed: { value: tBed }, tNoise: { value: tNoise } };
+  // Optional: reuse the reflected view vector and the existing wave normal.
+  // No extra texture, geometry, scene render or work at all in the legacy shader.
+  const glint = o.sunGlint != null && o.sunGlint !== false;
+  if (glint) {
+    const s = o.sunGlint;
+    Object.assign(uniforms, {
+      uSunDir: { value: new THREE.Vector3(...(s.direction ?? [0, .25, -1])).normalize() },
+      uSunColor: { value: new THREE.Color(s.color ?? '#fff2cf') },
+      uSunStrength: { value: Math.max(0, s.strength ?? 1) },
+      uSunGloss: { value: Math.max(1, s.gloss ?? 180) },
+    });
+  }
   const material = new THREE.ShaderMaterial({ uniforms, fog: true, transparent: true, side: THREE.DoubleSide,
     vertexShader: `varying vec3 vW;
       #include <fog_pars_vertex>
@@ -51,6 +64,7 @@ export function createWater(THREE, opts = {}) {
       #include <fog_vertex>
       }`,
     fragmentShader: `varying vec3 vW; uniform sampler2D tBed,tNoise; uniform vec2 uDrift; uniform float uTime,uWaves,uClear,uBank; uniform vec4 uArea,uRing[${o.rings}]; uniform vec3 uShallow,uDeep,uSky,uHill,uFoam;
+      ${glint ? 'uniform vec3 uSunDir,uSunColor; uniform float uSunStrength,uSunGloss;' : ''}
       #include <common>
       #include <fog_pars_fragment>
       vec3 wave(vec2 p){ return texture2D(tNoise,p).rgb; }
@@ -67,6 +81,9 @@ export function createWater(THREE, opts = {}) {
         float alpha=mix(.25,.97,smoothstep(0.,uClear,depth)), lace=f.b*.6+c.b*.4, foam=(1.-smoothstep(.02,.16+.14*c.b,depth))*smoothstep(.38,.62,lace)*.8;
         foam=max(foam,ring*smoothstep(.30,.58,lace)); foam=clamp(foam,0.,.95);
         vec3 col=mix(mix(body*(.86+.28*a.b),env,fr),uFoam,foam); alpha=max(max(alpha,fr),foam)*smoothstep(-.03,.05,depth);
+        ${glint ? `// The reflected light follows the moving normal and disappears below the horizon or water.
+        float highlight=pow(max(dot(R,uSunDir),0.),uSunGloss)*uSunStrength*under*smoothstep(0.,.04,uSunDir.y)*(1.-foam);
+        col+=uSunColor*highlight;` : ''}
         gl_FragColor=vec4(col,mix(.97,alpha,under));
         #include <tonemapping_fragment>
         #include <${encode}>
