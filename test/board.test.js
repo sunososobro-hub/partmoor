@@ -16,3 +16,14 @@ test('browser side: a new round started while the last score is on its way still
   try { const b = createBoard({ game: 'pts' }); b.start(); const first = b.send(10); b.start(); await first; assert.deepEqual(await b.send(20), { rank: 1 }); assert.deepEqual(sent, [['r1', 10], ['r2', 20]]); }
   finally { [globalThis.fetch, globalThis.localStorage] = was; }
 });
+test('a round that goes on: the same player may send it again, nobody else, and the last send ends it', async () => {
+  const db = fakeD1(), c = { games: { pts: { best: 'high', range: [0, 100], again: true } }, perMinute: 1000 }, { run } = await post(db, { do: 'run', game: 'pts' }, c), send = (n, score, keep) => post(db, { do: 'score', game: 'pts', run, player: P(n), score, keep }, c);
+  assert.equal((await send(1, 5, true)).s, 200); assert.equal((await send(2, 50, true)).s, 409); assert.equal((await send(1, 9, true)).me.score, 9); assert.equal((await send(1, 12, false)).s, 200); assert.equal((await send(1, 20, true)).s, 409);
+  const plain = await post(db, { do: 'run', game: 'pts' }); await post(db, { do: 'score', game: 'pts', run: plain.run, player: P(3), score: 1, keep: true }); assert.equal((await post(db, { do: 'score', game: 'pts', run: plain.run, player: P(3), score: 2 })).s, 409, 'keep does nothing where the game does not allow it');
+});
+test('browser side: a saved round is taken up again, and keep holds on to it', async () => {
+  const was = [globalThis.fetch, globalThis.localStorage], sent = []; globalThis.localStorage = undefined;
+  globalThis.fetch = async (u, o) => { const b = JSON.parse(o.body); sent.push([b.do, b.run, b.keep]); return new Response(JSON.stringify(b.do === 'run' ? { run: 'r1' } : { rank: 1 })); };
+  try { const b = createBoard({ game: 'pts' }); assert.equal(await b.round(), null); b.resume('old'); assert.equal(await b.round(), 'old'); await b.send(1, { keep: true }); await b.send(2); assert.equal(await b.send(3), null); assert.deepEqual(sent, [['score', 'old', true], ['score', 'old', undefined]]); }
+  finally { [globalThis.fetch, globalThis.localStorage] = was; }
+});

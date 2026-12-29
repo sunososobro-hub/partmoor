@@ -8,6 +8,7 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS pm_run_age ON pm_run(t0)',
   'CREATE TABLE IF NOT EXISTS pm_best(game TEXT NOT NULL,player TEXT NOT NULL,name TEXT NOT NULL,score REAL NOT NULL,extra TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(game,player)) WITHOUT ROWID',
   'CREATE INDEX IF NOT EXISTS pm_best_score ON pm_best(game,score,at)',
+  'CREATE TABLE IF NOT EXISTS pm_held(id TEXT PRIMARY KEY,player TEXT NOT NULL) WITHOUT ROWID',
 ];
 const ready = new WeakSet(), hits = new Map(); let minute = 0;
 async function ensure(db) { if (!ready.has(db)) { await db.batch(SCHEMA.map(s => db.prepare(s))); ready.add(db); } }
@@ -24,6 +25,7 @@ export const cleanName = (s, max = 10) => [...String(s ?? '').normalize('NFC').r
  *   best: 'high' | 'low'
  *   range: [least, most]   scores outside are refused
  *   seconds: score => n    at least this many seconds must have passed since the round began. For a race against time: score => score / 1000
+ *   again: true            a round may be sent more than once while it goes on ({keep: true}), by one player only
  *   }}, top: 20, nameLength: 10, perMinute: 30, keepHours: 6, allowName: name => boolean}
  */
 export async function board(request, db, cfg) {
@@ -39,7 +41,7 @@ export async function board(request, db, cfg) {
   await ensure(db);
   if (b.do === 'run') {
     const id = crypto.randomUUID();
-    await db.batch([db.prepare('DELETE FROM pm_run WHERE t0<?1').bind(now - c.keepHours * 3600e3), db.prepare('INSERT INTO pm_run(id,game,t0) VALUES(?1,?2,?3)').bind(id, b.game, now)]); return json({ run: id });
+    await db.batch([db.prepare('DELETE FROM pm_run WHERE t0<?1').bind(now - c.keepHours * 3600e3), db.prepare('DELETE FROM pm_held WHERE id NOT IN (SELECT id FROM pm_run)'), db.prepare('INSERT INTO pm_run(id,game,t0) VALUES(?1,?2,?3)').bind(id, b.game, now)]); return json({ run: id });
   }
   if (!/^[0-9a-f]{32}$/.test(b.player || '')) return json({ error: 'player' }, 400);
   let name = cleanName(b.name, c.nameLength); if (name && c.allowName && !c.allowName(name)) return json({ error: 'name' }, 400);
@@ -50,8 +52,13 @@ export async function board(request, db, cfg) {
   if (b.do !== 'score') return json({ error: 'do' }, 400);
   const score = b.score, extra = JSON.stringify(b.extra ?? null); if (!Number.isFinite(score) || score < rule.range[0] || score > rule.range[1] || extra.length > 200) return json({ error: 'score' }, 400);
   // taking the round's number away and reading it are one step, so the same round cannot be sent twice at the same moment
-  const run = (await db.prepare('DELETE FROM pm_run WHERE id=?1 AND game=?2 RETURNING t0').bind(String(b.run || ''), b.game).all()).results[0];
+  const id = String(b.run || ''), keep = b.keep === true && rule.again === true;
+  const run = (await db.prepare(keep ? 'SELECT t0 FROM pm_run WHERE id=?1 AND game=?2' : 'DELETE FROM pm_run WHERE id=?1 AND game=?2 RETURNING t0').bind(id, b.game).all()).results[0];
   if (!run || now - run.t0 + 3000 < (rule.seconds?.(score) || 0) * 1000) return json({ error: 'run' }, 409);
+  if (rule.again) {   // a round that may be sent again belongs to whoever sent it first
+    await db.prepare('INSERT OR IGNORE INTO pm_held(id,player) VALUES(?1,?2)').bind(id, b.player).run();
+    if ((await db.prepare('SELECT player FROM pm_held WHERE id=?1').bind(id).all()).results[0].player !== b.player) return json({ error: 'run' }, 409);
+  }
   const better = rule.best === 'low' ? 'excluded.score<pm_best.score' : 'excluded.score>pm_best.score';
   await db.prepare(`INSERT INTO pm_best(game,player,name,score,extra,at) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(game,player) DO UPDATE SET name=CASE WHEN excluded.name='' THEN pm_best.name ELSE excluded.name END,
     extra=CASE WHEN ${better} THEN excluded.extra ELSE pm_best.extra END,at=CASE WHEN ${better} THEN excluded.at ELSE pm_best.at END,score=CASE WHEN ${better} THEN excluded.score ELSE pm_best.score END`).bind(b.game, b.player, name, score, extra, now).run();
