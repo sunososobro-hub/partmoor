@@ -22,7 +22,7 @@
 | `src/people/look/` | 人的樣子：受光 | `bodylight` |
 | `src/world/land/` | 地、草、林、水、成批的東西 | `ground` `grass` `forest` `grime` `water` `batch` |
 | `src/world/sky/` | 天光、室內燈、雨、煙塵 | `light` `outdoor` `indoor` `rain` `particles` |
-| `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `engine` `lens` `caption` `dash` |
+| `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `engine` `lens` `caption` `dash` `titlesign` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
 | `src/net/` | 房間、排行、統計、分享 | `room` `board` `stats` `share` |
 
@@ -49,6 +49,7 @@
 | 人不像塑膠：皮膚的明暗交界柔和偏紅、布邊有細毛亮邊、頭髮有光帶，一個材質一次畫完 | `bodylight`（three.js r180 以上、`WebGPURenderer`） |
 | 主迴圈，60 和 120 Hz 手機跑一樣快 | `loop` |
 | 字幕、提示、警告、toast | `caption` |
+| 首頁招牌、大標題：毛筆字加厚邊和斜線，改名不用重畫圖 | `titlesign` |
 | 角落的儀表板：殺敵、傷害、血量、時間、錢、量表、警示列、標按鍵的按鈕列 | `dash` |
 | 上車、開車、騎車、下車、駕駛鏡頭；慣性、側滑、壓車、煞車點頭、上下坡、撞牆反彈和撞擊力道、鏡頭跟著甩和震（不用 three.js） | `drive`（手感給 `spec.feel`、`spec.camera`） |
 | 人被撞飛、摔車、倒地：鬆掉、飛出、翻滾、貼地停下，再爬起來或躺著；關節不反折、不穿地、不穿牆（不用 three.js、不用物理引擎） | `ragdoll`（搭 `motion`，也可以自己用） |
