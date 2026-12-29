@@ -540,6 +540,33 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 
 不收 IP、姓名、瀏覽器特徵，也不用 cookie；國家只留 Cloudflare 給的兩碼代號。自己測試時網址加 `?nostats=1`，那台裝置就不再計入，`?nostats=0` 恢復。
 
+## 共用的 PR 檢查
+
+`.github/workflows/web-game-pr-check.yml` 把一款遊戲的檢查分成平行工作（lint、型別、分批測試、打包加效能…），`npm ci` 有快取。遊戲的流程檔這樣接：
+
+```yaml
+on: { pull_request: { branches: [main] } }
+permissions: { contents: read, pull-requests: read }
+concurrency: { group: 'pr-validate-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  checks:
+    uses: sunososobro-hub/partmoor/.github/workflows/web-game-pr-check.yml@<commit SHA>
+    with:
+      checks: >-
+        [{"name":"lint","run":"npm run lint"},
+         {"name":"test 1/2","run":"npm test -- --shard=1/2"},
+         {"name":"test 2/2","run":"npm test -- --shard=2/2"}]
+  # 分支保護要的名稱放這裡：任何一項紅燈、被取消或沒跑到，這個都紅
+  lint-and-typecheck:
+    needs: checks
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.checks.result }}" = success
+```
+
+釘在 commit SHA，這裡改了不會悄悄影響遊戲；要換版就改呼叫端那一行。分批測試的批數和名稱裡的分母要一起改，少一批就等於少跑。
+
 ## 用現成還是自己寫（2026-12）
 
 - **不重送資料、留住著色器：自己寫。** three.js 沒有開關可以關掉這兩件事，只能包它內部的函式（r188 看過）；內部變了就原樣照跑。

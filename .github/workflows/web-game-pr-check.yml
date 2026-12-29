@@ -1,0 +1,60 @@
+# 各網頁遊戲共用的 PR 檢查：先看改了什麼，再把各項檢查分開平行跑（用法見 README「共用的 PR 檢查」）。
+# 只要一項紅燈，整個呼叫就是紅燈。只改文件和圖時，各項檢查跳過、呼叫算過。
+# 分支保護要的檢查名稱留在呼叫端（一個 needs 這裡、if: always() 的工作），這裡不決定名字。
+name: web-game-pr-check
+on:
+  workflow_call:
+    inputs:
+      checks:
+        description: 'JSON 陣列，一項一個平行工作：[{"name":"lint","run":"npm run lint"}]。每項先做 checkout 和 npm ci。'
+        required: true
+        type: string
+      node-version:
+        type: string
+        default: '22'
+      text-only:
+        description: '只改到符合這個式子（grep -E）的檔就跳過檢查。'
+        type: string
+        default: '\.md$|^(docs|shots|\.agent)/'
+      code-anyway:
+        description: '符合 text-only 但仍要檢查的檔（grep -E，例如測試會讀的文件）。'
+        type: string
+        default: ''
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  changed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+    steps:
+      # If the list cannot be read, everything runs.
+      - name: What changed
+        id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          TEXT_ONLY: ${{ inputs.text-only }}
+          CODE_ANYWAY: ${{ inputs.code-anyway }}
+        run: |
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)') || files=unknown
+          if { [ -n "$CODE_ANYWAY" ] && grep -qE -- "$CODE_ANYWAY" <<<"$files"; } || grep -qvE -- "$TEXT_ONLY" <<<"$files"; then code=true; else code=false; fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+  check:
+    needs: changed
+    if: needs.changed.outputs.code == 'true'
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(inputs.checks) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ inputs.node-version }}', cache: npm }
+      - run: npm ci
+      - run: ${{ matrix.run }}
