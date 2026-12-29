@@ -32,8 +32,8 @@ export function gateClass(Base, limits = {}) {
       if (u.pathname === '/free') { delete this.open[code]; t.used = Math.max(0, t.used - n('left')); t.msgs += n('msgs'); t.sec += Math.round(n('ms') / 1000); t.rooms++; if (n('most') > 1) t.shared++; await this.save(); return say({ ok: true }); }
       const cost = u.pathname === '/take' ? L.lump : L.enter, fresh = u.pathname === '/enter' && q('new') === '1' && !this.open[code];
       // a whole lump must still be there for somebody new, or the room would close at the first word
-      const ok = t.used + cost + (u.pathname === '/enter' ? L.lump : 0) <= L.perDay && !(fresh && Object.keys(this.open).length >= L.rooms);
-      if (!ok) { t.no++; if (t.no % 20 === 1) await this.save(); return say({ ok: false }); }
+      const day = t.used + cost + (u.pathname === '/enter' ? L.lump : 0) > L.perDay, ok = !day && !(fresh && Object.keys(this.open).length >= L.rooms);
+      if (!ok) { t.no++; if (t.no % 20 === 1) await this.save(); return say({ ok: false, day }); }   // day: nobody gets in before tomorrow; without it only a new room is refused
       t.used += cost; if (u.pathname === '/enter') t.in++; if (fresh || this.open[code]) this.open[code] = now + L.leaseMs; await this.save();
       return say({ ok: true, n: cost });
     }
