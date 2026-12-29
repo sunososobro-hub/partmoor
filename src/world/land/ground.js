@@ -292,10 +292,14 @@ export function layerGround(material, { layers, lines = '', soft = .15, drift = 
  * weights and the existing ground kit to share named shader functions.
  * usage is the paving mask. Optional groundGrime returns a colour multiplier.
  * Keep stone and slab samples inside the paving branch. No per-frame JS.
+ *
+ * Whole blocks: with profile.block (metres) and input.usageAt(offset) (the paving mask `offset` metres from the pixel) a block is laid
+ * or not as a whole, the outer ones miss here and there, have broken corners, and earth lies over their rim; far away, where a
+ * block is under a pixel, it fades to the soft mask. One slab sample less, so that usageAt may take one. Without either, as before.
  */
-export function groundSoil(TSL, { ground, land, grass, usage, groundGrime }, profile, kit = groundNodes(TSL)) {
-  const { vec2, vec3, float, texture, smoothstep, mix, If } = TSL;
-  const { groundNoise, groundTexture, groundYard } = kit;
+export function groundSoil(TSL, { ground, land, grass, usage, usageAt, groundGrime }, profile, kit = groundNodes(TSL)) {
+  const { vec2, vec3, float, texture, smoothstep, mix, floor, If } = TSL;
+  const { groundHash, groundNoise, groundTexture, groundYard } = kit;
   const { at } = ground;
   const luminance = picture => picture.rgb.dot(vec3(0.3, 0.6, 0.1));
   const bent = at.add(vec2(groundNoise(at.div(27).add(3)), groundNoise(at.div(48).add(9))).mul(5)).toVar();
@@ -334,10 +338,38 @@ export function groundSoil(TSL, { ground, land, grass, usage, groundGrime }, pro
     color.assign(mix(color, gravel, stony.mul(profile.stoneMix)));
 
     const yard = groundYard(at, float(0.5), ground.pixel);
-    const slab = vec3(luminance(groundTexture(land, profile.slabLayer, ground, profile.slabSize)));
+    const blocks = profile.block && usageAt && groundHash;
+    const slab = vec3(luminance(blocks
+      ? texture(land, at.div(profile.slabSize)).depth(profile.slabLayer).grad(ground.dx.div(profile.slabSize), ground.dy.div(profile.slabSize))
+      : groundTexture(land, profile.slabLayer, ground, profile.slabSize)));
     const concrete = mix(vec3(...profile.paving), slab, 0.25).mul(mix(1, yard.z, 0.6))
-      .mul(groundNoise(bent.div(6)).mul(0.14).add(0.93));
+      .mul(groundNoise(bent.div(6)).mul(0.14).add(0.93)).toVar();
     const laid = smoothstep(0.45, 0.8, reach).toVar();
+
+    if (blocks) {
+      const size = float(profile.block), cell = floor(at.div(size)).toVar(), local = at.sub(cell.mul(size)).toVar();
+      const middle = cell.add(0.5).mul(size).toVar(), there = usageAt(middle.sub(at)).toVar();
+      const rough = groundNoise(middle.div(2.9).add(23)).sub(0.5).mul(0.3).add(groundNoise(middle.div(0.8).add(70)).sub(0.5).mul(0.14));
+      const score = there.add(rough.mul(smoothstep(0.85, 1, there).oneMinus())).sub(groundHash(cell).sub(0.5).mul(0.3).add(0.625)).toVar();
+      const outer = smoothstep(0, 0.2, score).oneMinus().toVar();
+      const soft = ground.pixel.max(0.006).toVar();
+      // the part of a block within `width` of a line, hard but not jagged; nothing when width is nothing
+      const within = (distance, width) => smoothstep(width.sub(soft), width.add(soft), distance).oneMinus().mul(smoothstep(0, 0.02, width));
+      const side = local.min(vec2(size).sub(local)).toVar(), rim = side.x.min(side.y).toVar();
+      const corner = vec2(groundHash(cell.add(17)), groundHash(cell.add(53))).add(0.5).floor().mul(size);
+      const away = local.sub(corner).abs().toVar();
+      const broken = within(away.x.add(away.y).add(groundNoise(at.div(0.09)).sub(0.5).mul(0.08)),
+        size.mul(groundHash(cell.add(91)).mul(0.75)).mul(outer));
+      const lapping = within(rim, groundNoise(at.div(0.21).add(5)).sub(0.3).max(0).mul(0.45).mul(outer).toVar());
+      const distant = smoothstep(0.25, 0.9, ground.pixel).toVar();
+      const joint = smoothstep(0.006, ground.pixel.max(0.012).add(0.006), rim).oneMinus().mul(distant.oneMinus());
+
+      concrete.mulAssign(mix(groundHash(cell.add(7)).mul(0.14).add(0.93), 1, distant).mul(joint.mul(0.28).oneMinus()));
+      // grit and blotches up close, or a lone block at one's feet is a flat grey shape
+      const worn = groundNoise(at.div(0.04)).mul(0.16).add(groundNoise(at.div(0.27).add(31)).mul(0.24)).add(0.8);
+      concrete.mulAssign(mix(worn, 1, smoothstep(0.01, 0.12, ground.pixel)));
+      laid.assign(mix(score.step(0).oneMinus().mul(broken.oneMinus()).mul(lapping.oneMinus()), laid, distant));
+    }
 
     color.assign(mix(color, concrete, laid));
     if (groundGrime) color.mulAssign(groundGrime(at, laid.mul(profile.grime)));
