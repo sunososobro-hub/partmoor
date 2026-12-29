@@ -3,8 +3,10 @@
 
 /**
  * @param {object} o  {game, url: '/api/board', timeoutMs: 8000}
- * @returns {{start(), send(score, {name, extra}), rename(name), top()}}
+ * @returns {{start(), send(score, {name, extra, keep}), rename(name), top(), round(), resume(id)}}
  *   start()  when a round begins   send()  when it ends -> {rank, me, top: [{name, score, extra}], total}, or null
+ *   round()  the number of the round under way (to save with a saved game), or null; resume(id) takes it up again in a later visit
+ *   keep     the round goes on after this score and will be sent again (the server must allow it: again: true)
  *   The list goes on the page as text (textContent), never as HTML: names are typed by strangers.
  */
 export function createBoard({ game, url = '/api/board', timeoutMs = 8000 }) {
@@ -17,7 +19,9 @@ export function createBoard({ game, url = '/api/board', timeoutMs = 8000 }) {
   }
   return {
     start() { run = ask({ do: 'run' }); return run.then(r => !!r); },
-    async send(score, { name = '', extra = null } = {}) { const mine = run; run = null; const r = await mine; return r ? ask({ do: 'score', run: r.run, player, score, name, extra }) : null; },   // one round, one score
+    async send(score, { name = '', extra = null, keep = false } = {}) { const mine = run; if (!keep) run = null; const r = await mine; return r ? ask({ do: 'score', run: r.run, player, score, name, extra, ...(keep ? { keep: true } : {}) }) : null; },   // one round, one score (keep: more to come)
+    round: () => Promise.resolve(run).then(r => r?.run ?? null),
+    resume(id) { run = id ? Promise.resolve({ run: String(id) }) : null; },
     rename: name => ask({ do: 'name', player, name }),
     top: () => ask(null),
   };
