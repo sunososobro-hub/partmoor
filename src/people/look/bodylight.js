@@ -13,7 +13,7 @@
 /** soak: how far light creeps round the edge into the shadow, for red, green, blue. crease: how much of the dark in a crease each keeps.
  *  fuzz: how bright the rim of cloth is, fuzzEdge: how narrow. shine, tinted: the two bands of the hair, with how narrow each is and how far it is moved along the strand */
 export const BODY_LIGHT = {
-  soak: [.3, .13, .09], crease: [.62, .9, 1], fuzz: 1.3, fuzzEdge: 3.5,
+  soak: [.25, .12, .08], crease: [.62, .9, 1], fuzz: 1.3, fuzzEdge: 3.5,
   shine: .2, shineEdge: 90, shineMove: -.08, tinted: 1.2, tintedEdge: 16, tintedMove: .12,
 };
 
