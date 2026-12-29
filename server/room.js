@@ -20,13 +20,15 @@ const codeOk = c => typeof c === 'string' && c.length >= 4 && c.length <= 12 && 
 
 /**
  * The door: checks the address and hands over to the room.
- * @param {{origins: string[]}} o  pages that may connect, or ['*']. The page's own server is always allowed
+ * @param {{origins: string[], guard?: (request) => Promise<Response|null>}} o  origins: pages that may connect, or ['*']. The page's own server is
+ *   always allowed. guard: asked last, before a room is woken; what it answers is sent instead (server/guard.js: so many a minute and a day)
  */
-export async function enterRoom(request, namespace, { origins = [] } = {}) {
+export async function enterRoom(request, namespace, { origins = [], guard } = {}) {
   const u = new URL(request.url), from = request.headers.get('origin') || '', code = u.searchParams.get('room') || '';
   if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response('websocket only', { status: 426 });
   if (!codeOk(code)) return new Response('bad room code', { status: 400 });
   if (!origins.includes('*') && !origins.includes(from) && from !== u.origin) return new Response('origin', { status: 403 });
+  const no = await guard?.(request); if (no) return no;
   return namespace.get(namespace.idFromName(code)).fetch(request);
 }
 

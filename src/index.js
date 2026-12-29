@@ -30,6 +30,7 @@ export * from './av/engine.js';
 export * from './net/room.js';
 export * from './net/board.js';
 export * from './net/report.js';
+export * from './net/online.js';
 export * from './data/save.js';
 export * from './data/random.js';
 export * from './control/loop.js';

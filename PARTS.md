@@ -24,7 +24,7 @@
 | `src/world/sky/` | 天光、室內燈、雨、煙塵 | `light` `outdoor` `indoor` `rain` `particles` |
 | `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `engine` `lens` `caption` `dash` `titlesign` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
-| `src/net/` | 房間、排行、統計、分享 | `room` `board` `stats` `share` `report` |
+| `src/net/` | 房間、排行、統計、分享、斷線退單機 | `room` `board` `stats` `share` `report` `online` |
 
 `src/<零件>.js` 是舊路徑的轉接檔，只有一行 `export *`；改東西改資料夾裡那份。`dist/<零件>.js` 沒有分資料夾。
 
@@ -83,9 +83,15 @@
 | 多少人玩、玩多久、有沒有玩完 | `stats` 加 `server/stats.js`（`auto: true` 就不用在遊戲裡叫它；多款收在一起用 `overview`） |
 | 多人連線、房號、斷線重連 | `room` 加 `server/room.js` |
 | 排行榜 | `board` 加 `server/board.js` |
+| 公開的後端接口：每人每分鐘、每天總量的上限，擋住被打爆和燒光免費額度 | `guard`（`server/guard.js`，先看 [docs/quota.md](docs/quota.md)） |
+| 伺服器滿了或連不上就自動退成單機，不一直重試 | `online`（搭 `server/guard.js`；排行榜把它傳給 `createBoard({ online })`） |
 | 玩家按一下回報問題（斷線、卡頓），只送白名單欄位 | `report` 加 `server/report.js` |
 
 除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`grass`、`grime`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders`、`bodylight` 要 three.js，其他任何網頁遊戲都能用。
+
+## 會連到伺服器的，先看這頁
+
+[docs/quota.md](docs/quota.md)：免費額度有多少、哪些寫法會燒光、上線前的檢查清單。
 
 ## 找模型、貼圖、音效
 
@@ -100,6 +106,8 @@ git -C /tmp/meshmoor grep -n '燈' HEAD -- '*index.json'                        
 ## 自動檢查
 
 `scripts/reuse-check.mjs` 看這次改動有沒有**新增**同類的東西（自己開聲音、自己接搖桿、自己開連線、直接放模型檔……）。有、又沒寫 `自己寫 …`，就不過。舊程式不算，搬動也不算。
+
+`scripts/quota-check.mjs` 用同一個方式擋**新增**的燒額度寫法（定時連線、無限重試、關掉快取、每次都寫 KV、沒上限的公開接口、太密的排程）；真的需要就寫一行 `額度 <名稱>：<為什麼>`。已經接了下面 `reuse` 的遊戲會自動一起跑。
 
 ```sh
 node reuse-check.mjs --base origin/dev --body "PR 內文"     # 在遊戲的資料夾裡跑
