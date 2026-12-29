@@ -1,0 +1,24 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>固定幀數、開場紀錄</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#17303a;color:#fff;font:16px/1.6 system-ui,sans-serif}canvas{position:fixed;inset:0;width:100%;height:100%}
+#t{position:fixed;left:calc(16px + env(safe-area-inset-left));right:16px;top:calc(12px + env(safe-area-inset-top));white-space:pre-line;pointer-events:none}
+#b{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:10px;justify-content:center}button{font:inherit;min-height:44px;padding:8px 18px;border:0;border-radius:8px;background:#ffd76a;color:#222}button.on{outline:3px solid #fff}</style>
+<canvas id="c"></canvas><div id="t"></div><div id="b"><button data-rate="0">不限</button><button data-rate="30">30</button><button data-rate="10">10</button><button id="panel">蓋面板</button><button id="fail">當作失敗</button><button id="forget">清掉紀錄</button></div>
+<script src="../dist/pace.js"></script><script src="../dist/startlog.js"></script>
+<script>
+const P = Partmoor, $ = i => document.getElementById(i), touch = matchMedia('(pointer:coarse)').matches, log = P.createStartLog('starts-demo', { lastingSeconds: 20 }), pace = P.createPace(), g = $('c').getContext('2d');
+let rate = touch ? 30 : 0, covered = false, last = null, x = 0; const ran = [], drawn = [];
+window.demo = { log, pace, ran, drawn, get rate() { return rate; } };
+const show = () => { for (const b of document.querySelectorAll('[data-rate]')) b.classList.toggle('on', +b.dataset.rate === rate); $('panel').classList.toggle('on', covered); };
+for (const b of document.querySelectorAll('[data-rate]')) b.onclick = () => { rate = +b.dataset.rate; show(); };
+$('panel').onclick = () => { covered = !covered; pace.cover('panel', covered ? 'part' : null); show(); };
+$('fail').onclick = () => { log.fail('按了失敗'); location.reload(); }; $('forget').onclick = () => { log.forget(); location.reload(); };
+const lately = (list, ms) => { while (list.length && ms - list[0] > 1000) list.shift(); return list.length; };
+function frame(ms) {
+  requestAnimationFrame(frame); if (!pace.take(ms, rate || null)) return;
+  const dt = last === null ? 0 : (ms - last) / 1000; last = ms; log.reach('遊戲中', '2D'); log.play(dt); x = (x + dt * .3) % 1; ran.push(ms);
+  if (!pace.wantsPicture()) return;
+  drawn.push(ms); const w = $('c').width = innerWidth, h = $('c').height = innerHeight; g.fillStyle = log.safe ? '#8fb' : '#ffd76a'; g.beginPath(); g.arc(x * w, h * .55, Math.min(w, h) * .08, 0, 7); g.fill();
+  const l = log.last; $('t').textContent = `每秒 ${lately(ran, ms)} 格，畫 ${lately(drawn, ms)} 張\n上次：${l ? `${l.step} ${Math.round(l.seconds)} 秒，${l.open ? '突然斷掉' : '正常離開'}${l.note ? '，' + l.note : ''}` : '沒有紀錄'}\n連續失敗 ${log.fails} 次，${log.safe ? '用輕量畫面' : '一般畫面'}`;
+}
+show(); requestAnimationFrame(frame);
+</script>
