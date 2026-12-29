@@ -24,7 +24,7 @@
 | `src/world/sky/` | 天光、室內燈、雨、煙塵 | `light` `outdoor` `indoor` `rain` `particles` |
 | `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `engine` `lens` `caption` `dash` `titlesign` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
-| `src/net/` | 房間、排行、統計、分享 | `room` `board` `stats` `share` |
+| `src/net/` | 房間、排行、統計、分享 | `room` `board` `stats` `share` `report` |
 
 `src/<零件>.js` 是舊路徑的轉接檔，只有一行 `export *`；改東西改資料夾裡那份。`dist/<零件>.js` 沒有分資料夾。
 
@@ -83,6 +83,7 @@
 | 多少人玩、玩多久、有沒有玩完 | `stats` 加 `server/stats.js`（`auto: true` 就不用在遊戲裡叫它；多款收在一起用 `overview`） |
 | 多人連線、房號、斷線重連 | `room` 加 `server/room.js` |
 | 排行榜 | `board` 加 `server/board.js` |
+| 玩家按一下回報問題（斷線、卡頓），只送白名單欄位 | `report` 加 `server/report.js` |
 
 除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`grass`、`grime`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders`、`bodylight` 要 three.js，其他任何網頁遊戲都能用。
 
