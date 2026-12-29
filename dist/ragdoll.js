@@ -338,7 +338,9 @@ function createRagdolls({ ground = () => 0, depth = null, gravity = 9.81, fricti
   function climb(d, dt) {
     const { s, man, up } = d, k = man.scale || 1, G = up.target, t = Math.min(1, d.time / up.seconds), posed = man.bones.some((v, i) => v !== d.wrote[i]);
     // where he is going: what motion has just written, or simply upright
-    const { x, y, z } = man; let M = man.bones; if (!posed) { M = up.own ??= new Float32Array(man.bones.length); upright(man, M); }
+    const { x, y, z } = man; let M = man.bones;
+    if (posed) { up.seen ??= new Float32Array(M.length); up.seen.set(M); }   // motion leaves far people alone on some frames: the last it wrote still counts
+    else if (up.seen) M = up.seen; else { M = up.own ??= new Float32Array(man.bones.length); upright(man, M); }
     if (t >= 1) { man.x = x; man.y = y; man.z = z; if (!posed) man.bones.set(M); d.state = 'up'; d.time = 0; d.up = null; return; }
     const Q = d.Q; for (let i = 0; i < s.count; i++) fromRows(Q, i * 4, M, s.bone[i] * 12, k); read(d, G.angles, Q); for (let c = 0; c < 4; c++) G.q[c] = Q[c];
     const [a, b, c] = [s.middle[0], s.middle[1], s.middle[2]]; G.p[0] = (x + M[0] * a + M[1] * b + M[2] * c + M[3]) / k; G.p[1] = (y + M[4] * a + M[5] * b + M[6] * c + M[7]) / k; G.p[2] = (z + M[8] * a + M[9] * b + M[10] * c + M[11]) / k;

@@ -81,3 +81,11 @@ test('motion: a bag pulls the arm down, also of somebody who stands with his han
   const motion = createMotion({ motions: readMotions(bin('people_moves.glb')), styles: { hips: { still: ['StandHips'], moves: ['Walk'] } } }), body = motion.body(bones), man = motion.person(body, { seed: 1 }), side = () => { for (let i = 0; i < 90; i++) motion.update([man], dt, man); const hand = man.hand('R'), i = body.arms[1], [x, y] = point(man, i, ...bones[i].at); return [hand.x - x, y - hand.y]; };
   const [, up] = side(); man.carry = { L: 0, R: 1 }; const [out, down] = side(); assert.ok(up < .4 && down > .42 && Math.abs(out) < .16, JSON.stringify({ up, out, down }));
 });
+
+test('motion: one motion may both stand and move; a fade of nothing on a paused frame breaks nobody', () => {
+  const motion = createMotion({ motions: readMotions(file()), styles: { a: { still: ['Stand'], moves: ['Walk'] }, b: { still: ['Walk'], moves: ['Stand'] } } }), body = motion.body(bones);
+  for (const style of ['a', 'b']) { const man = motion.person(body, { style }); for (let i = 0; i < 30; i++) { man.z += .02; motion.update([man], dt, man); } assert.ok(man.bones.every(Number.isFinite), style); }
+  const man = motion.person(body, { style: 'a' }); motion.update([man], dt, man);
+  man.play('Fall', { fade: 0 }); motion.update([man], 0, man); motion.update([man], dt, man); assert.ok(man.bones.every(Number.isFinite), 'after fade 0');
+  man.stop(0); motion.update([man], dt, man); assert.equal(man.playing, null, 'stop(0) is at once');
+});
