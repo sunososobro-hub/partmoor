@@ -46,3 +46,4 @@ export * from './people/actors.js';
 export * from './people/stills.js';
 export * from './people/sit.js';
 export * from './people/ragdoll.js';
+export * from './people/look/bodylight.js';
