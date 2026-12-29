@@ -20,6 +20,7 @@ export function cleanCode(s) { const c = String(s).toUpperCase().replace(/[^A-Z0
  *   create   true to open this room, false to join it
  *   on       {ready(room), players(room), message(data, from), waiting(tries), closed(why)}
  *            closed: 'none' no such room, 'full', 'shut' already playing, 'taken' the code is in use (make another), 'old' the page must be reloaded,
+ *            'busy' no more rooms today or too many at once, 'idle' nobody did anything for long, 'flood' sent too much,
  *            'kicked', 'moved' opened in another tab, 'lost' could not get back in, 'bye' you left
  * @returns room {id, host, isHost, players: [[id, online]], max, now(), send(data, to), shut(on), kick(id), leave()}
  *   send: to = 'others' (default), 'all' (you too, in the same order as everybody), 'host', or a player's number
@@ -54,7 +55,7 @@ export function createRoom(opts) {
       if (m.t === 'no') { if (m.why === 'none' && key && !room.id) { key = null; remember(null); if (o.create) { ws = null; try { w.close(); } catch { /* already */ } return connect(); } } return end(m.why); }   // a remembered seat in a room that is long gone
       if (m.t === 'hi') { const first = !room.id; key = m.key; remember(key); room.id = m.id; take(m); if (best === Infinity) offset = m.now - Date.now(); since = performance.now(); ready = true; askTime(); setTimeout(askTime, 400); (first ? on.ready : on.back || on.players)?.(room); }
     });
-    w.onclose = mine(e => { if (e.code === 4001) return end('moved'); if (e.code === 4002) return end('kicked'); ws = null; again(); });
+    w.onclose = mine(e => { if (e.code === 4001) return end('moved'); if (e.code === 4002) return end('kicked'); if (e.code === 4003) return end('idle'); if (e.code === 4004) return end('flood'); if (e.code === 4005) return end('busy'); ws = null; again(); });
     clearInterval(beat); beat = setInterval(() => { if (ws !== w) return; if (performance.now() - heard > o.deadMs) { ws = null; try { w.close(); } catch { /* already */ } again(); } else if (w.readyState === 1) w.send('ping'); }, o.pingMs);
   }
   connect(); return room;

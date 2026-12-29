@@ -12,7 +12,7 @@ export const SIGNS = {
 };
 const CODE = /\.(m?js|ts|tsx|jsx|html)$/i, CRONS = /(^|\/)wrangler\.(toml|jsonc?)$/i, CRON = /["']\*(?:\/[1-9])?(?: \*){4}["']/g;
 /** A door strangers can call that touches the database, a store or a room, with nothing that counts how often. partmoor's own servers count */
-const DOOR = /\bexport\s+(?:async\s+)?(?:function|const)\s+onRequest\w*|\basync\s+fetch\s*\(\s*\w+\s*,\s*\w+/, TOUCHES = /\benv\s*\.\s*[A-Z]\w*/, COUNTS = /\bguard\s*\(|\bbusy\s*\(|rate_?limit|partmoor[^'"\n]*(?:stats|board|report|guard)/i;
+const DOOR = /\bexport\s+(?:async\s+)?(?:function|const)\s+onRequest\w*|\basync\s+fetch\s*\(\s*\w+\s*,\s*\w+/, TOUCHES = /\benv\s*\.\s*[A-Z]\w*/, COUNTS = /\bguard\s*\(|\bgate\s*:|\bbusy\s*\(|rate_?limit|partmoor[^'"\n]*(?:stats|board|report|guard)/i;
 const isOpen = t => !!t && DOOR.test(t) && TOUCHES.test(t) && !COUNTS.test(t);
 export const isRead = f => CRONS.test(f) || CODE.test(f) && isGame(f);
 /** Names that were given a reason, at least four characters of it */

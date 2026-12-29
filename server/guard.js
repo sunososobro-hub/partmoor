@@ -1,7 +1,7 @@
 /* A lid on what a public address may cost, server side (Cloudflare Pages Functions or a Worker, with a D1 database). Put it in front of
  * anything a stranger can call: so many requests a minute from one address, so many a day from everybody. When the day is used up it answers
  * 'full' with the time it opens again, without touching the database, and src/net/online.js makes the game go on alone until then.
- * The free quotas are shared by everything in the account: one game that is hammered must not take the others down with it.
+ * Online rooms have a gate of their own (server/gate.js). The free quotas are shared by everything in the account: one game that is hammered must not take the others down with it.
  *
  *   import { guard } from './partmoor-guard.js';
  *   const no = await guard(request, env.DB, { game: 'my-game', perDay: 5000 }); if (no) return no;

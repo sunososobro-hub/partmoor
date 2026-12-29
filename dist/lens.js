@@ -1,4 +1,4 @@
-/* partmoor 0.24.0 lens | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.26.0 lens | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* The picture as a small camera on the chest sees it: fisheye, colour fringes, dark corners, sharpening, grain, motion blur, laid over a picture that is
@@ -129,5 +129,5 @@ function stepExposure(gain, wasIndoors, isIndoors, daylight, seconds, numbers = 
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { LENS, SHAKE, EXPOSURE, createLens, createShake, stepExposure });
-P.parts.lens = '0.24.0';
+P.parts.lens = '0.26.0';
 })();

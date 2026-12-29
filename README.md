@@ -1,8 +1,8 @@
 # partmoor
 
-Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, 3D sound, big animated armies, dust and spray, rain, water, grass, online rooms, high scores, saves, repeatable chance, the main loop, captions, a corner panel for numbers, sharing, warming up the graphics card, frame timing, work spread over frames. No framework. Code comments are in English; this page is in Traditional Chinese.
+Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, 3D sound, big animated armies, dust and spray, rain, water, grass, online rooms, high scores, saves, repeatable chance, the main loop, captions, a corner panel for numbers, sharing, warming up the graphics card, frame timing, work spread over frames, a steady frame rate for phones, a note of how far the last start got. No framework. Code comments are in English; this page is in Traditional Chinese.
 
-**做遊戲的代理先看 [PARTS.md](PARTS.md)**：我要做什麼、用哪個零件、模型去哪找。
+**做遊戲的代理先看 [PARTS.md](PARTS.md)**：我要做什麼、用哪個零件、模型去哪找。開新遊戲看[最短清單](docs/shared-inventory.md#開新遊戲最短清單)。
 
 網頁遊戲共用零件。每款遊戲都要、又跟玩法無關的東西放這裡，修一次，大家都用到。遊戲只拿自己要的那幾個檔。
 
@@ -35,10 +35,13 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `budget` | 做不完的工作分幾格做：每格限定幾毫秒，近的先做，不要的可以抽掉 | 自己寫 |
 | `stats` + `server/stats.js` | 匿名統計：人數、有玩、玩完、停留、回訪、來源、在哪一步離開（`steps`） | 自己寫 |
 | `room` + `server/room.js` | 連線房間：四碼房號、滿房、斷線自己接回原位、換房主、踢人、對時、限速 | 自己寫，跑在 Cloudflare Durable Objects |
+| `server/gate.js` | 連線房間的總管：一天能用多少請求、同時幾間房，到了就不開房；加總匿名的每日用量 | 自己寫，跑在 Cloudflare Durable Objects |
+| `follow` | 別的玩家在哪：兩邊各自照直線往前猜，猜錯才送一則，遠的 5 秒一則；畫面滑過去不跳 | 自己寫，只有數字 |
 | `board` + `server/board.js` | 排行榜：每人留最好的一次，擋亂填、重送、快得不合理的時間；存檔續玩可帶著局號再交（`again`、`keep`、`resume`） | 自己寫，跑在 Cloudflare D1 |
 | `report` + `server/report.js` | 回報問題：玩家按了才送、給短編號；只存遊戲白名單留下的欄位，不存 IP、60 天後刪，每人和全站都有上限 | 自己寫，跑在 Cloudflare D1 |
 | `online` + `guard`（`server/guard.js`） | 省額度：後端每人每分鐘和每天總量的上限，滿了回「幾點再開」；遊戲收到就退成單機，到時間才再問；連不上時越等越久（說明在 [docs/quota.md](docs/quota.md)） | 自己寫，跑在 Cloudflare D1；付費的限速產品和 Rate Limiting binding 都沒有「每天總量」 |
 | `save` | 存檔：設定、最佳成績、進度、裝置編號；瀏覽器擋住或滿了也不會壞 | 自己寫 |
+| `startlog` | 記下開場走到哪一步：手機把頁面強制關掉也查得到，連續失敗就先用輕量畫面 | 自己寫 |
 | `random` | 有種子的亂數：同一個種子，地圖和人群每台都一樣；抽籤、加權、洗牌 | 自己寫，mulberry32 算法 |
 | `people` | 用編號生出不重複的台灣人：網格、骨架都是純陣列，資料在 meshmoor；可指定性別、年齡層，`outfit: "jacket"` 穿外套長袖，`sleeves: true` 只把短袖換長袖 | 自己寫，沒有現成套件做這個 |
 | `motion` | 有骨頭的人怎麼動：站、走、跑照真的速度混合，腳踩住不滑、踩得到斜坡，肩膀和手比屁股晚一點，每人走法站姿不同；只吐數字，任何畫圖引擎都能用 | 自己寫；動作檔在 meshmoor |
@@ -50,6 +53,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `engine` | 引擎聲的數字：油門、車速算出轉速、換檔、怠速和行駛循環的音量與速度；有檔車和速克達兩種；不放聲音、不碰物理 | 自己寫（現成的多半要自己的錄音切法和音訊框架） |
 | `ragdoll` | 人被撞飛、摔車、倒地：從當下的姿勢鬆掉，照力道飛出、翻滾、貼著地面停下，再爬起來或躺著；膝蓋手肘不反折、不穿地；地面和牆由遊戲用函式給；只算數字，任何畫圖引擎都能用 | 自己寫（Rapier、cannon-es 要多載一整套引擎，關節限制和「絕不穿地」還是得自己補） |
 | `loop` | 主迴圈：遊戲每步時間固定，每格畫一次；切背景不會暴衝 | 自己寫 |
+| `pace` | 每秒跑幾格由遊戲說了算：手機鎖 30、選單和暫停更少，節拍穩；面板底下少畫；鎖住時 `quality` 還是判斷得出手機快慢 | 自己寫 |
 | `caption` | 字幕、提示、警告：照字數停留、排隊、只說一次、暫停就停 | 自己寫 |
 | `titlesign` | 招牌字：傳文字、顏色、大小，畫成 SVG（厚邊加兩道斜線），2～6 字自動排一或兩行；字的外框由遊戲打包時做好傳進來，沒傳就用網頁字型 | 自己寫 |
 | `dash` | 角落的儀表板：上緣或下緣、一行可以當按鈕並標按鍵、位置、避開瀏海、手機橫拿自動排成一列、值沒變就不動畫面；有哪幾行、長什麼樣由遊戲決定 | 自己寫 |
@@ -158,6 +162,26 @@ Partmoor.placeAction(actButton, { avoid: [caption.element] });
 
 shareButton.onclick = async () => { const r = await Partmoor.shareIt({ title, text, url }); if (r === 'copied') caption.say('已複製'); };   // 要直接寫在點擊裡，前面不能先等別的
 ```
+
+## 固定幀數、開場紀錄
+
+```js
+const log = Partmoor.createStartLog('my-game', { mayBeSafe: screen.touch });   // 載大東西之前；log.last 是上次，open: true 就是突然斷掉
+if (log.safe) useLightPicture();                         // 連續兩次沒撐住；玩家要改回來：log.forget() 再重新整理
+log.reach('進城', 'WebGPU'); log.play(dt);               // 走到哪、每格玩了多久；玩滿兩分鐘就算成功
+log.fail(error);                                         // 頁面自己知道壞了（顯示卡斷線）
+
+const pace = Partmoor.createPace();
+function frame(ms) {
+  requestAnimationFrame(frame);
+  if (!pace.take(ms, isPhone ? Partmoor.pickRate([[paused, 10], [loading, null]], 30) : null)) return;   // 沒輪到就整格跳過
+  for (let n = pace.ticks({ code, card }); n > 0; n--) quality.tick(ms);   // 不能直接叫 quality.tick：鎖 30 看起來就像手機很慢
+  step(); if (pace.wantsPicture()) draw();
+}
+pace.cover(panel, 'part'); pace.cover(panel, null);      // 面板開、關；'all' 是整個蓋住，完全不畫
+```
+
+紀錄只留在這台裝置，不會送出去。範例：`demo/starts.html`。
 
 ## 儀表板
 
@@ -475,13 +499,22 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 
 ```js
 const room = Partmoor.createRoom({ url: '/room', code: Partmoor.makeCode(), create: true, on: {
-  ready(r) {}, players(r) {}, message(data, from) {}, waiting(tries) {}, closed(why) {} } });   // why：none full shut taken old kicked moved lost bye
+  ready(r) {}, players(r) {}, message(data, from) {}, waiting(tries) {}, closed(why) {} } });   // why：none full shut taken old kicked moved lost bye busy idle flood
 room.send({ jump: 1 }, 'host');   // 'others' 'all' 'host' 或玩家號碼
 room.shut();                      // 開打後不收新的人，斷線的還是回得來
 room.now();                       // 大家一樣的時間
 ```
 
 後端要一個 Worker 加 Durable Object，寫法在 `server/room.js` 開頭。wrangler 設定要有 `durable_objects` 綁定 `ROOM` 和 `new_sqlite_classes: ["Room"]`。房主斷線會先保留 60 秒，回不來才換下一位；要不要接手算遊戲由遊戲決定。
+
+只想用免費額度，再加總管 `server/gate.js`（綁定 `GATE`，也要列進 `new_sqlite_classes`）：房間一次領 100 個請求的份，用完再領，總管不給就收房（`busy`）。`idleMs` 沒人說話多久就收房（`idle`），`strikes` 連續幾秒超量就斷線（`flood`），這三個預設都關。`readUsage` 給每天的房數、訊息數、秒數，沒有 IP 和房號。
+
+```js
+const mine = Partmoor.createSender(), other = Partmoor.createFollower();   // 公尺、弧度、毫秒
+const news = mine.step(now, { x, z, turn }, farAway); if (news) room.send(news);   // 每格叫，多半回 null
+other.push(now, data);                                                     // 收到訊息
+const at = other.step(now, seconds);                                       // 每格叫：{ x, z, turn, speed }
+```
 
 ## 排行榜
 
@@ -585,10 +618,14 @@ jobs:
 - **存檔、亂數、主迴圈、字幕、分享：自己寫。** 每個都只有幾十行，現成套件的重量都在這裡用不到的地方。亂數用公開的 mulberry32 算法。
 - **駕駛：自己寫。** 物理引擎的車（cannon-es、Rapier）要整個場景有碰撞體；這裡只要街上開得順、撞到會停，也不綁引擎。
 - **限速和每日上限（`guard`、`online`）：自己寫。** Cloudflare 的限速規則在免費方案只有短時間的次數，Worker 的 Rate Limiting binding 也只有 10 秒和 60 秒，都沒有「全部人一天多少」；計數放 D1、合併著寫，約 50 次請求寫一列。
+- **固定幀數、開場紀錄：自己寫。** 各幾十行。three.js 和瀏覽器都沒有鎖幀的開關；線上錯誤服務（Sentry 之類）收不到「頁面被手機強制關掉」，因為那一刻沒有任何程式在跑。
 - **熱身：自己寫。** three.js 的 `compile()` 不管藏著的燈和陰影用的材質，也不會上傳貼圖；真的畫一次才保險。
 - **效能紀錄：自己寫。** stats.js 只給一個即時數字，看不到「卡的那一下在做什麼」，玩家也不能複製給你。
 
 ## 已經踩過的坑
+- 手機鎖 30 格以後，自動畫質以為手機很慢，一路降到最低：照真正花的時間換算成沒鎖時的格數再給 `quality`（`pace` 的 `ticks`）。
+- 鎖幀用「離上一格夠久才跑」會越跑越慢（60 Hz 上變成 20 或忽快忽慢）：要對著節拍算，差 4 毫秒內都算準時（`pace`）。
+- iPhone 記憶體不夠時直接關掉頁面再重開，沒有錯誤也沒有事件：先寫下「正在玩」，正常離開才改掉，下次看到還在就是斷掉（`startlog`）。
 
 - 排行榜每開一局都把留著的局號整張比一次，局數越多越貴：改成只看過期的；總人數超過 500 人一分鐘才數一次。房間連上就被踢會一直重連：撐過 5 秒（`steadyMs`）才把重試次數還回去。上限和清單看 [docs/quota.md](docs/quota.md)。
 
@@ -633,6 +670,9 @@ jobs:
 - 煙塵用「點」畫，中心一出畫面整團消失：`particles` 改用面。
 - 上千支箭同時響會爆音又卡：`sound` 每秒有上限，總輸出有壓縮。
 - 斷線重連變成新玩家、房主換人：`room` 給每個位子一把鑰匙，回來還是同一號。
+- 房間睡著再醒，記憶體裡的訊息數歸零，總管就一直多扣：`room` 把數字記在每條連線上，睡醒還在。
+- 額度滿了直接回 503，瀏覽器看不到原因，一直重連反而更花額度：`room` 先接起來說 `busy` 再關，遊戲就不再試。
+- 別人的位置只用滑的追，跑步時永遠落後半公尺多：`follow` 先照速度帶著走，再修正誤差。
 - 同一局成績同時送兩次都算數：`board` 讀出和刪掉那一局是同一個動作。
 
 - 無痕視窗或 App 內建瀏覽器擋掉存檔，一讀就整個遊戲掛掉：`save` 不會丟錯，這次玩還記得。

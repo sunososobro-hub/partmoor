@@ -1,6 +1,6 @@
 # 開工先看這頁：有現成的就不要重寫
 
-給所有做遊戲的代理。順序固定，照做：
+給所有做遊戲的代理。**開新遊戲**先看[最短清單](docs/shared-inventory.md#開新遊戲最短清單)，兩個倉庫各拿什麼都在那裡。順序固定，照做：
 
 1. **找**：下面兩張表。程式零件在這裡（partmoor），模型、貼圖、音效在 [meshmoor](https://github.com/sunososobro-hub/meshmoor)。
 2. **有就用。** 參數寫在零件檔最上面（在哪個資料夾看 [src/ 目錄](#src-目錄)），用法在 [README](README.md)。
@@ -16,15 +16,15 @@
 
 | 資料夾 | 放什麼 | 零件 |
 |---|---|---|
-| `src/control/` | 輸入、按鈕、版面、主迴圈 | `screen` `input` `buttons` `pause` `loop` |
-| `src/data/` | 存檔、亂數、線上數字 | `save` `random` `config` |
+| `src/control/` | 輸入、按鈕、版面、主迴圈 | `screen` `input` `buttons` `pause` `loop` `pace` |
+| `src/data/` | 存檔、亂數、線上數字 | `save` `random` `config` `startlog` |
 | `src/people/` | 人、動作、布娃娃、載具、人群 | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` |
 | `src/people/look/` | 人的樣子：受光 | `bodylight` |
 | `src/world/land/` | 地、草、林、水、成批的東西 | `ground` `grass` `forest` `grime` `water` `batch` |
 | `src/world/sky/` | 天光、室內燈、雨、煙塵 | `light` `outdoor` `indoor` `rain` `particles` |
 | `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `engine` `lens` `caption` `dash` `titlesign` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
-| `src/net/` | 房間、排行、統計、分享、斷線退單機 | `room` `board` `stats` `share` `report` `online` |
+| `src/net/` | 房間、排行、統計、分享、斷線退單機 | `room` `follow` `board` `stats` `share` `report` `online` |
 
 `src/<零件>.js` 是舊路徑的轉接檔，只有一行 `export *`；改東西改資料夾裡那份。`dist/<零件>.js` 沒有分資料夾。
 
@@ -48,6 +48,8 @@
 | 貼在人身上、跟著彎的東西：繃帶、傷口、臂章、錶帶（不用 three.js） | `wear`（傷口貼圖在 meshmoor `base/textures/skin/wounds.webp`） |
 | 人不像塑膠：皮膚的明暗交界柔和偏紅、布邊有細毛亮邊、頭髮有光帶，一個材質一次畫完 | `bodylight`（three.js r180 以上、`WebGPURenderer`） |
 | 主迴圈，60 和 120 Hz 手機跑一樣快 | `loop` |
+| 手機鎖 30 格不發燙；選單、暫停、面板底下少畫 | `pace`（鎖幀時用它的 `ticks` 餵 `quality`） |
+| 手機把頁面關掉也知道上次走到哪；連續失敗先用輕量畫面 | `startlog` |
 | 字幕、提示、警告、toast | `caption` |
 | 首頁招牌、大標題：毛筆字加厚邊和斜線，改名不用重畫圖 | `titlesign` |
 | 角落的儀表板：殺敵、傷害、血量、時間、錢、量表、警示列、標按鍵的按鈕列 | `dash` |
@@ -82,6 +84,8 @@
 | 手機太卡自動降畫質（分得出程式慢還是顯卡慢） | `quality` |
 | 多少人玩、玩多久、有沒有玩完 | `stats` 加 `server/stats.js`（`auto: true` 就不用在遊戲裡叫它；多款收在一起用 `overview`） |
 | 多人連線、房號、斷線重連 | `room` 加 `server/room.js` |
+| 連線只用免費額度：每日上限、同時幾間、閒置收房、匿名用量 | `server/gate.js`（接在 `server/room.js` 的 `gate`） |
+| 看得到別的玩家在哪，又少送訊息：只在猜錯時才送，中間自己補 | `follow`（只有數字，不用 three.js） |
 | 排行榜 | `board` 加 `server/board.js` |
 | 公開的後端接口：每人每分鐘、每天總量的上限，擋住被打爆和燒光免費額度 | `guard`（`server/guard.js`，先看 [docs/quota.md](docs/quota.md)） |
 | 伺服器滿了或連不上就自動退成單機，不一直重試 | `online`（搭 `server/guard.js`；排行榜把它傳給 `createBoard({ online })`） |
