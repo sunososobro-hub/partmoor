@@ -36,6 +36,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `stats` + `server/stats.js` | 匿名統計：人數、有玩、玩完、停留、回訪、來源 | 自己寫 |
 | `room` + `server/room.js` | 連線房間：四碼房號、滿房、斷線自己接回原位、換房主、踢人、對時、限速 | 自己寫，跑在 Cloudflare Durable Objects |
 | `board` + `server/board.js` | 排行榜：每人留最好的一次，擋亂填、重送、快得不合理的時間；存檔續玩可帶著局號再交（`again`、`keep`、`resume`） | 自己寫，跑在 Cloudflare D1 |
+| `report` + `server/report.js` | 回報問題：玩家按了才送、給短編號；只存遊戲白名單留下的欄位，不存 IP、60 天後刪，每人和全站都有上限 | 自己寫，跑在 Cloudflare D1 |
 | `save` | 存檔：設定、最佳成績、進度、裝置編號；瀏覽器擋住或滿了也不會壞 | 自己寫 |
 | `random` | 有種子的亂數：同一個種子，地圖和人群每台都一樣；抽籤、加權、洗牌 | 自己寫，mulberry32 算法 |
 | `people` | 用編號生出不重複的台灣人：網格、骨架都是純陣列，資料在 meshmoor；可指定性別、年齡層，`outfit: "jacket"` 穿外套長袖，`sleeves: true` 只把短袖換長袖 | 自己寫，沒有現成套件做這個 |
@@ -493,6 +494,17 @@ export const onRequest = ({ request, env }) => board(request, env.DB, { games: {
 ```
 
 名字是陌生人打的，放上網頁要用 `textContent`。成績由玩家的瀏覽器回報，認真改程式的人擋不掉，不要拿來發獎。
+
+## 回報問題
+
+```js
+const r = await Partmoor.createReport().send(data, note);     // 玩家按了按鈕才叫：{ code } 或 { error }
+// functions/api/report.js
+import { report } from '../_lib/partmoor-report.js';
+export const onRequest = ({ request, env }) => report(request, env.DB, { game: 'my-game', clean });
+```
+
+`clean(data, note)` 由遊戲寫：列出准存的欄位，回傳 `{ data, note, kind }`。沒有讀取的網址，看資料用資料庫自己的工具。
 
 ## 統計
 
