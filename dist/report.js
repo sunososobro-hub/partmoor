@@ -8,7 +8,8 @@
 /**
  * @param {object} o  {url: '/api/report', timeoutMs: 8000, perDay: 5, slot: 'partmoor-report'}
  *   perDay  most reports one browser sends in 24 hours (only the times are kept, in this browser)
- * @returns {{send(data, note): Promise<{code: string} | {error: 'slow'|'full'|'big'|'off'}>}}
+ *   send(data, note, shot): shot is an optional data:image/jpeg;base64 picture of the game (the server must allow it: shotBytes)
+ * @returns {{send(data, note, shot): Promise<{code: string} | {error: 'slow'|'full'|'big'|'off'}>}}
  *   code is the short number to show the player. slow = this browser or address sent too many, full = the server takes no more today,
  *   off = it cannot be reached or there is no database
  */
@@ -19,10 +20,10 @@ function createReport({ url = '/api/report', timeoutMs = 8000, perDay = 5, slot 
     return sent = sent.filter(at => Date.now() - at < 86400e3);
   };
   return {
-    async send(data, note = '') {
+    async send(data, note = '', shot = '') {
       if (recent().length >= perDay) return { error: 'slow' };
       try {
-        const r = await fetch(url, { method: 'POST', body: JSON.stringify({ data, note }), credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(timeoutMs) });
+        const r = await fetch(url, { method: 'POST', body: JSON.stringify({ data, note, ...(shot ? { shot } : {}) }), credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(timeoutMs) });
         const answer = await r.json().catch(() => null);
         if (r.ok && typeof answer?.code === 'string') {
           sent = [...recent(), Date.now()];
