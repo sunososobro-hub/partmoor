@@ -21,3 +21,7 @@ test('store: released version, found by name in whatever folder, unreachable = r
 test('lamps: brighter near, dimmer through a wall, other floors dark', () => { const L = createLampLight({ ambient: l => l ? [0, 0, 0] : [.1, .1, .1] }); L.add({ x: 0, z: 0, room: 'bar', color: [1, .5, 0] });
   const a = L.at(0, 0, 0, 'bar'); assert.ok(Math.abs(a[0] - 1.1) < 1e-9 && Math.abs(a[1] - .6) < 1e-9 && Math.abs(a[2] - .1) < 1e-9); assert.ok(Math.abs(L.at(1.8, 0, 0, 'bar')[0] - .6) < 1e-9);
   assert.ok(L.at(1, 0, 0, 'hall')[0] < L.at(1, 0, 0, 'bar')[0]); assert.deepEqual(L.at(50, 0, 0, 'bar'), [.1, .1, .1]); assert.deepEqual(L.at(0, 0, 1, 'bar'), [0, 0, 0]); });
+test('parts: same name, another colour or vertex colours: not the same material', () => {
+  const store = createModelStore({ LoadingManager: class { setURLModifier() {} } }, { game: 'g' }), m = (hex, vertexColors) => ({ name: 'Wood', side: 0, color: { getHexString: () => hex }, vertexColors });
+  const red = m('ff0000'); assert.equal(store.shared(red), red); assert.equal(store.shared(m('ff0000')), red); const blue = m('0000ff'), painted = m('ff0000', true); assert.equal(store.shared(blue), blue); assert.equal(store.shared(painted), painted);
+});

@@ -68,7 +68,7 @@ function followShadow(THREE, { sun, camera, radius = 100, ahead = .55, bias = -.
     z.copy(sun.position).sub(sun.target.position); const dist = z.length(); z.divideScalar(dist);
     camera.getWorldDirection(c); c.y = 0; c.normalize().multiplyScalar(radius * ahead);
     c.x += camera.position.x; c.z += camera.position.z; c.y = ground(c.x, c.z);
-    x.set(0, 1, 0).cross(z).normalize(); y.crossVectors(z, x);
+    x.set(0, 1, 0).cross(z); if (x.lengthSq() < 1e-10) x.set(1, 0, 0); x.normalize(); y.crossVectors(z, x);   // the sun straight overhead has no sideways of its own
     const px = 2 * radius / sun.shadow.mapSize.x, a = Math.round(c.dot(x) / px) * px, b = Math.round(c.dot(y) / px) * px, d = c.dot(z);
     sun.target.position.set(0, 0, 0).addScaledVector(x, a).addScaledVector(y, b).addScaledVector(z, d);
     sun.position.copy(sun.target.position).addScaledVector(z, dist); sun.target.updateMatrixWorld();
