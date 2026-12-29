@@ -24,7 +24,7 @@
 | `src/world/sky/` | 天光、室內燈、雨、煙塵 | `light` `outdoor` `indoor` `rain` `particles` |
 | `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `engine` `lens` `caption` `dash` `titlesign` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
-| `src/net/` | 房間、排行、統計、分享 | `room` `board` `stats` `share` `report` |
+| `src/net/` | 房間、排行、統計、分享 | `room` `follow` `board` `stats` `share` `report` |
 
 `src/<零件>.js` 是舊路徑的轉接檔，只有一行 `export *`；改東西改資料夾裡那份。`dist/<零件>.js` 沒有分資料夾。
 
@@ -84,6 +84,8 @@
 | 手機太卡自動降畫質（分得出程式慢還是顯卡慢） | `quality` |
 | 多少人玩、玩多久、有沒有玩完 | `stats` 加 `server/stats.js`（`auto: true` 就不用在遊戲裡叫它；多款收在一起用 `overview`） |
 | 多人連線、房號、斷線重連 | `room` 加 `server/room.js` |
+| 連線只用免費額度：每日上限、同時幾間、閒置收房、匿名用量 | `server/gate.js`（接在 `server/room.js` 的 `gate`） |
+| 看得到別的玩家在哪，又少送訊息：只在猜錯時才送，中間自己補 | `follow`（只有數字，不用 three.js） |
 | 排行榜 | `board` 加 `server/board.js` |
 | 玩家按一下回報問題（斷線、卡頓），只送白名單欄位 | `report` 加 `server/report.js` |
 
