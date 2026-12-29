@@ -1,6 +1,6 @@
 // save, random, loop, reading time, timing: what can be checked without a browser. The rest is in basics.mjs.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { createSave } from '../src/save.js'; import { createRandom, seedOf } from '../src/random.js'; import { createLoop } from '../src/loop.js'; import { readingTime } from '../src/caption.js'; import { createTiming } from '../src/timing.js';
+import { createSave } from '../src/save.js'; import { createRandom, seedOf } from '../src/random.js'; import { createLoop } from '../src/loop.js'; import { readingTime } from '../src/caption.js'; import { createTiming } from '../src/timing.js'; import { createSound } from '../src/sound.js'; import { shareIt } from '../src/share.js';
 const disk = (o = {}) => { const m = new Map(Object.entries(o)); return { m, get length() { return m.size; }, key: i => [...m.keys()][i], getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); } }; };
 
 test('save: comes back, stays apart from other games', () => {
@@ -69,4 +69,15 @@ test('timing: a renderer that comes later, and counts like WebGPURenderer', () =
 test('timing: pauses and hidden tabs are not hitches, old seconds are dropped', () => {
   const m = createTiming({ keep: 5 }); m.frame(0); m.frame(16); m.frame(null); m.frame(900); m.frame(916); m.frame(60000); m.frame(60016); assert.equal(m.hitches.length, 0); assert.equal(m.stats().frames, 1, 'only the last five seconds');
   for (let i = 0; i < 5000; i++) m.frame(70000 + i * 100); assert.ok(m.hitches.length <= 20); assert.ok(m.stats().frames <= 60); m.reset(); assert.equal(m.stats().frames, 0); assert.equal(m.part('x', () => 5), 5);
+});
+test('sound: muffled before the first tap, muffled once it starts', () => {
+  const made = []; const param = () => ({ value: 0, setTargetAtTime() {} }), node = () => ({ gain: param(), frequency: param(), threshold: param(), ratio: param(), connect() {}, start() {} });
+  class Context { state = 'running'; sampleRate = 100; currentTime = 0; destination = {}; createDynamicsCompressor = node; createGain = node; createBufferSource = node; createBiquadFilter() { const f = node(); made.push(f); return f; } createBuffer(_, n) { const d = new Float32Array(n); return { getChannelData: () => d }; } }
+  const s = createSound({ Context }); s.muffle(1); s.start(); assert.ok(Math.abs(made[0].frequency.value - 180) < 1e-9);
+});
+test('share: files alone on a computer do not wipe the clipboard', async () => {
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator'), wrote = [];
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { clipboard: { writeText: async t => { wrote.push(t); } } } });
+  try { assert.equal(await shareIt({ files: [{}] }), 'failed'); assert.deepEqual(wrote, []); assert.equal(await shareIt({ title: 'T' }), 'copied'); assert.deepEqual(wrote, ['T']); }
+  finally { Object.defineProperty(globalThis, 'navigator', was); }
 });

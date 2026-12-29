@@ -20,7 +20,7 @@ function createBoard({ game, url = '/api/board', timeoutMs = 8000 }) {
   }
   return {
     start() { run = ask({ do: 'run' }); return run.then(r => !!r); },
-    async send(score, { name = '', extra = null } = {}) { const r = await run; run = null; return r ? ask({ do: 'score', run: r.run, player, score, name, extra }) : null; },   // one round, one score
+    async send(score, { name = '', extra = null } = {}) { const mine = run; run = null; const r = await mine; return r ? ask({ do: 'score', run: r.run, player, score, name, extra }) : null; },   // one round, one score
     rename: name => ask({ do: 'name', player, name }),
     top: () => ask(null),
   };

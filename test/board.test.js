@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import { fakeD1 } from './d1.js'; import { board, cleanName } from '../server/board.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { fakeD1 } from './d1.js'; import { board, cleanName } from '../server/board.js'; import { createBoard } from '../src/board.js';
 const cfg = { games: { race: { best: 'low', range: [1000, 1e6], seconds: s => s / 1000 }, pts: { best: 'high', range: [0, 100] } }, perMinute: 1000 }, P = n => String(n).repeat(32);
 const post = (db, b, c = cfg, h = {}) => board(new Request('https://g.test/api/board', { method: 'POST', body: typeof b === 'string' ? b : JSON.stringify(b), headers: h }), db, c).then(async r => ({ s: r.status, ...await r.json() })), get = (db, g) => board(new Request('https://g.test/api/board?game=' + g), db, cfg).then(r => r.json());
 const round = async (db, game, n, score, x = {}) => { const { run } = await post(db, { do: 'run', game }); if (x.ago) db.raw(`UPDATE pm_run SET t0=t0-${x.ago} WHERE id='${run}'`); return { run, ...await post(db, { do: 'score', game, run, player: P(n), score, name: 'p' + n, ...x }) }; };
@@ -10,3 +10,9 @@ test('refused: too fast, sent twice, wrong game, out of range, junk', async () =
   assert.equal((await post(db, '{')).s, 400); assert.equal((await post(db, 'null')).s, 404); assert.equal((await post(db, { do: 'run', game: 'constructor' })).s, 404); assert.equal((await post(db, { do: 'run', game: 'pts' }, cfg, { origin: 'https://evil.test' })).s, 403); assert.equal((await post(db, 'x'.repeat(2000))).s, 413); assert.equal((await post(db, { do: 'name', game: 'pts', player: P(9), name: 'x' })).s, 404); });
 test('slow down', async () => { const db = fakeD1(), c = { ...cfg, perMinute: 2 }, h = { 'cf-connecting-ip': '9.9.9.9' }; let last; for (let i = 0; i < 4; i++) last = await post(db, { do: 'run', game: 'pts' }, c, h); assert.equal(last.s, 429); });
 test('names', () => { assert.equal(cleanName('a\u202Eb\nc\u0000'), 'abc'); assert.equal(cleanName('一二三四五六七八九十十一'), '一二三四五六七八九十'); assert.equal(cleanName(null), ''); });
+test('browser side: a new round started while the last score is on its way still counts', async () => {
+  const was = [globalThis.fetch, globalThis.localStorage], sent = []; let n = 0; globalThis.localStorage = undefined;
+  globalThis.fetch = async (u, o) => { const b = JSON.parse(o.body); if (b.do === 'score') sent.push([b.run, b.score]); return new Response(JSON.stringify(b.do === 'run' ? { run: 'r' + ++n } : { rank: 1 })); };
+  try { const b = createBoard({ game: 'pts' }); b.start(); const first = b.send(10); b.start(); await first; assert.deepEqual(await b.send(20), { rank: 1 }); assert.deepEqual(sent, [['r1', 10], ['r2', 20]]); }
+  finally { [globalThis.fetch, globalThis.localStorage] = was; }
+});

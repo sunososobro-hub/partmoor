@@ -56,7 +56,7 @@ export function roomClass(Base, limits = {}) {
     async fetch(request) {
       const want = (request.headers.get('sec-websocket-protocol') || '').split(',').map(x => x.trim()), key = want.find(x => x.startsWith('key.'))?.slice(4), create = new URL(request.url).searchParams.get('new') === '1';
       const [client, ws] = Object.values(new WebSocketPair()), headers = want[0] ? { 'sec-websocket-protocol': want[0] } : {}, answer = () => new Response(null, { status: 101, webSocket: client, headers });
-      await this.expire();
+      if (await this.expire()) this.tellAll(this.who());   // the alarm will find nothing left to tell them
       let seat = key && this.seats.find(s => s.key === key);
       const no = want[0] !== PROTOCOL ? 'old' : seat ? '' : create ? (this.seats.length ? 'taken' : '') : !this.seats.length ? 'none' : this.shut ? 'shut' : this.seats.length >= L.max ? 'full' : '';
       if (no) { ws.accept(); this.post(ws, { t: 'no', why: no }); ws.close(4000, no); return answer(); }
