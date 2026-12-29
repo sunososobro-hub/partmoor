@@ -82,7 +82,7 @@
 | 音效、背景聲、遠近左右、爆炸聲、腳步聲 | `sound` |
 | 暫停、切到背景、每格時間 | `pause` |
 | 手機太卡自動降畫質（分得出程式慢還是顯卡慢） | `quality` |
-| 多少人玩、玩多久、有沒有玩完 | `stats` 加 `server/stats.js`（`auto: true` 就不用在遊戲裡叫它；多款收在一起用 `overview`） |
+| 多少人玩（分得出同一台裝置）、玩多久、有沒有玩完 | `stats` 加 `server/stats.js`（`auto: true` 就不用在遊戲裡叫它；多款收在一起用 `overview`） |
 | 多人連線、房號、斷線重連 | `room` 加 `server/room.js` |
 | 連線只用免費額度：每日上限、同時幾間、閒置收房、匿名用量 | `server/gate.js`（接在 `server/room.js` 的 `gate`） |
 | 看得到別的玩家在哪，又少送訊息：只在猜錯時才送，中間自己補 | `follow`（只有數字，不用 three.js） |

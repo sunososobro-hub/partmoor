@@ -5,14 +5,21 @@
 export const LIMITS = { perMinute: 120, body: 16384, events: 60, text: 60, actPerPost: 600, days: 90 };
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS pm_visit(game TEXT NOT NULL,id TEXT NOT NULL,day TEXT NOT NULL,t0 INTEGER,t1 INTEGER,dev INTEGER,mob INTEGER,cc TEXT,ref TEXT,utm TEXT,lang TEXT,ret INTEGER,
-   act INTEGER DEFAULT 0,rounds INTEGER DEFAULT 0,done INTEGER DEFAULT 0,PRIMARY KEY(game,id)) WITHOUT ROWID`,
+   act INTEGER DEFAULT 0,rounds INTEGER DEFAULT 0,done INTEGER DEFAULT 0,u TEXT,PRIMARY KEY(game,id)) WITHOUT ROWID`,
   `CREATE TABLE IF NOT EXISTS pm_event(game TEXT NOT NULL,day TEXT NOT NULL,dev INTEGER NOT NULL,name TEXT NOT NULL,label TEXT NOT NULL,n INTEGER NOT NULL,total REAL NOT NULL,nv INTEGER NOT NULL,PRIMARY KEY(game,day,dev,name,label)) WITHOUT ROWID`,
   `CREATE INDEX IF NOT EXISTS pm_visit_day ON pm_visit(game,day)`,
 ];
 // only for games that pass `steps`: how far each visit got
 const STEPS = `CREATE TABLE IF NOT EXISTS pm_last(game TEXT NOT NULL,id TEXT NOT NULL,step TEXT NOT NULL,at REAL NOT NULL,PRIMARY KEY(game,id)) WITHOUT ROWID`;
 const ready = new WeakSet(), stepsReady = new WeakSet();
-async function ensure(db) { if (!ready.has(db)) { await db.batch(SCHEMA.map(s => db.prepare(s))); ready.add(db); } }
+// columns added after the table first existed: added to an old table in place, its rows stay (NULL there)
+const ADDED = ['ALTER TABLE pm_visit ADD COLUMN u TEXT'];
+async function ensure(db) {
+  if (ready.has(db)) return;
+  await db.batch(SCHEMA.map(s => db.prepare(s)));
+  for (const sql of ADDED) try { await db.prepare(sql).run(); } catch (e) { if (!/duplicate column/i.test(String(e?.message))) throw e; }
+  ready.add(db);
+}
 
 // how often one address may send, kept in memory for a minute and never stored. Phones share addresses, and a player sends a few times a minute
 const hits = new Map(); let minute = 0;
@@ -65,9 +72,10 @@ export async function collect(request, db, cfg) {
       t.n++; if (Number.isFinite(e[2])) { t.total += e[2]; t.nv++; } tally.set(k, t);
     }
     const p = b.open && typeof b.open === 'object' ? b.open : null, cc = text(request.cf?.country) || null;
-    const batch = [db.prepare(`INSERT INTO pm_visit(game,id,day,t0,t1,dev,mob,cc,ref,utm,lang,ret,act,rounds,done) VALUES(?1,?2,?3,?4,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14)
-      ON CONFLICT(game,id) DO UPDATE SET t1=?4,act=act+?12,rounds=rounds+?13,done=done+?14,mob=coalesce(mob,?6),ref=coalesce(ref,?8),utm=coalesce(utm,?9),lang=coalesce(lang,?10),ret=coalesce(ret,?11)`)
-      .bind(b.game, b.id, day, now, dev, p ? (p.mob ? 1 : 0) : null, cc, p ? text(p.ref) : null, p ? text(p.utm) : null, p ? text(p.lang) : null, p ? int(p.ret, 0, 4) : null, act, rounds, ended)];
+    const u = typeof b.u === 'string' && /^[0-9a-f]{16}$/.test(b.u) ? b.u : null;   // random device code, see src/stats.js
+    const batch = [db.prepare(`INSERT INTO pm_visit(game,id,day,t0,t1,dev,mob,cc,ref,utm,lang,ret,act,rounds,done,u) VALUES(?1,?2,?3,?4,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)
+      ON CONFLICT(game,id) DO UPDATE SET t1=?4,act=act+?12,rounds=rounds+?13,done=done+?14,mob=coalesce(mob,?6),ref=coalesce(ref,?8),utm=coalesce(utm,?9),lang=coalesce(lang,?10),ret=coalesce(ret,?11),u=coalesce(u,?15)`)
+      .bind(b.game, b.id, day, now, dev, p ? (p.mob ? 1 : 0) : null, cc, p ? text(p.ref) : null, p ? text(p.utm) : null, p ? text(p.lang) : null, p ? int(p.ret, 0, 4) : null, act, rounds, ended, u)];
     // counted per day, not stored one by one: a busy day costs the same rows as a quiet one
     const maxLabels = cfg.labels ?? 50;
     for (const t of tally.values()) batch.push(db.prepare(`INSERT INTO pm_event(game,day,dev,name,label,n,total,nv)
@@ -98,14 +106,21 @@ export async function report(request, db, key) {
   const all = (sql) => db.prepare(sql).bind(game, from, dev).all().then(r => r.results), W = 'game=?1 AND day>=?2 AND dev=?3';
   const cols = `count(*) visits,sum(rounds>0) played,sum(done>0) finished,round(avg(CASE WHEN rounds>0 THEN act END)/60.0,1) avgMinutesPlayed`;
   const by = (k) => all(`SELECT ${k} k,${cols} FROM pm_visit WHERE ${W} GROUP BY 1 ORDER BY visits DESC LIMIT 20`);
-  const [byDay, device, returning, source, campaign, country, events] = await Promise.all([
+  // per device, over the days asked for. Visits without a code (old pages, storage blocked) are only counted, never guessed.
+  const per = `WITH d AS (SELECT u,count(*) n,max(ret>=2) back,sum(act) a FROM pm_visit WHERE ${W} AND u IS NOT NULL GROUP BY u)`;
+  const [[people], [played], times, byDay, device, returning, source, campaign, country, events] = await Promise.all([
+    all(`${per} SELECT count(*) people,coalesce(sum(n),0) visits,round(avg(n),2) visitsPerPerson,coalesce(sum(n>1),0) moreThanOnce,coalesce(sum(back),0) cameBack,
+      (SELECT count(*) FROM pm_visit WHERE ${W} AND u IS NULL) visitsWithoutCode FROM d`),
+    all(`${per},r AS (SELECT a,row_number() OVER (ORDER BY a) i,count(*) OVER () c FROM d WHERE a>0)
+      SELECT count(*) played,round(avg(a)/60.0,1) avgMinutes,round((SELECT avg(a) FROM r WHERE i IN ((c+1)/2,(c+2)/2))/60.0,1) medianMinutes FROM r`),
+    all(`${per} SELECT CASE WHEN n=1 THEN '1' WHEN n=2 THEN '2' WHEN n<=5 THEN '3-5' ELSE '6+' END k,count(*) people FROM d GROUP BY 1 ORDER BY min(n)`),
     all(`SELECT day k,${cols} FROM pm_visit WHERE ${W} GROUP BY day ORDER BY day DESC`),
     by(`CASE mob WHEN 1 THEN 'phone' WHEN 0 THEN 'computer' ELSE 'unknown' END`),
     by(`CASE ret WHEN 0 THEN 'new' WHEN 1 THEN 'same day' WHEN 2 THEN 'next day' WHEN 3 THEN 'within a week' WHEN 4 THEN 'later' ELSE 'unknown' END`),
     by(`coalesce(nullif(ref,''),'direct')`), by(`coalesce(nullif(utm,''),'none')`), by(`coalesce(cc,'unknown')`),
     all(`SELECT name,label,sum(n) n,CASE WHEN sum(nv)>0 THEN round(sum(total)/sum(nv),2) END average FROM pm_event WHERE ${W} GROUP BY name,label ORDER BY name,n DESC LIMIT 300`),
   ]);
-  return json({ game, from, days, dev, byDay, device, returning, source, campaign, country, events });
+  return json({ game, from, days, dev, people: { ...people, ...played, byVisits: times }, byDay, device, returning, source, campaign, country, events });
 }
 
 /** GET ?days=14: every game in the database on one page, most visited first. Same key as report(). */
@@ -116,7 +131,7 @@ export async function overview(request, db, key) {
   const day = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10), days = int(Number(new URL(request.url).searchParams.get('days') || 14), 1, LIMITS.days);
   const all = (sql, ...a) => db.prepare(sql).bind(...a).all().then(r => r.results);
   const [games, errors] = await Promise.all([
-    all(`SELECT game,count(*) visits,sum(day=?2) today,sum(rounds>0) played,sum(done>0) finished,round(avg(CASE WHEN rounds>0 THEN act END)/60.0,1) avgMinutesPlayed,sum(mob=1) phone,sum(ret>=2) cameBack
+    all(`SELECT game,count(*) visits,sum(day=?2) today,sum(rounds>0) played,sum(done>0) finished,round(avg(CASE WHEN rounds>0 THEN act END)/60.0,1) avgMinutesPlayed,sum(mob=1) phone,sum(ret>=2) cameBack,count(DISTINCT u) people
       FROM pm_visit WHERE day>=?1 AND dev=0 GROUP BY game ORDER BY visits DESC LIMIT 100`, day(days - 1), day(0)),
     all(`SELECT game,sum(n) n FROM pm_event WHERE day>=?1 AND dev=0 AND name='error' GROUP BY game`, day(days - 1)),
   ]);
