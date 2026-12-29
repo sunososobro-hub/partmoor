@@ -33,7 +33,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `pause` | 暫停原因、切到背景、聲音跟著停和恢復、時間不暴衝 | 自己寫 |
 | `quality` | 太卡自動換輕一點的畫面，順了再換回來 | 自己寫 |
 | `budget` | 做不完的工作分幾格做：每格限定幾毫秒，近的先做，不要的可以抽掉 | 自己寫 |
-| `stats` + `server/stats.js` | 匿名統計：人數、有玩、玩完、停留、回訪、來源、在哪一步離開（`steps`） | 自己寫 |
+| `stats` + `server/stats.js` | 匿名統計：造訪、幾個人（瀏覽器裡的亂數裝置代號）、有玩、玩完、停留、回訪、來源、在哪一步離開（`steps`） | 自己寫 |
 | `room` + `server/room.js` | 連線房間：四碼房號、滿房、斷線自己接回原位、換房主、踢人、對時、限速 | 自己寫，跑在 Cloudflare Durable Objects |
 | `server/gate.js` | 連線房間的總管：一天能用多少請求、同時幾間房，到了就不開房；加總匿名的每日用量 | 自己寫，跑在 Cloudflare Durable Objects |
 | `follow` | 別的玩家在哪：兩邊各自照直線往前猜，猜錯才送一則，遠的 5 秒一則；畫面滑過去不跳 | 自己寫，只有數字 |
@@ -572,7 +572,7 @@ import { report } from '../_lib/partmoor-stats.js';
 export const onRequestGet = ({ request, env }) => report(request, env.DB, env.STATS_TOKEN);
 ```
 
-不收 IP、姓名、瀏覽器特徵，也不用 cookie；國家只留 Cloudflare 給的兩碼代號。自己測試時網址加 `?nostats=1`，那台裝置就不再計入，`?nostats=0` 恢復。
+不收 IP、姓名、瀏覽器特徵，也不用 cookie。瀏覽器裡存一個亂數裝置代號（`stats-<game>-device`，存不了就不帶），報表的 `people` 才算得出幾個人、每人幾次、回訪幾人、每人遊玩時間平均和中位數；舊資料表會自己補欄 `u`，舊資料不動。國家只留 Cloudflare 給的兩碼代號。自己測試時網址加 `?nostats=1`，那台裝置就不再計入，`?nostats=0` 恢復。
 
 ## 共用的 PR 檢查
 

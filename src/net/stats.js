@@ -1,5 +1,6 @@
 /* Anonymous play counts, browser side. Pairs with server/stats.js. Sends no name, no IP, no browser fingerprint, no cookie;
- * the id lives for one page load. One browser note (last visit) is kept to tell new players from returning ones.
+ * the id lives for one page load. Two browser notes are kept, both per game: the day of the last visit, to tell new players from
+ * returning ones, and a random device code, to tell how many devices the visits come from. No storage, no code.
  * Nothing waits for it, and any failure is swallowed: the game never depends on it. */
 
 export const STATS_DEFAULTS = {
@@ -43,6 +44,11 @@ export function createStats(opts) {
   const dev = o.dev ?? /^(localhost|127\.|\[::1\]|.*\.local$)/.test(location.hostname);
   const today = localDay(), key = `stats-${o.game}-day`, prev = get(key), ret = returnBucket(prev === null ? null : Number(prev), today);
   set(key, String(today));
+  // read back: a browser that will not keep it sends none, rather than a new "person" every time
+  const HEX16 = /^[0-9a-f]{16}$/, hex = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('');
+  const deviceKey = `stats-${o.game}-device`;
+  if (!HEX16.test(get(deviceKey) || '')) set(deviceKey, hex());
+  const kept = get(deviceKey), device = HEX16.test(kept || '') ? kept : null;
   let ref = '';
   try { const h = new URL(document.referrer).hostname; if (h !== location.hostname) ref = h; } catch { /* typed in or hidden */ }
 
@@ -58,6 +64,7 @@ export function createStats(opts) {
     if (opened && !queue.length && !secs) return;
     active -= secs * 1000;
     const body = { v: 1, game: o.game, id, dev: dev ? 1 : 0, act: secs, ev: queue };
+    if (device) body.u = device;
     if (!opened) body.open = { mob: matchMedia('(pointer:coarse)').matches ? 1 : 0, ref, utm: (q.get('utm_source') || '').slice(0, 60), lang: (navigator.language || '').slice(0, 12), ret };
     opened = true; queue = [];
     try {
