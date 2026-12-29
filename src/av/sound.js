@@ -51,7 +51,7 @@ export function createSound(opts = {}) {
     const Context = o.Context || globalThis.AudioContext || globalThis.webkitAudioContext; if (!Context) return false;
     try { ac = new Context(); } catch { ac = null; return false; }
     const squash = ac.createDynamicsCompressor(); squash.threshold.value = -16; squash.ratio.value = 6;   // many at once must not crackle
-    master = ac.createGain(); master.gain.value = level(); mask = ac.createBiquadFilter(); mask.type = 'lowpass'; mask.frequency.value = 20000;
+    master = ac.createGain(); master.gain.value = level(); mask = ac.createBiquadFilter(); mask.type = 'lowpass'; mask.frequency.value = 20000 * .009 ** dull;   // muffle() may have been called before the first tap
     master.connect(mask); mask.connect(squash); squash.connect(ac.destination);
     clear = ac.createGain(); clear.gain.value = direct(); clear.connect(squash);
     noiseBuffer = ac.createBuffer(1, Math.round(ac.sampleRate * o.noiseSeconds), ac.sampleRate); const d = noiseBuffer.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;

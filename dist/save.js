@@ -12,7 +12,7 @@
  *   get(key, fallback)   what was saved; the fallback when there is nothing, or when it is another kind of thing (a list where a number belongs)
  *   set(key, value)      anything JSON can hold -> true when it will still be there next time
  *   update(key, change, fallback)   set(key, change(get(key, fallback))) and returns the new value
- *   remove(key) / clear()           clear() only takes this game's keys
+ *   remove(key) / clear()           clear() takes every key starting with "game-": no game's name may be another's name plus "-" ("maze" would take "maze-hard"'s)
  *   id()                 32 letters and digits that stand for this device: same every time, says nothing about the player
  *   lasting              false when values will be gone after this visit
  */

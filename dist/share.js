@@ -26,7 +26,8 @@ async function shareIt({ title, text, url, files } = {}, { sheet } = {}) {
     if (files?.length) try { if (navigator.canShare?.({ files })) data.files = files; } catch { /* no files then */ }
     try { await navigator.share(data); return 'shared'; } catch (e) { if (e?.name === 'AbortError') return 'closed'; }
   }
-  return await copyText([text, url].filter(Boolean).join('\n') || title || '') ? 'copied' : 'failed';
+  const words = [text, url].filter(Boolean).join('\n') || title;   // files alone: nothing to copy, and the clipboard is left as it was
+  return words && await copyText(words) ? 'copied' : 'failed';
 }
 
 const P = globalThis.Partmoor ??= { parts: {} };
