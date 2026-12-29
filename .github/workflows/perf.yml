@@ -1,0 +1,36 @@
+# Moving tiecuo to another version changes the live game without a deploy, so the new version must pass the game's performance gate
+# first (tiecuo issue #744, its docs/perf-gate.md). Release through a pull request and merge only when this is green.
+name: perf
+on:
+  pull_request:
+    paths: [versions.json, .github/workflows/perf.yml]
+  push:
+    branches: [main]
+    paths: [versions.json]
+permissions: { contents: read }
+jobs:
+  tiecuo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, path: partmoor }
+      - uses: actions/checkout@v4
+        with: { repository: sunososobro-hub/tin-apocalypse, ref: main, path: game }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: The version the game is to get
+        id: wanted
+        working-directory: partmoor
+        run: |
+          sha=$(jq -r 'if has("tiecuo") then .tiecuo else .default end // empty' versions.json)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if [ -n "$sha" ]; then git worktree add --detach ../release "$sha"; fi
+      - if: steps.wanted.outputs.sha != ''
+        working-directory: game
+        run: |
+          npm ci
+          npm run build
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+          CHROME=$(node -p "require('playwright').chromium.executablePath()") PLAYWRIGHT=$PWD/node_modules/playwright PARTMOOR=$GITHUB_WORKSPACE/release PARTMOOR_SHA=${{ steps.wanted.outputs.sha }} node tools/perfgate.mjs
