@@ -1,8 +1,8 @@
 # partmoor
 
-Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, 3D sound, big animated armies, dust and spray, rain, water, grass, online rooms, high scores, saves, repeatable chance, the main loop, captions, a corner panel for numbers, sharing, warming up the graphics card, frame timing, work spread over frames. No framework. Code comments are in English; this page is in Traditional Chinese.
+Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, 3D sound, big animated armies, dust and spray, rain, water, grass, online rooms, high scores, saves, repeatable chance, the main loop, captions, a corner panel for numbers, sharing, warming up the graphics card, frame timing, work spread over frames, a steady frame rate for phones, a note of how far the last start got. No framework. Code comments are in English; this page is in Traditional Chinese.
 
-**做遊戲的代理先看 [PARTS.md](PARTS.md)**：我要做什麼、用哪個零件、模型去哪找。
+**做遊戲的代理先看 [PARTS.md](PARTS.md)**：我要做什麼、用哪個零件、模型去哪找。開新遊戲看[最短清單](docs/shared-inventory.md#開新遊戲最短清單)。
 
 網頁遊戲共用零件。每款遊戲都要、又跟玩法無關的東西放這裡，修一次，大家都用到。遊戲只拿自己要的那幾個檔。
 
@@ -38,6 +38,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `board` + `server/board.js` | 排行榜：每人留最好的一次，擋亂填、重送、快得不合理的時間；存檔續玩可帶著局號再交（`again`、`keep`、`resume`） | 自己寫，跑在 Cloudflare D1 |
 | `report` + `server/report.js` | 回報問題：玩家按了才送、給短編號；只存遊戲白名單留下的欄位，不存 IP、60 天後刪，每人和全站都有上限 | 自己寫，跑在 Cloudflare D1 |
 | `save` | 存檔：設定、最佳成績、進度、裝置編號；瀏覽器擋住或滿了也不會壞 | 自己寫 |
+| `startlog` | 記下開場走到哪一步：手機把頁面強制關掉也查得到，連續失敗就先用輕量畫面 | 自己寫 |
 | `random` | 有種子的亂數：同一個種子，地圖和人群每台都一樣；抽籤、加權、洗牌 | 自己寫，mulberry32 算法 |
 | `people` | 用編號生出不重複的台灣人：網格、骨架都是純陣列，資料在 meshmoor；可指定性別、年齡層，`outfit: "jacket"` 穿外套長袖，`sleeves: true` 只把短袖換長袖 | 自己寫，沒有現成套件做這個 |
 | `motion` | 有骨頭的人怎麼動：站、走、跑照真的速度混合，腳踩住不滑、踩得到斜坡，肩膀和手比屁股晚一點，每人走法站姿不同；只吐數字，任何畫圖引擎都能用 | 自己寫；動作檔在 meshmoor |
@@ -49,6 +50,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `engine` | 引擎聲的數字：油門、車速算出轉速、換檔、怠速和行駛循環的音量與速度；有檔車和速克達兩種；不放聲音、不碰物理 | 自己寫（現成的多半要自己的錄音切法和音訊框架） |
 | `ragdoll` | 人被撞飛、摔車、倒地：從當下的姿勢鬆掉，照力道飛出、翻滾、貼著地面停下，再爬起來或躺著；膝蓋手肘不反折、不穿地；地面和牆由遊戲用函式給；只算數字，任何畫圖引擎都能用 | 自己寫（Rapier、cannon-es 要多載一整套引擎，關節限制和「絕不穿地」還是得自己補） |
 | `loop` | 主迴圈：遊戲每步時間固定，每格畫一次；切背景不會暴衝 | 自己寫 |
+| `pace` | 每秒跑幾格由遊戲說了算：手機鎖 30、選單和暫停更少，節拍穩；面板底下少畫；鎖住時 `quality` 還是判斷得出手機快慢 | 自己寫 |
 | `caption` | 字幕、提示、警告：照字數停留、排隊、只說一次、暫停就停 | 自己寫 |
 | `titlesign` | 招牌字：傳文字、顏色、大小，畫成 SVG（厚邊加兩道斜線），2～6 字自動排一或兩行；字的外框由遊戲打包時做好傳進來，沒傳就用網頁字型 | 自己寫 |
 | `dash` | 角落的儀表板：上緣或下緣、一行可以當按鈕並標按鍵、位置、避開瀏海、手機橫拿自動排成一列、值沒變就不動畫面；有哪幾行、長什麼樣由遊戲決定 | 自己寫 |
@@ -157,6 +159,26 @@ Partmoor.placeAction(actButton, { avoid: [caption.element] });
 
 shareButton.onclick = async () => { const r = await Partmoor.shareIt({ title, text, url }); if (r === 'copied') caption.say('已複製'); };   // 要直接寫在點擊裡，前面不能先等別的
 ```
+
+## 固定幀數、開場紀錄
+
+```js
+const log = Partmoor.createStartLog('my-game', { mayBeSafe: screen.touch });   // 載大東西之前；log.last 是上次，open: true 就是突然斷掉
+if (log.safe) useLightPicture();                         // 連續兩次沒撐住；玩家要改回來：log.forget() 再重新整理
+log.reach('進城', 'WebGPU'); log.play(dt);               // 走到哪、每格玩了多久；玩滿兩分鐘就算成功
+log.fail(error);                                         // 頁面自己知道壞了（顯示卡斷線）
+
+const pace = Partmoor.createPace();
+function frame(ms) {
+  requestAnimationFrame(frame);
+  if (!pace.take(ms, isPhone ? Partmoor.pickRate([[paused, 10], [loading, null]], 30) : null)) return;   // 沒輪到就整格跳過
+  for (let n = pace.ticks({ code, card }); n > 0; n--) quality.tick(ms);   // 不能直接叫 quality.tick：鎖 30 看起來就像手機很慢
+  step(); if (pace.wantsPicture()) draw();
+}
+pace.cover(panel, 'part'); pace.cover(panel, null);      // 面板開、關；'all' 是整個蓋住，完全不畫
+```
+
+紀錄只留在這台裝置，不會送出去。範例：`demo/starts.html`。
 
 ## 儀表板
 
@@ -583,10 +605,14 @@ jobs:
 - **自動畫質：自己寫。** drei 的 PerformanceMonitor 做法接近，但要 React。detect-gpu 是用顯示卡型號猜起點，不會隨發燙調整。
 - **存檔、亂數、主迴圈、字幕、分享：自己寫。** 每個都只有幾十行，現成套件的重量都在這裡用不到的地方。亂數用公開的 mulberry32 算法。
 - **駕駛：自己寫。** 物理引擎的車（cannon-es、Rapier）要整個場景有碰撞體；這裡只要街上開得順、撞到會停，也不綁引擎。
+- **固定幀數、開場紀錄：自己寫。** 各幾十行。three.js 和瀏覽器都沒有鎖幀的開關；線上錯誤服務（Sentry 之類）收不到「頁面被手機強制關掉」，因為那一刻沒有任何程式在跑。
 - **熱身：自己寫。** three.js 的 `compile()` 不管藏著的燈和陰影用的材質，也不會上傳貼圖；真的畫一次才保險。
 - **效能紀錄：自己寫。** stats.js 只給一個即時數字，看不到「卡的那一下在做什麼」，玩家也不能複製給你。
 
 ## 已經踩過的坑
+- 手機鎖 30 格以後，自動畫質以為手機很慢，一路降到最低：照真正花的時間換算成沒鎖時的格數再給 `quality`（`pace` 的 `ticks`）。
+- 鎖幀用「離上一格夠久才跑」會越跑越慢（60 Hz 上變成 20 或忽快忽慢）：要對著節拍算，差 4 毫秒內都算準時（`pace`）。
+- iPhone 記憶體不夠時直接關掉頁面再重開，沒有錯誤也沒有事件：先寫下「正在玩」，正常離開才改掉，下次看到還在就是斷掉（`startlog`）。
 
 - TSL 裡有名字的函式（`setLayout`），同一個著色器出現兩份就編不過：`groundNodes` 同一份 three.js 只做一套，叫幾次都拿到同一套。
 

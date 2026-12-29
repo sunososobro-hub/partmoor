@@ -1,6 +1,6 @@
 # 開工先看這頁：有現成的就不要重寫
 
-給所有做遊戲的代理。順序固定，照做：
+給所有做遊戲的代理。**開新遊戲**先看[最短清單](docs/shared-inventory.md#開新遊戲最短清單)，兩個倉庫各拿什麼都在那裡。順序固定，照做：
 
 1. **找**：下面兩張表。程式零件在這裡（partmoor），模型、貼圖、音效在 [meshmoor](https://github.com/sunososobro-hub/meshmoor)。
 2. **有就用。** 參數寫在零件檔最上面（在哪個資料夾看 [src/ 目錄](#src-目錄)），用法在 [README](README.md)。
@@ -16,8 +16,8 @@
 
 | 資料夾 | 放什麼 | 零件 |
 |---|---|---|
-| `src/control/` | 輸入、按鈕、版面、主迴圈 | `screen` `input` `buttons` `pause` `loop` |
-| `src/data/` | 存檔、亂數、線上數字 | `save` `random` `config` |
+| `src/control/` | 輸入、按鈕、版面、主迴圈 | `screen` `input` `buttons` `pause` `loop` `pace` |
+| `src/data/` | 存檔、亂數、線上數字 | `save` `random` `config` `startlog` |
 | `src/people/` | 人、動作、布娃娃、載具、人群 | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` |
 | `src/people/look/` | 人的樣子：受光 | `bodylight` |
 | `src/world/land/` | 地、草、林、水、成批的東西 | `ground` `grass` `forest` `grime` `water` `batch` |
@@ -48,6 +48,8 @@
 | 貼在人身上、跟著彎的東西：繃帶、傷口、臂章、錶帶（不用 three.js） | `wear`（傷口貼圖在 meshmoor `base/textures/skin/wounds.webp`） |
 | 人不像塑膠：皮膚的明暗交界柔和偏紅、布邊有細毛亮邊、頭髮有光帶，一個材質一次畫完 | `bodylight`（three.js r180 以上、`WebGPURenderer`） |
 | 主迴圈，60 和 120 Hz 手機跑一樣快 | `loop` |
+| 手機鎖 30 格不發燙；選單、暫停、面板底下少畫 | `pace`（鎖幀時用它的 `ticks` 餵 `quality`） |
+| 手機把頁面關掉也知道上次走到哪；連續失敗先用輕量畫面 | `startlog` |
 | 字幕、提示、警告、toast | `caption` |
 | 首頁招牌、大標題：毛筆字加厚邊和斜線，改名不用重畫圖 | `titlesign` |
 | 角落的儀表板：殺敵、傷害、血量、時間、錢、量表、警示列、標按鍵的按鈕列 | `dash` |

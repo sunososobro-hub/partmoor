@@ -49,3 +49,5 @@ export * from './people/sit.js';
 export * from './people/ragdoll.js';
 export * from './people/look/bodylight.js';
 export * from './av/titlesign.js';
+export * from './control/pace.js';
+export * from './data/startlog.js';
