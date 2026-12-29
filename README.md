@@ -33,7 +33,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `pause` | 暫停原因、切到背景、聲音跟著停和恢復、時間不暴衝 | 自己寫 |
 | `quality` | 太卡自動換輕一點的畫面，順了再換回來 | 自己寫 |
 | `budget` | 做不完的工作分幾格做：每格限定幾毫秒，近的先做，不要的可以抽掉 | 自己寫 |
-| `stats` + `server/stats.js` | 匿名統計：人數、有玩、玩完、停留、回訪、來源 | 自己寫 |
+| `stats` + `server/stats.js` | 匿名統計：人數、有玩、玩完、停留、回訪、來源、在哪一步離開（`steps`） | 自己寫 |
 | `room` + `server/room.js` | 連線房間：四碼房號、滿房、斷線自己接回原位、換房主、踢人、對時、限速 | 自己寫，跑在 Cloudflare Durable Objects |
 | `board` + `server/board.js` | 排行榜：每人留最好的一次，擋亂填、重送、快得不合理的時間；存檔續玩可帶著局號再交（`again`、`keep`、`resume`） | 自己寫，跑在 Cloudflare D1 |
 | `report` + `server/report.js` | 回報問題：玩家按了才送、給短編號；只存遊戲白名單留下的欄位，不存 IP、60 天後刪，每人和全站都有上限 | 自己寫，跑在 Cloudflare D1 |
@@ -518,6 +518,8 @@ stats.event('start'); stats.event('end', 'win'); stats.playing(true);
 **很多款遊戲收在同一個地方：** 一個網站放後端，`games` 列出所有遊戲，其他遊戲把 `url` 指過去（`createStats({ game, url: 'https://…/api/ev', auto: true })`），跨網站也送得到。站長自己的遊戲已經有這個網站：照 jovenven 的 README「自己的遊戲接統計」加兩行就好。`overview(request, env.DB, env.STATS_TOKEN)` 一次給出每一款的人數、有玩、玩完、停留、回訪、出錯次數。
 
 後端跑在遊戲自己的 Cloudflare 上，**第一次要部署，之後改後端也要**。
+
+想知道玩家在哪一步離開：伺服器設定加 `steps: ['load', 'home', …]`（`events` 要含 `'step'`），遊戲走到時叫 `stats.event('step', 'home', performance.now())`，每次造訪最後到哪一步記在 `pm_last`。
 
 1. 複製 `server/stats.js` 到遊戲的 `functions/_lib/partmoor-stats.js`。
 2. 建一個 D1 資料庫，綁定名稱 `DB`。資料表會自己建，多款遊戲可以共用同一個。
