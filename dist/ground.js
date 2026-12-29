@@ -177,6 +177,29 @@ function groundAlpine(TSL, input, profile, noise = groundNodes(TSL).groundNoise)
   return { amount, color };
 }
 
+/**
+ * Opt-in diffuse terrain relief, evaluated at the vertex if slope/height are already
+ * available there. Multiplier in linear light, not a change to geometry or material masks.
+ * slope is rise/run in world x,z, sun is the unit vector towards the light (y up).
+ * height and horizontal distance use the caller's world units. The caller provides
+ * heightRange, distanceRange, daylightRange (ordered pairs), contrast >= 0 and
+ * maxShade/maxLight (0..1). Flat ground and overhead sun are neutral; back-facing
+ * slopes darken, sun-facing slopes brighten. At night and near the camera it is 1.
+ * No textures, derivatives or additional draw calls. Apply to the final diffuse
+ * color after mixing surfaces in linear space; optionally fade across built-up land.
+ * This enhances existing DEM form, not a cast-shadow or a substitute for finer DEM.
+ */
+function groundRelief(TSL, { slope, sun, height, distance }, profile) {
+  const { float, smoothstep } = TSL;
+  const { heightRange, distanceRange, daylightRange, contrast, maxShade, maxLight } = profile;
+  // A horizontal sun dot the downhill direction. The vertical term of the
+  // Lambert normal is deliberately omitted: a flat plateau must stay neutral.
+  const form = slope.dot(sun.xz).mul(-Math.max(0, contrast)).clamp(-Math.min(1, Math.max(0, maxShade)), Math.min(1, Math.max(0, maxLight)));
+  const weight = smoothstep(...heightRange, height).mul(smoothstep(...distanceRange, distance))
+    .mul(smoothstep(...daylightRange, sun.y));
+  return float(1).add(form.mul(weight));
+}
+
 // The same integer hash and eased noise as groundNodes. Used for CPU material queries, not every pixel.
 function alpineHash(x, z) {
   return (Math.imul(Math.imul(x, 1597334673) ^ Math.imul(z, 3812015801 | 0), 1597334673) >>> 8) / 16777215;
@@ -291,6 +314,6 @@ function layerGround(material, { layers, lines = '', soft = .15, drift = .25 }) 
 }
 
 const P = globalThis.Partmoor ??= { parts: {} };
-Object.assign(P, { GROUND_GLSL, groundNodes, groundAlpine, groundAlpineShare, mixGround, layerGround });
+Object.assign(P, { GROUND_GLSL, groundNodes, groundAlpine, groundRelief, groundAlpineShare, mixGround, layerGround });
 P.parts.ground = '0.24.0';
 })();

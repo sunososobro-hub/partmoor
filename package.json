@@ -10,6 +10,6 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "node scripts/build.mjs --check && node --test --test-force-exit test/*.test.js",
-    "test:browser": "node test/browser.mjs && node test/phone.mjs && node test/basics.mjs && node test/dash.mjs && node test/loader.mjs && node test/forest.mjs && node test/grass.mjs && node test/ground.mjs && node test/alpine.mjs && node test/grime.mjs && node test/lens.mjs && node test/drive.mjs && node test/ragdoll.mjs && node test/webgpu.mjs && node test/outdoor.mjs && node test/stars.mjs && node test/water.mjs && node test/pictures.mjs"
+    "test:browser": "node test/browser.mjs && node test/phone.mjs && node test/basics.mjs && node test/dash.mjs && node test/loader.mjs && node test/forest.mjs && node test/grass.mjs && node test/ground.mjs && node test/alpine.mjs && node test/relief.mjs && node test/grime.mjs && node test/lens.mjs && node test/drive.mjs && node test/ragdoll.mjs && node test/webgpu.mjs && node test/outdoor.mjs && node test/stars.mjs && node test/water.mjs && node test/pictures.mjs"
   }
 }
