@@ -23,7 +23,7 @@ const PUFFS = {
  *   look = a name from PUFFS or an object like those; push = [x, y, z] extra speed
  */
 function createParticles(THREE, { max = 600, wind = [0, 0], floor = -Infinity, random = Math.random } = {}) {
-  const P = new Float32Array(max * 3), V = new Float32Array(max * 3), life = new Float32Array(max), span = new Float32Array(max), size = new Float32Array(max), kind = new Array(max).fill(null), looks = new Map(), order = [], far = new Float32Array(max);
+  const P = new Float32Array(max * 3), V = new Float32Array(max * 3), life = new Float32Array(max), span = new Float32Array(max), size = new Float32Array(max), kind = new Array(max).fill(null), looks = new WeakMap(), order = [], far = new Float32Array(max);
   const quad = new THREE.InstancedBufferGeometry(); quad.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); quad.setIndex([0, 1, 2, 0, 2, 3]); quad.instanceCount = 0;
   const attr = (name, n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n); a.setUsage(THREE.DynamicDrawUsage); quad.setAttribute(name, a); return a; };
   const aPos = attr('puff', 4), aCol = attr('puffColor', 4), aTurn = attr('puffTurn', 3), C = THREE.ShaderChunk, encode = C.colorspace_fragment ? 'colorspace_fragment' : 'encodings_fragment';
