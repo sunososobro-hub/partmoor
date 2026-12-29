@@ -32,3 +32,11 @@ test('overview: every game on one page, test traffic left out, key needed', asyn
   await post(db, { game: 'g1', id: id(1), act: 120, ev: [['start'], ['end', 'win']], open }, c); await post(db, { game: 'g1', id: id(2), ev: [['error', 'x is not defined']], open: { ...open, mob: 0, ret: 2 } }, c); await post(db, { game: 'g2', id: id(3), ev: [], open }, c); await post(db, { game: 'g2', id: id(4), dev: 1, ev: [], open }, c);
   const get = k => overview(new Request('https://x/?days=7', { headers: { authorization: 'Bearer ' + k } }), db, 'k'); assert.equal((await get('no')).status, 401);
   assert.deepEqual((await (await get('k')).json()).games, [{ game: 'g1', visits: 2, today: 2, played: 1, finished: 1, avgMinutesPlayed: 2, phone: 1, cameBack: 1, errors: 1 }, { game: 'g2', visits: 1, today: 1, played: 0, finished: 0, avgMinutesPlayed: null, phone: 1, cameBack: 0, errors: 0 }]); });
+test('steps: the latest one of every visit is kept, whatever order the beacons come in', async () => { const db = fakeD1(), c = { ...cfg, events: [...cfg.events, 'step'], steps: ['load', 'home', 'in'] };
+  await post(db, { game: 'g1', id: id(1), ev: [['step', 'load', 5]], open }, c);
+  await post(db, { game: 'g1', id: id(1), ev: [['step', 'in', 900]] }, c); await post(db, { game: 'g1', id: id(1), ev: [['step', 'home', 100], ['step', 'made-up', 2000]] }, c);
+  await post(db, { game: 'g1', id: id(2), ev: [['step', 'load', 4], ['step', 'home', 80]], open }, c);
+  assert.deepEqual(db.raw('SELECT step FROM pm_last ORDER BY id').map(r => r.step), ['in', 'home']);
+  assert.ok(!db.raw(`SELECT label FROM pm_event WHERE name='step'`).some(r => r.label === 'made-up')); });
+test('no steps asked for: no extra table', async () => { const db = fakeD1(); await post(db, { game: 'g1', id: id(1), ev: [], open });
+  assert.equal(db.raw(`SELECT count(*) n FROM sqlite_master WHERE name='pm_last'`)[0].n, 0); });

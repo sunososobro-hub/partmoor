@@ -9,7 +9,9 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS pm_event(game TEXT NOT NULL,day TEXT NOT NULL,dev INTEGER NOT NULL,name TEXT NOT NULL,label TEXT NOT NULL,n INTEGER NOT NULL,total REAL NOT NULL,nv INTEGER NOT NULL,PRIMARY KEY(game,day,dev,name,label)) WITHOUT ROWID`,
   `CREATE INDEX IF NOT EXISTS pm_visit_day ON pm_visit(game,day)`,
 ];
-const ready = new WeakSet();
+// only for games that pass `steps`: how far each visit got
+const STEPS = `CREATE TABLE IF NOT EXISTS pm_last(game TEXT NOT NULL,id TEXT NOT NULL,step TEXT NOT NULL,at REAL NOT NULL,PRIMARY KEY(game,id)) WITHOUT ROWID`;
+const ready = new WeakSet(), stepsReady = new WeakSet();
 async function ensure(db) { if (!ready.has(db)) { await db.batch(SCHEMA.map(s => db.prepare(s))); ready.add(db); } }
 
 const text = v => typeof v === 'string' ? v.slice(0, LIMITS.text) : '';
@@ -30,6 +32,8 @@ export async function sameKey(a, b) {
  * POST from src/stats.js. Always answers 204: the game must not notice a broken counter.
  * @param {{games: string[], events: string[], labels?: number}} cfg  accepted game and event names; everything else is dropped,
  *   so a stranger cannot fill the table with made-up names. labels = most different labels kept per event and day.
+ *   steps = names of the places a visit goes through (optional). The game calls event('step', name, performance.now()) on reaching
+ *   one ('step' must be in events too); the table pm_last then holds the latest step of every visit, which is where it was left.
  */
 export async function collect(request, db, cfg) {
   try {
@@ -42,11 +46,16 @@ export async function collect(request, db, cfg) {
     await ensure(db);
     const now = Date.now(), day = new Date(now).toISOString().slice(0, 10), dev = b.dev ? 1 : 0;
     const act = int(b.act, 0, LIMITS.actPerPost), tally = new Map();
-    let rounds = 0, ended = 0;
+    let rounds = 0, ended = 0, last = null;
     for (const e of Array.isArray(b.ev) ? b.ev.slice(0, LIMITS.events) : []) {
       if (!Array.isArray(e) || !cfg.events.includes(e[0])) continue;
       if (e[0] === 'start') rounds++;
       if (e[0] === 'end') ended++;
+      if (e[0] === 'step' && cfg.steps) {
+        if (!cfg.steps.includes(e[1])) continue;
+        const at = Number.isFinite(e[2]) ? e[2] : 0;
+        if (!last || at >= last.at) last = { step: e[1], at };
+      }
       const label = text(e[1]), k = e[0] + '\n' + label, t = tally.get(k) || { name: e[0], label, n: 0, total: 0, nv: 0 };
       t.n++; if (Number.isFinite(e[2])) { t.total += e[2]; t.nv++; } tally.set(k, t);
     }
@@ -61,6 +70,11 @@ export async function collect(request, db, cfg) {
         OR (SELECT count(*) FROM pm_event WHERE game=?1 AND day=?2 AND dev=?3 AND name=?4)<?9 THEN ?5 ELSE '(other)' END,?6,?7,?8 WHERE true
       ON CONFLICT(game,day,dev,name,label) DO UPDATE SET n=n+?6,total=total+?7,nv=nv+?8`)
       .bind(b.game, day, dev, t.name, t.label, t.n, t.total, t.nv, maxLabels));
+    if (last) {
+      if (!stepsReady.has(db)) { await db.prepare(STEPS).run(); stepsReady.add(db); }
+      // beacons can arrive out of order: an earlier step never replaces a later one
+      batch.push(db.prepare(`INSERT INTO pm_last(game,id,step,at) VALUES(?1,?2,?3,?4) ON CONFLICT(game,id) DO UPDATE SET step=?3,at=?4 WHERE ?4>=at`).bind(b.game, b.id, last.step, last.at));
+    }
     await db.batch(batch);
   } catch { /* dropped on purpose */ }
   return done();
