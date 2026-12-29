@@ -23,6 +23,8 @@ const w = around(0, 0); scene.add(w.object); camera.position.set(0, 60, -60); ca
 late = true; const l = around(0, 0); scene.add(l.object); out.early = (await see(l)).trees; late = false; l.update(2, camera); out.late = (await see(l)).trees; l.dispose();
 const grid = { big: (x0, z0, x1, z1) => { const a = []; for (let z = Math.ceil(z0 / 4) * 4; z < z1; z += 4) for (let x = Math.ceil(x0 / 4) * 4; x < x1; x += 4) if (Math.max(Math.abs(x), Math.abs(z)) < 60) a.push({ kind: 'sapling_a', x, y: height(x, z), z, scale: 1, yaw: 0, stretch: 1, hue: 0, bright: 1, sx: 0, sz: .3 }); return a; } };
 for (const lean of [false, true]) { const own = createForestAround(THREE, TSL, { assets, rules: grid, height, sun, lean, solid: true, sink: 0, levels: [15, 40, 200], most: [9000] }); scene.add(own.object); out[lean ? 'lean' : 'own'] = await see(own); own.dispose(); } const some = { ...assets, plants: { ...assets.plants } }; delete some.plants.sapling_a; const gap = createForestAround(THREE, TSL, { assets: some, rules: grid, height, sun, levels: [15, 40, 200] }); scene.add(gap.object); out.gap = (await see(gap)).trees; gap.dispose();   // a plant that did not arrive
+// one long frame alone does not make the next one long too; when all are long, more is planted in each
+const wait = ms => { const t = performance.now(); while (performance.now() - t < ms); }, slow = { big: () => (wait(4), []) }, busy = createForestAround(THREE, TSL, { assets, rules: slow, height, sun, levels: [15, 40, 200], buildMs: 1 }), spent = () => { const t = performance.now(); busy.update(.016, camera); return performance.now() - t; }; for (let i = 0; i < 5; i++) spent(); wait(400); out.afterOne = spent(); for (let i = 0; i < 3; i++) { wait(400); out.afterFour = spent(); } busy.dispose();
 window.out = out;
 } catch (e) { window.out = { error: e.stack || String(e) }; }
 </script>`;
@@ -35,5 +37,6 @@ try { for (const how of ['', '?gl']) {
   assert.ok(o.air.sky < .35 && o.air.green > .5, say); assert.ok(Math.abs(o.air.mean - o.step.mean) < 1.5, 'a small step must not jump: ' + say); assert.ok(o.less.shown < o.air.shown * .4, say);
   assert.ok(o.around.calls <= 2 && o.around.trees > 700 && Math.abs(o.around.mean - o.air.mean) < 3 && Math.abs(o.around.green - o.air.green) < .05, 'the endless wood looks the same: ' + say); assert.ok(o.remote.trees > 700 && Math.abs(o.remote.mean - o.around.mean) < 6, 'and far from 0, 0: ' + say); assert.ok(o.within[0] < o.within[1], say); assert.ok(o.cleared.mean < o.open.mean * .8, 'nothing stands right in front of the camera: ' + say); assert.ok(o.early < o.late * .9 && o.late === o.around.trees, 'land that arrives later is planted then: ' + say);
   assert.ok(o.own.calls === 1 && o.lean.calls === 1 && o.own.trees === 29 * 29 && o.lean.green > .1, 'own rules, one draw call: ' + say);
+  assert.ok(o.afterOne < 60 && o.afterFour > 80, 'one long frame does not make another: ' + say);
   assert.equal(o.gap, 0, say); assert.equal(o.high.shown, 0, say); assert.ok(o.high.green > .3, 'far away the ground is drawn as wood: ' + say); console.log('forest', o.webgpu ? 'WebGPU' : 'WebGL 2', 'ok');
 } } finally { await br.close(); srv.close(); }
