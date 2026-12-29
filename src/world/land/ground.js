@@ -286,3 +286,62 @@ export function layerGround(material, { layers, lines = '', soft = .15, drift = 
   material.customProgramCacheKey = () => `${key}|partmoor-layers-${own}-${lines}-${soft}-${drift}-${JSON.stringify(layers.map(l => [l.size, l.amount, l.tint, l.bump, !!l.normal, old(l.map)]))}`; material.needsUpdate = true;
   return { uniforms };
 }
+
+/** Build a TSL soil surface once, inside the fragment Fn. All layers refer to
+ * array textures. The caller supplies palette, world sizes in metres, blend
+ * weights and the existing ground kit to share named shader functions.
+ * usage is the paving mask. Optional groundGrime returns a colour multiplier.
+ * Keep stone and slab samples inside the paving branch. No per-frame JS.
+ */
+export function groundSoil(TSL, { ground, land, grass, usage, groundGrime }, profile, kit = groundNodes(TSL)) {
+  const { vec2, vec3, float, texture, smoothstep, mix, If } = TSL;
+  const { groundNoise, groundTexture, groundYard } = kit;
+  const { at } = ground;
+  const luminance = picture => picture.rgb.dot(vec3(0.3, 0.6, 0.1));
+  const bent = at.add(vec2(groundNoise(at.div(27).add(3)), groundNoise(at.div(48).add(9))).mul(5)).toVar();
+  const bentGround = {...ground, at: vec2(bent.y, bent.x), dx: ground.dx.yx, dy: ground.dy.yx};
+  const near = smoothstep(0.08, 0.6, ground.pixel).oneMinus().toVar();
+
+  const grain = mix(1, luminance(groundTexture(land, profile.soilLayer, ground, profile.soilSize)).div(0.35), near.mul(0.7).add(0.15));
+  const coarse = luminance(groundTexture(land, profile.coarseLayer, bentGround, profile.coarseSize)).div(0.35).toVar();
+  const light = grain.mul(mix(1, coarse, profile.coarseMix)).toVar();
+  const patchy = groundNoise(bent.div(11)).mul(0.55).add(groundNoise(bent.div(3.7).add(40)).mul(0.3))
+    .add(groundNoise(at.div(1.1).add(80)).mul(0.15));
+  const straw = smoothstep(0.25, 0.75, groundNoise(bent.div(29).add(17)));
+  const trodden = smoothstep(
+    0.35, 0.8, groundNoise(bent.div(16).add(61)).mul(0.7).add(groundNoise(at.div(2.3).add(12)).mul(0.3))
+  ).toVar();
+  const blade = mix(1, luminance(groundTexture(land, profile.bladeLayer, ground, profile.bladeSize)).div(0.3), near.mul(0.55));
+  const earth = mix(vec3(...profile.damp), vec3(...profile.dry), trodden).mul(light).toVar();
+  const green = mix(vec3(...profile.leaf), vec3(...profile.straw), straw).mul(blade).mul(mix(1, coarse, 0.3));
+  const cover = smoothstep(0.25, 0.75, patchy).mul(trodden.mul(-0.6).add(1)).mul(profile.cover).toVar();
+
+  const color = mix(earth, green, cover).mul(groundNoise(bent.div(43).add(5)).mul(0.2).add(0.9)).toVar();
+  const soilBump = texture(land, at.div(profile.soilSize)).depth(profile.soilNormal).xyz;
+  const bump = mix(soilBump, texture(grass, at.div(profile.grassSize)).depth(profile.grassNormal).xyz, cover).toVar();
+
+  const reached = float(0).toVar();
+
+  If(usage.greaterThan(0), () => {
+    const ragged = groundNoise(at.div(2.9).add(23)).sub(0.5).mul(0.3).add(groundNoise(at.div(0.8).add(70)).sub(0.5).mul(0.14));
+    const reach = usage.add(ragged.mul(smoothstep(0.85, 1, usage).oneMinus())).toVar();
+    const stony = smoothstep(0.02, 0.55, reach)
+      .mul(smoothstep(0.3, 0.75, groundNoise(at.div(1.7).add(33)).mul(0.6).add(reach.mul(0.4))));
+    const gravel = vec3(...profile.gravel).mul(mix(1, luminance(groundTexture(land, profile.stoneLayer, ground, profile.stoneSize)).div(0.38), near));
+
+    reached.assign(reach);
+    color.assign(mix(color, earth, smoothstep(0.04, 0.46, reach).mul(profile.earthMix)));
+    color.assign(mix(color, gravel, stony.mul(profile.stoneMix)));
+
+    const yard = groundYard(at, float(0.5), ground.pixel);
+    const slab = vec3(luminance(groundTexture(land, profile.slabLayer, ground, profile.slabSize)));
+    const concrete = mix(vec3(...profile.paving), slab, 0.25).mul(mix(1, yard.z, 0.6))
+      .mul(groundNoise(bent.div(6)).mul(0.14).add(0.93));
+    const laid = smoothstep(0.45, 0.8, reach).toVar();
+
+    color.assign(mix(color, concrete, laid));
+    if (groundGrime) color.mulAssign(groundGrime(at, laid.mul(profile.grime)));
+    bump.assign(mix(bump, vec3(0.5, 0.5, 1), laid));
+  });
+  return { color, bump, soilBump, coarse, reached };
+}

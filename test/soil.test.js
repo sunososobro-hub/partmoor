@@ -1,0 +1,30 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { groundSoil } from '../src/ground.js';
+
+test('soil uses shared nodes and samples stone and paving only inside the edge branch', () => {
+  const calls = [];
+  let edge = false;
+  const node = new Proxy(() => node, {get: () => node});
+  const TSL = {
+    vec2: node, vec3: node, float: node, smoothstep: node, mix: node,
+    texture: map => { calls.push([map, edge]); return node; },
+    If: (_, fn) => { edge = true; fn(); edge = false; }
+  };
+  const kit = {
+    groundNoise: node, groundYard: node,
+    groundTexture: (map, layer, place, size) => {
+      calls.push([layer, size, edge]);
+      return node;
+    }
+  };
+  const profile = {
+    damp: [0,0,0], dry: [1,1,1], leaf: [0,1,0], straw: [1,1,0], gravel: [1,0,0], paving: [0,0,1],
+    soilLayer: 1, coarseLayer: 1, bladeLayer: 2, stoneLayer: 3, slabLayer: 4,
+    soilSize: 3, coarseSize: 12, bladeSize: 2, stoneSize: 4, slabSize: 5,
+    soilNormal: 5, grassNormal: 0, grassSize: 2, cover: .8, stoneMix: .6, earthMix: .7, coarseMix: .5
+  };
+  const result = groundSoil(TSL, {ground: {at: node, pixel: node, dx: node, dy: node}, land: 'land', grass: 'grass', usage: node}, profile, kit);
+  assert.deepEqual(Object.keys(result), ['color', 'bump', 'soilBump', 'coarse', 'reached']);
+  assert.deepEqual(calls, [[1,3,false], [1,12,false], [2,2,false], ['land',false], ['grass',false], [3,4,true], [4,5,true]]);
+});
