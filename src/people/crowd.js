@@ -36,6 +36,8 @@ export function createCrowd(THREE, { clips, distances = [7, 18], fade = .22, hei
     object.traverse(q => { if (q.isBone) bones[q.name] = q; });
     // clone() leaves the copy hanging on the first person's bones
     mesh.bind(new THREE.Skeleton(first.mesh.skeleton.bones.map(b => bones[b.name]), first.mesh.skeleton.boneInverses), first.mesh.bindMatrix);
+    // newer three.js looks at the mesh's own sphere, not the shape's, and would take it from the first pose only
+    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, height / 2, 0), height * .95);
     const mixer = new THREE.AnimationMixer(object), actions = new Map();
     let now = null, name = '', worn = null, owed = 0, frame = id, held = false;
     const a = {

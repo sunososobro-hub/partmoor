@@ -19,6 +19,7 @@
 | `src/control/` | 輸入、按鈕、版面、主迴圈 | `screen` `input` `buttons` `pause` `loop` |
 | `src/data/` | 存檔、亂數、線上數字 | `save` `random` `config` |
 | `src/people/` | 人、動作、布娃娃、載具、人群 | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` |
+| `src/people/look/` | 人的樣子：受光 | `bodylight` |
 | `src/world/land/` | 地、草、林、水、成批的東西 | `ground` `grass` `forest` `grime` `water` `batch` |
 | `src/world/sky/` | 天光、室內燈、雨、煙塵 | `light` `outdoor` `indoor` `rain` `particles` |
 | `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `engine` `lens` `caption` `dash` |
@@ -45,6 +46,7 @@
 | 只會畫靜止模型時的走路定格、喪屍步（不用 three.js） | `stills` |
 | 人坐著、手握把手、腳踩踏板（騎車、不用 three.js） | `sit` |
 | 貼在人身上、跟著彎的東西：繃帶、傷口、臂章、錶帶（不用 three.js） | `wear`（傷口貼圖在 meshmoor `base/textures/skin/wounds.webp`） |
+| 人不像塑膠：皮膚的明暗交界柔和偏紅、布邊有細毛亮邊、頭髮有光帶，一個材質一次畫完 | `bodylight`（three.js r180 以上、`WebGPURenderer`） |
 | 主迴圈，60 和 120 Hz 手機跑一樣快 | `loop` |
 | 字幕、提示、警告、toast | `caption` |
 | 角落的儀表板：殺敵、傷害、血量、時間、錢、量表、警示列、標按鍵的按鈕列 | `dash` |
@@ -71,7 +73,7 @@
 | 草地 | `grass`（`WebGPURenderer` 給 `TSL`） |
 | 整片山林：樹、林下、路邊的芒草、遠山的樹冠 | `forest`（three.js r180 以上、`WebGPURenderer`；植物在 meshmoor `nature/forest/`）。開放世界、地圖用 `createForestAround`：跟著鏡頭長，整片兩次繪製 |
 | 路邊的土坡：長草壓過路緣、灌木、半埋的石頭 | `forest` 的 `bankRules` 加 `createForestAround`（植物和石頭在 meshmoor `nature/bank/`） |
-| 地面：水泥、土、雜草混在一起，不重複、不用畫遮罩 | `ground`（GLSL，不用 three.js 也行；好幾層一起用 `layerGround`；`WebGPURenderer` 用 `groundNodes`，另有畫線 `paintLine`）；高山植被、岩石過渡用 `groundAlpine` / `groundAlpineShare`，數值由遊戲提供 |
+| 地面：水泥、土、雜草混在一起，不重複、不用畫遮罩 | `ground`（GLSL，不用 three.js 也行；好幾層一起用 `layerGround`；`WebGPURenderer` 用 `groundNodes`，另有畫線 `paintLine`）；高山植被、岩石過渡用 `groundAlpine` / `groundAlpineShare`，數值由遊戲提供；山脊與山谷坡面明暗用 `groundRelief`（可在頂點算） |
 | 牆腳濺泥、雨水流痕、污漬、鋪面的髒斑：顏色、大小、高度、強度都能調，不用貼圖 | `grime`（`WebGPURenderer`，搭 `groundNodes`） |
 | 密錄器、監視器那種鏡頭：魚眼、色差、暗角、顆粒、銳化、轉頭的動態模糊；走路和開槍的鏡頭晃動；進出室內的曝光適應 | `lens`（畫面那半要 `WebGPURenderer`；晃動 `createShake`、曝光 `stepExposure` 不用 three.js） |
 | 音效、背景聲、遠近左右、爆炸聲、腳步聲 | `sound` |
@@ -81,7 +83,7 @@
 | 多人連線、房號、斷線重連 | `room` 加 `server/room.js` |
 | 排行榜 | `board` 加 `server/board.js` |
 
-除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`grass`、`grime`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders` 要 three.js，其他任何網頁遊戲都能用。
+除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`grass`、`grime`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders`、`bodylight` 要 three.js，其他任何網頁遊戲都能用。
 
 ## 找模型、貼圖、音效
 

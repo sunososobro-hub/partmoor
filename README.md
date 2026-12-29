@@ -26,6 +26,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `forest` | 整片山林：給範圍、地面高度、種子，長出疏密不一的樹和林下；近的有枝有葉，遠的是照片，換的時候不跳；葉子透光、隨風動；再遠直接在地面畫樹冠 | 自己寫，給 three.js r180 以上（WebGPU，不支援就自動退 WebGL 2） |
 | `ground` | 地面：幾張貼圖照雜訊混，接縫處高的先露出來；水泥地的格線、污漬、縫裡的草；`groundSoil` 給 `block` 和 `usageAt` 時鋪面整塊鋪或整塊不鋪、外圈缺塊缺角、泥土蓋到磚邊；一張貼圖鋪兩次看不出重複；`layerGround` 疊任意幾層並帶法線，還能蓋到路緣上。純 GLSL，另有 three.js 的接法；`groundNodes` 是同一套算式的 TSL 版（`WebGPURenderer`），多一個畫線 | 自己寫，任何 WebGL 2 都能用 |
 | `grime` | 髒污：牆腳濺的泥、雨水往下流的痕、污漬、鋪面上的大塊濕斑和小斑；顏色、大小、泥的高度、每一種的強度都是參數，也能給 uniform 邊玩邊調；回傳一個乘在顏色上的值，哪面牆髒由遊戲用 `strength` 決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer` |
+| `bodylight` | 人身上的光：皮膚、布、頭髮在同一個材質裡各照各的方式受光，不多一次繪製；數字都能調，`strength` 0 等於原樣 | 自己寫，給 three.js（`WebGPURenderer`）；內建的 `MeshSSSNodeMaterial`、`sheen` 要換材質，也不能一個材質分三種 |
 | `lens` | 胸前小鏡頭看到的畫面：魚眼、色差、暗角、顆粒、銳化、動態模糊，每個強度都能調，也能給 uniform 邊玩邊調，全關等於原畫面；`createShake` 算走路、轉身、急停、開槍的晃動，`stepExposure` 算進出室內要適應一下的亮度；誰看得到、畫面上的字、著色器壞掉怎麼辦由遊戲決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer`；晃動和曝光只有數字 |
 | `sound` | 聲音：點一下解鎖、遠近左右、遠的比較慢到也比較悶、同時太多會擋、音量（總的和分組）和靜音、整體悶住（`muffle`，接在 `direct` 的聲音不悶）；放檔案或現場合成 | 自己寫，用瀏覽器的 WebAudio |
 | `indoor` | 室內燈光開場先算好、乘進零件，不用即時燈；給金屬和大理石一個能反光的房間 | 自己寫 |
@@ -393,6 +394,16 @@ color.mulAssign(wallGrime(vec2(alongInWindows, upInFloors), dirty.mul(glass.mul(
 color.mulAssign(groundGrime(place.at, .8, { size: 1.5 }));   // 公尺
 ```
 
+高地的明暗塑形可另外使用 `groundRelief(TSL, {slope, sun, height, distance}, profile)`。坡度是世界 x/z 的升高／水平距離，sun 是朝向太陽的單位向量；profile 由遊戲提供 `heightRange`、`distanceRange`、`daylightRange`、`contrast`、`maxShade`、`maxLight`。若地形頂點本來就有坡度，在頂點計算並插值，將回傳值乘到最終線性漫反射顏色（建成區可再淡出）。平地、正午直射、近距離及夜間回到 1；不查新貼圖、不改幾何或覆蓋率，不是真正的遠山投影。
+
+### 人身上的光（WebGPU）
+
+```js
+// 每個點是什麼（1 皮膚、2 布、3 頭髮）放在頂點資料裡；手機想省就不要呼叫
+const what = varying(attribute('what', 'float')), is = n => what.sub(n).abs().oneMinus().clamp();
+Partmoor.addBodyLight(THREE, TSL, material, { skin: is(1), cloth: is(2), hair: is(3), strand, strength: 1 });   // 第一次畫之前叫；strand：頭髮的走向（視角空間），沒給就沒有光帶；其他數字在 Partmoor.BODY_LIGHT
+```
+
 ### 鏡頭（WebGPU）
 
 ```js
@@ -591,6 +602,7 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - 圖片越慢、一格補越多張，結果更慢：用 `budget` 限時間，不要照經過的時間算張數。
 - 最輕的畫面剛好跑 30 格，被當成省電模式，跳回最重的就不動了：`quality` 跳回去後看到更慢，就知道不是限速。
 - 地面用一種貼圖平鋪，從空中看是一格一格：`layerGround` 同一張用兩種大小疊，第二張轉向，用雜訊換。
+- 山體光照太平：`groundRelief` 使用既有 DEM 坡度和光向塑形；設定海拔、距離及日光淡入，頂點算完只需一個插值和線性乘法，避免平地、近景和夜間變色。
 - 高山遠處全是同色植被：`groundAlpine` 接收遊戲的海拔、坡度、距離、土地使用、色盤；與 `groundAlpineShare` 共用過渡公式。可用 `bounds: [minX, minZ, maxX, maxZ]` 與 `enabled` 限制區域；不讀新貼圖。若已有 TSL 同名雜訊函式，傳入第四參數（CPU 第三參數為相應數值噪音），避免重複定義。僅 WebGPURenderer（含 WebGL2 fallback）。
 - 海拔積雪切出一道白線，遠看細斑閃爍：`groundSnow` 讓雪線隨世界位置和坡度變化，細斑小於像素時漸淡，過渡區外不算雜訊；海拔與位置必須使用同一套公尺尺度，雪區範圍由遊戲決定。
 - 星空看起來像白色方形像素：選用 `naturalStars`，星點有圓形漸層、錯落位置及亮度分布；預設及其他光照不變。

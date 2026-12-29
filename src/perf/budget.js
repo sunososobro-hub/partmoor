@@ -19,12 +19,14 @@ export function createBudget(opts = {}) {
   const o = { ...BUDGET_DEFAULTS, onError: e => console.error('partmoor budget:', e), ...opts }, now = o.now || (() => performance.now());
   let jobs = [], nth = 0;
   const remove = job => { const i = jobs.indexOf(job); if (i >= 0) jobs.splice(i, 1); job.gone = true; };
-  const close = job => { try { job.steps?.return?.(); } catch (e) { o.onError(e); } };   // its `finally` can clean up
+  const close = job => { if (job.busy) return;   // a generator cannot be closed while it runs: step() does it afterwards
+    try { job.steps?.return?.(); } catch (e) { o.onError(e); } };   // its `finally` can clean up
   function step(job) {
     try {
       if (!job.steps) { const r = job.work(); if (typeof r?.next !== 'function') return remove(job); job.steps = r; if (job.gone) close(job); return; }
-      if (job.steps.next().done) remove(job);
-    } catch (e) { remove(job); o.onError(e); }
+      job.busy = true; const { done } = job.steps.next(); job.busy = false;
+      if (done) remove(job); else if (job.gone) close(job);
+    } catch (e) { job.busy = false; remove(job); o.onError(e); }
   }
   const api = {
     get size() { return jobs.length; },

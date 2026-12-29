@@ -23,3 +23,8 @@ test('stills: the dead reach forward, the living tracks are left alone', () => {
   const mesh = { position: new Float32Array([0, 1, 0]), normal: new Float32Array([0, 1, 0]), joints: new Uint8Array([0, 0, 0, 0]), weights: new Uint8Array([255, 0, 0, 0]) };
   assert.deepEqual(Array.from(bakePose({ mesh, bones: [{ name: 'Root', parent: -1, at: [0, 0, 0], position: [0, 0, 0] }] }, walk).position), [0, 1, 0]);
 });
+test('actors: struck down in the same frame it was put: in the picture once', () => {
+  const a = createActors(fake()), who = {};
+  a.begin(); const role = a.put(who, { bones: [], style: 'living', place }); a.fell(who, 'Turn'); a.update(1, place);
+  assert.equal(a.shown.length, 1); assert.equal(role.down, 1);
+});

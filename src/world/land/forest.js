@@ -293,7 +293,7 @@ export function createForestAround(THREE, TSL, opts) {
   const frames = [];   // how long the last four took: one long one alone must not make the next one long too
   const Step = 1.5, Turn = .03, Slack = 14;   // chosen again after so many metres or radians; until then this much more than the view is drawn
   function plant(l, i, j, x, z, state) {
-    const s = l.size; if (l === layers[0]) rules.forget?.(x, z, x + s, z + s); const list = l.grow(x, z, x + s, z + s), data = new Float32Array(list.length * F); let lo = Infinity, hi = -Infinity; list.forEach((p, n) => { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y + l.tall * p.scale); data.set([p.x - x, p.y, p.z - z, p.scale, p.yaw, p.stretch, p.hue, p.bright, order.get(p.kind), hash(Math.round(p.x * 100), Math.round(p.z * 100), 7), p.sx || 0, p.sz || 0], n * F); });
+    const s = l.size; if (l === layers[0]) rules.forget?.(x, z, x + s, z + s); const list = l.grow(x, z, x + s, z + s).filter(p => order.has(p.kind)), data = new Float32Array(list.length * F); let lo = Infinity, hi = -Infinity; list.forEach((p, n) => { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y + l.tall * p.scale); data.set([p.x - x, p.y, p.z - z, p.scale, p.yaw, p.stretch, p.hue, p.bright, order.get(p.kind), hash(Math.round(p.x * 100), Math.round(p.z * 100), 7), p.sx || 0, p.sz || 0], n * F); });
     l.squares.set(keyOf(i, j), { i, j, x, z, data, lo: list.length ? lo - 1 : 0, hi: list.length ? hi : 0, state }); if (list.length) dirty = true;
   }
   function work(l, now, stop) {

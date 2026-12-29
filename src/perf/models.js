@@ -41,7 +41,7 @@ export function createModelStore(THREE, o) {
 
   /** Models that use the same material (same name, same look) get one shared copy, so the graphics card switches less often. */
   function shared(m) {
-    const k = [m.name || m.uuid, m.map ? m.map.name || 'map' : '', m.transparent, m.side].join('|');
+    const k = [m.name || m.uuid, m.map ? m.map.name || 'map' : '', m.transparent, m.side, m.color?.getHexString?.() || '', !!m.vertexColors].join('|');
     if (!materials.has(k)) { materials.set(k, m); o.onMaterial?.(m); }
     return materials.get(k);
   }

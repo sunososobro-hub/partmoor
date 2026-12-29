@@ -13,7 +13,11 @@
  */
 function createBatch(THREE, o = {}) {
   const items = [], sets = new Map(), parents = [], M = new THREE.Matrix4(), T = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), A = new THREE.Vector3(), B = new THREE.Vector3(), col = new THREE.Color();
-  const matrix = i => M.compose(A.set(i.x, i.y, i.z), Q.setFromAxisAngle(UP, i.turn), B.set(...i.scale));
+  const matrix = i => {   // where a copy stands, with what set() last said: hidden ('x') or a tilt
+    M.compose(A.set(i.x, i.y, i.z), Q.setFromAxisAngle(UP, i.turn), B.set(...i.scale));
+    if (i.look === 'x') M.scale(B.set(0, 0, 0)); else if (i.look) M.multiply(T.makeRotationZ(+i.look));
+    return M;
+  };
   return {
     items,
     /** Put one copy down. `parent` is the group it lives in, so a game can hide a whole floor. Returns its number for set(). */
@@ -31,7 +35,7 @@ function createBatch(THREE, o = {}) {
         for (const m of s.meshes) { s.parent.remove(m); m.dispose?.(); }
         s.meshes = parts.map(({ geometry, material }) => {
           const m = new THREE.InstancedMesh(geometry, material, s.list.length);
-          s.list.forEach((i, n) => { m.setMatrixAt(n, matrix(i)); m.setColorAt(n, col.setRGB(...(o.light?.(i) || [1, 1, 1]))); i.look = ''; });
+          s.list.forEach((i, n) => { m.setMatrixAt(n, matrix(i)); m.setColorAt(n, col.setRGB(...(o.light?.(i) || [1, 1, 1]))); });
           m.frustumCulled = false;   // three.js would test only the first copy's place and drop them all
           s.parent.add(m); return m;
         });
@@ -41,7 +45,7 @@ function createBatch(THREE, o = {}) {
     set(id, { tilt = 0, hidden = false } = {}) {
       const i = items[id]; if (!i) return;
       const look = hidden ? 'x' : tilt ? tilt.toFixed(4) : ''; if (look === i.look) return;
-      i.look = look; matrix(i); if (hidden) M.scale(B.set(0, 0, 0)); else if (tilt) M.multiply(T.makeRotationZ(tilt));
+      i.look = look; matrix(i);
       for (const m of i.set.meshes) { m.setMatrixAt(i.at, M); m.instanceMatrix.needsUpdate = true; }
     },
   };
