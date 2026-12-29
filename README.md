@@ -506,6 +506,8 @@ export const onRequest = ({ request, env }) => report(request, env.DB, { game: '
 
 `clean(data, note)` 由遊戲寫：列出准存的欄位，回傳 `{ data, note, kind }`。沒有讀取的網址，看資料用資料庫自己的工具。
 
+要附畫面：`send(data, note, shot)`，`shot` 是 JPEG 的 data URL；伺服器要給 `shotBytes`，不給就不收。按鈕旁要寫明會送畫面。
+
 ## 統計
 
 ```js

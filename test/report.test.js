@@ -53,3 +53,16 @@ test('browser side: the number, the day limit, and errors instead of throwing', 
   globalThis.fetch = async () => { throw new Error('offline'); };
   assert.deepEqual(await createReport().send({}), { error: 'off' });
 });
+
+test('a picture: only a small JPEG, only where the game allows it, into an older table too', async () => {
+  const db = fakeD1(), shot = 'data:image/jpeg;base64,/9j/' + 'A'.repeat(20000), one = { data: { v: '1' }, shot };
+  db.raw('CREATE TABLE pm_report(code TEXT PRIMARY KEY,game TEXT NOT NULL,at INTEGER NOT NULL,kind TEXT NOT NULL,data TEXT NOT NULL,note TEXT NOT NULL) WITHOUT ROWID');
+  assert.equal((await post(db, one)).status, 413);
+  const more = { shotBytes: 30000, mostShots: 1 };
+  assert.equal((await post(db, { data: { v: '1' }, shot: 'data:text/html;base64,AAAA' }, more)).status, 400);
+  assert.equal((await post(db, { ...one, data: { v: 'x'.repeat(9000) } }, more)).status, 413);
+  assert.equal((await post(db, one, more)).status, 200);
+  assert.equal(db.raw('SELECT shot FROM pm_report')[0].shot, shot);
+  assert.equal((await post(db, one, more)).status, 429);
+  assert.equal((await post(db, { data: { v: '1' } }, more)).status, 200);
+});
