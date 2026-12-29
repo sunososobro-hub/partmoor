@@ -365,6 +365,9 @@ export function groundSoil(TSL, { ground, land, grass, usage, usageAt, groundGri
       const joint = smoothstep(0.006, ground.pixel.max(0.012).add(0.006), rim).oneMinus().mul(distant.oneMinus());
 
       concrete.mulAssign(mix(groundHash(cell.add(7)).mul(0.14).add(0.93), 1, distant).mul(joint.mul(0.28).oneMinus()));
+      // grit and blotches up close, or a lone block at one's feet is a flat grey shape
+      const worn = groundNoise(at.div(0.04)).mul(0.16).add(groundNoise(at.div(0.27).add(31)).mul(0.24)).add(0.8);
+      concrete.mulAssign(mix(worn, 1, smoothstep(0.01, 0.12, ground.pixel)));
       laid.assign(mix(score.step(0).oneMinus().mul(broken.oneMinus()).mul(lapping.oneMinus()), laid, distant));
     }
 
