@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "private": true,
-  "exports": { ".": "./src/index.js", "./server/stats": "./server/stats.js", "./server/room": "./server/room.js", "./server/gate": "./server/gate.js", "./server/board": "./server/board.js", "./dist/*": "./dist/*" },
+  "exports": { ".": "./src/index.js", "./server/stats": "./server/stats.js", "./server/room": "./server/room.js", "./server/gate": "./server/gate.js", "./server/board": "./server/board.js", "./server/guard": "./server/guard.js", "./dist/*": "./dist/*" },
   "engines": { "node": ">=22.5" },
   "scripts": {
     "build": "node scripts/build.mjs",

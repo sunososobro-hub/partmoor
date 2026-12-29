@@ -14,3 +14,6 @@ jobs:
         with: { repository: sunososobro-hub/partmoor, ref: main, path: partmoor, persist-credentials: false }
       - run: node ../partmoor/scripts/reuse-check.mjs
         working-directory: game
+      # Writing that burns the free quotas: docs/quota.md
+      - run: node ../partmoor/scripts/quota-check.mjs
+        working-directory: game

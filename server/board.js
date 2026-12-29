@@ -10,7 +10,14 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS pm_best_score ON pm_best(game,score,at)',
   'CREATE TABLE IF NOT EXISTS pm_held(id TEXT PRIMARY KEY,player TEXT NOT NULL) WITHOUT ROWID',
 ];
-const ready = new WeakSet(), hits = new Map(); let minute = 0;
+const ready = new WeakSet(), hits = new Map(), counted = new WeakMap(); let minute = 0;
+// counting a list reads every line of it. A short one is counted each time, a long one once a minute
+const COUNT_ALWAYS = 500, COUNT_MS = 60000;
+async function total(db, game) {
+  const known = counted.get(db)?.get(game); if (known && Date.now() - known.at < COUNT_MS) return known.n;
+  const { n } = (await db.prepare('SELECT count(*) n FROM pm_best WHERE game=?1').bind(game).all()).results[0];
+  if (n > COUNT_ALWAYS) { if (!counted.has(db)) counted.set(db, new Map()); counted.get(db).set(game, { n, at: Date.now() }); } return n;
+}
 async function ensure(db) { if (!ready.has(db)) { await db.batch(SCHEMA.map(s => db.prepare(s))); ready.add(db); } }
 const json = (o, status = 200, age = 0) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': age ? `public, max-age=${age}` : 'no-store', 'x-robots-tag': 'noindex' } });
 // kept in memory for a minute and never stored
@@ -41,7 +48,8 @@ export async function board(request, db, cfg) {
   await ensure(db);
   if (b.do === 'run') {
     const id = crypto.randomUUID();
-    await db.batch([db.prepare('DELETE FROM pm_run WHERE t0<?1').bind(now - c.keepHours * 3600e3), db.prepare('DELETE FROM pm_held WHERE id NOT IN (SELECT id FROM pm_run)'), db.prepare('INSERT INTO pm_run(id,game,t0) VALUES(?1,?2,?3)').bind(id, b.game, now)]); return json({ run: id });
+    const old = now - c.keepHours * 3600e3;   // only what has run out is looked at: going through everything kept made each new round dearer than the last
+    await db.batch([db.prepare('DELETE FROM pm_held WHERE id IN (SELECT id FROM pm_run WHERE t0<?1)').bind(old), db.prepare('DELETE FROM pm_run WHERE t0<?1').bind(old), db.prepare('INSERT INTO pm_run(id,game,t0) VALUES(?1,?2,?3)').bind(id, b.game, now)]); return json({ run: id });
   }
   if (!/^[0-9a-f]{32}$/.test(b.player || '')) return json({ error: 'player' }, 400);
   let name = cleanName(b.name, c.nameLength); if (name && c.allowName && !c.allowName(name)) return json({ error: 'name' }, 400);
@@ -58,6 +66,7 @@ export async function board(request, db, cfg) {
   if (rule.again) {   // a round that may be sent again belongs to whoever sent it first
     await db.prepare('INSERT OR IGNORE INTO pm_held(id,player) VALUES(?1,?2)').bind(id, b.player).run();
     if ((await db.prepare('SELECT player FROM pm_held WHERE id=?1').bind(id).all()).results[0].player !== b.player) return json({ error: 'run' }, 409);
+    if (!keep) await db.prepare('DELETE FROM pm_held WHERE id=?1').bind(id).run();   // its round is gone
   }
   const better = rule.best === 'low' ? 'excluded.score<pm_best.score' : 'excluded.score>pm_best.score';
   await db.prepare(`INSERT INTO pm_best(game,player,name,score,extra,at) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(game,player) DO UPDATE SET name=CASE WHEN excluded.name='' THEN pm_best.name ELSE excluded.name END,
@@ -66,8 +75,8 @@ export async function board(request, db, cfg) {
 }
 const line = r => ({ name: r.name, score: r.score, extra: JSON.parse(r.extra) });
 async function top(db, game, rule, n) {
-  const way = rule.best === 'low' ? 'ASC' : 'DESC', [a, t] = [await db.prepare(`SELECT name,score,extra FROM pm_best WHERE game=?1 ORDER BY score ${way},at LIMIT ?2`).bind(game, n).all(), await db.prepare('SELECT count(*) n FROM pm_best WHERE game=?1').bind(game).all()];
-  return { top: a.results.map(line), total: t.results[0].n };
+  const way = rule.best === 'low' ? 'ASC' : 'DESC', a = await db.prepare(`SELECT name,score,extra FROM pm_best WHERE game=?1 ORDER BY score ${way},at LIMIT ?2`).bind(game, n).all();
+  return { top: a.results.map(line), total: await total(db, game) };
 }
 async function mine(db, game, player, rule, n) {
   const me = (await db.prepare('SELECT name,score,extra,at FROM pm_best WHERE game=?1 AND player=?2').bind(game, player).all()).results[0], than = rule.best === 'low' ? '<' : '>';

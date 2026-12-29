@@ -19,6 +19,7 @@ export const SIGNS = {
   ragdoll: [/\bfunction\s+(?:step|solve|simulate)Ragdolls?\s*\(|\bclass\s+\w*Ragdoll\w*|\bRAPIER\s*\.\s*init\b|\bnew\s+CANNON\s*\.\s*World\b/g, '跌倒翻滾、物理引擎'],
   pictures: [/\bresizeQuality\s*:/g, '在旁邊開圖和縮圖'],
   stats: [/\.sendBeacon\s*\(/g, '匿名統計'],
+  guard: [/\bfunction\s+(?:rateLimit|isRateLimited|checkRate(?:Limit)?)\s*\(/g, '後端限速、每日上限（server/guard.js）'],
 };
 /** kind of file -> where it belongs */
 export const FILES = { model: [/\.(glb|gltf|fbx|obj)$/i, '模型檔'], audio: [/\.(mp3|ogg|wav|m4a)$/i, '音效檔'] };
@@ -40,14 +41,19 @@ export function findNew(files) {
   return found;
 }
 
-function main() {
+/** What this pull request (or --base) changes: {files: [{path, before, after}], gone, body, log}. `wanted(path)` picks the files whose text is read. */
+export function readChange(wanted, media = () => false) {
   const arg = n => { const i = process.argv.indexOf('--' + n); return i < 0 ? '' : process.argv[i + 1] || ''; }, git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
   const event = process.env.GITHUB_EVENT_PATH ? JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')).pull_request : null, base = git('merge-base', arg('base') || event?.base.sha || 'origin/main', event?.head.sha || 'HEAD').trim(), head = event?.head.sha || 'HEAD';
-  const show = (r, f) => { try { return git('show', `${r}:${f}`); } catch { return null; } }, media = f => Object.values(FILES).some(([s]) => s.test(f));
+  const show = (r, f) => { try { return git('show', `${r}:${f}`); } catch { return null; } };
   // -z and no rename detection: a moved file shows up as one gone and one new, and cancels out
   const rows = git('diff', '--name-status', '--no-renames', '-z', base, head).split('\0'), gone = new Set(), files = [];
-  for (let i = 0; i + 1 < rows.length; i += 2) { const [s, path] = [rows[i], rows[i + 1]]; if (media(path)) { if (s === 'D') gone.add(path.split('/').pop()); files.push({ path, before: s === 'A' ? null : '', after: s === 'D' ? null : '' }); } else if (CODE.test(path) && isGame(path)) files.push({ path, before: s === 'A' ? null : show(base, path), after: s === 'D' ? null : show(head, path) }); }
-  const said = reasons([arg('body'), event?.body, git('log', '--format=%B', `${base}..${head}`)].join('\n')), found = findNew(files.filter(f => !(f.before === null && media(f.path) && gone.has(f.path.split('/').pop()))));
+  for (let i = 0; i + 1 < rows.length; i += 2) { const [s, path] = [rows[i], rows[i + 1]]; if (media(path)) { if (s === 'D') gone.add(path.split('/').pop()); files.push({ path, before: s === 'A' ? null : '', after: s === 'D' ? null : '' }); } else if (wanted(path)) files.push({ path, before: s === 'A' ? null : show(base, path), after: s === 'D' ? null : show(head, path) }); }
+  return { files, gone, media, said: [arg('body'), event?.body, git('log', '--format=%B', `${base}..${head}`)].join('\n') };
+}
+
+function main() {
+  const { files, gone, media, said: words } = readChange(f => CODE.test(f) && isGame(f), f => Object.values(FILES).some(([s]) => s.test(f))), said = reasons(words), found = findNew(files.filter(f => !(f.before === null && media(f.path) && gone.has(f.path.split('/').pop()))));
   const bad = found.filter(f => !said.has(f.name)); for (const f of found) console.log(`${said.has(f.name) ? '有寫理由' : '✗ 沒寫理由'}  ${f.name}（${f.what}）：${f.where.slice(0, 5).join('、')}${f.where.length > 5 ? ` 等 ${f.where.length} 個` : ''}`);
   if (!bad.length) return console.log(found.length ? 'reuse: ok' : 'reuse: ok，沒有自己重做的東西');
   console.log(`\n共用倉庫可能已經有了：https://github.com/sunososobro-hub/partmoor/blob/main/PARTS.md\n程式用 partmoor，模型和音效放 meshmoor。真的不適合，在 PR 內文加一行（改完內文會自動重跑）：\n${bad.map(f => `自己寫 ${f.name}：<為什麼現成的不行>`).join('\n')}`); process.exit(1);

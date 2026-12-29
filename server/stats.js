@@ -2,7 +2,7 @@
  * Tables are created on the first request. Several games can share one database: every row carries the game's name.
  * Never reads or stores the IP. The country is the two-letter code Cloudflare already provides. */
 
-export const LIMITS = { body: 16384, events: 60, text: 60, actPerPost: 600, days: 90 };
+export const LIMITS = { perMinute: 120, body: 16384, events: 60, text: 60, actPerPost: 600, days: 90 };
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS pm_visit(game TEXT NOT NULL,id TEXT NOT NULL,day TEXT NOT NULL,t0 INTEGER,t1 INTEGER,dev INTEGER,mob INTEGER,cc TEXT,ref TEXT,utm TEXT,lang TEXT,ret INTEGER,
    act INTEGER DEFAULT 0,rounds INTEGER DEFAULT 0,done INTEGER DEFAULT 0,PRIMARY KEY(game,id)) WITHOUT ROWID`,
@@ -13,6 +13,10 @@ const SCHEMA = [
 const STEPS = `CREATE TABLE IF NOT EXISTS pm_last(game TEXT NOT NULL,id TEXT NOT NULL,step TEXT NOT NULL,at REAL NOT NULL,PRIMARY KEY(game,id)) WITHOUT ROWID`;
 const ready = new WeakSet(), stepsReady = new WeakSet();
 async function ensure(db) { if (!ready.has(db)) { await db.batch(SCHEMA.map(s => db.prepare(s))); ready.add(db); } }
+
+// how often one address may send, kept in memory for a minute and never stored. Phones share addresses, and a player sends a few times a minute
+const hits = new Map(); let minute = 0;
+const busy = (ip, max) => { const m = Math.floor(Date.now() / 60000); if (m !== minute || hits.size > 20000) { minute = m; hits.clear(); } const n = (hits.get(ip) || 0) + 1; hits.set(ip, n); return n > max; };
 
 const text = v => typeof v === 'string' ? v.slice(0, LIMITS.text) : '';
 const int = (v, lo, hi) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : lo;
@@ -30,7 +34,7 @@ export async function sameKey(a, b) {
 
 /**
  * POST from src/stats.js. Always answers 204: the game must not notice a broken counter.
- * @param {{games: string[], events: string[], labels?: number}} cfg  accepted game and event names; everything else is dropped,
+ * @param {{games: string[], events: string[], labels?: number, perMinute?: number}} cfg  accepted game and event names; everything else is dropped,
  *   so a stranger cannot fill the table with made-up names. labels = most different labels kept per event and day.
  *   steps = names of the places a visit goes through (optional). The game calls event('step', name, performance.now()) on reaching
  *   one ('step' must be in events too); the table pm_last then holds the latest step of every visit, which is where it was left.
@@ -39,6 +43,7 @@ export async function collect(request, db, cfg) {
   try {
     if (!db || request.method !== 'POST') return done();
     if (Number(request.headers.get('content-length')) > LIMITS.body) return done();
+    if (busy(request.headers.get('cf-connecting-ip') || '', cfg.perMinute ?? LIMITS.perMinute)) return done();
     const raw = await request.text();
     if (raw.length > LIMITS.body) return done();
     const b = JSON.parse(raw);
