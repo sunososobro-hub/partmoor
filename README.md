@@ -35,6 +35,8 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `budget` | 做不完的工作分幾格做：每格限定幾毫秒，近的先做，不要的可以抽掉 | 自己寫 |
 | `stats` + `server/stats.js` | 匿名統計：人數、有玩、玩完、停留、回訪、來源、在哪一步離開（`steps`） | 自己寫 |
 | `room` + `server/room.js` | 連線房間：四碼房號、滿房、斷線自己接回原位、換房主、踢人、對時、限速 | 自己寫，跑在 Cloudflare Durable Objects |
+| `server/gate.js` | 連線房間的總管：一天能用多少請求、同時幾間房，到了就不開房；加總匿名的每日用量 | 自己寫，跑在 Cloudflare Durable Objects |
+| `follow` | 別的玩家在哪：兩邊各自照直線往前猜，猜錯才送一則，遠的 5 秒一則；畫面滑過去不跳 | 自己寫，只有數字 |
 | `board` + `server/board.js` | 排行榜：每人留最好的一次，擋亂填、重送、快得不合理的時間；存檔續玩可帶著局號再交（`again`、`keep`、`resume`） | 自己寫，跑在 Cloudflare D1 |
 | `report` + `server/report.js` | 回報問題：玩家按了才送、給短編號；只存遊戲白名單留下的欄位，不存 IP、60 天後刪，每人和全站都有上限 | 自己寫，跑在 Cloudflare D1 |
 | `save` | 存檔：設定、最佳成績、進度、裝置編號；瀏覽器擋住或滿了也不會壞 | 自己寫 |
@@ -474,13 +476,22 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 
 ```js
 const room = Partmoor.createRoom({ url: '/room', code: Partmoor.makeCode(), create: true, on: {
-  ready(r) {}, players(r) {}, message(data, from) {}, waiting(tries) {}, closed(why) {} } });   // why：none full shut taken old kicked moved lost bye
+  ready(r) {}, players(r) {}, message(data, from) {}, waiting(tries) {}, closed(why) {} } });   // why：none full shut taken old kicked moved lost bye busy idle flood
 room.send({ jump: 1 }, 'host');   // 'others' 'all' 'host' 或玩家號碼
 room.shut();                      // 開打後不收新的人，斷線的還是回得來
 room.now();                       // 大家一樣的時間
 ```
 
 後端要一個 Worker 加 Durable Object，寫法在 `server/room.js` 開頭。wrangler 設定要有 `durable_objects` 綁定 `ROOM` 和 `new_sqlite_classes: ["Room"]`。房主斷線會先保留 60 秒，回不來才換下一位；要不要接手算遊戲由遊戲決定。
+
+只想用免費額度，再加總管 `server/gate.js`（綁定 `GATE`，也要列進 `new_sqlite_classes`）：房間一次領 100 個請求的份，用完再領，總管不給就收房（`busy`）。`idleMs` 沒人說話多久就收房（`idle`），`strikes` 連續幾秒超量就斷線（`flood`），這三個預設都關。`readUsage` 給每天的房數、訊息數、秒數，沒有 IP 和房號。
+
+```js
+const mine = Partmoor.createSender(), other = Partmoor.createFollower();   // 公尺、弧度、毫秒
+const news = mine.step(now, { x, z, turn }, farAway); if (news) room.send(news);   // 每格叫，多半回 null
+other.push(now, data);                                                     // 收到訊息
+const at = other.step(now, seconds);                                       // 每格叫：{ x, z, turn, speed }
+```
 
 ## 排行榜
 
@@ -629,6 +640,9 @@ jobs:
 - 煙塵用「點」畫，中心一出畫面整團消失：`particles` 改用面。
 - 上千支箭同時響會爆音又卡：`sound` 每秒有上限，總輸出有壓縮。
 - 斷線重連變成新玩家、房主換人：`room` 給每個位子一把鑰匙，回來還是同一號。
+- 房間睡著再醒，記憶體裡的訊息數歸零，總管就一直多扣：`room` 把數字記在每條連線上，睡醒還在。
+- 額度滿了直接回 503，瀏覽器看不到原因，一直重連反而更花額度：`room` 先接起來說 `busy` 再關，遊戲就不再試。
+- 別人的位置只用滑的追，跑步時永遠落後半公尺多：`follow` 先照速度帶著走，再修正誤差。
 - 同一局成績同時送兩次都算數：`board` 讀出和刪掉那一局是同一個動作。
 
 - 無痕視窗或 App 內建瀏覽器擋掉存檔，一讀就整個遊戲掛掉：`save` 不會丟錯，這次玩還記得。
