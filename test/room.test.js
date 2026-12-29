@@ -43,6 +43,6 @@ test('who goes on flooding is put out', async () => { const w = world({ perSecon
 test('the door with a gate: rooms at once, a shut gate, one address', async () => {
   const g = gate({ rooms: 1 }); let inside = 0; const ns = { idFromName: n => n, get: () => ({ fetch: async () => { inside++; return new Response('in'); } }) };
   const go = async (code, ip, o = {}) => { const r = await enterRoom(new Request(`https://g.test/room?room=${code}&new=1`, { headers: { upgrade: 'websocket', origin: 'https://g.test', 'cf-connecting-ip': ip } }), ns, { gate: g, busyMs: 0, ...o }); if (!r.webSocket) return 'in'; const got = []; r.webSocket.got = d => got.push(JSON.parse(d)); r.webSocket.pump(); await soon(2); return got[0].why; };
-  assert.equal(await go('AAAA', '1'), 'in'); assert.equal(await go('BBBB', '1'), 'busy', 'one room is the most here'); assert.equal(await go('AAAA', '1'), 'in', 'the open one still lets people in');
+  assert.equal(await go('AAAA', '1'), 'in'); assert.equal(await go('BBBB', '1', { busyMs: 60000 }), 'busy', 'one room is the most here'); assert.equal(await go('AAAA', '1'), 'in', 'the open one still lets people in');
   assert.equal(await go('AAAA', '2', { perIp: 1 }), 'in'); const before = g.asked.length; assert.equal(await go('AAAA', '2', { perIp: 1 }), 'busy'); assert.equal(g.asked.length, before, 'costs the gate nothing');
   assert.equal(await go('AAAA', '3', { gate: { idFromName: n => n, get: () => ({ fetch: async () => { throw new Error('over the free limit'); } }) } }), 'busy'); assert.equal(inside, 3); });

@@ -32,7 +32,7 @@ const codeOk = c => typeof c === 'string' && c.length >= 4 && c.length <= 12 && 
 /**
  * The door: checks the address and hands over to the room.
  * @param {{origins: string[], gate: object, perIp: number, busyMs: number}} o  origins: pages that may connect, or ['*']. The page's own server is always allowed.
- *   gate: namespace of server/gate.js. With it one address may knock `perIp` times a minute (kept in memory, never written), and a "no" of the gate is remembered for `busyMs`
+ *   gate: namespace of server/gate.js. With it one address may knock `perIp` times a minute (kept in memory, never written), and that the day is used up is remembered for `busyMs`
  */
 export async function enterRoom(request, namespace, { origins = [], gate = null, perIp = 20, busyMs = 30000 } = {}) {
   const u = new URL(request.url), from = request.headers.get('origin') || '', code = u.searchParams.get('room') || '';
@@ -44,8 +44,8 @@ export async function enterRoom(request, namespace, { origins = [], gate = null,
     if (door.minute !== minute) { door.minute = minute; door.ip.clear(); }
     const n = (door.ip.get(ip) || 0) + 1; door.ip.set(ip, n);
     if (n > perIp || now < door.busy) return refuse(request, 'busy');
-    let ok = false; try { ok = (await askGate(gate, `/enter?room=${code}&new=${u.searchParams.get('new') === '1' ? 1 : 0}`)).ok; } catch { /* the day's free requests are gone: every call fails */ }
-    if (!ok) { door.busy = now + busyMs; return refuse(request, 'busy'); }
+    let a = { ok: false, day: true }; try { a = await askGate(gate, `/enter?room=${code}&new=${u.searchParams.get('new') === '1' ? 1 : 0}`); } catch { /* the day's free requests are gone: every call fails */ }
+    if (!a.ok) { if (a.day) door.busy = now + busyMs; return refuse(request, 'busy'); }
   }
   return namespace.get(namespace.idFromName(code)).fetch(request);
 }
