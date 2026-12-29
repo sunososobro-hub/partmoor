@@ -7,9 +7,10 @@
  *   const actors = createActors(motion, { getHeight: (x, z) => height | null });
  *   each frame: actors.begin(); const role = actors.put(who, { bones, style: 'living', place: { x, y, z, turn, scale }, tall }); ...
  *               actors.near = 8; actors.update(dt, eye);  then draw actors.shown (role.man.bones)
+ * `style` is taken when the person is first made (and again when the body changes), not on every put().
  * `who` is any object that stays the same for the same one. A game may keep its own things on the role. */
 function createActors(motion, { getHeight = () => null, forget = 240, slopeReach = .4, lie = 25, sink = 3, sinkDepth = .6 } = {}) {
-  const roles = new Map(), bodies = new Map(), fallen = [];
+  const roles = new Map(), bodies = new WeakMap(), fallen = [];   // bodies go when their bones do
   let frame = 0, seeds = 0;
 
   const bodyOf = bones => { if (!bodies.has(bones)) bodies.set(bones, motion.body(bones)); return bodies.get(bones); };
@@ -65,10 +66,11 @@ function createActors(motion, { getHeight = () => null, forget = 240, slopeReach
     near: undefined,
 
     update(deltaTime, eye) {
+      const there = fallen.length ? new Set(actors.shown) : null;   // struck down after put() in this frame: already in the picture
       for (const { role, y } of fallen) {
         role.down += deltaTime;
         role.man.y = y - Math.max(0, role.down - lie) / sink * sinkDepth * role.man.scale;
-        actors.shown.push(role);
+        if (!there.has(role)) actors.shown.push(role);
       }
       while (fallen.length > 0 && fallen[0].role.down > lie + sink) fallen.shift();
       for (const [who, role] of roles) if (frame - role.seen > forget) roles.delete(who);

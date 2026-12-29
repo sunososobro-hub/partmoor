@@ -108,7 +108,7 @@ export function createMotion({ motions, styles, near: most = 8, reach = 16, midd
       o.tracks.set(c, bones.map(b => c.turn[b.name] ?? null));
       o.mean.set(c, bones.map(b => { const t = c.turn[b.name]; if (!t) return null; const m = new Float32Array(4); for (let f = 0; f < c.frames; f++) { const s = t[f * 4] * t[0] + t[f * 4 + 1] * t[1] + t[f * 4 + 2] * t[2] + t[f * 4 + 3] * t[3] < 0 ? -1 : 1; for (let k = 0; k < 4; k++) m[k] += t[f * 4 + k] * s; } unit(m, 0); return m; }));
     }
-    for (const s of Object.values(sets)) for (const [list, still] of [[s.still, true], [s.moves, false]]) for (const c of list) if (!o.feet.has(c)) o.feet.set(c, measure(o, c, still));
+    for (const still of [false, true]) for (const s of Object.values(sets)) for (const c of still ? s.still : s.moves) if (!o.feet.has(c)) o.feet.set(c, measure(o, c, still));   // moving first: a motion used both ways must keep how far it goes
     return o;
   }
 
@@ -144,7 +144,7 @@ export function createMotion({ motions, styles, near: most = 8, reach = 16, midd
       yaw: 0, phase: own.start, idle: own.start * 7 % 1, go: 0, vx: 0, vz: 0, forward: 0, last: null, shove: [0, 0], owed: 0, wait: own.wait, drop: 0, short: 0, once: null, fine: 0,
       still: set.still[Math.floor(own.still * set.still.length)], s: new Float32Array(20), feet: [0, 1].map(() => ({ down: false, x: 0, z: 0, turn: 0, sole: 0, ox: 0, oz: 0, ot: 0, t: 1, long: .2, high: 0, c: 1 })),
       play(name, { from = 0, to = 1, hold = false, fade = .15, legs = true, speed = 1 } = {}) { const c = need(name); m.once = { c, t: from * c.seconds, to: to * c.seconds, hold, fade, legs, speed, w: 0, leaving: false }; },
-      stop(fade) { if (m.once) { m.once.leaving = true; if (fade) m.once.fade = fade; } },
+      stop(fade) { if (m.once) { m.once.leaving = true; if (fade !== undefined) m.once.fade = fade; } },
       get playing() { return m.once?.c.name ?? null; },
       hand(side, out = {}) { const h = b.hands[side === 'L' ? 0 : 1], k = h * 12, a = b.at[h * 3], c = b.at[h * 3 + 1], d = b.at[h * 3 + 2], B = m.bones; out.x = m.x + B[k] * a + B[k + 1] * c + B[k + 2] * d + B[k + 3]; out.y = m.y + B[k + 4] * a + B[k + 5] * c + B[k + 6] * d + B[k + 7]; out.z = m.z + B[k + 8] * a + B[k + 9] * c + B[k + 10] * d + B[k + 11]; return out; },
     };
@@ -183,7 +183,7 @@ export function createMotion({ motions, styles, near: most = 8, reach = 16, midd
     for (let k = 0; k < b.count; k++) unit(Q, k * 4);
     const O = m.once; let whole = 0;
     if (O) {
-      O.t += dt * O.speed; const over = O.t >= O.to; if (over && !O.hold) O.leaving = true; O.w = clamp(O.w + (O.leaving ? -dt : dt) / O.fade, 0, 1);
+      O.t += dt * O.speed; const over = O.t >= O.to; if (over && !O.hold) O.leaving = true; O.w = clamp(O.w + (O.leaving ? -dt : dt) / Math.max(1e-6, O.fade), 0, 1);
       if (O.leaving && O.w === 0) m.once = null; else {
         const c = O.c, f = clamp(Math.min(O.t, O.to) / c.seconds, 0, 1) * c.frames, a = Math.min(c.frames - 1, Math.floor(f)), r = f - a, w = smooth(O.w), t = b.tracks.get(c); if (O.legs) whole = w;
         for (let k = 0; k < b.count; k++) if (t[k] && (O.legs || !b.isLeg[k])) { const o = k * 4; for (let j = 0; j < 4; j++) one[j] = t[k][a * 4 + j] * (1 - r) + t[k][a * 4 + 4 + j] * r; const s = one[0] * Q[o] + one[1] * Q[o + 1] + one[2] * Q[o + 2] + one[3] * Q[o + 3] < 0 ? -w : w; for (let j = 0; j < 4; j++) Q[o + j] = Q[o + j] * (1 - w) + one[j] * s; unit(Q, o); }

@@ -55,7 +55,7 @@ function middle(from, to, upper, lower, pole) {
   return { at: add(add(from, along, near), out, Math.sqrt(Math.max(0, upper * upper - near * near))), out };
 }
 function sitPose({ bones, tall }, seat, how = {}) {
-  const { seatToHip: SeatToHip, hipBack: HipBack, hipFront: HipFront, reach: Reach, lean: Lean, palm: Palm } = { ...SIT, ...how };
+  const { seatToHip: SeatToHip, hipBack: HipBack, hipFront: HipFront, reach: Reach, lean: Lean, palm: Palm } = { ...SIT, ...how, lean: { ...SIT.lean, ...how.lean } };
   const rest = new Map(bones.map(bone => [bone.name, bone.at]));
   const at = (name) => rest.get(name);
   const metres = (v) => v.map(x => x / tall);

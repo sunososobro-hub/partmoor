@@ -110,7 +110,7 @@ export function createHorde(THREE, { levels, clips, once = [], max = 1000, dista
         const c = table[m.clip]; m.t += dt * m.speed; if (m.left > 0) m.left -= dt; if (!c.loop && m.t >= c.seconds) { m.t = c.seconds; m.done = true; }
         if (m.hidden || drawn >= max) continue; let l = 0;
         if (camera) {
-          ball.center.set(m.x, m.y + height * .5 * m.scale, m.z); if (!frustum.intersectsSphere(ball)) continue;
+          ball.center.set(m.x, m.y + height * .5 * m.scale, m.z); ball.radius = height * .95 * m.scale; if (!frustum.intersectsSphere(ball)) continue;
           const d = Math.hypot(m.x - ex, m.y - ey, m.z - ez); while (l < tiers.length - 1 && d > distances[l] * (l < m.level ? .9 : 1.05)) l++; m.level = l;   // a little slack, or people on the border flicker
         }
         const tier = tiers[l], i = tier.n++ * 4, [A, P, L] = tier.attrs; rowsAt(c, m.t, tmp); drawn++;

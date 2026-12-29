@@ -104,3 +104,13 @@ test('ragdoll: real people, from walking to walking, and their skin stays out of
   }
   if (process.env.SHOW) console.log('skin under the ground at worst', deepest.toFixed(3), 'm'); assert.ok(deepest < .05, `${deepest}`);
 });
+
+test('ragdoll: getting up stays smooth when whoever poses him skips frames', () => {
+  const dolls = createRagdolls(), man = dolls.stand(bones), d = dolls.fall(man, { push: { z: 4 } }); while (d.state !== 'lying') dolls.update(DT);
+  d.rise({ seconds: 2 }); let was = null, most = 0;
+  for (let i = 0; d.state === 'rising'; i++) {
+    if (i % 3 === 0) { const low = dolls.stand(bones); for (let o = 7; o < low.bones.length; o += 12) low.bones[o] = -.45; man.bones.set(low.bones); }   // crouched, written on every third frame only
+    dolls.update(DT); const now = SPOTS.map(([n, at]) => point(man, n, at)); if (was) most = Math.max(most, ...now.map((p, n) => Math.hypot(...p.map((v, k) => v - was[n][k])))); was = now;
+  }
+  assert.ok(most < .12, `a jump of ${most.toFixed(2)} m in one frame`);
+});
