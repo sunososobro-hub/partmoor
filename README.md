@@ -38,7 +38,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `board` + `server/board.js` | 排行榜：每人留最好的一次，擋亂填、重送、快得不合理的時間 | 自己寫，跑在 Cloudflare D1 |
 | `save` | 存檔：設定、最佳成績、進度、裝置編號；瀏覽器擋住或滿了也不會壞 | 自己寫 |
 | `random` | 有種子的亂數：同一個種子，地圖和人群每台都一樣；抽籤、加權、洗牌 | 自己寫，mulberry32 算法 |
-| `people` | 用編號生出不重複的台灣人：網格、骨架都是純陣列，資料在 meshmoor；可指定性別、年齡層，`outfit: "jacket"` 穿外套長袖，`sleeves: true` 只把短袖換長袖 | 自己寫，沒有現成套件做這個 |
+| `people` | 用編號生出不重複的台灣人：網格、骨架都是純陣列，資料在 meshmoor；可指定性別、年齡層，`outfit: "jacket"` 穿外套長袖，`sleeves: true` 只把短袖換長袖；`faceOf(編號)` 加 `reface(mesh, face, {neck, top, head, skin, hair})` 給任何做好的頭換一張臉（連續變形，接縫不會裂） | 自己寫，沒有現成套件做這個 |
 | `motion` | 有骨頭的人怎麼動：站、走、跑照真的速度混合，腳踩住不滑、踩得到斜坡，肩膀和手比屁股晚一點，每人走法站姿不同；只吐數字，任何畫圖引擎都能用 | 自己寫；動作檔在 meshmoor |
 | `actors` | 建在 `motion` 上：每格點名誰在場，離開再回來不滑步，太久沒點名就忘掉，倒地躺著再沉下去，舉手定住，告訴腳坡度 | 從鐵皮末日搬來 |
 | `stills` | 只會畫靜止網格時用：讀動作檔取定格、在 CPU 上套骨頭、活人步改喪屍步 | 從鐵皮末日搬來 |

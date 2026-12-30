@@ -239,3 +239,106 @@ export function createPeople({ male, female }) {
     },
   };
 }
+
+/* Another face on a head that is already made (a model of the game's own, or one of the people above): the same number is the same face. The head
+ * is bent by one smooth field, so whatever lies there (skin, eyes, hair, beard, a mask) goes along and nothing tears or pokes through. Nothing is
+ * downloaded; the picture and the bones stay. */
+
+/** 0..1, spread evenly over seeds that lie near each other: 0, 1, 2 and 3 are not allowed to look alike by chance */
+const spread = (seed, step, from) => { const x = from + seed * step; return x - Math.floor(x); };
+
+/**
+ * Who number `seed` looks like. Every value but `skin`, `hair` is -1..1 (`bald`, `shaven`: 0..1), 0 = as the model was made.
+ * width: of the head; length: of the face; jaw; cheeks: gaunt to full; nose, noseWide; eyes: apart; brow; mouth: wide; ears: standing out;
+ * skin, hair: what their colours are multiplied by, [r, g, b]; bald: hair gone from the top; shaven: beard and moustache gone
+ */
+export function faceOf(seed) {
+  const random = chance(seed), around = () => random() * 2 - 1, wide = (step, from) => spread(seed, step, from) * 2 - 1;
+  const tone = spread(seed, .7548776662, .15), grey = spread(seed, .5698402910, .55);
+  const light = 1.22 - .54 * tone;
+  return {
+    seed,
+    width: wide(.6180339887, .25), length: wide(.4142135624, .35), jaw: wide(.7320508076, .05), cheeks: wide(.2360679775, .3),
+    nose: around(), noseWide: around(), eyes: around(), brow: around(), mouth: around(), ears: around(),
+    skin: [light, light * (.96 + .04 * (1 - tone)), light * (.93 + .07 * (1 - tone))],
+    // black, then more and more of it white: the picture of hair is dark and warm, so blue is raised most
+    hair: grey < .4 ? [.45, .43, .42] : [1 + (grey - .4) * 3.6, 1 + (grey - .4) * 4.2, 1 + (grey - .4) * 5],
+    bald: spread(seed, .4655712319, .2) > .62 ? 1 : 0,
+    shaven: spread(seed, .3247179572, .7) > .5 ? 1 : 0,
+  };
+}
+
+const ease = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const bump = (dx, dy, dz, wx, wy, wz) => Math.exp(-((dx / wx) ** 2 + (dy / wy) ** 2 + (dz / wz) ** 2));
+
+/**
+ * Where the point (x, y, z) of a head goes. In units of the head: y from the neck (0) to the crown (1), x and z alike, z from the middle of the
+ * skull. A face looks to +z, eyes at .45, the tip of the nose at .27, the mouth at .17, the chin at .05
+ */
+function bend(x, y, z, f, out) {
+  let px = x * (1 + .08 * f.width), py = y, pz = z;
+  px += x * .11 * f.jaw * bump(0, y - .08, 0, 1, .28, 1);
+  py += (y - .45) * .17 * f.length * (1 - ease(.36, .52, y));                      // under the eyes: a longer or shorter face
+  for (const side of [-1, 1]) {
+    const cheek = .022 * f.cheeks * bump(x - side * .22, y - .25, z - .3, .18, .2, .26);
+    px += side * cheek; pz += cheek * .6;
+    px += side * .016 * f.eyes * bump(x - side * .12, y - .45, z - .38, .09, .07, .16);
+    pz += .024 * f.brow * bump(x - side * .12, y - .53, z - .42, .11, .05, .14);
+    px += side * .055 * Math.max(-.3, f.ears) * ease(.34, .43, side * x) * bump(0, y - .42, z + .1, 1, .16, .17);
+  }
+  const nose = bump(x, y - .28, z - .5, .1, .11, .14);
+  px += x * .48 * f.noseWide * nose; pz += .042 * f.nose * nose; py -= .032 * f.nose * nose;
+  px += x * .28 * f.mouth * bump(x, y - .17, z - .42, .2, .07, .16);
+  out[0] = px; out[1] = py; out[2] = pz;
+}
+
+/**
+ * A copy of `mesh` (positions, normals, colours as from people.make(), metres, facing +z) with the face `face` (faceOf(seed)).
+ * @param {object} o  neck: height of the Head bone at rest; top: of the crown (taken from the points when not given: give it for every level and
+ *   every piece alike). head: [[from, to], …] the points to bend; default: those that mostly follow the bone `bone` (2, Head).
+ *   skin, hair: [[from, to], …] the points whose colour is skin, or hair and beard; z: of the middle of the skull
+ */
+export function reface(mesh, face, { neck, top, z: middle = .03, head, bone = 2, skin = [], hair = [] } = {}) {
+  const { position, normal, joints, weights } = mesh, count = position.length / 3;
+  const color = mesh.color?.slice(), out = position.slice(), turned = normal?.slice();
+  const inside = new Uint8Array(count), hairy = new Uint8Array(count);
+  if (head) for (const [from, to] of head) inside.fill(1, from, to);
+  else for (let i = 0; i < count; i++) for (let k = 0; k < 4; k++) if (joints[i * 4 + k] === bone && weights[i * 4 + k] > 127) inside[i] = 1;
+  for (const [from, to] of hair) hairy.fill(1, from, to);
+  if (top === undefined) { top = neck; for (let i = 0; i < count; i++) if (inside[i]) top = Math.max(top, position[i * 3 + 1]); }
+  const unit = top - neck;
+  if (!(unit > 0)) throw new Error('reface: `neck` must be the height of the Head bone, under the head');
+  const here = [0, 0, 0], at = [0, 0, 0], step = 1e-3, J = new Float64Array(9);
+  // the neck stays where the collar is: nothing moves at the bone and everything does a little above it
+  const bent = (x, y, z, to) => {
+    bend(x, y, z, face, to);
+    const m = ease(-.04, .12, y);
+    to[0] = x + (to[0] - x) * m; to[1] = y + (to[1] - y) * m; to[2] = z + (to[2] - z) * m;
+  };
+  for (let i = 0; i < count; i++) {
+    if (!inside[i]) continue;
+    let x = position[i * 3] / unit, y = (position[i * 3 + 1] - neck) / unit, z = (position[i * 3 + 2] - middle) / unit;
+    if (hairy[i]) {
+      // hair that goes is drawn in under the skin: the top of the skull, or the face under the nose
+      const gone = Math.max(face.bald * ease(.7, .82, y), face.shaven * (1 - ease(.24, .32, y)) * ease(.12, .24, z));
+      if (gone > 0) { const cy = y > .5 ? .55 : .25, k = 1 - .16 * gone; x *= k; y = cy + (y - cy) * k; z *= k; }
+    }
+    bent(x, y, z, here);
+    out[i * 3] = here[0] * unit; out[i * 3 + 1] = here[1] * unit + neck; out[i * 3 + 2] = here[2] * unit + middle;
+    if (!turned) continue;
+    // the normal turns with the surface: by the inverse transpose of how the field stretches here (seams keep their split normals)
+    for (let k = 0; k < 3; k++) {
+      bent(x + (k === 0 ? step : 0), y + (k === 1 ? step : 0), z + (k === 2 ? step : 0), at);
+      for (let r = 0; r < 3; r++) J[r * 3 + k] = (at[r] - here[r]) / step;
+    }
+    const [a, b, c, d, e, f, g, h, l] = J, nx = normal[i * 3], ny = normal[i * 3 + 1], nz = normal[i * 3 + 2];
+    const tx = (e * l - f * h) * nx + (f * g - d * l) * ny + (d * h - e * g) * nz;
+    const ty = (c * h - b * l) * nx + (a * l - c * g) * ny + (b * g - a * h) * nz;
+    const tz = (b * f - c * e) * nx + (c * d - a * f) * ny + (a * e - b * d) * nz;
+    const size = Math.hypot(tx, ty, tz) || 1;
+    turned[i * 3] = tx / size; turned[i * 3 + 1] = ty / size; turned[i * 3 + 2] = tz / size;
+  }
+  if (color) for (const [ranges, factor] of [[skin, face.skin], [hair, face.hair]])
+    for (const [from, to] of ranges) for (let i = from * 3; i < to * 3; i++) color[i] *= factor[i % 3];
+  return { ...mesh, position: out, ...(turned && { normal: turned }), ...(color && { color }) };
+}
