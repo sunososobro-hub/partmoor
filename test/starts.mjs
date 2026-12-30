@@ -1,4 +1,4 @@
-// pace and startlog in real Chromium: a computer and a phone held both ways; a page that is really cut off (its process killed) is told from one the player left.
+// pace, startlog and device in real Chromium: a computer and a phone held both ways; a page that is really cut off (its process killed) is told from one the player left.
 import assert from 'node:assert/strict'; import { createRequire } from 'node:module'; import { serve } from '../tools/fingers.mjs';
 const { chromium } = createRequire(process.env.PLAYWRIGHT_FROM || import.meta.url)('playwright'), root = new URL('../', import.meta.url).pathname;
 const site = await serve(root), url = site.url + 'demo/starts.html', br = await chromium.launch({ args: ['--no-sandbox'] });
@@ -9,6 +9,8 @@ try {
     const press = s => phone ? p.tap(s) : p.click(s), log = () => p.evaluate(() => ({ last: demo.log.last, fails: demo.log.fails, safe: demo.log.safe }));
     // steady: the time between frames, not how many a slow test machine manages
     const middle = async list => { await p.evaluate(l => { demo[l].length = 0; }, list); await p.waitForFunction(l => demo[l].length > 6, list, { timeout: 15000 }); return p.evaluate(l => { const t = demo[l], g = t.slice(1).map((v, i) => v - t[i]).sort((a, b) => a - b); return g[g.length >> 1]; }, list); };
+    const d = await p.evaluate(() => demo.device);
+    assert.equal(d.isPhone, phone, name + ': phone or not'); assert.ok(phone ? ['weak', 'medium'].includes(d.tier) : d.tier === 'computer', `${name}: ${d.tier}`); assert.equal(d.level, { weak: 2, medium: 1, computer: 0 }[d.tier], name);
     assert.equal(await p.evaluate(() => demo.rate), phone ? 30 : 0, name); assert.deepEqual(await log(), { last: null, fails: 0, safe: false });
     await press('[data-rate="30"]'); const at30 = await middle('ran'); assert.ok(at30 > 29, `${name}: ${at30} ms at 30`);
     await press('#panel'); const under = await middle('drawn'); assert.ok(under > 85, `${name}: ${under} ms under a panel`); await press('#panel');

@@ -10,7 +10,7 @@
 
 | 順序 | 要什麼 | 零件 | 不接會怎樣 |
 |---|---|---|---|
-| 1 | 記下開場走到哪 | `startlog` | 手機把頁面關掉時，你不會知道 |
+| 1 | 記下開場走到哪、這台能吃多少 | `startlog` `device` | 手機把頁面關掉時，你不會知道；弱手機載一樣多會撐不住 |
 | 2 | 載入畫面 | `loading` | 網路慢時一片黑 |
 | 3 | 電腦、直拿、橫拿 | `screen` | 轉向後版面和視角不對 |
 | 4 | 操作 | `input` `buttons` | 搖桿、長按、邊緣返回的坑要重踩 |
@@ -23,7 +23,7 @@
 3D 遊戲再加 `models`、`warmup`、`light`（`WebGPURenderer` 用 `outdoor`）。其他用到才拿：`board`、`room`、`report`、`share`、`caption`、`dash`、人物和天氣，看 [PARTS.md](../PARTS.md)。
 
 ```sh
-node scripts/vendor.mjs ../my-game/partmoor startlog loading screen input buttons loop pause pace quality sound save stats
+node scripts/vendor.mjs ../my-game/partmoor startlog device loading screen input buttons loop pause pace quality sound save stats
 ```
 
 一次把要的全部列出來複製，不要今天複製兩個、下個月再複製一個：那樣會混版本。
@@ -33,11 +33,12 @@ node scripts/vendor.mjs ../my-game/partmoor startlog loading screen input button
 ```js
 const P = Partmoor, log = P.createStartLog('my-game');               // 第一行，載大東西之前
 const load = P.createLoading({ title: '我的遊戲', first: 'code', steps: { code: { at: .1, next: .9, sec: 5, msg: '載入中…' } } });
+const device = P.createDevice();
 const stats = P.createStats({ game: 'my-game' }), save = P.createSave('my-game');
 const pause = P.createPause({ onChange(on) { stats.playing(!on); } });
 const screen = P.createScreen({ onChange() { layout(); } });
 const input = P.createInput(canvas, { onLook(dx, dy) { look(dx, dy); }, onUnlock() { pause.add('menu'); } });
-const pace = P.createPace(), quality = P.createQuality({ start: log.safe ? 2 : 0, apply(level) { setPicture(level); } });
+const pace = P.createPace(), quality = P.createQuality({ start: log.safe ? 2 : device.level, apply(level) { setPicture(level); } });
 const loop = P.createLoop({ paused: () => pause.paused, drawPaused: true, update(dt) { step(dt, input.move); log.play(dt); }, draw(dt, part) { render(part); } });
 
 function frame(ms) {
@@ -103,7 +104,7 @@ load.done(); log.reach('遊戲中'); stats.event('start'); stats.playing(true); 
 | 線上載入整批驗證 | `src/app/partmoorRelease.ts` | 不會半新半舊；混版看得出來 | 中，影響開場 | 1 | #71 |
 | 檢查與部署流程 | `.github/workflows/`、`tools/perfgate.mjs` | 新遊戲第一天就有檢查 | 中，會影響合併 | 1 | #67 |
 | 手機開車面板 | `src/lib/drivepad/` | 已寫成可搬的樣子 | 低 | 2 | #74 |
-| 裝置分級 | `src/app/device.ts` | 開場畫質一開始就對 | 低，數字還在調 | 2 | #80 |
+| 裝置分級 | `src/app/device.ts` | 開場畫質一開始就對 | 低，數字還在調 | **已抽** `device` | #80 |
 | 音效清單 | `src/street/sounds.js`、設定檔 | 同一聲不重複、換檔不改程式 | 低 | 2 | #79 |
 | 設定檔與玩家設定 | `src/lib/game/tuning.ts`、`look.ts`、`src/app/settings/` | 調數字不部署；存過的壞值不會弄壞遊戲 | 中，三套要合成一套 | 2 | #73 |
 | 回報欄位清理、斷線紀錄 | `src/lib/report/`、`src/app/lossRecord.ts` | 每款都不會漏掉個資 | 中，漏了就是外流 | 2 | #78 |
@@ -126,9 +127,10 @@ load.done(); log.reach('遊戲中'); stats.event('start'); stats.playing(true); 
 - **讀取方式有三種：** `models`（three.js）、主遊戲的 `ModelLibrary`（不綁引擎、有備援）、試玩頁自己的音效表。收成一種是 #69、#79。
 - **主遊戲打包的備援是 327 個檔。** 新遊戲不用照做：只備開場看得到的那幾個。
 
-## 已抽的兩項
+## 已抽的
 
 - `pace`（`src/control/pace.js`）：這一格要不要跑、蓋著面板時要不要畫、鎖幀時怎麼餵 `quality`。
+- `device`（`src/data/device.js`）：弱手機、中手機、電腦；門檻和每級的起始畫質可改。
 - `startlog`（`src/data/startlog.js`）：上次走到哪、是不是突然斷掉、連敗幾次、要不要用輕量畫面。
 
-試玩：`demo/starts.html`。測試：`test/pace.test.js`、`test/startlog.test.js`、`test/starts.mjs`（電腦、直拿、橫拿，真的把頁面弄掉再開）。主遊戲還沒換用，另開 tin-apocalypse #885。
+試玩：`demo/starts.html`。測試：`test/device.test.js`、`test/pace.test.js`、`test/startlog.test.js`、`test/starts.mjs`（電腦、直拿、橫拿，真的把頁面弄掉再開）。主遊戲還沒換用，另開 tin-apocalypse #885。

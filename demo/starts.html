@@ -3,11 +3,11 @@
 #t{position:fixed;left:calc(16px + env(safe-area-inset-left));right:16px;top:calc(12px + env(safe-area-inset-top));white-space:pre-line;pointer-events:none}
 #b{position:fixed;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:10px;justify-content:center}button{font:inherit;min-height:44px;padding:8px 18px;border:0;border-radius:8px;background:#ffd76a;color:#222}button.on{outline:3px solid #fff}</style>
 <canvas id="c"></canvas><div id="t"></div><div id="b"><button data-rate="0">不限</button><button data-rate="30">30</button><button data-rate="10">10</button><button id="panel">蓋面板</button><button id="fail">當作失敗</button><button id="forget">清掉紀錄</button></div>
-<script src="../dist/pace.js"></script><script src="../dist/startlog.js"></script>
+<script src="../dist/pace.js"></script><script src="../dist/startlog.js"></script><script src="../dist/device.js"></script>
 <script>
 const P = Partmoor, $ = i => document.getElementById(i), touch = matchMedia('(pointer:coarse)').matches, log = P.createStartLog('starts-demo', { lastingSeconds: 20 }), pace = P.createPace(), g = $('c').getContext('2d');
 let rate = touch ? 30 : 0, covered = false, last = null, x = 0; const ran = [], drawn = [];
-window.demo = { log, pace, ran, drawn, get rate() { return rate; } };
+window.demo = { device: P.createDevice(), log, pace, ran, drawn, get rate() { return rate; } };
 const show = () => { for (const b of document.querySelectorAll('[data-rate]')) b.classList.toggle('on', +b.dataset.rate === rate); $('panel').classList.toggle('on', covered); };
 for (const b of document.querySelectorAll('[data-rate]')) b.onclick = () => { rate = +b.dataset.rate; show(); };
 $('panel').onclick = () => { covered = !covered; pace.cover('panel', covered ? 'part' : null); show(); };
