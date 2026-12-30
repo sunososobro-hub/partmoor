@@ -22,7 +22,7 @@
 | `src/people/look/` | 人的樣子：受光 | `bodylight` |
 | `src/world/land/` | 地、草、林、水、成批的東西 | `ground` `grass` `forest` `grime` `water` `batch` |
 | `src/world/sky/` | 天光、室內燈、雨、煙塵 | `light` `outdoor` `indoor` `rain` `particles` |
-| `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `engine` `lens` `caption` `dash` `titlesign` |
+| `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `engine` `radio` `lens` `caption` `dash` `titlesign` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
 | `src/net/` | 房間、排行、統計、分享、斷線退單機 | `room` `follow` `board` `stats` `share` `report` `online` |
 
@@ -58,6 +58,7 @@
 | 上車、開車、騎車、下車、駕駛鏡頭；慣性、側滑、壓車、煞車點頭、上下坡、撞牆反彈和撞擊力道、鏡頭跟著甩和震（不用 three.js） | `drive`（手感給 `spec.feel`、`spec.camera`） |
 | 人被撞飛、摔車、倒地：鬆掉、飛出、翻滾、貼地停下，再爬起來或躺著；關節不反折、不穿地、不穿牆（不用 three.js、不用物理引擎） | `ragdoll`（搭 `motion`，也可以自己用） |
 | 引擎聲跟著油門和車速走：轉速、換檔、怠速和行駛兩層各多大聲多快（只算數字） | `engine`（檔位和音高由遊戲給） |
+| 車上電台、店裡播歌：沒人聽也一直播，打開聽到的是歌的中間；每輪每首一次；音量旋鈕（只算時間，不放聲音） | `radio`（亂數傳 `createRandom` 給它） |
 | 分享、複製連結、複製成績 | `share` |
 | 開場先熱身，中途出現新東西不會頓 | `warmup`（`WebGLRenderer`、`WebGPURenderer` 都行） |
 | 邊走邊載：大塊的工作切成小步，每格只花幾毫秒 | `budget` |
