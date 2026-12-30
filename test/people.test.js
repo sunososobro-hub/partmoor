@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { createPeople } from '../src/people.js';
+import { createPeople, faceOf, reface } from '../src/people.js';
 
 // needs a checkout of the model library next to this one
 const folder = new URL('../../meshmoor/styles/taiwan/realistic/characters/people/', import.meta.url);
@@ -46,4 +46,24 @@ test('people: long sleeves cover the arms and change nothing else', { skip: !exi
     assert.ok(mesh.position.every(Number.isFinite) && mesh.normal.every(Number.isFinite) && mesh.uv.every(x => x >= 0 && x <= 1));
     assert.ok(Math.max(...mesh.indices) < mesh.position.length / 3);
   }
+});
+
+test('faces: the same number is the same face, seams stay closed and nothing under the neck moves', () => {
+  assert.deepEqual(faceOf(5), faceOf(5));
+  // two points that lie on one another (a seam), one eye, one ear, one collar
+  const position = Float32Array.from([.03, 1.55, .12, .03, 1.55, .12, -.03, 1.57, .13, .11, 1.57, 0, .1, 1.45, .02]);
+  const normal = Float32Array.from({ length: 15 }, (_, i) => i % 3 === 2 ? 1 : 0), color = new Float32Array(15).fill(1);
+  const mesh = { position, normal, color, joints: new Uint8Array(20).fill(2), weights: Uint8Array.from({ length: 20 }, (_, i) => i % 4 ? 0 : 255) };
+  const seen = [];
+  for (let seed = 0; seed < 50; seed++) {
+    const out = reface(mesh, faceOf(seed), { neck: 1.46, top: 1.71, skin: [[0, 3]], hair: [[3, 4]] });
+    assert.deepEqual(out.position.slice(0, 3), out.position.slice(3, 6));
+    assert.deepEqual(out.position.slice(12), position.slice(12));
+    assert.ok(out.position.every((x, i) => Math.abs(x - position[i]) < .05));
+    for (let i = 0; i < 15; i += 3) assert.ok(Math.abs(Math.hypot(...out.normal.slice(i, i + 3)) - 1) < 1e-4);
+    assert.ok(out.color.every(x => x > 0 && x < 5));
+    seen.push(String(out.position));
+  }
+  assert.equal(new Set(seen).size, 50);
+  assert.equal(position[0], Math.fround(.03));                                    // the mesh that was given stays as it was
 });
