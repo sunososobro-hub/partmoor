@@ -42,6 +42,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `online` + `guard`（`server/guard.js`） | 省額度：後端每人每分鐘和每天總量的上限，滿了回「幾點再開」；遊戲收到就退成單機，到時間才再問；連不上時越等越久（說明在 [docs/quota.md](docs/quota.md)） | 自己寫，跑在 Cloudflare D1；付費的限速產品和 Rate Limiting binding 都沒有「每天總量」 |
 | `save` | 存檔：設定、最佳成績、進度、裝置編號；瀏覽器擋住或滿了也不會壞 | 自己寫 |
 | `startlog` | 記下開場走到哪一步：手機把頁面強制關掉也查得到，連續失敗就先用輕量畫面 | 自己寫 |
+| `device` | 開場前分出弱手機、中手機、電腦；只回分級和讀到的數字，每級用什麼由遊戲決定 | 自己寫 |
 | `random` | 有種子的亂數：同一個種子，地圖和人群每台都一樣；抽籤、加權、洗牌 | 自己寫，mulberry32 算法 |
 | `people` | 用編號生出不重複的台灣人：網格、骨架都是純陣列，資料在 meshmoor；可指定性別、年齡層，`outfit: "jacket"` 穿外套長袖，`sleeves: true` 只把短袖換長袖 | 自己寫，沒有現成套件做這個 |
 | `motion` | 有骨頭的人怎麼動：站、走、跑照真的速度混合，腳踩住不滑、踩得到斜坡，肩膀和手比屁股晚一點，每人走法站姿不同；只吐數字，任何畫圖引擎都能用 | 自己寫；動作檔在 meshmoor |
@@ -601,6 +602,19 @@ jobs:
 
 釘在 commit SHA，這裡改了不會悄悄影響遊戲；要換版就改呼叫端那一行。分批測試的批數和名稱裡的分母要一起改，少一批就等於少跑。
 
+## 裝置分級
+
+```js
+const device = Partmoor.createDevice();   // 載大東西之前；門檻要改就傳 { memory: 4, cores: 6 }
+// device.tier: 'weak' | 'medium' | 'computer'；另外有 isPhone、memory、cores、largestPicture（瀏覽器沒說的是 undefined）
+const reach = { weak: 2000, medium: 2500, computer: 8000 }[device.tier];              // 每級給什麼由遊戲決定
+const quality = Partmoor.createQuality({ start: log.safe ? 2 : device.level, apply }); // 開場紀錄說要輕量就聽它的
+```
+
+- 只是開場的第一個猜測，之後交給 `quality` 照幀率調。`level` 預設弱 2、中 1、電腦 0（`levels` 可改）。
+- iPhone、iPad 從不說有多少記憶體，一律算 `weak`；手指是主要指標的裝置（含平板）都算手機。
+- `quality` 有給 `storageKey` 時，上次記住的等級會蓋過 `start`。
+
 ## 用現成還是自己寫（2026-12）
 
 - **不重送資料、留住著色器：自己寫。** three.js 沒有開關可以關掉這兩件事，只能包它內部的函式（r188 看過）；內部變了就原樣照跑。
@@ -619,6 +633,7 @@ jobs:
 - **駕駛：自己寫。** 物理引擎的車（cannon-es、Rapier）要整個場景有碰撞體；這裡只要街上開得順、撞到會停，也不綁引擎。
 - **限速和每日上限（`guard`、`online`）：自己寫。** Cloudflare 的限速規則在免費方案只有短時間的次數，Worker 的 Rate Limiting binding 也只有 10 秒和 60 秒，都沒有「全部人一天多少」；計數放 D1、合併著寫，約 50 次請求寫一列。
 - **固定幀數、開場紀錄：自己寫。** 各幾十行。three.js 和瀏覽器都沒有鎖幀的開關；線上錯誤服務（Sentry 之類）收不到「頁面被手機強制關掉」，因為那一刻沒有任何程式在跑。
+- **裝置分級：自己寫。** 幾十行。detect-gpu 靠顯示卡型號查跑分表，要多下載一份表，而 iPhone 不給型號。
 - **熱身：自己寫。** three.js 的 `compile()` 不管藏著的燈和陰影用的材質，也不會上傳貼圖；真的畫一次才保險。
 - **效能紀錄：自己寫。** stats.js 只給一個即時數字，看不到「卡的那一下在做什麼」，玩家也不能複製給你。
 

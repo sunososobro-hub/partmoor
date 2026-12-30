@@ -17,7 +17,7 @@
 | 資料夾 | 放什麼 | 零件 |
 |---|---|---|
 | `src/control/` | 輸入、按鈕、版面、主迴圈 | `screen` `input` `buttons` `pause` `loop` `pace` |
-| `src/data/` | 存檔、亂數、線上數字 | `save` `random` `config` `startlog` |
+| `src/data/` | 存檔、亂數、線上數字、裝置 | `save` `random` `config` `startlog` `device` |
 | `src/people/` | 人、動作、布娃娃、載具、人群 | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` |
 | `src/people/look/` | 人的樣子：受光 | `bodylight` |
 | `src/world/land/` | 地、草、林、水、成批的東西 | `ground` `grass` `forest` `grime` `water` `batch` |
@@ -49,6 +49,7 @@
 | 人不像塑膠：皮膚的明暗交界柔和偏紅、布邊有細毛亮邊、頭髮有光帶，一個材質一次畫完 | `bodylight`（three.js r180 以上、`WebGPURenderer`） |
 | 主迴圈，60 和 120 Hz 手機跑一樣快 | `loop` |
 | 手機鎖 30 格不發燙；選單、暫停、面板底下少畫 | `pace`（鎖幀時用它的 `ticks` 餵 `quality`） |
+| 開場前分出弱手機、中手機、電腦（載多遠、貼圖多大、畫質從哪一級開始） | `device`（每級給什麼由遊戲決定） |
 | 手機把頁面關掉也知道上次走到哪；連續失敗先用輕量畫面 | `startlog` |
 | 字幕、提示、警告、toast | `caption` |
 | 首頁招牌、大標題：毛筆字加厚邊和斜線，改名不用重畫圖 | `titlesign` |

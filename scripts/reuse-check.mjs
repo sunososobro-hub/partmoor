@@ -18,6 +18,7 @@ export const SIGNS = {
   drive: [/\bfunction\s+(?:stepDrive|stepVehicle|driveCar|updateCar)\s*\(/g, '上車和駕駛'],
   ragdoll: [/\bfunction\s+(?:step|solve|simulate)Ragdolls?\s*\(|\bclass\s+\w*Ragdoll\w*|\bRAPIER\s*\.\s*init\b|\bnew\s+CANNON\s*\.\s*World\b/g, '跌倒翻滾、物理引擎'],
   pictures: [/\bresizeQuality\s*:/g, '在旁邊開圖和縮圖'],
+  device: [/\bnavigator\s*\.\s*deviceMemory\b/g, '裝置分級'],
   stats: [/\.sendBeacon\s*\(/g, '匿名統計'],
   guard: [/\bfunction\s+(?:rateLimit|isRateLimited|checkRate(?:Limit)?)\s*\(/g, '後端限速、每日上限（server/guard.js）'],
 };

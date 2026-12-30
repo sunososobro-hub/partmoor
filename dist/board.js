@@ -1,4 +1,4 @@
-/* partmoor 0.27.0 board | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.28.0 board | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* High scores, browser side. Pairs with server/board.js. No account: a random number kept in this browser stands for the player.
@@ -32,5 +32,5 @@ function createBoard({ game, url = '/api/board', timeoutMs = 8000, online = null
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createBoard });
-P.parts.board = '0.27.0';
+P.parts.board = '0.28.0';
 })();
