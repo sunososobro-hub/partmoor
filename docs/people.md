@@ -115,6 +115,17 @@ Partmoor.addBodyLight(THREE, TSL, material, { skin: is(1), cloth: is(2), hair: i
 - **一大群人：自己寫。** three.js 沒有內建「骨架動畫加大量複製」；現成的套件多半綁新版 three.js，遊戲還在 r128。
 - **駕駛：自己寫。** 物理引擎的車（cannon-es、Rapier）要整個場景有碰撞體；這裡只要街上開得順、撞到會停，也不綁引擎。
 
+## 浮潛與自由潛游
+
+`swim` 只算眼睛高度和氣，水怎麼畫、什麼聲音另外做。選項寫在 `src/people/move/swim.js` 開頭。
+
+```js
+const swim = createSwim({ float: .6 });                                  // 憋氣潛：放開就浮上來
+const s = swim.step({ depth, pitch, dive }, seconds);                    // pitch：弧度，往下看是正的
+const free = createSwim({ float: .6, hold: true, dive: 30 });            // 自由潛游：放開停在原深度，不限時間
+const f = free.step({ depth, pitch, dive, up, forward }, seconds);       // forward：沿視線的 m/s，倒退是負的
+```
+
 ## 已經踩過的坑
 
 - 加長袖時手臂的布直接沿用皮膚的 UV 會染上膚色；袖子和手要切成兩片，各用各的圖。
@@ -128,3 +139,4 @@ Partmoor.addBodyLight(THREE, TSL, material, { skin: is(1), cloth: is(2), hair: i
 - 倒地的人剛好碰到路緣或樓梯邊，一步之內被推出十幾公分，等於用槍打出去：推出的速度要有上限，畫面上另外把整個人抬到地面上（`ragdoll`）。
 - 倒地的人卡在樓梯邊一直抖，永遠不算停：除了看速度，也要看一秒內有沒有真的移動（`ragdoll`）。
 - 爬起來時每格把 `man.x` 改成屁股的位置，`motion` 就以為他在走，越走越遠：人的位置定在要站的地方，只動骨頭（`ragdoll`）。
+- `swim` 原本放開下潛鍵就一直浮上來，沒辦法停在水裡看東西：加 `hold`（預設不開）。
