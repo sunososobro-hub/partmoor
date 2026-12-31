@@ -227,3 +227,4 @@ export function createShoal(THREE, TSL, o = {}) {
 export function createManta(THREE, TSL, o = {}) {
   return swimmers(THREE, TSL, { ...MANTA_DEFAULTS, ...o, flee: o.flee ? { ...SHOAL_DEFAULTS.flee, ...o.flee } : false }, true);
 }
+// 實驗

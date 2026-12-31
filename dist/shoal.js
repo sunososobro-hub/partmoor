@@ -230,6 +230,7 @@ function createShoal(THREE, TSL, o = {}) {
 function createManta(THREE, TSL, o = {}) {
   return swimmers(THREE, TSL, { ...MANTA_DEFAULTS, ...o, flee: o.flee ? { ...SHOAL_DEFAULTS.flee, ...o.flee } : false }, true);
 }
+// 實驗
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { SHOAL_DEFAULTS, MANTA_DEFAULTS, stepScare, createShoal, createManta });
