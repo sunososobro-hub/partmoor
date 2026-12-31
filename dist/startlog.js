@@ -1,4 +1,4 @@
-/* partmoor 0.38.0 startlog | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.39.0 startlog | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* How far the last start got. A phone closes a page that uses too much memory without a word and loads it again: no error, no event.
@@ -81,5 +81,5 @@ function createStartLog(game, opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { STARTLOG_DEFAULTS, countFails, createStartLog });
-P.parts.startlog = '0.38.0';
+P.parts.startlog = '0.39.0';
 })();
