@@ -8,8 +8,7 @@
  *   rise, fall  seconds the revs take to follow, up and down
  *   idleRate, driveRate  [playback rate at rest, added at full revs]
  * Out: {rpm 0..1, idleGain, driveGain, idleRate, driveRate}, geared also {gear (from 0), shift (seconds left)} */
-
-const unit = v => Math.max(0, Math.min(1, v));
+import { clamp01 as unit } from '../base/math.js';
 
 function pedals(frame, maxSpeed) {
   const speed = maxSpeed > 0 ? unit(Math.abs(frame.speed) / maxSpeed) : 0;

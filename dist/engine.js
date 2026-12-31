@@ -1,4 +1,4 @@
-/* partmoor 0.31.0 engine | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.33.0 engine | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* How an engine is heard, frame by frame: revs, gear and how loud and fast the two loops (idle, driving) play.
@@ -11,8 +11,23 @@
  *   rise, fall  seconds the revs take to follow, up and down
  *   idleRate, driveRate  [playback rate at rest, added at full revs]
  * Out: {rpm 0..1, idleGain, driveGain, idleRate, driveRate}, geared also {gear (from 0), shift (seconds left)} */
+const { clamp01: unit } = (() => {
+// Small sums that several parts need. Not a part: no state, no three.js, no DOM, no imports. build.mjs copies what a part asks
+// for into its dist/ file, where nothing else can see it. Two sums belong together here only if they give the very same bits.
+// Not named like TSL nodes (smoothstep…): a part's `const { smoothstep } = TSL` would hide ours without a word.
 
-const unit = v => Math.max(0, Math.min(1, v));
+/** x held between a and b; a NaN stays a NaN. */
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+/** x held between 0 and 1; a NaN stays a NaN. */
+const clamp01 = x => Math.max(0, Math.min(1, x));
+/** The smooth S between 0 and 1, for a t already known to lie there: nothing is held. */
+const smoothCurve = t => t * t * (3 - 2 * t);
+/** smoothCurve of x, held between 0 and 1 first. */
+const smooth01 = x => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+/** 0 at a, 1 at b, smooth between and held outside; b below a runs the other way. */
+const smoothBetween = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+return { clamp01 };
+})();
 
 function pedals(frame, maxSpeed) {
   const speed = maxSpeed > 0 ? unit(Math.abs(frame.speed) / maxSpeed) : 0;
@@ -70,5 +85,5 @@ function stepCvtEngine(rpm, frame, maxSpeed, seconds, spec = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { stepGearedEngine, stepCvtEngine });
-P.parts.engine = '0.31.0';
+P.parts.engine = '0.33.0';
 })();

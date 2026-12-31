@@ -12,8 +12,9 @@
  *
  * Kept whatever happens: a knee and an elbow never bend the wrong way, bones stay as long as they are, and no ball is under the ground when the
  * numbers are handed out. A body on the ground is slowed more and more, so it always comes to rest; then it costs nothing. */
+import { clamp, smooth01 as smooth } from '../base/math.js';
 
-const TAU = Math.PI * 2, clamp = (x, a, b) => x < a ? a : x > b ? b : x, long = (x, y, z) => Math.sqrt(x * x + y * y + z * z), smooth = x => (x = clamp(x, 0, 1), x * x * (3 - 2 * x));
+const TAU = Math.PI * 2, long = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
 const STEP = 1 / 480, LOOK = 8, OUT = 2.5, FASTEST = 45;                         // seconds of one step; every how many steps ground and walls are asked for again; metres per second: out of the ground, at all
 
 // bone, kilos, how far it may turn against the bone it hangs on (radians: about x = forward and back, y = along itself, z = sideways; y and z for the

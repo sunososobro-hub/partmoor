@@ -24,12 +24,14 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `water` | 河、池塘、海：波紋、倒映天色、岸邊變淺、石頭和船旁的水沫 | 自己寫，給 three.js |
 | `water`（`flowWaterNodes`） | 流動水面：每處各自的流向和坡度，波紋、亮暗條紋、白水、貼岸泡沫，遠海接得上；只畫表面，回傳顏色、粗糙度、法線給遊戲的材質。顏色和流速都能調。水在哪、多高、往哪流由遊戲決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer`；靜水和顏色源自 Streets GL（MIT） |
 | `grass` | 鏡頭周圍的草：同一個地方永遠長同一叢，遠處慢慢變少，會隨風擺；可換成 meshmoor 的草；`WebGPURenderer` 也能用，人走過會撥開 | 自己寫，給 three.js |
+| `shoal` | 魚群和魟魚自己游：繞圈、擺尾、拍翅、轉彎傾斜，避開玩家再聚回來；一種一次畫完，每格不逐隻算 | 游法改寫自 Abyssal Garden（MIT），避開是自己寫；給 three.js r180 以上的 `WebGPURenderer` |
 | `forest` | 整片山林：給範圍、地面高度、種子，長出疏密不一的樹和林下；近的有枝有葉，遠的是照片，換的時候不跳；葉子透光、隨風動；再遠直接在地面畫樹冠 | 自己寫，給 three.js r180 以上（WebGPU，不支援就自動退 WebGL 2） |
 | `ground` | 地面：幾張貼圖照雜訊混，接縫處高的先露出來；水泥地的格線、污漬、縫裡的草；`groundSoil` 給 `block` 和 `usageAt` 時鋪面整塊鋪或整塊不鋪、外圈缺塊缺角、泥土蓋到磚邊；一張貼圖鋪兩次看不出重複；`layerGround` 疊任意幾層並帶法線，還能蓋到路緣上。純 GLSL，另有 three.js 的接法；`groundNodes` 是同一套算式的 TSL 版（`WebGPURenderer`），多一個畫線 | 自己寫，任何 WebGL 2 都能用 |
 | `grime` | 髒污：牆腳濺的泥、雨水往下流的痕、污漬、鋪面上的大塊濕斑和小斑；顏色、大小、泥的高度、每一種的強度都是參數，也能給 uniform 邊玩邊調；回傳一個乘在顏色上的值，哪面牆髒由遊戲用 `strength` 決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer` |
 | `bodylight` | 人身上的光：皮膚、布、頭髮在同一個材質裡各照各的方式受光，不多一次繪製；數字都能調，`strength` 0 等於原樣 | 自己寫，給 three.js（`WebGPURenderer`）；內建的 `MeshSSSNodeMaterial`、`sheen` 要換材質，也不能一個材質分三種 |
 | `lens` | 胸前小鏡頭看到的畫面：魚眼、色差、暗角、顆粒、銳化、動態模糊，每個強度都能調，也能給 uniform 邊玩邊調，全關等於原畫面；`createShake` 算走路、轉身、急停、開槍的晃動，`stepExposure` 算進出室內要適應一下的亮度；誰看得到、畫面上的字、著色器壞掉怎麼辦由遊戲決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer`；晃動和曝光只有數字 |
 | `sound` | 聲音：點一下解鎖、遠近左右、遠的比較慢到也比較悶、同時太多會擋、音量（總的和分組）和靜音、整體悶住（`muffle`，接在 `direct` 的聲音不悶）；放檔案或現場合成 | 自己寫，用瀏覽器的 WebAudio |
+| `underwater` | 水下聲音：悶響、水面聲（越淺越大）、划水（跟著游速）、氣泡；鐘聲、長音、鯨魚各自可開，預設關。走 `sound` 的總音量、點擊啟動和暫停；在水上什麼都不跑 | 移植改寫自 [abyssal-garden](https://github.com/Noniv/abyssal-garden) 的 `audio.js`（MIT） |
 | `indoor` | 室內燈光開場先算好、乘進零件，不用即時燈；給金屬和大理石一個能反光的房間 | 自己寫 |
 | `pause` | 暫停原因、切到背景、聲音跟著停和恢復、時間不暴衝 | 自己寫 |
 | `quality` | 太卡自動換輕一點的畫面，順了再換回來 | 自己寫 |
@@ -102,7 +104,7 @@ git commit -am "Release" && git push
 
 玩家大約 5 分鐘內拿到，已經開著的頁面要重新整理。
 
-會打包的專案也可以直接 `import` `src/index.js`。實作依用途放在 `src/` 的資料夾（[目錄](PARTS.md#src-目錄)），所有參數都寫在各檔案開頭；舊路徑 `src/<零件>.js` 照樣能用。範例：`demo/index.html`（操作）、`demo/phone.html`（直拿橫拿、點一下、動作按鈕）、`demo/light.html`（打光，可以拉時間）、`demo/world.html`（小兵、草、水、雨、煙塵、聲音）、`demo/ragdoll.html`（撞飛、翻滾、爬起來）、`demo/forest.html`（山林，要能連網抓植物）、`demo/drive.html`（汽車和機車的手感，可以切回原本的比）。
+會打包的專案也可以直接 `import` `src/index.js`。實作依用途放在 `src/` 的資料夾（[目錄](PARTS.md#src-目錄)），所有參數都寫在各檔案開頭；舊路徑 `src/<零件>.js` 照樣能用。範例：`demo/index.html`（操作）、`demo/phone.html`（直拿橫拿、點一下、動作按鈕）、`demo/light.html`（打光，可以拉時間）、`demo/world.html`（小兵、草、水、雨、煙塵、聲音）、`demo/ragdoll.html`（撞飛、翻滾、爬起來）、`demo/forest.html`（山林，要能連網抓植物）、`demo/drive.html`（汽車和機車的手感，可以切回原本的比）、`demo/shoal.html`（魚群和魟魚，點畫面放玩家進去）。
 
 ## 操作、按鈕、載入
 
@@ -373,6 +375,18 @@ sound.noise({ at, from: 1800, to: 60, seconds: 1.4, volume: 1 });      // 不用
 sound.tone({ from: 90, to: 26, seconds: .8 });                         // 鼓、嗶聲
 ```
 
+### 水下的聲音
+
+```js
+const water = Partmoor.createUnderwater({ sound, surfaceReach: 6, fullSpeed: 2 });   // 兩個數字是手感，照遊戲調
+water.update({ under: headUnder, depth, speed });   // 每一格：頭在不在水下、水面下幾公尺、游速（公尺/秒）
+sound.muffle(headUnder ? .7 : 0);                    // 遊戲別的聲音要不要跟著悶，由遊戲決定；水下聲音不受影響
+water.set({ whales: true });                         // bells、drone、whales、volume（0～1）
+water.destroy();
+```
+
+不另開 AudioContext：`sound.start()` 之前叫 `update` 沒事，之後自己接上；`createPause({ audio: () => sound.context })` 一起暫停。其他參數和預設值在 `src/av/underwater.js` 最上面（`UNDERWATER_DEFAULTS`）。展示頁 `demo/underwater.html`。離線算出的峰值（`sound` 音量 1）：預設 -7.4 dBFS、三個全開 -4.9 dBFS（`test/underwater.mjs`）。真機試聽：未實測。
+
 ## 一大群人
 
 ```js
@@ -431,6 +445,22 @@ color.mulAssign(groundGrime(place.at, .8, { size: 1.5 }));   // 公尺
 ```
 
 高地的明暗塑形可另外使用 `groundRelief(TSL, {slope, sun, height, distance}, profile)`。坡度是世界 x/z 的升高／水平距離，sun 是朝向太陽的單位向量；profile 由遊戲提供 `heightRange`、`distanceRange`、`daylightRange`、`contrast`、`maxShade`、`maxLight`。若地形頂點本來就有坡度，在頂點計算並插值，將回傳值乘到最終線性漫反射顏色（建成區可再淡出）。平地、正午直射、近距離及夜間回到 1；不查新貼圖、不改幾何或覆蓋率，不是真正的遠山投影。
+
+### 魚群和魟魚（WebGPU）
+
+```js
+const fish = Partmoor.createShoal(THREE, TSL, { model: gltf.scene, count: 120, at: [0, -2, 0], range: [8, 5], speed: 1, flee: { radius: 2.5 }, between: [-6, -.3] });
+const rays = Partmoor.createManta(THREE, TSL, { model: rayScene, count: 2, at: [0, -3, -10], range: [14, 10] });
+scene.add(fish.object, rays.object);
+fish.update(dt, player.position); rays.update(dt);                 // 每一格一次；沒有要避開的就不給第二個
+fish.set({ speed: 1.6 }); fish.setCount(60);                       // 隨時可改；手機弱就少畫
+```
+
+- **模型怎麼做**（同 glTF）：鼻子朝 +Z、背朝 +Y、翅膀沿 ±X、單位公尺、原點在身體中間；魟魚翅膀攤平、尾巴朝 -Z。朝別的方向就給 `facing`（繞 Y 的弧度）。
+- 翅膀和身體要有夠多的頂點才彎得起來（展示頁的魟魚橫向 24 段）。一種魚做成一個網格就是一次繪製；幾個網格就幾次。
+- `flee.radius` 內的魚會讓開，最近約剩半徑的四分之三；走遠後約 `regroup` 秒聚回來。`between` 是 y 的上下限（海底和水面）。魟魚預設不避，要避就給 `flee`。
+- 座標是 `object` 自己的座標；`update` 的點給世界座標。材質、貼圖、霧沿用遊戲模型的；要影子自己在 `object` 的網格上開。所有數字在 `Partmoor.SHOAL_DEFAULTS`、`MANTA_DEFAULTS`。
+- 展示：`demo/shoal.html`（臨時形狀；`?gl=1` 走 WebGL 2）。實機幀時間**未實測**。
 
 ### 人身上的光（WebGPU）
 
@@ -632,6 +662,7 @@ const quality = Partmoor.createQuality({ start: log.safe ? 2 : device.level, app
 - **統計：自己寫。** Cloudflare Web Analytics 免費，但還不支援自訂事件，看不到「有沒有開打、玩完沒」。只想看瀏覽量的話用它就好。
 - **模型和批次：用 three.js 內建的**（GLTFLoader、InstancedMesh），這裡只補「版本從哪來、抓不到怎麼辦、先方塊後模型」。
 - **聲音：自己寫。** howler.js 還堪用，但要的「音速延遲、遠的變悶、每秒上限、現場合成」都得自己加，包起來比直接寫還長。
+- **水下聲音：移植 [abyssal-garden](https://github.com/Noniv/abyssal-garden)（MIT）的 `audio.js` 改寫。** 音層和數值沿用；原版自己開 AudioContext、綁它的鏡頭、聲音一直開著，這裡改接 `sound`、由遊戲傳深度和游速、離水就拆掉。
 - **一大群人：自己寫。** three.js 沒有內建「骨架動畫加大量複製」；現成的套件多半綁新版 three.js，遊戲還在 r128。
 - **水：自己寫。** three.js 的 Water 要把整個場景多畫一次，手機吃不消，也不知道哪裡深哪裡淺。
 - **山林：自己寫。** 現成的（ez-tree、three.js 的 BatchedMesh 範例）只管「一棵樹」或「很多個一樣的」，沒有種樹規則、三級換法和遠山。樹的模型在 meshmoor，也是自己做的。
@@ -692,6 +723,7 @@ const quality = Partmoor.createQuality({ start: log.safe ? 2 : device.level, app
 - 水面只倒映天空顏色，晴天缺少沿波峰移動的日光亮帶：可選 `water.sunGlint`（建立時的參數），不另畫一次場景。
 - 煙塵用「點」畫，中心一出畫面整團消失：`particles` 改用面。
 - 上千支箭同時響會爆音又卡：`sound` 每秒有上限，總輸出有壓縮。
+- 水下聲音接在 `sound.out` 上，遊戲一叫 `muffle` 就把氣泡和水聲一起悶沒了：接 `sound.direct`（`underwater`）。
 - 斷線重連變成新玩家、房主換人：`room` 給每個位子一把鑰匙，回來還是同一號。
 - 房間睡著再醒，記憶體裡的訊息數歸零，總管就一直多扣：`room` 把數字記在每條連線上，睡醒還在。
 - 額度滿了直接回 503，瀏覽器看不到原因，一直重連反而更花額度：`room` 先接起來說 `busy` 再關，遊戲就不再試。
@@ -744,8 +776,9 @@ const quality = Partmoor.createQuality({ start: log.safe ? 2 : device.level, app
 - **看不到的不要算。** 先判斷在不在鏡頭裡，再算姿勢、避讓、矩陣；電腦模擬裡這段少了約六成。判定範圍放寬一點，免得快速轉頭時缺人。有影子的話，鏡頭外的也可能要畫。
 - **介面的值沒變就不要寫。** 每格寫 DOM、每格讀 `innerWidth`，都會逼瀏覽器重新排版。視窗大小等 `resize` 時再讀。
 - **先量再改。** 每格分段計時（模擬、擺放、繪圖），記下最慢的幾格和當時新編譯的材質數，讓玩家能一鍵複製出來。電腦上常常看不出手機的頓。
+- `positionNode` 裡對 `toVar()` 出來的法線再 `.assign()`，那行沒進著色器，翅膀彎了光卻不變：直接換成新的節點值，不要回頭寫同一個變數；用打光的亮度檢查法線（`shoal`）。
 
 ## 授權
 
-MIT，見 `LICENSE`。內含的 nipplejs 也是 MIT，見 `vendor/nipplejs.LICENSE`。
+MIT，見 `LICENSE`。內含的 nipplejs 也是 MIT，見 `vendor/nipplejs.LICENSE`。`underwater` 移植自 abyssal-garden（MIT，Copyright (c) 2026 Maksymilian Dendura），全文在零件檔頭和 `NOTICE`。
 - 用文字做的 worker 沒有自己的網址，相對路徑抓不到東西：`pictures` 先換成完整網址再送過去。

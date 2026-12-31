@@ -1,0 +1,27 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>partmoor 水下聲音範例</title>
+<style>html,body{margin:0;background:#0b2a36;color:#fff;font:15px/1.4 system-ui,sans-serif}main{max-width:460px;margin:0 auto;padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+label{display:block;margin:6px 0}input[type=range]{display:block;width:100%;height:30px;margin:0;touch-action:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}button{flex:1 1 80px;min-height:44px;border:0;border-radius:6px;background:#2d5b6b;color:#fff;font:700 15px system-ui,sans-serif}button[aria-pressed=true]{background:#ffd76a;color:#222}
+@media (orientation:landscape) and (max-height:500px){main{max-width:640px;display:grid;grid-template-columns:1fr 1fr;column-gap:16px}#t{grid-column:1/-1}}</style>
+<main>
+<div id="t">點任一個按鈕就開始出聲</div>
+<div><label>深度 <b id="dv">2</b> 公尺<input id="depth" type="range" min="0" max="30" step="0.5" value="2"></label>
+<label>游速 <b id="sv">1</b> 公尺/秒<input id="speed" type="range" min="0" max="6" step="0.1" value="1"></label></div>
+<div><div class="row"><button id="under" aria-pressed="false">下水</button><button id="hold" aria-pressed="false">暫停</button></div>
+<div class="row"><button id="bells" aria-pressed="false">鐘聲</button><button id="drone" aria-pressed="false">長音</button><button id="whales" aria-pressed="false">鯨魚</button></div></div>
+</main>
+<script src="../dist/sound.js"></script>
+<script src="../dist/pause.js"></script>
+<script src="../dist/underwater.js"></script>
+<script>
+const $ = i => document.getElementById(i), P = Partmoor, sound = P.createSound(), pause = P.createPause({ audio: () => sound.context }), water = P.createUnderwater({ sound, surfaceReach: 10 });
+const state = { under: false, depth: 2, speed: 1, bells: false, drone: false, whales: false };
+const show = () => { $('dv').textContent = state.depth; $('sv').textContent = state.speed; for (const k of ['under', 'bells', 'drone', 'whales']) $(k).setAttribute('aria-pressed', state[k]); $('hold').setAttribute('aria-pressed', pause.paused); $('under').textContent = state.under ? '上岸' : '下水'; };
+const wake = () => { if (!pause.paused) sound.start(); };
+for (const k of ['depth', 'speed']) $(k).oninput = e => { wake(); state[k] = +e.target.value; show(); };
+$('under').onclick = () => { wake(); state.under = !state.under; show(); };
+for (const k of ['bells', 'drone', 'whales']) $(k).onclick = () => { wake(); state[k] = !state[k]; water.set({ [k]: state[k] }); show(); };
+$('hold').onclick = () => { if (pause.paused) pause.resume(); else { sound.start(); pause.add('menu'); } show(); };
+(function frame() { water.update(state); requestAnimationFrame(frame); })();
+show(); window.demo = { sound, pause, water, state };
+</script></html>

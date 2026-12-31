@@ -1,4 +1,4 @@
-/* partmoor 0.31.0 swim | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.33.0 swim | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /*
@@ -60,5 +60,5 @@ function createSwim(options = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createSwim });
-P.parts.swim = '0.31.0';
+P.parts.swim = '0.33.0';
 })();
