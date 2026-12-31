@@ -1,4 +1,4 @@
-/* partmoor 0.37.0 follow | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.38.0 follow | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Where the others are, with few messages. Both sides go on in a straight line by themselves (dead reckoning); a message is sent only when that has become
@@ -57,5 +57,5 @@ function createFollower(opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { FOLLOW_DEFAULTS, createSender, createFollower });
-P.parts.follow = '0.37.0';
+P.parts.follow = '0.38.0';
 })();

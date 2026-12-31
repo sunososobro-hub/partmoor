@@ -1,0 +1,30 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>partmoor 選單範例</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#5b8bb0,#c9a46a 55%,#3d5a32 56%,#1d2a18);color:#fff;font:16px/1.45 system-ui,sans-serif}
+#gear{position:fixed;right:12px;top:12px;width:48px;height:48px;border-radius:24px;border:0;font-size:22px;background:#0009;color:#fff}#goto{display:flex;gap:6px;padding:8px}#goto input{flex:1;min-width:0;min-height:40px;font-size:16px}</style>
+<canvas id="c"></canvas><button id="gear" aria-label="選單">⚙</button>
+<form id="goto" hidden><input aria-label="去哪裡" placeholder="地名或座標"><button>過去</button></form>
+<script src="../dist/pause.js"></script>
+<script src="../dist/input.js"></script>
+<script src="../dist/quality.js"></script>
+<script src="../dist/menu.js"></script>
+<script>
+const P = Partmoor, seen = { done: [], paused: false, keys: 0 }, goto = document.getElementById('goto');
+goto.hidden = false; goto.addEventListener('submit', e => { e.preventDefault(); seen.done.push('goto:' + goto.querySelector('input').value); });
+const pause = P.createPause({ whenHidden: () => false, onChange: v => { seen.paused = v; } });
+const input = P.createInput(document.getElementById('c'), { pointerLock: false });
+const quality = P.createQuality({ maxLevel: 2 });
+let quiet = false;
+const item = (label, more) => ({ label, onClick: () => seen.done.push(label), ...more });
+const menu = P.createMenu({
+  title: '示範小島', subtitle: '暫停中', pause, input,
+  items: () => [item('換視角', { key: 'V' }), item(quiet ? '開聲音' : '靜音', { keep: true, pressed: quiet, onClick() { quiet = !quiet; seen.done.push('mute'); } }), { node: goto }],
+  more: [item('回主選單'), item('全螢幕'), item('設定'), item('關於')],
+  bottom: [item('顯示幀率'), item('複製效能紀錄')],
+  quality: { quality, levels: ['高', '中', '低'] },
+  keys: [['WASD', '走'], ['V', '換視角'], ['M', '靜音'], ['Esc', '關選單']],
+  links: [{ label: 'GitHub', icon: 'github', href: 'https://github.com/sunososobro-hub/partmoor' }, { label: 'Support', icon: 'heart', href: '' }],
+});
+document.getElementById('gear').addEventListener('click', () => menu.toggle());
+addEventListener('keydown', () => seen.keys++);
+window.demo = { menu, seen, input, quality };
+</script></html>
