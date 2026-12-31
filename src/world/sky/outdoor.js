@@ -1,12 +1,13 @@
 /* Outdoor light for three.js games drawn with WebGPURenderer (r188 or newer; it falls back to WebGL 2 by itself): what `light` does for the
  * older renderer, and more. Shadows are filled by the sky above and by the sunlit ground below, so they are neither grey nor black; the air
  * is clear nearby, turns blue with distance, glows towards the sun and lies thicker in the valleys; film colour on top.
- * Nothing is imported: the game hands over `THREE` (three/webgpu) and `TSL` (three/tsl). All colours are linear light, not sRGB.
+ * three.js is not imported: the game hands over `THREE` (three/webgpu) and `TSL` (three/tsl). All colours are linear light, not sRGB.
  *
  *   const light = createOutdoorLight(THREE, TSL, { sun });      // sun: the game's own DirectionalLight, with its own shadows
  *   scene.add(light.fill); scene.backgroundNode = light.skyNode; scene.fogNode = light.airNode; light.filmColor(renderer);
  *   every frame: light.apply({ toSun, ground }); sun.position.copy(sun.target.position).addScaledVector(light.toLight, 1000);
  */
+import { clamp01, smoothBetween as smoothUp, smoothCurve } from '../../base/math.js';
 
 /** One row per height of the sun in degrees, highest first; everything between two rows is blended. A game can bring its own.
  *  zenith, horizon: the sky away from the sun. glow: what the sun adds to the sky and the air around it. sun: its light on a surface that
@@ -46,7 +47,7 @@ export const CONTACT_DEFAULTS = {
   bounce: 1, bounceReach: 5,                 // shade next to sunlit ground is lighter and warmer than deep shade: strength, metres
 };
 
-const lerp = (a, b, k) => a + (b - a) * k, clamp01 = x => Math.max(0, Math.min(1, x)), smoothUp = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+const lerp = (a, b, k) => a + (b - a) * k;
 const luminance = c => c[0] * .2126 + c[1] * .7152 + c[2] * .0722;
 
 // Deterministic seamless cloud density, baked once. The sky samples it, rather than
@@ -60,7 +61,7 @@ function cloudDensityTexture(THREE) {
   };
   const noise = (x, y, n) => {
     x *= n; y *= n;
-    const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
+    const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = smoothCurve(u), b = smoothCurve(v);
     return lerp(lerp(grid(i, j, n), grid(i + 1, j, n), a), lerp(grid(i, j + 1, n), grid(i + 1, j + 1, n), a), b);
   };
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {

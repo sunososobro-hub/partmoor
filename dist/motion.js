@@ -1,4 +1,4 @@
-/* partmoor 0.32.0 motion | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.33.0 motion | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* People that move like people, for bodies with bones: standing, walking and running go over into each other by the speed the body really has, feet
@@ -6,10 +6,27 @@
  * No three.js: numbers in, twelve numbers per bone out, for any renderer (README shows the few lines a shader needs). Made for the bodies of
  * `people` and the motions of the model library (people_moves.glb, people_clips.glb); other bodies work if the bones have the same names, legs
  * that bend forward, and no turns at rest. Metres, +y up, facing +z. `turn` = atan2(dx, dz) of where somebody faces. */
+const { clamp, smooth01: smooth } = (() => {
+// Small sums that several parts need. Not a part: no state, no three.js, no DOM, no imports. build.mjs copies what a part asks
+// for into its dist/ file, where nothing else can see it. Two sums belong together here only if they give the very same bits.
+// Not named like TSL nodes (smoothstep…): a part's `const { smoothstep } = TSL` would hide ours without a word.
+
+/** x held between a and b; a NaN stays a NaN. */
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+/** x held between 0 and 1; a NaN stays a NaN. */
+const clamp01 = x => Math.max(0, Math.min(1, x));
+/** The smooth S between 0 and 1, for a t already known to lie there: nothing is held. */
+const smoothCurve = t => t * t * (3 - 2 * t);
+/** smoothCurve of x, held between 0 and 1 first. */
+const smooth01 = x => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+/** 0 at a, 1 at b, smooth between and held outside; b below a runs the other way. */
+const smoothBetween = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+return { clamp, smooth01 };
+})();
 
 const LEGS = [['Thigh.L', 'Shin.L', 'Foot.L'], ['Thigh.R', 'Shin.R', 'Foot.R']];
 const LEG_BONES = new Set(['Root', ...LEGS.flat()]);
-const TAU = Math.PI * 2, clamp = (x, a, b) => x < a ? a : x > b ? b : x, smooth = x => (x = clamp(x, 0, 1), x * x * (3 - 2 * x)), near = a => a - TAU * Math.round(a / TAU);
+const TAU = Math.PI * 2, near = a => a - TAU * Math.round(a / TAU);
 
 // ---- quaternions in flat arrays: target array, target place, ...
 function mul(o, i, a, j, b, k) {
@@ -266,5 +283,5 @@ function createMotion({ motions, styles, near: most = 8, reach = 16, middle = 32
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { readMotions, createMotion });
-P.parts.motion = '0.32.0';
+P.parts.motion = '0.33.0';
 })();

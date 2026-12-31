@@ -21,6 +21,7 @@ export const SIGNS = {
   pictures: [/\bresizeQuality\s*:/g, '在旁邊開圖和縮圖'],
   device: [/\bnavigator\s*\.\s*deviceMemory\b/g, '裝置分級'],
   stats: [/\.sendBeacon\s*\(/g, '匿名統計'],
+  underwater: [/\b(?:function|const|class)\s+\w*(?:[Uu]nder[Ww]ater(?:Sound|Audio|Ambien)|[Bb]ubbles?Sound)\w*/g, '水下聲音'],
   guard: [/\bfunction\s+(?:rateLimit|isRateLimited|checkRate(?:Limit)?)\s*\(/g, '後端限速、每日上限（server/guard.js）'],
 };
 /** kind of file -> where it belongs */

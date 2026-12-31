@@ -3,10 +3,11 @@
  * No three.js: numbers in, twelve numbers per bone out, for any renderer (README shows the few lines a shader needs). Made for the bodies of
  * `people` and the motions of the model library (people_moves.glb, people_clips.glb); other bodies work if the bones have the same names, legs
  * that bend forward, and no turns at rest. Metres, +y up, facing +z. `turn` = atan2(dx, dz) of where somebody faces. */
+import { clamp, smooth01 as smooth } from '../base/math.js';
 
 const LEGS = [['Thigh.L', 'Shin.L', 'Foot.L'], ['Thigh.R', 'Shin.R', 'Foot.R']];
 const LEG_BONES = new Set(['Root', ...LEGS.flat()]);
-const TAU = Math.PI * 2, clamp = (x, a, b) => x < a ? a : x > b ? b : x, smooth = x => (x = clamp(x, 0, 1), x * x * (3 - 2 * x)), near = a => a - TAU * Math.round(a / TAU);
+const TAU = Math.PI * 2, near = a => a - TAU * Math.round(a / TAU);
 
 // ---- quaternions in flat arrays: target array, target place, ...
 function mul(o, i, a, j, b, k) {

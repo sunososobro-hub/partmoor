@@ -1,11 +1,28 @@
-/* partmoor 0.32.0 ground | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.33.0 ground | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Ground made of several textures: concrete yards with weeds in the joints, bare soil, lawn. The textures are in the shared model library
  * (`base/textures/ground`, `surface`). Three ideas: patches come from noise, so nobody paints a mask; where two grounds meet the higher
  * one shows first, so grass stands out of the cracks instead of fading; one texture is laid twice at different places, so it does not repeat.
  * GROUND_GLSL is plain GLSL for WebGL 2 and works in any renderer. mixGround() puts one more ground into a three.js material, layerGround()
- * any number of them with their bumps. groundNodes() is the same in TSL, for WebGPURenderer. Nothing is imported here. */
+ * any number of them with their bumps. groundNodes() is the same in TSL, for WebGPURenderer. three.js is not imported here. */
+const { smoothBetween: alpineSmooth, smoothCurve } = (() => {
+// Small sums that several parts need. Not a part: no state, no three.js, no DOM, no imports. build.mjs copies what a part asks
+// for into its dist/ file, where nothing else can see it. Two sums belong together here only if they give the very same bits.
+// Not named like TSL nodes (smoothstep…): a part's `const { smoothstep } = TSL` would hide ours without a word.
+
+/** x held between a and b; a NaN stays a NaN. */
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+/** x held between 0 and 1; a NaN stays a NaN. */
+const clamp01 = x => Math.max(0, Math.min(1, x));
+/** The smooth S between 0 and 1, for a t already known to lie there: nothing is held. */
+const smoothCurve = t => t * t * (3 - 2 * t);
+/** smoothCurve of x, held between 0 and 1 first. */
+const smooth01 = x => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+/** 0 at a, 1 at b, smooth between and held outside; b below a runs the other way. */
+const smoothBetween = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+return { smoothBetween, smoothCurve };
+})();
 
 /** Functions only, no uniforms. Everything is in metres. Keep positions below about 40 000 m, or the noise gets coarse. */
 const GROUND_GLSL = `
@@ -206,15 +223,11 @@ function alpineHash(x, z) {
 }
 function alpineNoise(x, z) {
   const ix = Math.floor(x), iz = Math.floor(z);
-  const [u, v] = [x - ix, z - iz].map(f => f * f * (3 - 2 * f));
+  const [u, v] = [x - ix, z - iz].map(smoothCurve);
   const a = alpineHash(ix, iz) * (1 - u) + alpineHash(ix + 1, iz) * u;
   const b = alpineHash(ix, iz + 1) * (1 - u) + alpineHash(ix + 1, iz + 1) * u;
   return a * (1 - v) + b * v;
 }
-const alpineSmooth = (a, b, x) => {
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 
 /** CPU counterpart of groundAlpine.amount for material picking. Same profile; at is [x, z], inputs are numbers.
  * If a custom noise is used on the GPU, pass its corresponding numeric noise(x, z) here.
@@ -406,5 +419,5 @@ function groundSoil(TSL, { ground, land, grass, usage, usageAt, groundGrime }, p
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { GROUND_GLSL, groundNodes, groundAlpine, groundRelief, groundAlpineShare, mixGround, layerGround, groundSoil });
-P.parts.ground = '0.32.0';
+P.parts.ground = '0.33.0';
 })();

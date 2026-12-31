@@ -1,6 +1,6 @@
 /* The eye under water: red goes first and everything far or deep turns blue, a net of light moves over the bottom, and the surface seen from below
  * is a round window to the sky with a mirror round it. Above the surface nothing is drawn that was not drawn before. In TSL, for WebGPURenderer
- * (three.js r180 or newer), on WebGPU and on its WebGL 2 fallback; not for the old WebGLRenderer. Nothing is imported here: THREE and TSL are handed in.
+ * (three.js r180 or newer), on WebGPU and on its WebGL 2 fallback; not for the old WebGLRenderer. THREE and TSL are handed in, not imported.
  * Where water is, how high it stands and when somebody dives are the game's business. The water seen from above is the part `water`.
  *
  * The water colours, the fog along a ray under water and the window in the surface are rewritten in TSL from the WGSL of Abyssal Garden
@@ -20,6 +20,8 @@
  * MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
  * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
  * USE OR OTHER DEALINGS IN THE SOFTWARE. */
+
+import { smooth01 } from '../../base/math.js';
 
 /** What is used when nothing is said. Colours are [r, g, b] in linear light, or anything THREE.Color takes. */
 export const UNDERWATER_VIEW_DEFAULTS = {
@@ -210,7 +212,7 @@ export function createUnderwaterView(THREE, TSL, opts = {}) {
   };
   const update = (renderer, camera, dt = 0) => {
     camera.getWorldPosition(eye);
-    const x = Math.max(0, Math.min(1, (o.level - eye.y) / Math.max(1e-4, o.band))), amount = x * x * (3 - 2 * x);
+    const amount = smooth01((o.level - eye.y) / Math.max(1e-4, o.band));
     U.amount.value = amount;
     if (clearFrom) renderer.getClearColor(clearFrom);
     if (amount > 0 !== under) {

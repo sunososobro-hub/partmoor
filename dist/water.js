@@ -1,8 +1,25 @@
-/* partmoor 0.32.0 water | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.33.0 water | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* A river, a pond or the sea: moving waves, sky in the surface, clear at the edge and dark where it is deep, foam at the bank and around things.
- * No pictures to download and no second drawing of the scene. Needs three.js from the game; nothing is imported here. */
+ * No pictures to download and no second drawing of the scene. Needs three.js from the game; it is not imported here. */
+const { smoothCurve: ease } = (() => {
+// Small sums that several parts need. Not a part: no state, no three.js, no DOM, no imports. build.mjs copies what a part asks
+// for into its dist/ file, where nothing else can see it. Two sums belong together here only if they give the very same bits.
+// Not named like TSL nodes (smoothstep…): a part's `const { smoothstep } = TSL` would hide ours without a word.
+
+/** x held between a and b; a NaN stays a NaN. */
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+/** x held between 0 and 1; a NaN stays a NaN. */
+const clamp01 = x => Math.max(0, Math.min(1, x));
+/** The smooth S between 0 and 1, for a t already known to lie there: nothing is held. */
+const smoothCurve = t => t * t * (3 - 2 * t);
+/** smoothCurve of x, held between 0 and 1 first. */
+const smooth01 = x => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+/** 0 at a, 1 at b, smooth between and held outside; b below a runs the other way. */
+const smoothBetween = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+return { smoothCurve };
+})();
 
 const WATER_DEFAULTS = {
   size: [100, 100],                 // metres, x and z
@@ -17,7 +34,7 @@ const WATER_DEFAULTS = {
 
 /** Noise that repeats without a seam: red and green = slope, blue = height. size x size x 4 bytes. */
 function waveNoise(size = 128, seed = 1) {
-  const h = new Float32Array(size * size), rnd = (x, y, p, s) => { let n = Math.imul(((x % p + p) % p) + 1, 374761393) ^ Math.imul(((y % p + p) % p) + 1, 668265263) ^ Math.imul(s, 2147483647 / 7 | 0); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; }, ease = t => t * t * (3 - 2 * t);
+  const h = new Float32Array(size * size), rnd = (x, y, p, s) => { let n = Math.imul(((x % p + p) % p) + 1, 374761393) ^ Math.imul(((y % p + p) % p) + 1, 668265263) ^ Math.imul(s, 2147483647 / 7 | 0); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
   for (let o = 0, p = 4, a = .5; o < 5; o++, p *= 2, a *= .55) for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const u = x / size * p, v = y / size * p, i = Math.floor(u), j = Math.floor(v), s = ease(u - i), t = ease(v - j), q = seed * 31 + o;
     h[y * size + x] += a * ((rnd(i, j, p, q) * (1 - s) + rnd(i + 1, j, p, q) * s) * (1 - t) + (rnd(i, j + 1, p, q) * (1 - s) + rnd(i + 1, j + 1, p, q) * s) * t);
@@ -233,5 +250,5 @@ function flowWaterNodes(TSL, { groundNoise }) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { WATER_DEFAULTS, waveNoise, createWater, FLOW_WATER, flowWaterNodes });
-P.parts.water = '0.32.0';
+P.parts.water = '0.33.0';
 })();

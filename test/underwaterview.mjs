@@ -5,7 +5,7 @@ import http from 'node:http'; import { readFile } from 'node:fs/promises'; impor
 const req = createRequire(process.env.PLAYWRIGHT_FROM || import.meta.url), { chromium } = req('playwright'), root = new URL('../', import.meta.url); let dir = process.env.THREE_NEW; if (!dir) try { dir = path.dirname(path.dirname(createRequire(import.meta.url).resolve('three-new/webgpu'))); } catch { /* not installed */ }
 if (!dir || !existsSync(path.join(dir, 'build/three.webgpu.js'))) { console.log('underwaterview: skipped, no three.js r180 or newer (THREE_NEW)'); process.exit(0); }
 const page = `<!doctype html><meta name="viewport" content="width=device-width"><script type="importmap">{"imports":{"three":"/three/build/three.webgpu.js","three/webgpu":"/three/build/three.webgpu.js","three/tsl":"/three/build/three.tsl.js"}}</script><script type="module">
-import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl'; import { createUnderwaterView } from '/src/underwaterview-test.js';
+import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl'; import { createUnderwaterView } from '/src/world/land/underwaterview.js';
 try {
 const R = new THREE.WebGPURenderer({ forceWebGL: location.search === '?gl' }); await R.init(); R.info.autoReset = false;
 const W = 64, H = 64, rt = new THREE.RenderTarget(W, H, { type: THREE.FloatType }), camera = new THREE.PerspectiveCamera(60, 1, .1, 500);
@@ -51,7 +51,7 @@ off(); out.off = water.scene.fogNode == null && water.scene.backgroundNode == nu
 window.out = out;
 } catch (e) { window.out = { error: e.stack || String(e) }; }
 </script>`;
-const srv = http.createServer(async (q, s) => { const u = q.url.split('?')[0]; if (u === '/') return s.writeHead(200, { 'content-type': 'text/html' }).end(page); try { const f = await readFile(u.startsWith('/three/') ? path.join(dir, u.slice(7)) : new URL('.' + u.replace('underwaterview-test.js', 'world/land/underwaterview.js'), root)); s.writeHead(200, { 'content-type': 'text/javascript' }).end(f); } catch { s.writeHead(404).end(); } }).listen(0); await new Promise(r => srv.once('listening', r));
+const srv = http.createServer(async (q, s) => { const u = q.url.split('?')[0]; if (u === '/') return s.writeHead(200, { 'content-type': 'text/html' }).end(page); try { const f = await readFile(u.startsWith('/three/') ? path.join(dir, u.slice(7)) : new URL('.' + u, root)); s.writeHead(200, { 'content-type': 'text/javascript' }).end(f); } catch { s.writeHead(404).end(); } }).listen(0); await new Promise(r => srv.once('listening', r));
 const br = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=vulkan', '--disable-vulkan-surface', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const phone = { isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, RUNS = [['desktop', '', { viewport: { width: 1000, height: 640 } }], ['desktop-gl', '?gl', { viewport: { width: 1000, height: 640 } }], ['upright', '?gl', { viewport: { width: 390, height: 844 }, ...phone }], ['sideways', '?gl', { viewport: { width: 844, height: 390 }, ...phone }]];
 try { for (const [name, how, shape] of RUNS) {
