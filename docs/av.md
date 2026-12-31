@@ -51,6 +51,25 @@ water.destroy();
 
 不另開 AudioContext：`sound.start()` 之前叫 `update` 沒事，之後自己接上；`createPause({ audio: () => sound.context })` 一起暫停。其他參數和預設值在 `src/av/underwater.js` 最上面（`UNDERWATER_DEFAULTS`）。展示頁 `demo/underwater.html`。離線算出的峰值（`sound` 音量 1）：預設 -7.4 dBFS、三個全開 -4.9 dBFS（`test/underwater.mjs`）。真機試聽：未實測。
 
+## 列車的聲音
+
+`engine` 只算數字，放聲音由遊戲做（循環錄音或現場合成）。列車怎麼跑在 `rail`。
+
+```js
+const axles = Partmoor.trainAxles(spec);                      // spec 就是 rail 的那份；不給 axles 用參考專案的車軸位置
+const joints = [{ at: 120, gain: .6 }, { at: 455, gain: 1 }]; // 接縫、岔軌的里程
+let train = { speed: 0, acceleration: 0 }, was = state.distance, clacks = 0;
+// 每一格：
+train = Partmoor.stepTrainSound(train, state.speed, seconds);   // {roll, motor, brake（0～1）, note, hz}
+for (const hit of Partmoor.trainJoints(was, state.distance, state.speed, joints, { axles, loop: path.closed ? path.length : 0, count: clacks })) { clack(hit.gain, hit.rate); clacks++; }
+was = state.distance;
+```
+
+- 用錄音的話，馬達播放速度是 `hz / 錄音本身的音高`。
+- 音階（`notes`、`step`）、分段滑升（`modes`）、基準音（`root`）在第三個參數給；預設在 `Partmoor.TRAIN_SOUND_DEFAULTS`，是參考專案仿 GTO 變頻器的起步音。
+- 一格移動超過 `maxStep`（20 公尺）當成跳站，不出聲；環線給 `loop`，跨過接縫照樣算。
+- 真機試聽：未實測。
+
 ## 鏡頭（WebGPU）
 
 ```js
@@ -66,6 +85,7 @@ renderer.autoClear = false; quad.render(renderer);                              
 ## 用現成還是自己寫（2026-12）
 
 - **聲音：自己寫。** howler.js 還堪用，但要的「音速延遲、遠的變悶、每秒上限、現場合成」都得自己加，包起來比直接寫還長。
+- **列車聲音：移植 [train_sim](https://github.com/pondahai/train_sim)（MIT）的 `motorNote`、`updateVehicle`、`playJoints`、`vehicle_axles`。** 算式和數值照抄；原版綁它的音檔和場景檔，這裡只回數字。和原版不同：多節車的車軸一起算、環線跨接縫算得到；音檔（含 CC BY 的）不收。
 - **水下聲音：移植 [abyssal-garden](https://github.com/Noniv/abyssal-garden)（MIT）的 `audio.js` 改寫。** 音層和數值沿用；原版自己開 AudioContext、綁它的鏡頭、聲音一直開著，這裡改接 `sound`、由遊戲傳深度和游速、離水就拆掉。
 
 ## 已經踩過的坑

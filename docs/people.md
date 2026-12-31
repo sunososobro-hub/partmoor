@@ -1,6 +1,6 @@
 # 人、動作、載具、人群（`src/people/`）
 
-零件：`people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `bodylight`
+零件：`people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `bodylight` `rail`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -37,6 +37,32 @@ const view = getChaseCamera(state, car, y, getForwardYaw(camera.heading), pitch,
 
 - `depth` 要說得出「多深」，反彈方向才準；只會回答有沒有撞到的，就照原路彈回去。
 - 撞多大力算摔車、扣多少體力由遊戲決定，這裡只回報力道和方向。
+
+## 列車在軌道上跑
+
+`rail` 只算數字：畫軌道、畫車、聲音由遊戲做。路徑從哪來（地圖、手編）它不管。
+
+```js
+const path = Partmoor.createRailPath(points, { closed: true });   // points: [{x, y, z}]；里程和朝向可省略，由點算
+const state = Partmoor.createRailState({ distance: 30 });
+const spec = { length: 12, spacing: 8, wheelbase: 1.8, cars: 2, coupling: .8, maxSpeed: 25, acceleration: 2, braking: 3 };
+// 每一格：
+Partmoor.stepRail(state, { go, brake, reverse }, path, spec, seconds);
+for (let car = 0; car < spec.cars; car++) {
+  const p = Partmoor.placeRail(path, state.distance, spec, car);           // 這節車中間、路徑高度
+  meshes[car].position.set(p.x, p.y + RAIL_HEIGHT, p.z); meshes[car].rotation.set(p.pitch, p.heading, 0, 'YXZ');
+}
+```
+
+- 單位是公尺；`heading`、`pitch` 的正方向和 `drive` 一樣（車頭朝下是正的）。
+- `state.distance` 是列車的里程，車頭端在它前面 `spec.front`（預設 0.95）公尺。跳到某一站用 `fitRail(path, 里程, spec)`，不會超出軌道。
+- 不相接的幾條路線：路線第一個點加 `start: true`。開到端點停住（`state.held`），放開再按才到下一條的端點；最後一條的終點在 `spec.loop`（預設開）時回到起點。倒車退到起點就停。
+- 環線用 `closed: true`：里程繞回 0，車身可以跨在接縫上。
+- 一格最多算 `spec.maxSeconds`（0.1 秒），切走分頁再回來不會暴衝。
+- `spacing: 0` 是只有一組轉向架，車身順著軌道。
+- 聲音的數字在 `engine`（[列車的聲音](av.md#列車的聲音)），同一份 `spec` 可以直接給 `trainAxles`。
+
+展示頁 `demo/rail.html`（有彎有坡的環線、兩節車、聲音現場合成；不用 three.js）。
 
 ## 被撞飛、跌倒、爬起來
 
@@ -113,6 +139,7 @@ Partmoor.addBodyLight(THREE, TSL, material, { skin: is(1), cloth: is(2), hair: i
 ## 用現成還是自己寫（2026-12）
 
 - **一大群人：自己寫。** three.js 沒有內建「骨架動畫加大量複製」；現成的套件多半綁新版 three.js，遊戲還在 r128。
+- **列車：移植 [train_sim](https://github.com/pondahai/train_sim)（MIT）。** 現成的多半綁自己的場景格式或引擎；它的開車、里程換位置、兩組轉向架架車身短而完整。和原版不同的地方：路線兩端不留 2 公分的餘裕（原版里程是單精度才需要）、俯仰改成車頭朝下為正、環線可以連續繞、一格的時間上限放進零件裡。分區載入、小地圖、著色器、場景格式不收。
 - **駕駛：自己寫。** 物理引擎的車（cannon-es、Rapier）要整個場景有碰撞體；這裡只要街上開得順、撞到會停，也不綁引擎。
 
 ## 浮潛與自由潛游

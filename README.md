@@ -72,7 +72,8 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `sit` | 人坐在座墊上、手握把手、手指握起來、腳踩踏板；座位尺寸由遊戲給 | 從鐵皮末日搬來 |
 | `wear` | 貼在有骨架的人手腳上的東西（繃帶、傷口、臂章）：從骨頭往外找皮膚鋪一張小網格，每種身材、每個精細度都合身，骨頭權重跟皮膚一樣，用同一支著色器畫；只吐數字 | 自己寫；three.js 的 `DecalGeometry` 不帶骨頭權重，人一動就掉下來 |
 | `drive` | 上車、駕駛、下車：找最近的車、撞到東西就停、下車找空位、第一人稱和後方鏡頭、鍵盤和拇指同一套；給 `spec.feel` 就有慣性、側滑、壓車、坡度、撞擊反彈，給 `spec.camera` 鏡頭會跟著甩和震；只算數字，任何畫圖引擎都能用 | 自己寫（完整物理引擎對手機太重，手感也難調） |
-| `engine` | 引擎聲的數字：油門、車速算出轉速、換檔、怠速和行駛循環的音量與速度；有檔車和速克達兩種；不放聲音、不碰物理 | 自己寫（現成的多半要自己的錄音切法和音訊框架） |
+| `rail` | 列車在軌道上跑：吃一串路徑點，給里程回位置和朝向；加速、煞車、滑行、倒車，到端點停住或繞回起點；車身架在兩組轉向架上，可接多節；只算數字 | 移植 train_sim（MIT） |
+| `engine` | 引擎聲的數字：油門、車速算出轉速、換檔、怠速和行駛循環的音量與速度；有檔車和速克達兩種；列車另有滾動／馬達／煞車三層、馬達音階、壓過接縫；不放聲音、不碰物理 | 自己寫（現成的多半要自己的錄音切法和音訊框架） |
 | `radio` | 電台節目表：`createRadio(歌單, 種子, {random: createRandom})`，`at(秒)` 回現在哪首、播到第幾秒，`skip` 跳掉抓不到的；每輪每首一次；`radioGain`、`readRadioChoice`、`nextRadioStop` 管音量和記住的選擇；歌自己用 `<audio>` 串流 | 自己寫，只有幾十行；現成的是播放器，不是一直走的節目表 |
 | `sight` | 鏡頭看得到角色：`getSightShare` 算樹叢、草、樹幹該變淡多少，`stepSight` 淡入淡出；`findSightLift` 給一個「這點是不是實心」的函式，回鏡頭要抬高、拉近、多往下看多少；只算數字，不綁畫圖引擎 | 自己寫，只有幾十行；現成的鏡頭控制套件綁 three.js 或整套引擎，`drive` 的 `getChaseCamera` 只會沿直線拉近 |
 | `swim` | 浮潛的身體：走下水眼睛跟著降、踩不到底就漂著、低頭臉入水、按住潛下去、沒氣自己浮上來、走上岸；不穿海底；可選 `hold`（自由潛游：停在原深度、看哪裡游哪裡、不限時間）；只算數字 | 自己寫，只有幾十行；現成的角色控制器綁物理引擎或整套引擎 |
@@ -98,7 +99,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 |---|---|
 | [操作、版面、主迴圈](docs/control.md) | `screen` `input` `buttons` `pause` `loop` `pace` |
 | [存檔、亂數、線上數字、裝置](docs/data.md) | `save` `random` `config` `startlog` `device` |
-| [人、動作、載具、人群](docs/people.md) | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `bodylight` |
+| [人、動作、載具、人群](docs/people.md) | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `rail` `bodylight` |
 | [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `water` `batch` `shoal` `underwaterview` |
 | [天光、室內燈、雨、煙塵](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` |
 | [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
@@ -146,4 +147,4 @@ git commit -am "Release" && git push
 
 ## 授權
 
-MIT，見 `LICENSE`。內含的 nipplejs 也是 MIT，見 `vendor/nipplejs.LICENSE`。`underwater` 移植自 abyssal-garden（MIT，Copyright (c) 2026 Maksymilian Dendura），全文在零件檔頭和 `NOTICE`。
+MIT，見 `LICENSE`。內含的 nipplejs 也是 MIT，見 `vendor/nipplejs.LICENSE`。`underwater` 移植自 abyssal-garden（MIT，Copyright (c) 2026 Maksymilian Dendura），全文在零件檔頭和 `NOTICE`。`rail` 和 `engine` 的列車聲音數字移植自 [train_sim](https://github.com/pondahai/train_sim)（MIT，Copyright (c) 2025-2026 彭大海），謝謝作者；只用程式，沒收他的素材。
