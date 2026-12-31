@@ -1,4 +1,4 @@
-/* partmoor 0.29.0 people | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.30.0 people | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Different Taiwanese people from a number: face (38 sliders), age, weight, height, skin, hair and clothes. The same number gives the same person on
@@ -348,5 +348,5 @@ function reface(mesh, face, { neck, top, z: middle = .03, head, bone = 2, skin =
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createPeople, faceOf, reface });
-P.parts.people = '0.29.0';
+P.parts.people = '0.30.0';
 })();
