@@ -1,4 +1,4 @@
-/* partmoor 0.32.0 shoal | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.33.0 shoal | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* A school of fish and manta rays that swim by themselves. Every copy of one kind is drawn at once; where it is, which way it looks and how its
@@ -233,5 +233,5 @@ function createManta(THREE, TSL, o = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { SHOAL_DEFAULTS, MANTA_DEFAULTS, stepScare, createShoal, createManta });
-P.parts.shoal = '0.32.0';
+P.parts.shoal = '0.33.0';
 })();

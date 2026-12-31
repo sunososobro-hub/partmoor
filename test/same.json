@@ -46,6 +46,7 @@
     "screen": "createScreen fitFov",
     "sendless": "sendChangedAttributes sendChangedNumbers",
     "share": "copyText shareIt",
+    "shoal": "MANTA_DEFAULTS SHOAL_DEFAULTS createManta createShoal stepScare",
     "sight": "createSight easeSight findSightLift getSightShare stepSight",
     "sit": "closeHands sitPose",
     "sound": "SOUND_DEFAULTS createLimiter createSound hear",
@@ -55,6 +56,7 @@
     "stream": "createStream loadPicture",
     "timing": "TIMING_DEFAULTS createTiming",
     "titlesign": "createTitleSign titleLines",
+    "underwater": "UNDERWATER_DEFAULTS createUnderwater underwaterMix",
     "warmup": "createWarmup",
     "water": "FLOW_WATER WATER_DEFAULTS createWater flowWaterNodes waveNoise",
     "wear": "wearOn"
