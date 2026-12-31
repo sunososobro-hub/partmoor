@@ -48,7 +48,8 @@ export const RAIL_DEFAULTS = {
  *   the points when left out. heading: worked out from the neighbours when left out. start: true = this point begins another line that is
  *   not joined to the one before (the train stops at the end of each).
  * @param opts    closed: the track is a ring, the last point leads back to the first (not together with `start`)
- * @returns {length, start, closed, breaks (distance where each further line begins), at(distance, out) -> {x, y, z, heading}}
+ * @returns {length, start, closed, lines ([from, to] distance of each), breaks (where each further line begins),
+ *   at(distance, out) -> {x, y, z, heading}}
  */
 export function createRailPath(points, { closed = false } = {}) {
   const lines = []; let last = null;
@@ -103,7 +104,7 @@ export function createRailPath(points, { closed = false } = {}) {
     return read(lines[lineAt(d)], d, out);
   }
   return {
-    closed: ring, start, length: count > 1 ? end - start : 0, breaks: lines.slice(1).map(l => l[0].d), at,
+    closed: ring, start, length: count > 1 ? end - start : 0, lines: lines.map(l => [l[0].d, l[l.length - 1].d]), breaks: lines.slice(1).map(l => l[0].d), at,
     /** As `at`, but stays on the line `near` is on and runs straight on past its ends */
     along(distance, near, out = {}) {
       if (ring || !lines.length) return at(distance, out);
@@ -117,13 +118,12 @@ export function createRailPath(points, { closed = false } = {}) {
 
 /** Which line `distance` is on, and the distances between which the whole train is on its rails */
 function room(path, distance, o) {
-  const ends = [path.start, ...path.breaks, path.start + path.length];
-  let i = 1; while (i < ends.length - 1 && ends[i] <= distance) i++;
+  let i = path.lines.length - 1; while (i > 0 && path.lines[i][0] > distance) i--;
   const span = k => {
-    const low = ends[k - 1] + o.cars * o.length + (o.cars - 1) * o.coupling - o.front + o.gap, high = ends[k] - o.front - o.gap;
-    return low < high ? [low, high] : [ends[k - 1] + .01, ends[k] - .01];   // a line shorter than the train: no limit
+    const [from, to] = path.lines[k], low = from + o.cars * o.length + (o.cars - 1) * o.coupling - o.front + o.gap, high = to - o.front - o.gap;
+    return low < high ? [low, high] : [from + .01, to - .01];   // a line shorter than the train: no limit
   };
-  return { i, lines: ends.length - 1, span };
+  return { i, lines: path.lines.length, span };
 }
 
 /** state = {distance (metres along the line), speed (m/s, under 0 reversing), held (stopped at the end of a line: let go and press again)} */
@@ -162,8 +162,8 @@ export function stepRail(state, input, path, spec = {}, seconds = 0) {
   }
   const { i, lines, span } = room(path, from, o), [low, high] = span(i), way = Math.sign(state.speed);
   if (!way || (way > 0 ? state.distance < high : state.distance > low)) { if (way) state.leaving = 0; return state; }
-  const next = i + way, exists = next > 0 && next <= lines;
-  if (way > 0 && !exists && o.loop) state.distance = span(1)[0];
+  const next = i + way, exists = next >= 0 && next < lines;
+  if (way > 0 && !exists && o.loop) state.distance = span(0)[0];
   else if (exists && state.leaving === way) { state.distance = span(next)[way > 0 ? 0 : 1]; state.leaving = 0; }
   else { state.distance = way > 0 ? high : low; state.speed = 0; state.held = exists; state.leaving = way; }
   return state;

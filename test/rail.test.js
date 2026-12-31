@@ -118,6 +118,14 @@ test('held at the end of a line: nothing until the pedal is let go and pressed a
   stepRail(s, {}, path, spec, 1 / 60); assert.ok(!s.held);
   stepRail(s, { go: true }, path, spec, 1 / 60); close(s.distance, 100 + 20 - .95 + .3, 'on the next line, at its start');
 });
+test('own distances with room between two lines: the train still stops at each line\'s own end', () => {
+  const path = createRailPath([{ x: 0, z: 0, distance: 1000 }, { x: 0, z: 100, distance: 1100 }, { x: 9, z: 0, distance: 5000, start: true }, { x: 9, z: 100, distance: 5100 }]), s = createRailState({ distance: 1060, speed: 10 }), spec = { length: 20 };
+  assert.deepEqual([path.start, path.lines, path.breaks], [1000, [[1000, 1100], [5000, 5100]], [5000]]);
+  for (let i = 0; i < 600; i++) stepRail(s, { go: true }, path, spec, 1 / 60);
+  assert.ok(s.held); close(s.distance, 1100 - .95 - .3, 'the first end');
+  for (const input of [{}, { go: true }]) stepRail(s, input, path, spec, 1 / 60); close(s.distance, 5000 + 20 - .95 + .3, 'the next line');
+  close(fitRail(path, 3000, spec), 1100 - .95 - .3, 'a distance between the lines'); close(path.at(5050).x, 9, 'on the second');
+});
 test('a car on two bogies cuts the chord and pitches, one bogie follows the track', () => {
   const spec = { length: 20, spacing: 14 };
   for (const d of [30, 71.3, 150, 260]) {
