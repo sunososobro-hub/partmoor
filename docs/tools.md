@@ -1,0 +1,53 @@
+# 工具與檢查（不是零件）
+
+[總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
+
+## 用真的手指測試
+
+`tools/fingers.mjs` 用 Chrome 送真的觸控，直拿、橫拿各跑一遍，每款遊戲都能用。複製到遊戲：`node scripts/vendor.mjs ../my-game/partmoor screen input buttons fingers`。它只給測試用，網頁不要載入。
+
+```js
+import { fingers } from '../partmoor/fingers.mjs';   // 需要 playwright，或設環境變數 PLAYWRIGHT 指到它的資料夾
+await fingers({ root: '.', out: process.argv[2], query: '?test', ready: '.go', async play(f) {
+  await f.tapOn('.go'); await f.swipe(f.W * .8, f.H * .5, -120);         // 點、滑；f.down / f.move / f.up 可以同時用好幾隻手指
+  f.check(await f.get(() => game.started), '開始了');
+  await f.clear('#act', ['#caption', '#gauge']);                         // 按鈕在畫面內、在右邊、夠大、沒蓋到東西
+  await f.turn(); await f.shot('turned');                                // 玩到一半轉向，拍一張
+} });
+```
+
+## 共用的 PR 檢查
+
+`.github/workflows/web-game-pr-check.yml` 把一款遊戲的檢查分成平行工作（lint、型別、分批測試、打包加效能…），`npm ci` 有快取。遊戲的流程檔這樣接：
+
+```yaml
+on: { pull_request: { branches: [main] } }
+permissions: { contents: read, pull-requests: read }
+concurrency: { group: 'pr-validate-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  checks:
+    uses: sunososobro-hub/partmoor/.github/workflows/web-game-pr-check.yml@<commit SHA>
+    with:
+      checks: >-
+        [{"name":"lint","run":"npm run lint"},
+         {"name":"test 1/2","run":"npm test -- --shard=1/2"},
+         {"name":"test 2/2","run":"npm test -- --shard=2/2"}]
+  # 分支保護要的名稱放這裡：任何一項紅燈、被取消或沒跑到，這個都紅
+  lint-and-typecheck:
+    needs: checks
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.checks.result }}" = success
+```
+
+釘在 commit SHA，這裡改了不會悄悄影響遊戲；要換版就改呼叫端那一行。分批測試的批數和名稱裡的分母要一起改，少一批就等於少跑。
+
+## 用現成還是自己寫（2026-12）
+
+- **手指測試：用 [Playwright](https://playwright.dev) 送觸控**，這裡只補多指、滑動和按鈕位置的檢查。不包進來，要自己裝。
+
+## 已經踩過的坑
+
+- `loader` 換版本前會丟掉整個 `globalThis.Partmoor`：遊戲打包在裡面的其他零件跟著不見。這種遊戲給 `keep: true`。
+- 在沒有螢幕的 Chromium 拍 WebGPU 畫布是空白的：畫進 `RenderTarget` 再讀出來；瀏覽器要加 `--use-vulkan=swiftshader --use-angle=vulkan --disable-vulkan-surface`。

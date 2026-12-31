@@ -1,6 +1,6 @@
 /* People that move like people, for bodies with bones: standing, walking and running go over into each other by the speed the body really has, feet
  * stay where they were put down, chest, arms and head follow a little later than the hips, everybody walks and stands a little differently.
- * No three.js: numbers in, twelve numbers per bone out, for any renderer (README shows the few lines a shader needs). Made for the bodies of
+ * No three.js: numbers in, twelve numbers per bone out, for any renderer (docs/people.md shows the few lines a shader needs). Made for the bodies of
  * `people` and the motions of the model library (people_moves.glb, people_clips.glb); other bodies work if the bones have the same names, legs
  * that bend forward, and no turns at rest. Metres, +y up, facing +z. `turn` = atan2(dx, dz) of where somebody faces. */
 import { clamp, smooth01 as smooth } from '../base/math.js';
