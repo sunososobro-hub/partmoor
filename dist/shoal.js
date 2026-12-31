@@ -50,6 +50,7 @@ const MANTA_DEFAULTS = {
   bank: .28,                // radians it leans into the turn
   sway: .12,                // how far the tail end moves sideways, as a part of half the span
   tail: .35,                // the back part of the length that counts as tail
+  rigid: 0,                 // part of half the span from the middle that does not bend: a turtle's shell (0 = a ray, soft all over)
   flee: false,
   between: null,
   facing: 0,
@@ -135,10 +136,10 @@ function swimmers(THREE, TSL, o, manta) {
       const lean = u.bank.mul(u.way), s = side.mul(cos(lean)).add(back.mul(sin(lean))).toVar(), b = back.mul(cos(lean)).sub(side.mul(sin(lean))).toVar();
       side.assign(s); back.assign(b);
       // a wave that runs from the middle out to the tips
-      const span = float(half).mul(grown).toVar(), out = body.x.div(span).toVar(), reachOut = clamp(abs(out), 1e-4, 1).toVar();
+      const span = float(half).mul(grown).toVar(), out = body.x.div(span).toVar(), reachOut = clamp(abs(out).sub(o.rigid).div(1 - o.rigid), 1e-4, 1).toVar();
       const phase = u.beat.add(seed.x.mul(5)).sub(reachOut.mul(1.2)).toVar();
       body.y.addAssign(pow(reachOut, 1.6).mul(sin(phase)).sub(sin(u.beat.add(seed.x.mul(5))).mul(.28)).mul(u.swing).mul(span));
-      const slope = pow(reachOut, .6).mul(1.6).mul(sin(phase)).sub(pow(reachOut, 1.6).mul(1.2).mul(cos(phase))).mul(u.swing).mul(sign(out));
+      const slope = pow(reachOut, .6).mul(1.6).mul(sin(phase)).sub(pow(reachOut, 1.6).mul(1.2).mul(cos(phase))).mul(u.swing).mul(sign(out)).mul(step(o.rigid, abs(out))).div(1 - o.rigid);
       normal = vec3(normal.x.sub(normal.y.mul(slope)), normal.y, normal.z);
       const along = body.z.sub(float(end).mul(grown)).div(float(long).mul(grown));
       const tail = clamp(along.div(o.tail), 0, 1).oneMinus().mul(smoothstep(.04, .14, abs(out)).oneMinus());
