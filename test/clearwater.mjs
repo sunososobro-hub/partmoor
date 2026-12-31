@@ -26,7 +26,9 @@ const out = { webgpu: !!R.backend.isWebGPUBackend, finite: Object.values(got).ev
 const wide = innerWidth, high = innerHeight, m = new THREE.NodeMaterial(); m.fragmentNode = Fn(() => { const uv = TSL.uv().toVar(), ray = vec3(uv.x.sub(.5).mul(wide / high * 1.1), uv.y.sub(.8), -1).normalize().toVar(), eye = vec3(0, 6, 0), to = ray.mul(float(-6).div(ray.y.min(-.002))).toVar(), p = to.xz.toVar(), mid = sin(p.y.mul(.05)).mul(9);
   const shore = float(13).sub(p.x.sub(mid).abs()), s = water.surface({ picture, at: p, time, toEye: to.negate(), sky, flow: vec2(cos(p.y.mul(.05)).mul(-.45), -1), shore, clip: false });
   const lit = s.color.pow(2.2).mul(s.normal.dot(vec3(.3, .8, -.5).normalize()).max(0).add(.3)).add(s.light); return vec4(select(ray.y.greaterThan(-.002), sky.horizon, select(shore.lessThan(0), vec3(.12, .16, .07), lit)), 1); })(); quad.material = m; time.value = 2;
-R.setPixelRatio(devicePixelRatio); R.setSize(wide, high); document.body.append(R.domElement); R.render(scene, cam); await new Promise(f => setTimeout(f, 200)); R.render(scene, cam); window.out = out;
+// not on WebGPU: without a screen its canvas loses the device in some places
+if (!out.webgpu) { R.setPixelRatio(devicePixelRatio); R.setSize(wide, high); document.body.append(R.domElement); R.render(scene, cam); await new Promise(f => setTimeout(f, 200)); R.render(scene, cam); }
+window.out = out;
 } catch (e) { window.out = { error: e.stack || String(e) }; }
 </script>`;
 const srv = http.createServer(async (q, s) => { const u = q.url.split('?')[0]; if (u === '/') return s.writeHead(200, { 'content-type': 'text/html' }).end(page); try { const f = await readFile(u.startsWith('/three/') ? path.join(dir, u.slice(7)) : new URL('.' + u, root)); s.writeHead(200, { 'content-type': 'text/javascript' }).end(f); } catch { s.writeHead(404).end(); } }).listen(0); await new Promise(r => srv.on('listening', r));
