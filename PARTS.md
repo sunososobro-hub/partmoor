@@ -26,6 +26,8 @@
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
 | `src/net/` | 房間、排行、統計、分享、斷線退單機 | `room` `follow` `board` `stats` `share` `report` `online` |
 
+`src/base/` 不是零件，是零件之間唯一可以共用的小函式（沒有狀態、不碰 three.js 和 DOM；現在有 `math.js`）。零件寫 `import { smoothBetween } from '<相對路徑>/base/math.js'`（可以用 `as` 改名），`npm run build` 把用到的那幾個內嵌進 `dist/<零件>.js`。只有算出來逐位元相同的才合併；著色器字串不合併。零件裡另外從 `TSL` 取同名節點時，引入要改名。
+
 `src/<零件>.js` 是舊路徑的轉接檔，只有一行 `export *`；改東西改資料夾裡那份。`dist/<零件>.js` 沒有分資料夾。
 
 ## 我要做…… → 用這個（程式）

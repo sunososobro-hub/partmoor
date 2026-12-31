@@ -2,10 +2,26 @@
 (() => {
 'use strict';
 /* Outdoor lighting for three.js games: time of day (sun, moon, stars, sky, fog, exposure), film colour, layered haze,
- * and a sharp shadow that follows the camera. Nothing is imported: hand your own THREE in. Written against r128 with
+ * and a sharp shadow that follows the camera. three.js is not imported: hand your own THREE in. Written against r128 with
  * MeshLambert / Phong / Standard materials; a shader line that no longer matches is reported and left alone, never half replaced. */
+const { smoothBetween: smooth } = (() => {
+// Small sums that several parts need. Not a part: no state, no three.js, no DOM, no imports. build.mjs copies what a part asks
+// for into its dist/ file, where nothing else can see it. Two sums belong together here only if they give the very same bits.
+// Not named like TSL nodes (smoothstep…): a part's `const { smoothstep } = TSL` would hide ours without a word.
 
-const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** x held between a and b; a NaN stays a NaN. */
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+/** x held between 0 and 1; a NaN stays a NaN. */
+const clamp01 = x => Math.max(0, Math.min(1, x));
+/** The smooth S between 0 and 1, for a t already known to lie there: nothing is held. */
+const smoothCurve = t => t * t * (3 - 2 * t);
+/** smoothCurve of x, held between 0 and 1 first. */
+const smooth01 = x => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+/** 0 at a, 1 at b, smooth between and held outside; b below a runs the other way. */
+const smoothBetween = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+return { smoothBetween };
+})();
+
 const num = x => x.toFixed(3), vec = a => `vec3(${a.map(num).join(',')})`;
 /** Replace text in shader chunks, all or nothing. edits: [[chunk, from, to]] */
 function patch(THREE, what, edits) {
