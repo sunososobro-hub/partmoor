@@ -1,4 +1,4 @@
-/* partmoor 0.32.0 pace | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.33.0 pace | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* How often to draw. A phone that draws as fast as it can gets hot and then slow; a steady 30 is enough for most games, and a menu or a
@@ -71,5 +71,5 @@ function createPace(opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { PACE_DEFAULTS, pickRate, freeTime, createPace });
-P.parts.pace = '0.32.0';
+P.parts.pace = '0.33.0';
 })();
