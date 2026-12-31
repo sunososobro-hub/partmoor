@@ -1,6 +1,6 @@
 # 操作、版面、主迴圈（`src/control/`）
 
-零件：`screen` `input` `buttons` `pause` `loop` `pace`
+零件：`screen` `input` `buttons` `pause` `loop` `pace` `menu`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -49,13 +49,35 @@ function frame(ms) {
 pace.cover(panel, 'part'); pace.cover(panel, null);      // 面板開、關；'all' 是整個蓋住，完全不畫
 ```
 
+## 遊戲中的選單
+
+```js
+const menu = Partmoor.createMenu({
+  title: '遊戲名', pause, input,                    // createPause()、createInput()：開著時暫停、收走操作
+  items: () => [{ label: '換視角', key: 'V', onClick: turn }, { label: '靜音', keep: true, onClick: mute }, { node: searchBox }],
+  more: [{ label: '設定', onClick: settings }],
+  bottom: [{ label: '顯示幀率', onClick: fps }],     // 「更多」裡的最下面
+  quality: { quality, levels: ['高', '中', '低'] },   // createQuality()；或 { options, value, pick }
+  keys: [['WASD', '走'], ['V', '換視角']],           // 只給滑鼠看
+  links: [{ label: 'GitHub', icon: 'github', href }, { label: 'Support', icon: 'heart', href: sponsorUrl }],  // 沒有 href 的不顯示
+});
+gear.onclick = () => menu.toggle();
+```
+
+按一顆按鈕選單就關上（`keep: true` 的留著）。`node` 放遊戲自己的東西（搜尋框之類）。字和狀態變了叫 `refresh()`。範例 `demo/menu.html`。
+
 ## 用現成還是自己寫（2026-12）
 
 - **搖桿：用 nipplejs。** MIT、還在維護、不綁框架。它不管手機邊緣返回、切背景放開、滑鼠穿透，由 `input` 補。
 - **點一下、直拿橫拿：自己寫。** 手勢套件會跟 nipplejs 搶同一隻手指，這裡只要分出點和滑，十幾行就夠。直橫用瀏覽器內建的 `matchMedia` 和 `resize`。
 - **固定幀數、開場紀錄：自己寫。** 各幾十行。three.js 和瀏覽器都沒有鎖幀的開關；線上錯誤服務（Sentry 之類）收不到「頁面被手機強制關掉」，因為那一刻沒有任何程式在跑。
 
+- **選單：自己寫。** 現成的多是某個框架的元件，或只管彈窗；分段切換、鍵帽、手機橫拿的兩欄、接暫停和操作都還是要自己做。版型參考 abyssal-garden（MIT，見 NOTICE）。
+
 ## 已經踩過的坑
+
+- 有的遊戲在直拿的手機上把整頁轉成橫的，照視窗寬高排的版面（media query）會排錯：選單照自己的大小排（`menu`）。
+- 選單開著時按鍵還傳到遊戲：在最外面攔下來，但選單裡的輸入框要照常打字（`menu`）。
 
 - 手機鎖 30 格以後，自動畫質以為手機很慢，一路降到最低：照真正花的時間換算成沒鎖時的格數再給 `quality`（`pace` 的 `ticks`）。
 - 鎖幀用「離上一格夠久才跑」會越跑越慢（60 Hz 上變成 20 或忽快忽慢）：要對著節拍算，差 4 毫秒內都算準時（`pace`）。

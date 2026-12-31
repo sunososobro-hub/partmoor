@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process'; import { readFileSync } from 
 /** part -> [what it looks like when somebody builds his own, what to say] */
 export const SIGNS = {
   sound: [/new\s*\(?[^;\n]{0,60}AudioContext\b/g, '聲音'],
+  menu: [/\b(?:function|class)\s+\w*PauseMenu\w*/g, '遊戲中的暫停選單'],
   input: [/\.requestPointerLock\s*\(|\bnipplejs\s*\.\s*create\b|\bnew\s+\w*Joystick\b/g, '搖桿或滑鼠鎖定'],
   room: [/\bnew\s+(?:WebSocket|WebSocketPair|RTCPeerConnection)\s*\(/g, '連線'],
   models: [/\bnew\s+(?:THREE\.)?GLTFLoader\b/g, '載模型'],

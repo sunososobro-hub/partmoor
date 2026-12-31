@@ -52,6 +52,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `underwater` | 水下聲音：悶響、水面聲（越淺越大）、划水（跟著游速）、氣泡；鐘聲、長音、鯨魚各自可開，預設關。走 `sound` 的總音量、點擊啟動和暫停；在水上什麼都不跑 | 移植改寫自 [abyssal-garden](https://github.com/Noniv/abyssal-garden) 的 `audio.js`（MIT） |
 | `indoor` | 室內燈光開場先算好、乘進零件，不用即時燈；給金屬和大理石一個能反光的房間 | 自己寫 |
 | `pause` | 暫停原因、切到背景、聲音跟著停和恢復、時間不暴衝 | 自己寫 |
+| `menu` | 遊戲中的選單：暗化模糊的畫面、大標題、繼續、畫質切換、鍵帽說明、「更多」、底部連結；開著時暫停、不吃按鍵 | 自己寫；版型參考 [abyssal-garden](https://github.com/Noniv/abyssal-garden)（MIT） |
 | `quality` | 太卡自動換輕一點的畫面，順了再換回來 | 自己寫 |
 | `budget` | 做不完的工作分幾格做：每格限定幾毫秒，近的先做，不要的可以抽掉 | 自己寫 |
 | `stats` + `server/stats.js` | 匿名統計：造訪、幾個人（瀏覽器裡的亂數裝置代號）、有玩、玩完、停留、回訪、來源、在哪一步離開（`steps`） | 自己寫 |
@@ -97,7 +98,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 
 | 分冊 | 零件 |
 |---|---|
-| [操作、版面、主迴圈](docs/control.md) | `screen` `input` `buttons` `pause` `loop` `pace` |
+| [操作、版面、主迴圈](docs/control.md) | `screen` `input` `buttons` `pause` `loop` `pace` `menu` |
 | [存檔、亂數、線上數字、裝置](docs/data.md) | `save` `random` `config` `startlog` `device` |
 | [人、動作、載具、人群](docs/people.md) | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `rail` `bodylight` |
 | [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `water` `batch` `shoal` `underwaterview` |
