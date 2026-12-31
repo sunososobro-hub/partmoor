@@ -84,7 +84,7 @@
 | 下雨 | `rain` |
 | 河、池塘、海 | `water` |
 | 順著河道流的水面：每處自己的流向、坡度越陡越快越白、貼岸泡沫（`WebGPURenderer`） | `water`（`flowWaterNodes`） |
-| 清楚好看的河面：近岸淺綠、河心深藍、倒映天空、碎亮點、斷續白線，順流走；也能當池塘和海（`WebGPURenderer`） | `water`（`clearWaterNodes`，貼圖用 `rippleNoise` 現做） |
+| 清楚好看的河面：近岸淺綠、河心深藍、倒映天空、碎亮點、斷續白線，順流走；也能當池塘和海（`WebGPURenderer`） | `water`（`clearWaterNodes`，貼圖用 `rippleNoise` 現做；石頭、柱子邊的泡沫和倒映岸上的樹、房子是可選的，用 `drawnBefore`） |
 | 成群的魚、魟魚：一種一次畫完，動作在顯卡算，玩家靠近會散開再聚回來（`WebGPURenderer`） | `shoal`（`createShoal`、`createManta`；模型由遊戲給：面向 +Z、+Y 向上、公尺） |
 | 潛到水下：紅色先消失、越深越遠越藍、水底晃動的光紋、從下面看水面是一圈看得到天空的圓窗（`WebGPURenderer`） | `underwaterview`（水上的水面用 `water`） |
 | 草地 | `grass`（`WebGPURenderer` 給 `TSL`） |

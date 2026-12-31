@@ -54,6 +54,20 @@ color.mulAssign(groundGrime(place.at, .8, { size: 1.5 }));   // 公尺
 
 高地的明暗塑形可另外使用 `groundRelief(TSL, {slope, sun, height, distance}, profile)`。坡度是世界 x/z 的升高／水平距離，sun 是朝向太陽的單位向量；profile 由遊戲提供 `heightRange`、`distanceRange`、`daylightRange`、`contrast`、`maxShade`、`maxLight`。若地形頂點本來就有坡度，在頂點計算並插值，將回傳值乘到最終線性漫反射顏色（建成區可再淡出）。平地、正午直射、近距離及夜間回到 1；不查新貼圖、不改幾何或覆蓋率，不是真正的遠山投影。
 
+### 石頭邊的泡沫、倒映岸上的東西（`clearWaterNodes` 可選）
+
+```js
+const water = Partmoor.clearWaterNodes(TSL), { depth, behind } = water.drawnBefore(THREE, renderer);   // 整個遊戲做一次，所有水面共用
+const c = water.surface({ …原本的, depth, behind }, { contact: 1, steps: 16 });                          // 水面材質 transparent = true，在不透明的東西之後畫
+```
+
+- **只要泡沫**：只給 `depth`（每格多複製一次深度）。**也要倒影**：兩個都給（多複製深度和顏色各一次）。都不給就和 0.35.0 一模一樣。各自關掉：`contact: 0`、`steps: 0`（寫死的數字才會整段拿掉、也不複製）。
+- 泡沫：`contactSize` 幾公尺寬，`contactReads` 是兩側和背面多讀幾次深度，0 只剩正面、最省。看的是水後面的東西夠不夠陡，平的河床和緩坡沙灘（約 1:6 以下）不會多一圈。55 公尺外不畫。
+- 倒影：`steps` 每個像素最多走幾步（可給 uniform），`reach` 看多遠，`thick` 東西當成多厚，`shatter` 波紋把倒影打多碎。只照得到**畫面上看得到的**：鏡頭後面、被擋住、畫面外的平順退回天空色。沒有第二台相機。
+- `toEye` 要是真的公尺數，鏡頭要是透視的；不支援對數深度。遊戲先畫到自己的畫布、深度格式又和 renderer 不同時，用第三個參數講清楚：`drawnBefore(THREE, renderer, { float: true, stencil: true })`。反向深度或模板深度在 r188 試過；r180 只有一般深度，而且 WebGL 2 上自己的畫布要開反鋸齒。
+- 每格時間（軟體繪圖，只能互相比）：1000×600 WebGL 2：關 150、泡沫 160、倒影 8 步 213、16 步 257、兩樣 260 毫秒；WebGPU：368、481、564、629、667；390×844 直拿 WebGL 2：關 83、泡沫 90、倒影 16 步 150；844×390 橫拿：93、103、173。**真手機未實測**，手機先關著，量過再開。
+- 看 `demo/clearwater.html`（按鈕可各自開關，左下有每格時間）。左邊關、右邊開：![前後](../demo/clearwater-before-after.jpg) 手機直拿：![直拿](../demo/clearwater-portrait.jpg) 手機橫拿：![橫拿](../demo/clearwater-landscape.jpg)
+
 ## 魚群和魟魚（WebGPU）
 
 ```js
@@ -119,6 +133,7 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 
 - **水：自己寫。** three.js 的 Water 要把整個場景多畫一次，手機吃不消，也不知道哪裡深哪裡淺。
 - **山林：自己寫。** 現成的（ez-tree、three.js 的 BatchedMesh 範例）只管「一棵樹」或「很多個一樣的」，沒有種樹規則、三級換法和遠山。樹的模型在 meshmoor，也是自己做的。
+- 接觸泡沫和倒影（2026-12）：泡沫移植 Cozywater（MIT）看深度差的做法；倒影照 three.js `SSRNode`、`traceLinear`（MIT）走光線的方法改寫進水面自己的著色器。不整個用 `SSRNode`：它要另外輸出法線、金屬度，多幾道後製，手機太貴。不用 `norio/three-stylized-water`：原作授權不清楚。
 - 水下畫面（2026-12）：three.js 本身沒有現成的水下零件；Abyssal Garden（MIT）是手寫 WGSL、綁自己的引擎，只能改寫，收水色、霧、水面圓窗。它的光紋函式長得像常見的 Shadertoy 範例、原始授權不明，沒有照抄，光紋自己寫。
 
 ## 已經踩過的坑
@@ -126,6 +141,9 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - TSL 裡有名字的函式（`setLayout`），同一個著色器出現兩份就編不過：`groundNodes` 同一份 three.js 只做一套，叫幾次都拿到同一套。
 - 批次畫的東西轉個頭整批消失：three.js 只拿第一個的位置判斷在不在鏡頭裡，要關掉這個判斷。
 - 水面只倒映天空顏色，晴天缺少沿波峰移動的日光亮帶：可選 `water.sunGlint`（建立時的參數），不另畫一次場景。
+- 水面讀畫面深度，反向深度或有模板時整片沒效果，主控台說格式不合：three.js 預設只做一般深度的複本，格式要一樣才准複製。用 `drawnBefore`（`water`）。
+- 只看深度差畫泡沫，緩坡沙灘和淺河床整片變白：再看後面那個面陡不陡，兩側的取樣點抬高一點，沙灘就碰不到（`water`）。
+- 天邊的水映出水底的顏色：很遠時一個像素蓋住幾十公尺，光線第一步還在自己那格。每步至少走一個像素（`water`）。
 - 地面用一種貼圖平鋪，從空中看是一格一格：`layerGround` 同一張用兩種大小疊，第二張轉向，用雜訊換。
 - 山體光照太平：`groundRelief` 使用既有 DEM 坡度和光向塑形；設定海拔、距離及日光淡入，頂點算完只需一個插值和線性乘法，避免平地、近景和夜間變色。
 - 高山遠處全是同色植被：`groundAlpine` 接收遊戲的海拔、坡度、距離、土地使用、色盤；與 `groundAlpineShare` 共用過渡公式。可用 `bounds: [minX, minZ, maxX, maxZ]` 與 `enabled` 限制區域；不讀新貼圖。若已有 TSL 同名雜訊函式，傳入第四參數（CPU 第三參數為相應數值噪音），避免重複定義。僅 WebGPURenderer（含 WebGL2 fallback）。
