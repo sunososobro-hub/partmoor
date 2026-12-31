@@ -1,0 +1,55 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>partmoor 水下畫面</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:16px system-ui,sans-serif}canvas{display:block;touch-action:none}#bar{position:fixed;left:8px;right:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;text-shadow:0 1px 3px #000}button{font:inherit;padding:10px 14px;border:0;border-radius:8px;background:#f0e2bd;color:#2a2010}#n{font-size:13px}</style>
+<div id="bar"><button data-d="-1.2">水上</button><button data-d="0.3">剛入水</button><button data-d="2">2 公尺</button><button data-d="6">6 公尺</button><button id="up">抬頭</button><span id="n"></span></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js"}}</script>
+<script type="module">
+// 網址參數：?gl=1 走 WebGL 2、?quality=low|high、?depth=眼睛在水面下幾公尺（負的 = 水上）、?pitch=抬頭弧度、?still=1 不自己動
+import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';
+import { createUnderwater, flowWaterNodes, waveNoise, groundNodes } from '../src/index.js';
+const q = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches;
+const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: q.has('gl') }); await renderer.init(); document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(70, 1, .05, 500);
+scene.background = new THREE.Color('#9fd2f0'); scene.fog = new THREE.Fog('#9fd2f0', 80, 400);
+const sun = new THREE.DirectionalLight('#fff4de', 2.6); sun.position.set(3, 9, 2.5); scene.add(sun, new THREE.HemisphereLight('#cfe8ff', '#7a6a4a', 1.2));
+
+// 沙底往外愈來愈深，上面放幾樣顏色鮮明的東西：紅的最先不見
+const bottom = z => Math.max(-9, Math.min(1.2, .6 + z * .28));
+const land = new THREE.PlaneGeometry(160, 160, 160, 160).rotateX(-Math.PI / 2), p = land.attributes.position;
+for (let i = 0; i < p.count; i++) p.setY(i, bottom(p.getZ(i)) + Math.sin(p.getX(i) * .7) * Math.cos(p.getZ(i) * .5) * .25);
+land.computeVertexNormals();
+const things = [new THREE.Mesh(land, new THREE.MeshStandardNodeMaterial({ color: '#d9c393', roughness: 1 }))];
+const colours = ['#d8342a', '#f0c22e', '#2f9e55', '#e8e4da', '#8a7f72'], geo = [new THREE.DodecahedronGeometry(.6, 0), new THREE.BoxGeometry(.7, 1.6, .7), new THREE.SphereGeometry(.45, 24, 16)];
+for (let i = 0; i < 100; i++) {
+  const x = ((i * 37) % 23) - 11, z = -2 - ((i * 53) % 61) * .9;
+  const m = new THREE.Mesh(geo[i % 3], new THREE.MeshStandardNodeMaterial({ color: colours[i % 5], roughness: .8 }));
+  m.position.set(x, bottom(z) + .4, z); m.rotation.y = i; things.push(m);
+}
+scene.add(...things);
+
+// 水上看到的水面：`water` 的 openSea；潛下去由 underwater 藏起來
+const picture = new THREE.DataTexture(waveNoise(128), 128, 128, THREE.RGBAFormat); picture.wrapS = picture.wrapT = THREE.RepeatWrapping; picture.magFilter = THREE.LinearFilter; picture.minFilter = THREE.LinearMipmapLinearFilter; picture.generateMipmaps = true; picture.needsUpdate = true;
+const clock = TSL.uniform(0), sea = flowWaterNodes(TSL, groundNodes(TSL)), top = new THREE.MeshStandardNodeMaterial({ transparent: true, opacity: .72 });
+top.colorNode = TSL.Fn(() => sea.openSea({ picture, at: TSL.positionWorld.xz, time: clock }).color)();
+const surface = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), top); scene.add(surface);
+
+const under = createUnderwater(THREE, TSL, { level: 0, quality: q.get('quality') || (touch ? 'low' : 'high'), sun: sun.position.toArray(), hide: [surface] });
+for (const m of things) under.apply(m.material);
+under.attach(scene); scene.add(under.object);
+
+let depth = q.has('depth') ? +q.get('depth') : 2, pitch = q.has('pitch') ? +q.get('pitch') : -.12, yaw = 0, drag = null, last = 0;
+for (const b of document.querySelectorAll('button[data-d]')) b.onclick = () => { depth = +b.dataset.d; };
+document.getElementById('up').onclick = () => { pitch = pitch > .5 ? -.12 : 1.15; };
+renderer.domElement.onpointerdown = e => { drag = [e.clientX, e.clientY]; renderer.domElement.setPointerCapture(e.pointerId); };
+renderer.domElement.onpointermove = e => { if (!drag) return; yaw += (e.clientX - drag[0]) * .005; pitch = Math.max(-1.4, Math.min(1.4, pitch + (e.clientY - drag[1]) * .005)); drag = [e.clientX, e.clientY]; };
+renderer.domElement.onpointerup = renderer.domElement.onpointercancel = () => { drag = null; };
+const resize = () => { renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 80 : 65; camera.updateProjectionMatrix(); };
+addEventListener('resize', resize); resize();
+const n = document.getElementById('n');
+function frame(dt) {
+  camera.position.set(0, -depth, depth < 0 ? -2 : Math.min(-16, -(depth + 2) / .28)); camera.rotation.set(pitch, yaw, 0, 'YXZ');
+  clock.value += dt; under.update(renderer, camera, dt); renderer.render(scene, camera);
+}
+window.demo = { THREE, TSL, renderer, scene, camera, under, frame };
+frame(0);
+if (!q.has('still')) renderer.setAnimationLoop(t => { const dt = Math.min(.1, (t - last) / 1000 || 0); last = t; frame(dt); n.textContent = `${renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'}，水深 ${Math.max(0, depth)} 公尺`; });
+</script>

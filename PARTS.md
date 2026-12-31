@@ -20,7 +20,7 @@
 | `src/data/` | 存檔、亂數、線上數字、裝置 | `save` `random` `config` `startlog` `device` |
 | `src/people/` | 人、動作、布娃娃、載具、人群 | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` |
 | `src/people/look/` | 人的樣子：受光 | `bodylight` |
-| `src/world/land/` | 地、草、林、水、成批的東西 | `ground` `grass` `forest` `grime` `water` `batch` |
+| `src/world/land/` | 地、草、林、水、成批的東西 | `ground` `grass` `forest` `grime` `water` `underwater` `batch` |
 | `src/world/sky/` | 天光、室內燈、雨、煙塵 | `light` `outdoor` `indoor` `rain` `particles` |
 | `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
@@ -78,6 +78,7 @@
 | 下雨 | `rain` |
 | 河、池塘、海 | `water` |
 | 順著河道流的水面：每處自己的流向、坡度越陡越快越白、貼岸泡沫（`WebGPURenderer`） | `water`（`flowWaterNodes`） |
+| 潛到水下：紅色先消失、越深越遠越藍、水底晃動的光紋、從下面看水面是一圈看得到天空的圓窗（`WebGPURenderer`） | `underwater`（水上的水面用 `water`） |
 | 草地 | `grass`（`WebGPURenderer` 給 `TSL`） |
 | 整片山林：樹、林下、路邊的芒草、遠山的樹冠 | `forest`（three.js r180 以上、`WebGPURenderer`；植物在 meshmoor `nature/forest/`）。開放世界、地圖用 `createForestAround`：跟著鏡頭長，整片兩次繪製 |
 | 路邊的土坡：長草壓過路緣、灌木、半埋的石頭 | `forest` 的 `bankRules` 加 `createForestAround`（植物和石頭在 meshmoor `nature/bank/`） |
@@ -96,7 +97,7 @@
 | 伺服器滿了或連不上就自動退成單機，不一直重試 | `online`（搭 `server/guard.js`；排行榜把它傳給 `createBoard({ online })`） |
 | 玩家按一下回報問題（斷線、卡頓），只送白名單欄位 | `report` 加 `server/report.js` |
 
-除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`grass`、`grime`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders`、`bodylight` 要 three.js，其他任何網頁遊戲都能用。
+除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`underwater`、`grass`、`grime`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders`、`bodylight` 要 three.js，其他任何網頁遊戲都能用。
 
 ## 會連到伺服器的，先看這頁
 

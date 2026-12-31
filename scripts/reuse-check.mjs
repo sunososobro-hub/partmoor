@@ -13,6 +13,7 @@ export const SIGNS = {
   particles: [/\bnew\s+THREE\.Points\s*\(/g, '煙塵水花'],
   crowd: [/\bnew\s+(?:THREE\.)?AnimationMixer\b/g, '會動的人（crowd 或 horde）'],
   save: [/\blocalStorage\s*\.\s*setItem\s*\(/g, '存檔'],
+  underwater: [/\b(?:function|fn)\s+\w*[Cc]austics?\w*\s*\(/g, '水下光紋和水下畫面'],
   random: [/0x6D2B79F5|\b1831565813\b/gi, '有種子的亂數'],
   share: [/\bnavigator\s*\.\s*(?:share|clipboard\s*\.\s*writeText)\s*\(/g, '分享或複製'],
   drive: [/\bfunction\s+(?:stepDrive|stepVehicle|driveCar|updateCar)\s*\(/g, '上車和駕駛'],

@@ -20,6 +20,7 @@ export * from './people/horde.js';
 export * from './world/sky/particles.js';
 export * from './world/sky/rain.js';
 export * from './world/land/water.js';
+export * from './world/land/underwater.js';
 export * from './world/land/grass.js';
 export * from './world/land/ground.js';
 export * from './world/land/grime.js';
