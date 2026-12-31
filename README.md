@@ -1,5 +1,21 @@
 # partmoor
 
+網頁遊戲共用零件。點圖看那個零件的程式。
+
+| | |
+|:-:|:-:|
+| [![河面](docs/readme/water.gif)](src/world/land/water.js)<br>河面 `water` | [![水下畫面](docs/readme/underwaterview.gif)](src/world/land/underwaterview.js)<br>水下畫面 `underwaterview` |
+| [![山林](docs/readme/forest.gif)](src/world/land/forest.js)<br>山林 `forest` | [![魚群、魟魚](docs/readme/shoal.gif)](src/world/land/shoal.js)<br>魚群、魟魚 `shoal` |
+| [![草](docs/readme/grass.gif)](src/world/land/grass.js)<br>草 `grass` | [![大群人](docs/readme/horde.gif)](src/people/horde.js)<br>大群人 `horde` |
+| [![撞飛倒地](docs/readme/ragdoll.gif)](src/people/ragdoll.js)<br>撞飛倒地 `ragdoll` | [![開車](docs/readme/drive.gif)](src/people/drive.js)<br>開車 `drive` |
+| [![煙塵](docs/readme/particles.gif)](src/world/sky/particles.js)<br>煙塵 `particles` | [![雨](docs/readme/rain.gif)](src/world/sky/rain.js)<br>雨 `rain` |
+| [![日夜打光](docs/readme/light.gif)](src/world/sky/light.js)<br>日夜打光 `light` |  |
+
+畫面都是本庫零件在 `demo/` 頁實際跑出來的（瀏覽器軟體渲染、WebGL 2，不代表真機畫質和效能）。
+
+<details>
+<summary>全部零件、說明書、放進遊戲的方法</summary>
+
 Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, 3D sound, big animated armies, dust and spray, rain, water, the view under water, grass, online rooms, high scores, saves, repeatable chance, the main loop, captions, a corner panel for numbers, sharing, warming up the graphics card, frame timing, work spread over frames, a steady frame rate for phones, a note of how far the last start got. No framework. Code comments are in English; this page is in Traditional Chinese.
 
 **做遊戲的代理先看 [PARTS.md](PARTS.md)**：我要做什麼、用哪個零件、模型去哪找。開新遊戲看[最短清單](docs/shared-inventory.md#開新遊戲最短清單)。
@@ -125,6 +141,8 @@ git commit -am "Release" && git push
 玩家大約 5 分鐘內拿到，已經開著的頁面要重新整理。
 
 會打包的專案也可以直接 `import` `src/index.js`。實作依用途放在 `src/` 的資料夾（[目錄](PARTS.md#src-目錄)），所有參數都寫在各檔案開頭（拆過的零件在同名資料夾裡）；舊路徑 `src/<零件>.js` 照樣能用。範例：`demo/index.html`（操作）、`demo/phone.html`（直拿橫拿、點一下、動作按鈕）、`demo/light.html`（打光，可以拉時間）、`demo/world.html`（小兵、草、水、雨、煙塵、聲音）、`demo/ragdoll.html`（撞飛、翻滾、爬起來）、`demo/forest.html`（山林，要能連網抓植物）、`demo/drive.html`（汽車和機車的手感，可以切回原本的比）、`demo/shoal.html`（魚群和魟魚，點畫面放玩家進去）。
+
+</details>
 
 ## 授權
 
