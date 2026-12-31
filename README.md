@@ -26,6 +26,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `forest` | 整片山林：給範圍、地面高度、種子，長出疏密不一的樹和林下；近的有枝有葉，遠的是照片，換的時候不跳；葉子透光、隨風動；再遠直接在地面畫樹冠 | 自己寫，給 three.js r180 以上（WebGPU，不支援就自動退 WebGL 2） |
 | `ground` | 地面：幾張貼圖照雜訊混，接縫處高的先露出來；水泥地的格線、污漬、縫裡的草；`groundSoil` 給 `block` 和 `usageAt` 時鋪面整塊鋪或整塊不鋪、外圈缺塊缺角、泥土蓋到磚邊；一張貼圖鋪兩次看不出重複；`layerGround` 疊任意幾層並帶法線，還能蓋到路緣上。純 GLSL，另有 three.js 的接法；`groundNodes` 是同一套算式的 TSL 版（`WebGPURenderer`），多一個畫線 | 自己寫，任何 WebGL 2 都能用 |
 | `grime` | 髒污：牆腳濺的泥、雨水往下流的痕、污漬、鋪面上的大塊濕斑和小斑；顏色、大小、泥的高度、每一種的強度都是參數，也能給 uniform 邊玩邊調；回傳一個乘在顏色上的值，哪面牆髒由遊戲用 `strength` 決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer` |
+| `surface` | 模型表面的 PBR：顏色、法線、ORM 用自己的 UV（不佔色票那組），可重複鋪；只有核准的材質 ID 才載、才取樣，同一張貼圖只佔一份顯示卡記憶體；不用模型帶 tangent，實例轉了、UV 鏡像都對 | 自己寫在 three.js 的 TSL 上；內建的 `map`、`normalMap` 要一組貼圖一個材質，也不能只套模型的一部分 |
 | `bodylight` | 人身上的光：皮膚、布、頭髮在同一個材質裡各照各的方式受光，不多一次繪製；數字都能調，`strength` 0 等於原樣 | 自己寫，給 three.js（`WebGPURenderer`）；內建的 `MeshSSSNodeMaterial`、`sheen` 要換材質，也不能一個材質分三種 |
 | `lens` | 胸前小鏡頭看到的畫面：魚眼、色差、暗角、顆粒、銳化、動態模糊，每個強度都能調，也能給 uniform 邊玩邊調，全關等於原畫面；`createShake` 算走路、轉身、急停、開槍的晃動，`stepExposure` 算進出室內要適應一下的亮度；誰看得到、畫面上的字、著色器壞掉怎麼辦由遊戲決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer`；晃動和曝光只有數字 |
 | `sound` | 聲音：點一下解鎖、遠近左右、遠的比較慢到也比較悶、同時太多會擋、音量（總的和分組）和靜音、整體悶住（`muffle`，接在 `direct` 的聲音不悶）；放檔案或現場合成 | 自己寫，用瀏覽器的 WebAudio |
@@ -426,6 +427,25 @@ color.mulAssign(groundGrime(place.at, .8, { size: 1.5 }));   // 公尺
 
 高地的明暗塑形可另外使用 `groundRelief(TSL, {slope, sun, height, distance}, profile)`。坡度是世界 x/z 的升高／水平距離，sun 是朝向太陽的單位向量；profile 由遊戲提供 `heightRange`、`distanceRange`、`daylightRange`、`contrast`、`maxShade`、`maxLight`。若地形頂點本來就有坡度，在頂點計算並插值，將回傳值乘到最終線性漫反射顏色（建成區可再淡出）。平地、正午直射、近距離及夜間回到 1；不查新貼圖、不改幾何或覆蓋率，不是真正的遠山投影。
 
+### 模型表面的 PBR（WebGPU）
+
+```js
+const kit = Partmoor.createSurfaces(THREE, { load, surfaces: {   // load(來源, 'base'|'normal'|'orm') 回圖片或 Texture
+  steel: { version: 1, maps: { base: { 512: 'steel-512.webp', 1024: 'steel.webp' }, normal: 'steel-n.webp', orm: 'steel-orm.webp' } } } });
+const got = await kit.get('steel', { size: 1024 });               // 不認得的 ID、任何一張載不到：null，模型保持原樣
+const { surface } = Partmoor.surfaceNodes(TSL, THREE);
+const s = surface({ uv: TSL.attribute('spatialUv', 'vec2'), maps: got.maps, color: 原本的顏色, tint: 頂點色, roughness: .8, normal: 轉過的法線 });
+material.colorNode = s.color; material.normalNode = s.normal; material.roughnessNode = s.roughness;
+material.metalnessNode = s.metalness; material.aoNode = s.ao;
+```
+
+- 顏色和 `tint` 都是線性值；貼圖的 sRGB 由顯示卡解開，法線和 ORM 照原值。
+- `uv` 的 v = 0 在圖的上緣（glTF 的方向），超出 0～1 會重複鋪；以公尺為單位的 UV 用 `uvScale: 1 / 一張圖幾公尺`。
+- `maps` 給字串就每個 mesh 自己帶（`mesh.userData[字串]`），貼圖不同也共用一個材質和著色器。自己有合併繪製判斷的遊戲，要把結果裡的 `names` 算進「長得不一樣」。
+- 一個模型只有一部分是這個材質：給 `mask`（0／1），範圍外照原樣而且不讀貼圖；一次繪製只能一套貼圖。
+- `uvScale`、`roughness` 這些給數字會寫進著色器；幾個材質只差這些數字時傳 uniform，才共用同一支。
+- 只吃沒壓縮的貼圖估得出 `stats().bytes`。透明度在 `s.alpha`，要不要裁切由遊戲接 `opacityNode` 或 `maskNode`。
+
 ### 人身上的光（WebGPU）
 
 ```js
@@ -628,6 +648,7 @@ const quality = Partmoor.createQuality({ start: log.safe ? 2 : device.level, app
 - **聲音：自己寫。** howler.js 還堪用，但要的「音速延遲、遠的變悶、每秒上限、現場合成」都得自己加，包起來比直接寫還長。
 - **一大群人：自己寫。** three.js 沒有內建「骨架動畫加大量複製」；現成的套件多半綁新版 three.js，遊戲還在 r128。
 - **水：自己寫。** three.js 的 Water 要把整個場景多畫一次，手機吃不消，也不知道哪裡深哪裡淺。
+- **模型表面 PBR（`surface`）：用現成的 three.js TSL，上面包一層。** 取樣、mip、sRGB 都是 three.js 的；自己寫的是另一組 UV、用畫面微分算的法線座標（不靠模型的 tangent）、局部遮罩、貼圖去重。內建 `normalMap` 只能用材質自己的那套接法。
 - **山林：自己寫。** 現成的（ez-tree、three.js 的 BatchedMesh 範例）只管「一棵樹」或「很多個一樣的」，沒有種樹規則、三級換法和遠山。樹的模型在 meshmoor，也是自己做的。
 - **連線：自己寫。** PartyKit 接近，但多綁一套部署工具；這裡只要一個檔。
 - **自動畫質：自己寫。** drei 的 PerformanceMonitor 做法接近，但要 React。detect-gpu 是用顯示卡型號猜起點，不會隨發燙調整。
@@ -640,6 +661,7 @@ const quality = Partmoor.createQuality({ start: log.safe ? 2 : device.level, app
 - **效能紀錄：自己寫。** stats.js 只給一個即時數字，看不到「卡的那一下在做什麼」，玩家也不能複製給你。
 
 ## 已經踩過的坑
+- TSL 的 `If(條件, () => x.assign(y))` 會把指定當成回傳值，整個材質報錯：callback 要加大括號。分支裡取貼圖要先在分支外取好 UV 的 `dFdx`、`dFdy` 再用 `.grad()`（`surface`）。
 - 手機鎖 30 格以後，自動畫質以為手機很慢，一路降到最低：照真正花的時間換算成沒鎖時的格數再給 `quality`（`pace` 的 `ticks`）。
 - 鎖幀用「離上一格夠久才跑」會越跑越慢（60 Hz 上變成 20 或忽快忽慢）：要對著節拍算，差 4 毫秒內都算準時（`pace`）。
 - iPhone 記憶體不夠時直接關掉頁面再重開，沒有錯誤也沒有事件：先寫下「正在玩」，正常離開才改掉，下次看到還在就是斷掉（`startlog`）。

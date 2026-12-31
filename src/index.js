@@ -23,6 +23,7 @@ export * from './world/land/water.js';
 export * from './world/land/grass.js';
 export * from './world/land/ground.js';
 export * from './world/land/grime.js';
+export * from './world/surface/surface.js';
 export * from './av/lens.js';
 export * from './world/land/forest.js';
 export * from './av/sound.js';
