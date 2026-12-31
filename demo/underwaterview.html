@@ -5,7 +5,7 @@
 <script type="module">
 // 網址參數：?gl=1 走 WebGL 2、?quality=low|high、?depth=眼睛在水面下幾公尺（負的 = 水上）、?pitch=抬頭弧度、?still=1 不自己動
 import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';
-import { createUnderwater, flowWaterNodes, waveNoise, groundNodes } from '../src/index.js';
+import { createUnderwaterView, flowWaterNodes, waveNoise, groundNodes } from '../src/index.js';
 const q = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches;
 const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: q.has('gl') }); await renderer.init(); document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(70, 1, .05, 500);
@@ -32,7 +32,7 @@ const clock = TSL.uniform(0), sea = flowWaterNodes(TSL, groundNodes(TSL)), top =
 top.colorNode = TSL.Fn(() => sea.openSea({ picture, at: TSL.positionWorld.xz, time: clock }).color)();
 const surface = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), top); scene.add(surface);
 
-const under = createUnderwater(THREE, TSL, { level: 0, quality: q.get('quality') || (touch ? 'low' : 'high'), sun: sun.position.toArray(), hide: [surface] });
+const under = createUnderwaterView(THREE, TSL, { level: 0, quality: q.get('quality') || (touch ? 'low' : 'high'), sun: sun.position.toArray(), hide: [surface] });
 for (const m of things) under.apply(m.material);
 under.attach(scene); scene.add(under.object);
 

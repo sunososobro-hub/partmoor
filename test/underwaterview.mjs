@@ -3,9 +3,9 @@
 // Needs playwright and three.js r180 or newer, found as in grass.mjs. Skipped without it.
 import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { existsSync } from 'node:fs'; import assert from 'node:assert/strict'; import { createRequire } from 'node:module'; import path from 'node:path';
 const req = createRequire(process.env.PLAYWRIGHT_FROM || import.meta.url), { chromium } = req('playwright'), root = new URL('../', import.meta.url); let dir = process.env.THREE_NEW; if (!dir) try { dir = path.dirname(path.dirname(createRequire(import.meta.url).resolve('three-new/webgpu'))); } catch { /* not installed */ }
-if (!dir || !existsSync(path.join(dir, 'build/three.webgpu.js'))) { console.log('underwater: skipped, no three.js r180 or newer (THREE_NEW)'); process.exit(0); }
+if (!dir || !existsSync(path.join(dir, 'build/three.webgpu.js'))) { console.log('underwaterview: skipped, no three.js r180 or newer (THREE_NEW)'); process.exit(0); }
 const page = `<!doctype html><meta name="viewport" content="width=device-width"><script type="importmap">{"imports":{"three":"/three/build/three.webgpu.js","three/webgpu":"/three/build/three.webgpu.js","three/tsl":"/three/build/three.tsl.js"}}</script><script type="module">
-import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl'; import { createUnderwater } from '/src/underwater-test.js';
+import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl'; import { createUnderwaterView } from '/src/underwaterview-test.js';
 try {
 const R = new THREE.WebGPURenderer({ forceWebGL: location.search === '?gl' }); await R.init(); R.info.autoReset = false;
 const W = 64, H = 64, rt = new THREE.RenderTarget(W, H, { type: THREE.FloatType }), camera = new THREE.PerspectiveCamera(60, 1, .1, 500);
@@ -17,7 +17,7 @@ const build = () => { const scene = new THREE.Scene(); scene.background = new TH
   const near = wall(-.3, -3), far = wall(.3, -20), other = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicNodeMaterial({ color: '#f00' })); other.position.set(0, 50, 0);
   const sun = new THREE.DirectionalLight(0xffffff, 2); sun.position.set(1, 3, 1); scene.add(floor, box, near, far, other, sun);
   return { scene, floor, box, other, walls: [near, far] }; };
-const plain = build(), water = build(), u = createUnderwater(THREE, TSL, { level: 0, hide: [water.other], sun: [0, 1, 0] });
+const plain = build(), water = build(), u = createUnderwaterView(THREE, TSL, { level: 0, hide: [water.other], sun: [0, 1, 0] });
 u.apply(water.floor.material); u.apply(water.box.material); const off = u.attach(water.scene); water.scene.add(u.object);
 const shot = async (s, pos, look, dt = 0, part = u) => { camera.position.set(...pos); camera.lookAt(...look); camera.updateMatrixWorld(); if (s === water.scene && part) part.update(R, camera, dt); R.info.reset(); R.setRenderTarget(rt); R.render(s, camera); const calls = R.info.render.drawCalls; R.setRenderTarget(null); const d = await R.readRenderTargetPixelsAsync(rt, 0, 0, W, H), o = new Float32Array(W * H * 4), row = d.length / H; for (let y = 0; y < H; y++) o.set(d.subarray(y * row, y * row + W * 4), (R.backend.isWebGPUBackend ? y : H - 1 - y) * W * 4); return { d: o, calls }; };
 const apart = (a, b) => { let w = 0; for (let i = 0; i < a.length; i++) w = Math.max(w, Math.abs(a[i] - b[i])); return w; };
@@ -46,18 +46,18 @@ water.walls.forEach(m => m.visible = true); water.box.visible = true; water.wall
 const a = await shot(plain.scene, [0, 3, 0], [0, 0, -8]), b = await shot(water.scene, [0, 3, 0], [0, 0, -8], .1); out.back = { same: apart(a.d, b.d), hidden: !water.other.visible };
 // one second at 60 frames
 const count = async part => { camera.position.set(0, -3, 0); camera.updateMatrixWorld(); part.update(R, camera, 0); const was = part.renders; for (let i = 0; i < 60; i++) part.update(R, camera, 1 / 60); return part.renders - was; };
-const low = createUnderwater(THREE, TSL, { quality: 'low' }); out.tiers = { high: [u.picture.width, await count(u)], low: [low.picture.width, await count(low)] };
+const low = createUnderwaterView(THREE, TSL, { quality: 'low' }); out.tiers = { high: [u.picture.width, await count(u)], low: [low.picture.width, await count(low)] };
 off(); out.off = water.scene.fogNode == null && water.scene.backgroundNode == null; u.dispose(); low.dispose();
 window.out = out;
 } catch (e) { window.out = { error: e.stack || String(e) }; }
 </script>`;
-const srv = http.createServer(async (q, s) => { const u = q.url.split('?')[0]; if (u === '/') return s.writeHead(200, { 'content-type': 'text/html' }).end(page); try { const f = await readFile(u.startsWith('/three/') ? path.join(dir, u.slice(7)) : new URL('.' + u.replace('underwater-test.js', 'world/land/underwater.js'), root)); s.writeHead(200, { 'content-type': 'text/javascript' }).end(f); } catch { s.writeHead(404).end(); } }).listen(0); await new Promise(r => srv.once('listening', r));
+const srv = http.createServer(async (q, s) => { const u = q.url.split('?')[0]; if (u === '/') return s.writeHead(200, { 'content-type': 'text/html' }).end(page); try { const f = await readFile(u.startsWith('/three/') ? path.join(dir, u.slice(7)) : new URL('.' + u.replace('underwaterview-test.js', 'world/land/underwaterview.js'), root)); s.writeHead(200, { 'content-type': 'text/javascript' }).end(f); } catch { s.writeHead(404).end(); } }).listen(0); await new Promise(r => srv.once('listening', r));
 const br = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=vulkan', '--disable-vulkan-surface', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const phone = { isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, RUNS = [['desktop', '', { viewport: { width: 1000, height: 640 } }], ['desktop-gl', '?gl', { viewport: { width: 1000, height: 640 } }], ['upright', '?gl', { viewport: { width: 390, height: 844 }, ...phone }], ['sideways', '?gl', { viewport: { width: 844, height: 390 }, ...phone }]];
 try { for (const [name, how, shape] of RUNS) {
   const p = await br.newPage(shape), bad = []; p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/404|powerPreference|GPU stall|Instance dropped in popErrorScope/.test(m.text())) bad.push(m.text().slice(0, 600)); }); p.on('pageerror', e => bad.push(e.message));
   await p.goto(`http://127.0.0.1:${srv.address().port}/${how}`); await p.waitForFunction('window.out', null, { timeout: 180000 }); const o = await p.evaluate('window.out'); if (process.env.SHOW) console.log(JSON.stringify(o)); await p.close();
-  assert.ok(!o.error && !bad.length, (o.error || '') + bad.join('\n')); if (how) assert.equal(o.webgpu, false); else if (!o.webgpu) console.log('underwater: no WebGPU here, WebGL 2 instead');
+  assert.ok(!o.error && !bad.length, (o.error || '') + bad.join('\n')); if (how) assert.equal(o.webgpu, false); else if (!o.webgpu) console.log('underwaterview: no WebGPU here, WebGL 2 instead');
   for (const k of ['above', 'level']) assert.deepEqual(o[k], { same: 0, calls: 0, renders: 0, seen: false, hidden: false }, 'above water nothing is changed or added: ' + k);
   const redness = c => c[0] / c[2];
   assert.ok(redness(o.two.far) < redness(o.two.near) * .8, 'red goes with distance: ' + JSON.stringify(o.two)); assert.ok(redness(o.six.near) < redness(o.two.near), 'and with depth: ' + JSON.stringify([o.two, o.six]));
@@ -67,5 +67,5 @@ try { for (const [name, how, shape] of RUNS) {
   assert.deepEqual(o.amounts.map(v => Math.round(v * 100) / 100), [0, 0, 0, .5, 1, 1]); assert.ok(o.step < .02, 'no jump at the surface: ' + o.step);
   assert.deepEqual(o.back, { same: 0, hidden: false }, 'and back out'); assert.ok(o.off);
   assert.equal(o.tiers.high[0], 512); assert.equal(o.tiers.low[0], 256); assert.ok(o.tiers.high[1] >= 29 && o.tiers.high[1] <= 31 && o.tiers.low[1] >= 11 && o.tiers.low[1] <= 13, 'redrawn less often on the low tier: ' + JSON.stringify(o.tiers));
-  console.log('underwater', name, o.webgpu ? 'WebGPU' : 'WebGL 2', 'ok');
+  console.log('underwaterview', name, o.webgpu ? 'WebGPU' : 'WebGL 2', 'ok');
 } } finally { await br.close(); srv.close(); }

@@ -22,7 +22,7 @@
  * USE OR OTHER DEALINGS IN THE SOFTWARE. */
 
 /** What is used when nothing is said. Colours are [r, g, b] in linear light, or anything THREE.Color takes. */
-export const UNDERWATER_DEFAULTS = {
+export const UNDERWATER_VIEW_DEFAULTS = {
   level: 0,                        // height of the surface, world y
   color: [.16, .58, .9],           // the colour of the water itself, far away
   clarity: 1,                      // 1 = clear open sea (red half gone after 12 m), .3 = a bay, .1 = a muddy river
@@ -40,7 +40,7 @@ export const UNDERWATER_DEFAULTS = {
   causticFade: 9,                  // metres of depth after which it has mostly gone
 };
 /** The two costs: side of the moving picture, how often it is drawn again, how many waves it is made of, red and blue drawn apart */
-export const UNDERWATER_QUALITY = { high: { size: 512, hz: 30, waves: 9, fringe: true }, low: { size: 256, hz: 12, waves: 6, fringe: false } };
+export const UNDERWATER_VIEW_QUALITY = { high: { size: 512, hz: 30, waves: 9, fringe: true }, low: { size: 256, hz: 12, waves: 6, fringe: false } };
 
 // whole numbers, so the picture repeats without a seam: waves across and down the tile, turns of each per LOOP seconds, where it starts
 const WAVES = [[2, 1, 9, 0], [-1, 3, 13, 1.9], [3, -2, -14, 4.1], [4, 1, 16, 2.7], [-2, -4, -17, 5.3], [5, 2, 19, .8], [-4, 3, -18, 3.4], [1, 6, 21, 5.9], [6, -3, -22, 1.2]];
@@ -49,8 +49,8 @@ const LOOP = 100, TILT = 2.5;
 /**
  * @param {object} THREE  three/webgpu
  * @param {object} TSL    three/tsl
- * @param {object} [opts] UNDERWATER_DEFAULTS plus
- *   quality: 'high' or 'low' (phones); size, hz, waveCount, fringe: the single numbers of UNDERWATER_QUALITY (`waves` is how much the window wobbles)
+ * @param {object} [opts] UNDERWATER_VIEW_DEFAULTS plus
+ *   quality: 'high' or 'low' (phones); size, hz, waveCount, fringe: the single numbers of UNDERWATER_VIEW_QUALITY (`waves` is how much the window wobbles)
  *   skyAt(dir) -> vec3 node: the sky the game draws, seen through the window; instead of sky and horizon
  *   hide: [objects] not drawn while the eye is under, for example the `object` of createWater
  * @returns {object}
@@ -61,14 +61,14 @@ const LOOP = 100, TILT = 2.5;
  *   apply(material)   the net of light on a material of the game (returns it); before the material is first drawn
  *   caustics()        vec3 node to multiply a colour with, 1 above water: for materials that build their own colour
  *   update(renderer, camera, dt) -> 0..1   every frame before drawing: how far under the eye is
- *   set({...})        any of UNDERWATER_DEFAULTS, live
+ *   set({...})        any of UNDERWATER_VIEW_DEFAULTS, live
  *   renders           how often the moving picture has been drawn
  *   dispose()
  */
-export function createUnderwater(THREE, TSL, opts = {}) {
-  const quality = { ...(UNDERWATER_QUALITY[opts.quality] || UNDERWATER_QUALITY.high) };
+export function createUnderwaterView(THREE, TSL, opts = {}) {
+  const quality = { ...(UNDERWATER_VIEW_QUALITY[opts.quality] || UNDERWATER_VIEW_QUALITY.high) };
   for (const k of Object.keys(quality)) if (k !== 'waves' && opts[k] !== undefined) quality[k] = opts[k];
-  const o = { ...UNDERWATER_DEFAULTS };
+  const o = { ...UNDERWATER_VIEW_DEFAULTS };
   const { Fn, If, float, vec2, vec3, vec4, uniform, uv, texture, mix, smoothstep, exp, sin, cos, pow, max, min, abs, length, normalize, reflect, refract,
     positionWorld, positionWorldDirection, cameraPosition, normalWorld, output, materialColor } = TSL;
   const colour = () => uniform(new THREE.Color()), U = {
@@ -77,7 +77,7 @@ export function createUnderwater(THREE, TSL, opts = {}) {
     scale: uniform(3.3), strength: uniform(1), fade: uniform(9), back: colour(),
   };
   const set = (next = {}) => {
-    for (const k of Object.keys(UNDERWATER_DEFAULTS)) if (next[k] !== undefined) o[k] = next[k];
+    for (const k of Object.keys(UNDERWATER_VIEW_DEFAULTS)) if (next[k] !== undefined) o[k] = next[k];
     const tint = (u, c) => Array.isArray(c) ? u.value.setRGB(...c) : u.value.set(c);
     for (const k of ['color', 'sky', 'horizon', 'sunColor']) tint(U[k], o[k]);
     const clear = Math.max(.001, o.clarity);
@@ -240,7 +240,7 @@ export function createUnderwater(THREE, TSL, opts = {}) {
     if (dry) wet = backgroundNode(dry);
     else if (b?.isColor) wet = backgroundNode(TSL.reference('background', 'color', scene));
     else if (!b) { clearFrom = U.back.value; wet = backgroundNode(U.back); }
-    else console.warn('partmoor underwater: scene.background is a picture, left as it is; give scene.backgroundNode, or wrap it with backgroundNode()');
+    else console.warn('partmoor underwaterview: scene.background is a picture, left as it is; give scene.backgroundNode, or wrap it with backgroundNode()');
     const back = wet && { scene, wet, dry };
     if (back) { backs.add(back); if (under) scene.backgroundNode = wet; }
     return () => { scene.fogNode = before; if (back) { backs.delete(back); scene.backgroundNode = dry; } clearFrom = null; };

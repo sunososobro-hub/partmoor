@@ -27,7 +27,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-src/world/land/underwater.js: water colours, fog under water and the surface seen from below, rewritten from Abyssal Garden
+src/world/land/underwaterview.js (and dist/underwaterview.js): water colours, fog under water and the surface seen from below, rewritten from Abyssal Garden
 (https://github.com/Noniv/abyssal-garden, commit a596354eff400d458bc2aeb9bdf5e0a9734b2bcf)
 
 MIT License
