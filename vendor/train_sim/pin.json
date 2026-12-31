@@ -1,0 +1,14 @@
+{
+  "repo": "https://github.com/pondahai/train_sim",
+  "commit": "4be6a36a4fbad5b95e253a68522c0f03d9e6e4cd",
+  "files": {
+    "viewer.js": {
+      "from": "web/viewer.js",
+      "sha256": "0096f7398b1d3ae0cb150378c3041d3c38b7430c2868f0c6aadef2b8a9928d8f"
+    },
+    "LICENSE": {
+      "from": "LICENSE",
+      "sha256": "3062fdad74e8564295a8ae8b7a613c68730ae5a259085c15918a6c766c539e79"
+    }
+  }
+}

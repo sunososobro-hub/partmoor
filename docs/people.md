@@ -1,6 +1,6 @@
 # 人、動作、載具、人群（`src/people/`）
 
-零件：`people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `bodylight`
+零件：`people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `bodylight` `rail`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -37,6 +37,61 @@ const view = getChaseCamera(state, car, y, getForwardYaw(camera.heading), pitch,
 
 - `depth` 要說得出「多深」，反彈方向才準；只會回答有沒有撞到的，就照原路彈回去。
 - 撞多大力算摔車、扣多少體力由遊戲決定，這裡只回報力道和方向。
+
+## 列車在軌道上跑
+
+`rail` 只算數字：畫軌道、畫車、放聲音由遊戲做。路徑從哪來（地圖、手編）它不管。要傳 THREE（原檔用它算車廂姿態）。
+
+```js
+const path = Partmoor.createRailPath(THREE, points, { closed: true });   // points: [{x, y, z}]；里程和朝向可省略，由點算
+const state = Partmoor.createRailState({ distance: 30 });
+const spec = { length: 12, spacing: 8, wheelbase: 1.8, cars: 2, coupling: .8, maxSpeed: 25, acceleration: 2, braking: 3 };
+// 每一格：
+Partmoor.stepRail(state, { go, brake, reverse }, path, spec, seconds);
+for (let car = 0; car < spec.cars; car++) {
+  const p = Partmoor.placeRail(path, state.distance, spec, car);           // 這節車中間、路徑高度
+  meshes[car].position.set(p.x, p.y + railTop, p.z);   // railTop：遊戲畫的軌面比路徑高多少 meshes[car].rotation.set(p.pitch, p.heading, 0, 'YXZ');
+}
+```
+
+- 單位是公尺；`heading`、`pitch` 的正方向和 `drive` 一樣（車頭朝下是正的）。
+- `state.distance` 是列車的里程，車頭端在它前面 0.95 公尺，停在路線端點時離盡頭 0.3 公尺（兩個都是原檔定的）。跳到某一站用 `fitRail(path, 里程, spec)`，不會超出軌道。
+- 不相接的幾條路線：路線第一個點加 `start: true`。開到端點停住（`state.held`），放開再按才到下一條的端點；最後一條的終點在 `spec.loop`（預設開）時回到起點。倒車退到起點就停。
+- 環線用 `closed: true`：里程繞回 0，車身可以跨在接縫上。
+- `maxSpeed`、`acceleration`、`braking`、`drag` 由遊戲給；倒車最快 25 km/h（原檔定死），`reverseSpeed` 只能調慢。
+- 一格最多算 `spec.maxSeconds`（0.1 秒），切走分頁再回來不會暴衝。
+- `spacing: 0` 是只有一組轉向架，車身順著軌道。
+- 路線比整列車短時不限車身位置；後面幾節會順著端點往後直直排。
+
+### 列車的聲音
+
+```js
+const axles = Partmoor.trainAxles(spec);                      // 同一份 spec；不給 axles 用參考專案的車軸位置
+const joints = [{ at: 120, gain: .6 }, { at: 455, gain: 1 }]; // 接縫、岔軌的里程
+let train = { speed: 0, acceleration: 0 }, was = state.distance, clacks = 0;
+// 每一格：
+train = Partmoor.stepTrainSound(train, state.speed, seconds);   // {roll, motor, brake（0～1）, note, hz}
+for (const hit of Partmoor.trainJoints(was, state.distance, state.speed, joints, { axles, loop: path.closed ? path.length : 0, count: clacks })) { clack(hit.gain, hit.rate); clacks++; }
+was = state.distance;
+```
+
+- 用錄音的話，馬達播放速度是 `hz / 錄音本身的音高`。
+- 音階（`notes`、`step`）、分段滑升（`modes`）、基準音（`root`）在第三個參數給；預設在 `Partmoor.TRAIN_SOUND_DEFAULTS`，是參考專案仿 GTO 變頻器的起步音。
+- 一格移動超過 `maxStep`（20 公尺）當成跳站，不出聲；環線給 `loop`，跨過接縫照樣算。
+- 真機試聽：未實測。
+
+展示頁 `demo/rail.html`（有彎有坡的環線、兩節車、聲音現場合成）。
+
+### 跟上原專案
+
+原檔在 `vendor/train_sim/`（`pin.json` 記 commit 和 sha256），**一個字都不改**，要改就改 `rail` 這層薄殼。打包時 `scripts/build.mjs` 只把用到的函式抽成 `vendor/train_sim.mjs`。
+
+```sh
+node scripts/train-sim.mjs check             # 對方有沒有新版、viewer.js 差在哪
+node scripts/train-sim.mjs update [commit]   # 抓原檔、改 pin.json、重打包、跑相容測試；授權檔有變就停
+```
+
+不自動合併，換版一定要有人看過差異。
 
 ## 被撞飛、跌倒、爬起來
 
@@ -113,6 +168,7 @@ Partmoor.addBodyLight(THREE, TSL, material, { skin: is(1), cloth: is(2), hair: i
 ## 用現成還是自己寫（2026-12）
 
 - **一大群人：自己寫。** three.js 沒有內建「骨架動畫加大量複製」；現成的套件多半綁新版 three.js，遊戲還在 r128。
+- **列車：直接用 [train_sim](https://github.com/pondahai/train_sim)（MIT）的原檔**，不改寫、不移植，外面包一層：`drive`、`createRoute`、`createCar`、`motorNote` 照叫；三層音量和壓接縫的式子包在 `createSounds` 裡拿不出來（它自己開 AudioContext、綁網頁按鈕），照抄那幾行，測試跟原檔比對。和原版不同：路徑點由這裡轉成它的取樣（雙精度，原版是單精度）、環線鋪三圈讓車跨過接縫、多節車往後推里程、一格的時間上限放在薄殼。
 - **駕駛：自己寫。** 物理引擎的車（cannon-es、Rapier）要整個場景有碰撞體；這裡只要街上開得順、撞到會停，也不綁引擎。
 
 ## 浮潛與自由潛游
@@ -140,3 +196,4 @@ const f = free.step({ depth, pitch, dive, up, forward }, seconds);       // forw
 - 倒地的人卡在樓梯邊一直抖，永遠不算停：除了看速度，也要看一秒內有沒有真的移動（`ragdoll`）。
 - 爬起來時每格把 `man.x` 改成屁股的位置，`motion` 就以為他在走，越走越遠：人的位置定在要站的地方，只動骨頭（`ragdoll`）。
 - `swim` 原本放開下潛鍵就一直浮上來，沒辦法停在水裡看東西：加 `hold`（預設不開）。
+- 從原檔抽函式時，`motorNote` 有個參數叫 `start`，被當成最上層的 `start()`，整個網頁檢視器都打包進來：抽取時參數和區域變數不算引用（`rail`）。

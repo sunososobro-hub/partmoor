@@ -1,0 +1,125 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>partmoor 列車範例</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#9cc3dc;color:#fff;font:15px/1.45 system-ui,sans-serif;touch-action:none}#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#m{position:fixed;right:calc(6px + env(safe-area-inset-right));top:calc(60px + env(safe-area-inset-top));pointer-events:none}
+#hud{position:fixed;left:calc(12px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));pointer-events:none;white-space:pre-line;text-shadow:0 1px 3px #000,0 0 3px #000}
+button{position:fixed;border:0;padding:0;border-radius:50%;width:76px;height:76px;background:#2d5b6b;color:#fff;font:700 17px system-ui,sans-serif;box-shadow:0 2px 8px #0006;touch-action:none}
+button[aria-pressed=true]{background:#ffd76a;color:#222}
+#go{right:calc(18px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));width:92px;height:92px}
+#brake{right:calc(126px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom))}
+#reverse{left:calc(18px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));width:66px;height:66px}
+#sound{right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));width:auto;height:44px;padding:0 16px;border-radius:22px;font-size:15px}
+@media (pointer:fine){#hud::after{content:"\A W／↑ 加速　S／空白 煞車　R 倒車　M 聲音";white-space:pre}}</style>
+<canvas id="c"></canvas><canvas id="m"></canvas><div id="hud"></div>
+<button id="sound" aria-pressed="false">聲音：開</button><button id="go">加速</button><button id="brake">煞車</button><button id="reverse">倒車</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../dist/screen.js"></script><script src="../dist/buttons.js"></script><script src="../dist/pause.js"></script><script src="../dist/loop.js"></script><script src="../dist/sound.js"></script><script src="../dist/rail.js"></script>
+<script>
+const $ = i => document.getElementById(i), P = Partmoor, TAU = Math.PI * 2;
+// ---- the line: a made-up ring of bends and two hills; a game brings its own points ----
+const path = P.createRailPath(THREE, Array.from({ length: 240 }, (_, i) => { const a = i / 240 * TAU, r = 80 + 24 * Math.cos(3 * a); return { x: r * Math.sin(a), y: 5.5 + 4.5 * Math.sin(2 * a), z: r * Math.cos(a) }; }), { closed: true });
+const SPEC = { length: 12, spacing: 8, wheelbase: 1.8, cars: 2, coupling: .8, maxSpeed: 25 };
+const axles = P.trainAxles(SPEC);
+const joints = []; for (let at = 12; at < path.length - 6; at += 25) joints.push({ at, gain: .55 });
+const SWITCH = path.length * .3; joints.push({ at: SWITCH, gain: 1 }, { at: SWITCH + 3, gain: .9 });
+// ---- driving ----
+const state = P.createRailState({ distance: 30 }), input = { go: false, brake: false, reverse: false }, held = { go: new Set(), brake: new Set(), reverse: new Set() };
+let noise = { speed: 0, acceleration: 0 }, was = state.distance, clacks = 0;
+function set(action, source, down) { held[action][down ? 'add' : 'delete'](source); input[action] = held[action].size > 0; $(action).setAttribute('aria-pressed', input[action]); }
+const release = () => { for (const k in held) for (const source of [...held[k]]) set(k, source, false); };
+// ---- sound, made on the spot: nothing to download ----
+const sound = P.createSound({ maxPerSecond: 60 }), pause = P.createPause({ audio: () => sound.context, onChange: on => { if (on) release(); } });
+let voice = null, on = true;
+function wake() {
+  if (pause.paused) pause.resume();
+  if (!sound.start() || voice || !sound.context) return;
+  const c = sound.context, motor = c.createOscillator(), upper = c.createOscillator(), soft = c.createBiquadFilter(), loud = c.createGain();
+  motor.type = 'sawtooth'; upper.type = 'triangle'; soft.type = 'lowpass'; soft.frequency.value = 1100; loud.gain.value = 0;
+  motor.connect(soft); upper.connect(soft); soft.connect(loud).connect(sound.direct); motor.start(); upper.start();
+  voice = { motor, upper, loud, roll: sound.hum({ frequency: 320, volume: 0 }), brake: sound.hum({ type: 'bandpass', frequency: 3400, q: 9, volume: 0 }) };
+}
+function hear(dt) {
+  noise = P.stepTrainSound(noise, state.speed, dt);
+  const hits = P.trainJoints(was, state.distance, state.speed, joints, { axles, loop: path.length, count: clacks }); was = state.distance; clacks += hits.length;
+  if (!voice) return;
+  const t = sound.context.currentTime;
+  voice.motor.frequency.setTargetAtTime(noise.hz, t, .012); voice.upper.frequency.setTargetAtTime(noise.hz * 2, t, .012);
+  voice.loud.gain.setTargetAtTime(noise.motor * .3, t, .04);
+  voice.roll.set({ volume: noise.roll * .5 }); voice.brake.set({ volume: noise.brake * 1.6 });
+  for (const h of hits) sound.noise({ volume: h.gain * .6, seconds: .07, from: 1500 * h.rate, to: 120 });
+}
+// ---- buttons and keys ----
+P.guardTouch(['go', 'brake', 'reverse', 'sound'].map($));
+for (const k of ['go', 'brake', 'reverse']) P.press($(k), { down: () => { wake(); set(k, 'finger', true); }, up: () => { wake(); set(k, 'finger', false); } });
+function toggle() { on = !on; wake(); sound.mute(!on); $('sound').textContent = on ? '聲音：開' : '聲音：關'; $('sound').setAttribute('aria-pressed', !on); }
+P.press($('sound'), { up: toggle });
+const KEYS = { KeyW: 'go', ArrowUp: 'go', KeyS: 'brake', ArrowDown: 'brake', Space: 'brake', KeyR: 'reverse' };
+addEventListener('keydown', e => { if (KEYS[e.code]) { e.preventDefault(); wake(); set(KEYS[e.code], e.code, true); } else if (e.code === 'KeyM' && !e.repeat) toggle(); });
+addEventListener('keyup', e => { if (KEYS[e.code]) set(KEYS[e.code], e.code, false); });
+addEventListener('pointerdown', wake); addEventListener('pointerup', wake); addEventListener('blur', release);
+// ---- the picture: a ring of track and two cars made of boxes ----
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .5, 900), screen = P.createScreen({ onChange: size });
+scene.background = new THREE.Color('#9cc3dc'); scene.fog = new THREE.Fog('#9cc3dc', 150, 420);
+scene.add(new THREE.HemisphereLight('#ffffff', '#5c6b4a', .8)); const sun = new THREE.DirectionalLight('#ffffff', .6); sun.position.set(60, 100, 30); scene.add(sun);
+const mats = new Map(), mat = color => mats.get(color) || mats.set(color, new THREE.MeshLambertMaterial({ color })).get(color);
+function box(to, wide, high, long, color, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(new THREE.BoxGeometry(wide, high, long), mat(color)); m.position.set(x, y, z); to.add(m); return m; }
+scene.add(new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000).rotateX(-Math.PI / 2), mat('#6f8f55')));
+const grid = new THREE.GridHelper(260, 13, '#64824c', '#64824c'); grid.position.y = .02; scene.add(grid);
+// the track: short pieces laid along the path, a tie every 2 metres, a pillar where it is high
+const RAIL = .2, piece = path.length / Math.round(path.length / 2);
+for (let at = 0, i = 0; at < path.length - piece / 2; at += piece, i++) {
+  const a = path.at(at), b = path.at(at + piece), bed = new THREE.Group(), flat = Math.hypot(b.x - a.x, b.z - a.z);
+  bed.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); bed.rotation.order = 'YXZ'; bed.rotation.set(-Math.atan2(b.y - a.y, flat), Math.atan2(b.x - a.x, b.z - a.z), 0);
+  const long = Math.hypot(flat, b.y - a.y) + .05;
+  box(bed, 3, .14, long, '#8a8378', 0, -.1); box(bed, 2.4, .08, .5, '#4d3b2c', 0, .01);
+  for (const side of [-.72, .72]) box(bed, .1, .15, long, '#e8ecef', side, RAIL / 2);
+  scene.add(bed);
+  if (i % 6 === 0 && a.y > 1.2) box(scene, .6, a.y - .15, .6, '#8b8f93', a.x, (a.y - .15) / 2, a.z);
+}
+for (const j of joints) if (j.gain > .8) { const p = path.at(j.at), mark = box(scene, 3.4, .06, .35, '#ffd76a', p.x, p.y + .1, p.z); mark.rotation.y = p.heading; }
+// the cars: the origin is the middle of the car on the rail head, as placeRail gives it
+const cars = Array.from({ length: SPEC.cars }, (_, car) => {
+  const g = new THREE.Group(), half = SPEC.length / 2 - .1; g.rotation.order = 'YXZ'; scene.add(g);
+  box(g, 2.7, 2.75, half * 2, car ? '#2f7f73' : '#c8552f', 0, 2.2); box(g, 2.72, .18, half * 2 + .02, '#d8dee2', 0, 3.66);
+  for (let a = -half + 1.45; a < half - .8; a += 2.1) box(g, 2.74, 1.1, 1.5, '#bfe3ee', 0, 2.55, a);
+  for (const end of [-1, 1]) box(g, 2, 1.1, .04, '#bfe3ee', 0, 2.6, end * (half + .01));
+  if (car === 0) for (const s of [-.8, .8]) box(g, .4, .28, .05, '#fff3b0', s, 1.35, half + .01);
+  if (car === SPEC.cars - 1) for (const s of [-.8, .8]) box(g, .4, .28, .05, '#e0362c', s, 1.35, -half - .01);
+  for (const end of [-1, 1]) box(g, 2.3, .7, 3.2, '#2b3136', 0, .5, end * SPEC.spacing / 2);
+  return g;
+});
+let W = 0, H = 0;
+function size() {
+  W = innerWidth; H = innerHeight; renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.setSize(W, H, false);
+  camera.aspect = W / H; camera.fov = screen.fov({ across: 62, min: 46, max: 72 }); camera.updateProjectionMatrix();
+  const flat = $('m'), ratio = Math.min(2, devicePixelRatio || 1), r = Math.min(W, H) < 500 ? 40 : 62; flat.width = flat.height = (r * 2 + 16) * ratio; flat.style.width = flat.style.height = r * 2 + 16 + 'px';
+}
+const spot = {};
+function place() { cars.forEach((g, car) => { const p = P.placeRail(path, state.distance, SPEC, car, spot); g.position.set(p.x, p.y + RAIL, p.z); g.rotation.set(p.pitch, p.heading, 0); }); }
+let view = null;
+function draw() {
+  place();
+  // behind and above the middle of the train, a little to one side so the bend shows
+  const total = SPEC.cars * SPEC.length + (SPEC.cars - 1) * SPEC.coupling, m = path.at(state.distance + 1 - total / 2), tall = H > W;
+  const back = tall ? 34 : 27, side = tall ? 7 : 11;
+  view ??= m.heading;
+  view += Math.atan2(Math.sin(m.heading - view), Math.cos(m.heading - view)) * .08;
+  camera.position.set(m.x - Math.sin(view) * back + Math.cos(view) * side, m.y + (tall ? 17 : 13), m.z - Math.cos(view) * back - Math.sin(view) * side);
+  camera.lookAt(m.x + Math.sin(view) * 4, m.y + 1, m.z + Math.cos(view) * 4);
+  renderer.render(scene, camera); map();
+}
+const way = Array.from({ length: 200 }, (_, i) => path.at(i * path.length / 200));
+function map() {
+  const flat = $('m'), pen = flat.getContext('2d'), size = parseFloat(flat.style.width), r = size / 2 - 8, k = r / 110, c = size / 2;
+  pen.setTransform(flat.width / size, 0, 0, flat.width / size, 0, 0); pen.clearRect(0, 0, size, size);
+  pen.fillStyle = '#0006'; pen.beginPath(); pen.arc(c, c, r + 8, 0, TAU); pen.fill();
+  pen.strokeStyle = '#fff'; pen.lineWidth = 2; pen.beginPath(); way.forEach((p, i) => i ? pen.lineTo(c - p.x * k, c - p.z * k) : pen.moveTo(c - p.x * k, c - p.z * k)); pen.closePath(); pen.stroke();
+  for (let car = 0; car < SPEC.cars; car++) { const p = P.placeRail(path, state.distance, SPEC, car); pen.fillStyle = car ? '#6fe0cf' : '#ff8a5c'; pen.beginPath(); pen.arc(c - p.x * k, c - p.z * k, 4, 0, TAU); pen.fill(); }
+}
+function hud() {
+  const slope = -Math.tan(P.placeRail(path, state.distance, SPEC).pitch) * 100;
+  $('hud').textContent = `${Math.round(state.speed * 3.6)} km/h\n里程 ${Math.round(state.distance)} / ${Math.round(path.length)} m\n坡度 ${slope >= 0 ? '+' : ''}${slope.toFixed(1)}%` + (pause.paused ? '\n已暫停，點一下繼續' : '');
+}
+size();
+P.createLoop({ step: 0, update: dt => { P.stepRail(state, input, path, SPEC, dt); hear(dt); }, draw: () => { draw(); hud(); }, paused: () => pause.paused, drawPaused: true }).start();
+window.demo = { path, spec: SPEC, state, input, sound, pause, cars, place, get noise() { return noise; }, get clacks() { return clacks; }, get voice() { return voice; } };
+</script></html>

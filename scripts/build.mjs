@@ -2,15 +2,21 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { Script } from 'node:vm';
 import { layout } from './layout.mjs';
+import { extract, WANTED } from './train-sim.mjs';
 const root = new URL('../', import.meta.url), read = f => readFileSync(new URL(f, root), 'utf8');
 const { version } = JSON.parse(read('package.json')), check = process.argv.includes('--check'), stale = [];
-export const PARTS = ['screen', 'input', 'buttons', 'loading', 'config', 'light', 'outdoor', 'models', 'batch', 'crowd', 'horde', 'indoor', 'particles', 'rain', 'water', 'underwaterview', 'grass', 'ground', 'grime', 'lens', 'forest', 'sound', 'engine', 'pause', 'quality', 'budget', 'stats', 'room', 'board', 'save', 'random', 'loop', 'caption', 'dash', 'share', 'warmup', 'timing', 'stream', 'people', 'motion', 'wear', 'drive', 'actors', 'stills', 'sit', 'ragdoll', 'sendless', 'keepshaders', 'pictures', 'bodylight', 'titlesign', 'report', 'online', 'pace', 'startlog', 'follow', 'device', 'radio', 'sight', 'underwater', 'shoal', 'swim'];
+export const PARTS = ['screen', 'input', 'buttons', 'loading', 'config', 'light', 'outdoor', 'models', 'batch', 'crowd', 'horde', 'indoor', 'particles', 'rain', 'water', 'underwaterview', 'grass', 'ground', 'grime', 'lens', 'forest', 'sound', 'engine', 'pause', 'quality', 'budget', 'stats', 'room', 'board', 'save', 'random', 'loop', 'caption', 'dash', 'share', 'warmup', 'timing', 'stream', 'people', 'motion', 'wear', 'drive', 'actors', 'stills', 'sit', 'ragdoll', 'sendless', 'keepshaders', 'pictures', 'bodylight', 'titlesign', 'report', 'online', 'pace', 'startlog', 'follow', 'device', 'radio', 'sight', 'underwater', 'shoal', 'swim', 'rail'];
 // src/<part>.js only forwards the old path; the part itself is in a folder of src/
 // src/<part>.js only forwards the old path; the part itself is in a folder of src/. A big part's own files (see layout.mjs) are not parts
 const { all, ownerOf } = layout(new URL('src/', root)), files = all.filter(f => f.includes('/') && !f.startsWith('base/') && !ownerOf(f));
 const source = part => { const hit = files.filter(f => f.endsWith(`/${part}.js`)); if (hit.length !== 1) throw new Error(`${part}: expected one file in a folder of src/, found ${hit.length}`); return `src/${hit[0]}`; };
 // import line in src/ -> the same library, wrapped so it leaves no global behind
-const vendor = { "import { create as createStick } from '../../vendor/nipplejs.mjs';": () =>
+// train_sim's viewer.js stays as it is in vendor/train_sim/; what `rail` calls is cut out of it into vendor/train_sim.mjs
+const train = extract(), trainFile = new URL('vendor/train_sim.mjs', root);
+if (check) { let old = ''; try { old = read('vendor/train_sim.mjs'); } catch { /* missing */ } if (old !== train) stale.push('vendor/train_sim.mjs'); } else writeFileSync(trainFile, train);
+const vendor = { [`import { ${WANTED.join(', ')} } from '../../../vendor/train_sim.mjs';`]: () =>
+  `const { ${WANTED.join(', ')} } = (() => {\n${train.replace(/^export \{.*\n/m, '').trim()}\nreturn { ${WANTED.join(', ')} };\n})();`,
+  "import { create as createStick } from '../../vendor/nipplejs.mjs';": () =>
   `/* nipplejs 1.0.4\n${read('vendor/nipplejs.LICENSE').trim()}\n*/\nconst createStick = (() => { const module = { exports: {} }, exports = module.exports;\n${read('vendor/nipplejs.js').trim()}\nreturn module.exports.create; })();` };
 // src/base/ holds small sums that parts share (it is not a part). What a part imports from there is copied into its dist/ file,
 // shut in so that only the names asked for are seen, and nothing of it is hung on Partmoor

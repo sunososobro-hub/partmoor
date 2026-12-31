@@ -23,6 +23,7 @@ export const SIGNS = {
   device: [/\bnavigator\s*\.\s*deviceMemory\b/g, '裝置分級'],
   stats: [/\.sendBeacon\s*\(/g, '匿名統計'],
   underwater: [/\b(?:function|const|class)\s+\w*(?:[Uu]nder[Ww]ater(?:Sound|Audio|Ambien)|[Bb]ubbles?Sound)\w*/g, '水下聲音'],
+  rail: [/\b(?:function|class)\s+(?:(?:create|step|update|drive|place)\w*?(?:Tram|Train(?![a-z])|RailCar|Bogie)\w*|(?:Tram|Train(?![a-z]))(?:Controller|Motion|Physics)\w*)/g, '列車在軌道上跑'],
   guard: [/\bfunction\s+(?:rateLimit|isRateLimited|checkRate(?:Limit)?)\s*\(/g, '後端限速、每日上限（server/guard.js）'],
 };
 /** kind of file -> where it belongs */

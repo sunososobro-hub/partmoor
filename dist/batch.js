@@ -1,4 +1,4 @@
-/* partmoor 0.36.0 batch | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.37.0 batch | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Hundreds of walls, chairs and lamps without hundreds of draw calls: put every copy down first, then all copies of one thing are drawn
@@ -53,5 +53,5 @@ function createBatch(THREE, o = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createBatch });
-P.parts.batch = '0.36.0';
+P.parts.batch = '0.37.0';
 })();
