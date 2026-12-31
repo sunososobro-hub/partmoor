@@ -5,7 +5,9 @@
  * (`base/textures/ground`, `surface`). Three ideas: patches come from noise, so nobody paints a mask; where two grounds meet the higher
  * one shows first, so grass stands out of the cracks instead of fading; one texture is laid twice at different places, so it does not repeat.
  * GROUND_GLSL is plain GLSL for WebGL 2 and works in any renderer. mixGround() puts one more ground into a three.js material, layerGround()
- * any number of them with their bumps. groundNodes() is the same in TSL, for WebGPURenderer. three.js is not imported here. */
+ * any number of them with their bumps. groundNodes() is the same in TSL, for WebGPURenderer. three.js is not imported here. *
+ * This file only passes the public names on; the code is in ground/ (glsl.js and nodes.js have the two sets of functions). */
+
 const { smoothBetween: alpineSmooth, smoothCurve } = (() => {
 // Small sums that several parts need. Not a part: no state, no three.js, no DOM, no imports. build.mjs copies what a part asks
 // for into its dist/ file, where nothing else can see it. Two sums belong together here only if they give the very same bits.
@@ -23,6 +25,8 @@ const smooth01 = x => { const t = Math.max(0, Math.min(1, x)); return t * t * (3
 const smoothBetween = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 return { smoothBetween, smoothCurve };
 })();
+
+// ground: the functions in plain GLSL.
 
 /** Functions only, no uniforms. Everything is in metres. Keep positions below about 40 000 m, or the noise gets coarse. */
 const GROUND_GLSL = `
@@ -94,6 +98,8 @@ vec2 groundTilt(sampler2D normals, vec2 at, float size, float swap, vec2 dx, vec
   return swap > 0. ? mix(a, (textureGrad(normals, t * at + .37, t * dx, t * dy).xy * 2. - 1.) * GROUND_TURN, swap) : a;
 }`;
 
+// ground: the same functions in TSL.
+
 const groundKits = new WeakMap();
 /**
  * GROUND_GLSL in the shader language of three.js (r180 or newer, WebGPURenderer): same names, same numbers. How to draw only; sizes, shares and
@@ -156,6 +162,8 @@ function groundNodes(TSL) {
   const kit = { groundHash, groundNoise, groundBlend, groundSnow, groundPlace, groundTexture, groundYard, paintLine }; groundKits.set(TSL.Fn, kit); return kit;
 }
 
+// ground: high-ground material, for the graphics card and for the CPU.
+
 /**
  * Opt-in high-ground material: the game supplies all distances, height units, colours and region.
  * profile: heightRange, slopeRange, distanceRange, usageRange and brightnessRange are increasing [low, high] pairs;
@@ -194,29 +202,6 @@ function groundAlpine(TSL, input, profile, noise = groundNodes(TSL).groundNoise)
   return { amount, color };
 }
 
-/**
- * Opt-in diffuse terrain relief, evaluated at the vertex if slope/height are already
- * available there. Multiplier in linear light, not a change to geometry or material masks.
- * slope is rise/run in world x,z, sun is the unit vector towards the light (y up).
- * height and horizontal distance use the caller's world units. The caller provides
- * heightRange, distanceRange, daylightRange (ordered pairs), contrast >= 0 and
- * maxShade/maxLight (0..1). Flat ground and overhead sun are neutral; back-facing
- * slopes darken, sun-facing slopes brighten. At night and near the camera it is 1.
- * No textures, derivatives or additional draw calls. Apply to the final diffuse
- * color after mixing surfaces in linear space; optionally fade across built-up land.
- * This enhances existing DEM form, not a cast-shadow or a substitute for finer DEM.
- */
-function groundRelief(TSL, { slope, sun, height, distance }, profile) {
-  const { float, smoothstep } = TSL;
-  const { heightRange, distanceRange, daylightRange, contrast, maxShade, maxLight } = profile;
-  // A horizontal sun dot the downhill direction. The vertical term of the
-  // Lambert normal is deliberately omitted: a flat plateau must stay neutral.
-  const form = slope.dot(sun.xz).mul(-Math.max(0, contrast)).clamp(-Math.min(1, Math.max(0, maxShade)), Math.min(1, Math.max(0, maxLight)));
-  const weight = smoothstep(...heightRange, height).mul(smoothstep(...distanceRange, distance))
-    .mul(smoothstep(...daylightRange, sun.y));
-  return float(1).add(form.mul(weight));
-}
-
 // The same integer hash and eased noise as groundNodes. Used for CPU material queries, not every pixel.
 function alpineHash(x, z) {
   return (Math.imul(Math.imul(x, 1597334673) ^ Math.imul(z, 3812015801 | 0), 1597334673) >>> 8) / 16777215;
@@ -243,6 +228,33 @@ function groundAlpineShare(input, profile, noise = alpineNoise) {
   return alpineSmooth(...heightRange, ragged) * alpineSmooth(...distanceRange, distance) *
     (1 - alpineSmooth(...usageRange, usage));
 }
+
+// ground: light and shade of hill slopes.
+
+/**
+ * Opt-in diffuse terrain relief, evaluated at the vertex if slope/height are already
+ * available there. Multiplier in linear light, not a change to geometry or material masks.
+ * slope is rise/run in world x,z, sun is the unit vector towards the light (y up).
+ * height and horizontal distance use the caller's world units. The caller provides
+ * heightRange, distanceRange, daylightRange (ordered pairs), contrast >= 0 and
+ * maxShade/maxLight (0..1). Flat ground and overhead sun are neutral; back-facing
+ * slopes darken, sun-facing slopes brighten. At night and near the camera it is 1.
+ * No textures, derivatives or additional draw calls. Apply to the final diffuse
+ * color after mixing surfaces in linear space; optionally fade across built-up land.
+ * This enhances existing DEM form, not a cast-shadow or a substitute for finer DEM.
+ */
+function groundRelief(TSL, { slope, sun, height, distance }, profile) {
+  const { float, smoothstep } = TSL;
+  const { heightRange, distanceRange, daylightRange, contrast, maxShade, maxLight } = profile;
+  // A horizontal sun dot the downhill direction. The vertical term of the
+  // Lambert normal is deliberately omitted: a flat plateau must stay neutral.
+  const form = slope.dot(sun.xz).mul(-Math.max(0, contrast)).clamp(-Math.min(1, Math.max(0, maxShade)), Math.min(1, Math.max(0, maxLight)));
+  const weight = smoothstep(...heightRange, height).mul(smoothstep(...distanceRange, distance))
+    .mul(smoothstep(...daylightRange, sun.y));
+  return float(1).add(form.mul(weight));
+}
+
+// ground: putting grounds into a three.js material (WebGLRenderer).
 
 /**
  * Lay a second ground over the `map` of a three.js material (Lambert, Standard, Phong or Basic). Changes the material: hand over a copy.
@@ -325,6 +337,8 @@ function layerGround(material, { layers, lines = '', soft = .15, drift = .25 }) 
   material.customProgramCacheKey = () => `${key}|partmoor-layers-${own}-${lines}-${soft}-${drift}-${JSON.stringify(layers.map(l => [l.size, l.amount, l.tint, l.bump, !!l.normal, old(l.map)]))}`; material.needsUpdate = true;
   return { uniforms };
 }
+
+// ground: a soil surface in TSL, with paving.
 
 /** Build a TSL soil surface once, inside the fragment Fn. All layers refer to
  * array textures. The caller supplies palette, world sizes in metres, blend

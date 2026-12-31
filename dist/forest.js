@@ -6,7 +6,9 @@
  * rectangles fit together. Near trees have real branches, further ones fewer, distant ones are pictures of the same tree; they dissolve
  * into one another. Leaves let the sun through. Beyond the last tree the ground itself is drawn as crowns, see `createForestGround`.
  * For three.js r180 or newer with WebGPURenderer (it falls back to WebGL 2 by itself). The game hands over `THREE` (three/webgpu) and `TSL`
- * (three/tsl); neither is imported here. Plants: meshmoor, styles/modern/realistic/nature/forest. */
+ * (three/tsl); neither is imported here. Plants: meshmoor, styles/modern/realistic/nature/forest. *
+ * This file only passes the public names on; the code is in forest/ (kinds.js has the defaults). */
+
 const { smoothBetween: smooth } = (() => {
 // Small sums that several parts need. Not a part: no state, no three.js, no DOM, no imports. build.mjs copies what a part asks
 // for into its dist/ file, where nothing else can see it. Two sums belong together here only if they give the very same bits.
@@ -24,6 +26,8 @@ const smooth01 = x => { const t = Math.max(0, Math.min(1, x)); return t * t * (3
 const smoothBetween = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 return { smoothBetween };
 })();
+
+// forest: the defaults and everything that can grow.
 
 const FOREST_DEFAULTS = {
   seed: 1,
@@ -45,9 +49,13 @@ const FOREST_KINDS = {
   sapling_a: 'young', sapling_b: 'young', shrub_wild: 'under', weed_flower: 'under', fern_clump: 'under', giant_taro: 'under', silvergrass: 'under',
 };
 
+// forest: repeatable chance by place, shared by the rules, the drawing and the bank.
+
 const hash = (x, z, salt) => { let n = Math.imul(x | 0, 374761393) + Math.imul(z | 0, 668265263) + Math.imul(salt | 0, 1442695041) | 0; n = Math.imul(n ^ n >>> 13, 1274126177); n = Math.imul(n ^ n >>> 15, 1911520717); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
 const noise = (x, z, salt) => { const i = Math.floor(x), j = Math.floor(z), u = smooth(0, 1, x - i), v = smooth(0, 1, z - j), a = hash(i, j, salt), b = hash(i + 1, j, salt), c = hash(i, j + 1, salt), d = hash(i + 1, j + 1, salt); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
 const pickOf = (list, r) => { let sum = 0; for (const [, w] of list) sum += w; r *= sum; for (const [k, w] of list) if ((r -= w) < 0) return k; return list[list.length - 1][0]; };
+
+// forest: what grows where, without any drawing.
 
 /**
  * The rules, without any drawing. Same options as createForest.
@@ -106,6 +114,8 @@ function forestLevels(d, levels, blend = .07) {
   for (let k = 0; k < levels.length; k++) { const from = t[k], to = k ? t[k - 1] : 1; if (to > from + 1e-4) out.push([k, from, to]); }
   return out;
 }
+
+// forest: loading the plants, and the one material of leaves and bark.
 
 /** Loads the plants. `load(name)` resolves to a glTF as GLTFLoader gives it, name = 'tree_slim_a', 'tree_slim_a_mid' ...; a plant that fails is left out. */
 async function loadForestPlants(THREE, load, kinds = Object.keys(FOREST_KINDS)) {
@@ -172,6 +182,8 @@ function forestMaterial(THREE, TSL, u, { map, normalMap, far, from, coverage = t
   }
   m.setupLightingModel = () => new LeafLight(); return m;
 }
+
+// forest: a wood in a given rectangle.
 
 /**
  * @param {object} THREE  three/webgpu     @param {object} TSL  three/tsl
@@ -247,6 +259,8 @@ function createForest(THREE, TSL, opts) {
     dispose() { for (const s of sets) for (const l of s) l.b.dispose(); for (const m of Object.values(mats)) m.dispose(); object.removeFromParent(); },
   };
 }
+
+// forest: the same wood without an end, around the camera in two draw calls.
 
 /** Triangles two by two: leaves and bark are made of four-cornered faces, so 4 corners do for what are 6 otherwise. A lonely triangle gets a second one without a surface */
 function forestQuads(I) {
@@ -366,6 +380,8 @@ function createForestAround(THREE, TSL, opts) {
   };
 }
 
+// forest: the slope beside a road, rules only.
+
 /** What stands on a bank, see bankRules. meshmoor, nature/bank; the others in nature/forest and nature */
 const BANK_PLANTS = ['bank_grass_a', 'bank_grass_b', 'bank_grass_c', 'bank_sweep', 'shrub_wild', 'fern_clump', 'weed_flower', 'silvergrass'];
 const BANK_STONES = ['bank_boulder', 'bank_slab', 'bank_shard'];
@@ -419,6 +435,8 @@ function bankRules(opts = {}) {
     },
   };
 }
+
+// forest: the crowns seen from far away, and the ground drawn with them.
 
 /**
  * The crowns of a wood as they look from far away, for a ground material of your own; `createForestGround` is made with it.
