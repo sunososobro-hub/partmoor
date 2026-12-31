@@ -1,6 +1,6 @@
 # 地、草、林、水、成批的東西（`src/world/land/`）
 
-零件：`ground` `grass` `forest` `grime` `water` `batch` `shoal` `underwaterview`
+零件：`ground` `grass` `forest` `grime` `water` `batch` `shoal` `underwaterview` `cables`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -100,6 +100,20 @@ under.update(renderer, camera, dt);             // 每格畫之前；回傳 0（
 - 第一次下水會編水面和背景的著色器，載入畫面裡可以先把眼睛放到水下熱身一次（`warmup`）。
 - 不支援舊的 `WebGLRenderer`。水面是一整片：水面上的東西（岸、船身水上部分）從水下看不到，只看到天空。`scene.background` 是圖片時不換（會提醒）。
 - 看 `demo/underwaterview.html`。電腦：![電腦](../demo/underwaterview-desktop.jpg) 手機直拿：![直拿](../demo/underwaterview-portrait.jpg) 手機橫拿：![橫拿](../demo/underwaterview-landscape.jpg)
+
+## 纜繩（`cables`，不用 three.js）
+
+```js
+const { sagTo, hangCable, cableHeight, hangerPlaces, findAnchor, rodMatrix } = Partmoor;
+const sag = sagTo(a[1], b[1], deckTop + 1), bends = hangCable(a, b, sag, 24);      // a、b：兩座塔頂 [x, y, z]，公尺；最低點離橋面 1 公尺
+const rods = bends.slice(1).map((p, i) => [bends[i], p, .06]);                      // 主纜一段一根，半徑 6 公分
+for (const t of hangerPlaces(length, 2.5)) rods.push([deckAt(t), [xAt(t), cableHeight(a[1], b[1], sag, t), zAt(t)], .015]);
+const foot = findAnchor(a, [-dx, -dz], (x, z) => groundHeight(x, z));               // 斜纜往岸上拉，碰到地面為止；地還沒載到回 null，之後再問
+rods.forEach(([from, to, radius], i) => rodMatrix(from, to, radius, mesh.instanceMatrix.array, i * 16));   // InstancedMesh，一次畫完
+```
+
+- 桿子的模型要站著：y 從 0 到 1、半徑 1（meshmoor `styles/modern/realistic/street/steel_cable.glb` 就是）。
+- 座標很大的地圖先減掉原點再給，`Float32Array` 才不會抖。
 
 ## 山林
 

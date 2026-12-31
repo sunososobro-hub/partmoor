@@ -22,7 +22,7 @@
 | `src/people/move/` | 人在特別的地方怎麼動：游泳 | `swim` |
 | `src/people/look/` | 人的樣子：受光 | `bodylight` |
 | `src/people/ride/` | 沿固定路線走的載具 | `rail` |
-| `src/world/land/` | 地、草、林、水、成批的東西 | `ground` `grass` `forest` `grime` `water` `underwaterview` `batch` `shoal` |
+| `src/world/land/` | 地、草、林、水、成批的東西 | `ground` `grass` `forest` `grime` `water` `underwaterview` `batch` `shoal` `cables` |
 | `src/world/sky/` | 天光、室內燈、雨、煙塵 | `light` `outdoor` `indoor` `rain` `particles` |
 | `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
@@ -90,6 +90,7 @@
 | 清楚好看的河面：近岸淺綠、河心深藍、倒映天空、碎亮點、斷續白線，順流走；也能當池塘和海（`WebGPURenderer`） | `water`（`clearWaterNodes`，貼圖用 `rippleNoise` 現做；石頭、柱子邊的泡沫和倒映岸上的樹、房子是可選的，用 `drawnBefore`） |
 | 成群的魚、魟魚：一種一次畫完，動作在顯卡算，玩家靠近會散開再聚回來（`WebGPURenderer`） | `shoal`（`createShoal`、`createManta`；模型由遊戲給：面向 +Z、+Y 向上、公尺） |
 | 潛到水下：紅色先消失、越深越遠越藍、水底晃動的光紋、從下面看水面是一圈看得到天空的圓窗（`WebGPURenderer`） | `underwaterview`（水上的水面用 `water`） |
+| 吊橋的主纜、吊索、拉到岸上的斜纜，也能當電線、纜車索、繩橋：纜繩怎麼垂、吊索在哪、斜纜落在地上哪裡、每一段怎麼擺（只算數字，不用 three.js） | `cables`（桿子和橋塔的模型在 meshmoor `modern/realistic/street/`，由遊戲畫） |
 | 草地 | `grass`（`WebGPURenderer` 給 `TSL`） |
 | 整片山林：樹、林下、路邊的芒草、遠山的樹冠 | `forest`（three.js r180 以上、`WebGPURenderer`；植物在 meshmoor `nature/forest/`）。開放世界、地圖用 `createForestAround`：跟著鏡頭長，整片兩次繪製 |
 | 路邊的土坡：長草壓過路緣、灌木、半埋的石頭 | `forest` 的 `bankRules` 加 `createForestAround`（植物和石頭在 meshmoor `nature/bank/`） |

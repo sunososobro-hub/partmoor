@@ -62,3 +62,4 @@ export * from './world/land/shoal.js';
 export * from './people/move/swim.js';
 export * from './people/ride/rail.js';
 export * from './control/menu.js';
+export * from './world/land/cables.js';
