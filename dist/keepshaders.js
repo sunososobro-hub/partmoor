@@ -1,4 +1,4 @@
-/* partmoor 0.34.0 keepshaders | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.35.0 keepshaders | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Shaders that have been built stay, and one that is not there yet does not hold up the picture. three.js throws a shader away with the last
@@ -39,5 +39,5 @@ function buildShadersBeside(renderer) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { KEEPSHADERS_DEFAULTS, keepShaders, buildShadersBeside });
-P.parts.keepshaders = '0.34.0';
+P.parts.keepshaders = '0.35.0';
 })();
