@@ -12,32 +12,38 @@
  * @param {object} THREE
  * @param {object} o
  *   surfaces   { id: { version, maps: { base, normal, orm } } }, each map either a source or { 512: source, 1024: source } by width.
- *              A source is whatever `load` understands, usually an address. A map that is left out is not sampled
+ *              A source is whatever `load` understands, usually an address; an object is one source per object. A table is a plain object
+ *              whose names are all widths. A map that is left out is not sampled
  *   load(source, role)   -> Promise of an image, an ImageBitmap, { data, width, height } or a THREE.Texture. role: 'base' | 'normal' | 'orm'.
- *              A Texture handed out twice for two colour spaces is not allowed: give a new one each call
+ *              A Texture handed out twice for two colour spaces is not allowed: give a new one each call. It is changed to be read as
+ *              glTF reads (flipY false, mipmaps, linear filters, repeat); a compressed one must already have v = 0 on top and bring its mipmaps
  *   anisotropy (1)
  * @returns {object}
  *   get(id, { size })    -> Promise of { id, version, size, maps: { base?, normal?, orm? } } (Textures), or null: unknown ID, no maps,
  *                           or one of them did not load (the whole surface falls back; asking again tries again).
  *                           size: the widest picture wanted (all of them). Per map the widest that fits, else the narrowest there is
  *   release(surface)     what get() gave, once it is no longer used; a picture nobody uses is disposed
- *   stats()              { textures, bytes }: what is held now; bytes is an estimate, RGBA8 with all mip levels
+ *   stats()              { textures, bytes }: what is held now; bytes is an estimate: RGBA8 with all mip levels, or the size of a compressed one's levels
  */
 function createSurfaces(THREE, { surfaces = {}, load, anisotropy = 1 } = {}) {
-  const held = new Map(), given = new WeakMap(), ids = new Map();
+  const held = new Map(), given = new WeakMap(), ids = new WeakMap();
+  let nextId = 0;
   const pick = (map, size) => {
-    if (!map || typeof map !== 'object') return { source: map, width: 0 };
-    const widths = Object.keys(map).map(Number).sort((a, b) => a - b), fit = widths.filter(w => w <= size), width = fit.length ? fit[fit.length - 1] : widths[0];
+    // a table of widths is a plain object with nothing but widths for names; every other object is a source
+    const names = map && [Object.prototype, null].includes(Object.getPrototypeOf(map)) ? Object.keys(map) : [];
+    if (!names.length || !names.every(n => /^[1-9]\d*$/.test(n))) return { source: map, width: 0 };
+    const widths = names.map(Number).sort((a, b) => a - b), fit = widths.filter(w => w <= size), width = fit.length ? fit[fit.length - 1] : widths[0];
     return { source: map[width], width };
   };
   const make = (got, role) => {
     let t = got;
-    if (!t?.isTexture) {
-      t = got?.data ? new THREE.DataTexture(got.data, got.width, got.height) : new THREE.Texture(got);
-      t.flipY = false; // as glTF: v = 0 is the top of the picture
-      t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
-      t.needsUpdate = true;
-    }
+    if (!t?.isTexture) t = got?.data ? new THREE.DataTexture(got.data, got.width, got.height) : new THREE.Texture(got);
+    // as glTF, also for a Texture handed over: v = 0 is the top of the picture, smaller copies are used. A compressed picture cannot be
+    // flipped or get copies made here: it keeps what it brought
+    const levels = t.mipmaps?.length || 0;
+    if (!t.isCompressedTexture) { t.flipY = false; t.premultiplyAlpha = false; t.generateMipmaps = !levels; }
+    t.minFilter = t.isCompressedTexture && levels < 2 ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+    t.needsUpdate = true;
     t.colorSpace = role === 'base' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = anisotropy;
     return t;
@@ -48,9 +54,11 @@ function createSurfaces(THREE, { surfaces = {}, load, anisotropy = 1 } = {}) {
     held.delete(key); h.ready.then(t => t?.dispose()); // the image may be the caller's: not closed
   };
   // one picture per version, source and colour space: two surfaces that name the same file share it
+  // an object is itself: told apart by which one it is, never by a name that a string could also be
   const hold = (version, source, role) => {
-    if (typeof source !== 'string' && !ids.has(source)) ids.set(source, `#${ids.size}`);
-    const key = `${role === 'base' ? 'srgb' : 'linear'} ${version} ${typeof source === 'string' ? source : ids.get(source)}`;
+    const object = source !== null && (typeof source === 'object' || typeof source === 'function');
+    if (object && !ids.has(source)) ids.set(source, nextId++);
+    const key = JSON.stringify([role === 'base', version, object ? 'object' : typeof source, object ? ids.get(source) : String(source)]);
     let h = held.get(key);
     if (!h) {
       h = { users: 0, texture: null, ready: null }; held.set(key, h);
@@ -79,7 +87,10 @@ function createSurfaces(THREE, { surfaces = {}, load, anisotropy = 1 } = {}) {
     },
     stats() {
       let textures = 0, bytes = 0;
-      for (const { texture: t } of held.values()) if (t) { textures++; bytes += Math.round((t.image?.width || 0) * (t.image?.height || 0) * 4 * 4 / 3); }
+      for (const { texture: t } of held.values()) if (t) {
+        textures++;
+        bytes += t.isCompressedTexture ? (t.mipmaps || []).reduce((sum, m) => sum + (m.data?.byteLength || 0), 0) : Math.round((t.image?.width || 0) * (t.image?.height || 0) * 4 * 4 / 3);
+      }
       return { textures, bytes };
     },
   };

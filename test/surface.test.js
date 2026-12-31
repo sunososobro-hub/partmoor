@@ -38,3 +38,22 @@ test('a new version is a new picture', async () => {
   const a = await kit.get('steel'); surfaces.steel = { version: 2, maps: { base: 'c8' } };
   assert.notEqual((await kit.get('steel')).maps.base, a.maps.base);
 });
+test('a Texture handed over is read the glTF way too: v = 0 on top, with smaller copies', async () => {
+  const mine = Object.assign(new Texture(picture(8)), { flipY: true, generateMipmaps: false, premultiplyAlpha: true, minFilter: 0, magFilter: 0, mipmaps: [] });
+  const kit = createSurfaces(THREE, { surfaces: { a: { version: 1, maps: { base: 'x' } } }, load: async () => mine });
+  const t = (await kit.get('a')).maps.base;
+  assert.equal(t, mine); assert.deepEqual([t.flipY, t.generateMipmaps, t.premultiplyAlpha, t.minFilter, t.magFilter, t.needsUpdate], [false, true, false, 2, 3, true]);
+});
+test('a compressed Texture keeps the copies it brought, and is counted by their size', async () => {
+  const levels = [{ data: new Uint8Array(64), width: 8, height: 8 }, { data: new Uint8Array(16), width: 4, height: 4 }];
+  const zip = n => Object.assign(new Texture({ width: 8, height: 8 }), { isCompressedTexture: true, flipY: false, generateMipmaps: false, mipmaps: levels.slice(0, n) });
+  const kit = createSurfaces(THREE, { surfaces: { a: { version: 1, maps: { base: 'two' } }, b: { version: 1, maps: { base: 'one' } } }, load: async s => zip(s === 'two' ? 2 : 1) });
+  const a = (await kit.get('a')).maps.base; assert.deepEqual([a.generateMipmaps, a.mipmaps.length, a.minFilter], [false, 2, 2]); assert.equal(kit.stats().bytes, 80);
+  assert.equal((await kit.get('b')).maps.base.minFilter, 3, 'one level: no mip filter, or it shows black');
+});
+test('an object can be a source; only a table of widths is a table', async () => {
+  const got = [], one = { url: 'steel.png' }, narrow = { url: 's512' }, wide = { url: 's1024' };
+  const kit = createSurfaces(THREE, { surfaces: { a: { version: 1, maps: { base: one } }, b: { version: 1, maps: { base: '#0' } }, c: { version: 1, maps: { base: { 512: narrow, 1024: wide } } }, d: { version: 1, maps: { base: one } } }, load: async s => { got.push(s); return picture(); } });
+  const a = await kit.get('a'), b = await kit.get('b'), c = await kit.get('c', { size: 600 }), d = await kit.get('d');
+  assert.deepEqual(got, [one, '#0', narrow]); assert.equal(got[0], one); assert.notEqual(a.maps.base, b.maps.base, 'a string cannot stand for an object'); assert.notEqual(c.maps.base, a.maps.base); assert.equal(d.maps.base, a.maps.base, 'the same object is one picture'); assert.equal(c.size, 512);
+});

@@ -444,7 +444,9 @@ material.metalnessNode = s.metalness; material.aoNode = s.ao;
 - `maps` 給字串就每個 mesh 自己帶（`mesh.userData[字串]`），貼圖不同也共用一個材質和著色器。自己有合併繪製判斷的遊戲，要把結果裡的 `names` 算進「長得不一樣」。
 - 一個模型只有一部分是這個材質：給 `mask`（0／1），範圍外照原樣而且不讀貼圖；一次繪製只能一套貼圖。
 - `uvScale`、`roughness` 這些給數字會寫進著色器；幾個材質只差這些數字時傳 uniform，才共用同一支。
-- 只吃沒壓縮的貼圖估得出 `stats().bytes`。透明度在 `s.alpha`，要不要裁切由遊戲接 `opacityNode` 或 `maskNode`。
+- `load` 交回的 `THREE.Texture` 會改成 glTF 的讀法（`flipY = false`、mipmap、線性濾波、重複）；壓縮貼圖改不了方向，要本來就是 v = 0 在上、自帶 mipmap。
+- 來源可以是物件（同一個物件算同一張）；全部鍵都是寬度數字的物件才當尺寸表。
+- 透明度在 `s.alpha`，要不要裁切由遊戲接 `opacityNode` 或 `maskNode`。
 
 ### 人身上的光（WebGPU）
 
@@ -661,6 +663,7 @@ const quality = Partmoor.createQuality({ start: log.safe ? 2 : device.level, app
 - **效能紀錄：自己寫。** stats.js 只給一個即時數字，看不到「卡的那一下在做什麼」，玩家也不能複製給你。
 
 ## 已經踩過的坑
+- 貼圖快取把任何物件來源都當尺寸表，`load` 收到 `undefined`，物件的內部代號還能撞上真字串而貼錯材質；呼叫端給的 Texture 沒改成 glTF 方向就上下顛倒（`surface`）。
 - TSL 的 `If(條件, () => x.assign(y))` 會把指定當成回傳值，整個材質報錯：callback 要加大括號。分支裡取貼圖要先在分支外取好 UV 的 `dFdx`、`dFdy` 再用 `.grad()`（`surface`）。
 - 手機鎖 30 格以後，自動畫質以為手機很慢，一路降到最低：照真正花的時間換算成沒鎖時的格數再給 `quality`（`pace` 的 `ticks`）。
 - 鎖幀用「離上一格夠久才跑」會越跑越慢（60 Hz 上變成 20 或忽快忽慢）：要對著節拍算，差 4 毫秒內都算準時（`pace`）。
