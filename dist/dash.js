@@ -68,7 +68,7 @@ function createDash(opts = {}) {
     if (item.draw) return void item.draw(l.box, value, max);
     const t = (item.text || dashText)(value), words = t === '' ? '' : t + (item.unit || '');
     if (words !== l.words) l.b.textContent = l.words = words;
-    if (l.bar) { const k = Math.max(0, Math.min(1, value / max)) || 0; l.bar.style.transform = `scaleX(${k})`; }
+    if (l.bar) { const k = Math.max(0, Math.min(1, value / max)) || 0; l.bar.style.transform = `scaleX(${k * .5})`; }
   }
   const ask = v => typeof v === 'function' ? v() : v, look = l => paint(l, l.live ? l.item.value() : l.value, ask(l.item.max));
   const need = key => { const l = lines.get(key); if (!l) throw new Error(`dash: no line called ${key}`); return l; };
