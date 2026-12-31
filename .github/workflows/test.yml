@@ -1,15 +1,65 @@
+# The browser tests run in parallel batches, and a pull request runs only those its files can touch: docs/tools.md.
 name: test
 on:
   push: { branches: [main] }
   pull_request:
 permissions: { contents: read }
+env: { PLAYWRIGHT: 1.63.0 }
 jobs:
-  test:
+  unit:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm test
-      - run: npm install --no-save playwright@1.63.0 three@0.128.0 three-new@npm:three@0.188.0 && npx playwright install --with-deps chromium
-      - run: npm run test:browser
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { batch: [1, 2, 3, 4, 5, 6, 7] }
+    steps:
+      # A pull request is checked out merged into its base: HEAD^1 is the base, so HEAD^1 to HEAD is just the pull request
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Which tests
+        id: pick
+        run: |
+          tests=$(node test/run.mjs --pick ${{ matrix.batch }}/7 ${{ github.event_name == 'pull_request' && '--since HEAD^1' || '' }})
+          echo "tests: ${tests:-none, this change does not need this batch}"
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
+          echo "image=$ImageOS" >> "$GITHUB_OUTPUT"
+      - if: steps.pick.outputs.tests != ''
+        id: browser
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.local/share/fonts
+            ~/.config/fontconfig/conf.d
+          key: chromium-${{ env.PLAYWRIGHT }}-${{ steps.pick.outputs.image }}-1
+      - if: steps.pick.outputs.tests != ''
+        run: npm install --no-save --no-audit --no-fund playwright@$PLAYWRIGHT three@0.128.0 three-new@npm:three@0.188.0
+      # The fonts go into the cache with the browser: fetching them takes longer than fetching the browser
+      - if: steps.pick.outputs.tests != '' && steps.browser.outputs.cache-hit != 'true'
+        run: |
+          npx playwright install --with-deps --only-shell chromium
+          mkdir -p ~/.local/share/fonts ~/.config/fontconfig/conf.d
+          cp -rL /usr/share/fonts/truetype /usr/share/fonts/opentype ~/.local/share/fonts/
+          cp -L /etc/fonts/conf.d/*.conf ~/.config/fontconfig/conf.d/
+      - if: steps.pick.outputs.tests != ''
+        run: node test/run.mjs $TESTS
+        env: { TESTS: '${{ steps.pick.outputs.tests }}' }
+  # The one to wait for: red if anything above is red, cancelled or never ran
+  test:
+    needs: [unit, browser]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.unit.result }}" = success
+      - run: test "${{ needs.browser.result }}" = success
