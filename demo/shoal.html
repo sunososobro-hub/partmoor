@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>partmoor 魚群和魟魚</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#0d4a62;color:#fff;font:16px system-ui,sans-serif}canvas{display:block;touch-action:none}#bar{position:fixed;left:max(12px,env(safe-area-inset-left));right:12px;bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;align-items:center;text-shadow:0 1px 3px #000}button{font:inherit;min-height:44px;padding:8px 16px;border:0;border-radius:8px;background:#f0e2bd;color:#2a2010}button[aria-pressed=true]{background:#2f5a2c;color:#fff}</style>
-<div id="bar"><button id="near" aria-pressed="false">玩家游進魚群</button><span id="n"></span></div>
+<div id="bar"><button id="near" aria-pressed="false">玩家游進魚群</button><button id="rays" aria-pressed="false">近看魟魚</button><span id="n"></span></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js"}}</script>
 <script type="module">
 // Fish and manta rays with stand-in shapes. Drag on the picture to move the "player" (the orange ball).  ?gl=1 uses WebGL 2  ?still=1 no clock of its own (for tests)
@@ -30,26 +30,30 @@ function ray() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(index); g.computeVertexNormals();
   return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#3d4f66', roughness: .6, side: THREE.DoubleSide }));
 }
-const silver = createShoal(THREE, TSL, { model: fish('#cfe3ea'), count: 160, at: [0, 0, 0], range: [4.5, 3], spread: [7, 2.6, 2], speed: 1.1, flee: { radius: 2.6 }, between: [-3.6, 4] });
-const gold = createShoal(THREE, TSL, { model: fish('#f2a93b'), count: 50, at: [1, -2, -2], range: [6, 4], spread: [4, 1.5, 1], speed: -.8, size: 1.2, seed: 5, flee: { radius: 2.6 }, between: [-3.6, 4] });
-const mantas = createManta(THREE, TSL, { model: ray(), count: 2, at: [0, 2, -4], range: [7, 5], speed: 1.3 });
+const silver = createShoal(THREE, TSL, { model: fish('#cfe3ea'), count: 160, at: [0, 0, 0], range: [4.5, 3], spread: [7, 2.6, 2], speed: 1.1, flee: { radius: 3 }, between: [-3.6, 4] });
+const gold = createShoal(THREE, TSL, { model: fish('#f2a93b'), count: 50, at: [1, -2, -2], range: [6, 4], spread: [4, 1.5, 1], speed: -.8, size: 1.2, seed: 5, flee: { radius: 3 }, between: [-3.6, 4] });
+const FAR = { at: [0, 1.6, -2], range: [7, 4] }, NEAR = { at: [0, .8, 2], range: [3, 1.6] };
+const mantas = createManta(THREE, TSL, { model: ray(), count: 2, speed: 1.3, ...FAR });
 const kinds = [silver, gold, mantas]; for (const k of kinds) scene.add(k.object);
 
 const player = new THREE.Mesh(new THREE.SphereGeometry(.3, 24, 16), new THREE.MeshStandardMaterial({ color: '#ff7a3d' })); player.visible = false; scene.add(player);
 const camera = new THREE.PerspectiveCamera(55, 1, .1, 200), goal = new THREE.Vector3(0, -.3, -1);
 function size() { R.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight;
   // held upright the picture is narrow: step back and look a little wider
-  camera.fov = camera.aspect < 1 ? 70 : 50; camera.position.set(0, 4.5, camera.aspect < 1 ? 16 : 11.5); camera.lookAt(goal); camera.updateProjectionMatrix(); }
+  camera.fov = camera.aspect < 1 ? 72 : 50; camera.position.set(0, camera.aspect < 1 ? 13 : 7, camera.aspect < 1 ? 17 : 10); camera.lookAt(goal); camera.updateProjectionMatrix(); }
 size(); addEventListener('resize', size);
-const near = document.getElementById('near'), where = new THREE.Vector3(0, 0, 3);
+const near = document.getElementById('near'), rays = document.getElementById('rays'), where = new THREE.Vector3();
+// the middle of the silver school right now
+const school = () => { const a = silver.uniforms.orbit.value, r = silver.uniforms.range.value; return new THREE.Vector3(r.x * Math.cos(a), .2, r.y * Math.sin(a)); };
 function show(on) { player.visible = on; near.setAttribute('aria-pressed', String(on)); }
-near.onclick = () => { where.set(0, 0, 3); show(!player.visible); };
+near.onclick = () => { where.copy(school()); show(!player.visible); };
+rays.onclick = () => { const on = rays.getAttribute('aria-pressed') !== 'true'; rays.setAttribute('aria-pressed', String(on)); silver.object.visible = gold.object.visible = !on; mantas.set(on ? NEAR : FAR); };
 const rayc = new THREE.Raycaster(), flat = new THREE.Plane(), v = new THREE.Vector2();
-function drag(e) { v.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); rayc.setFromCamera(v, camera); flat.set(new THREE.Vector3(0, 0, 1), -3); if (rayc.ray.intersectPlane(flat, where)) show(true); }
+function drag(e) { v.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); rayc.setFromCamera(v, camera); flat.set(new THREE.Vector3(0, 0, 1), -school().z); if (rayc.ray.intersectPlane(flat, where)) show(true); }
 R.domElement.addEventListener('pointerdown', drag); R.domElement.addEventListener('pointermove', e => { if (e.buttons || e.pointerType === 'touch') drag(e); });
 
 function step(dt) { player.position.copy(where); for (const k of kinds) k.update(dt, player.visible ? where : null); }
 function draw() { R.info.reset(); R.render(scene, camera); document.getElementById('n').textContent = `${R.info.render.drawCalls} 次繪製・${R.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'}`; }
-if (q.has('still')) window.demo = { R, camera, kinds, where, show, step(seconds) { for (let t = 0; t < seconds; t += 1 / 30) step(1 / 30); draw(); return R.info.render.drawCalls; } };
+if (q.has('still')) window.demo = { R, scene, camera, kinds, where, school, step(seconds) { for (let t = 0; t < seconds; t += 1 / 30) step(1 / 30); draw(); return R.info.render.drawCalls; } };
 else { let last = performance.now(); R.setAnimationLoop(now => { step(Math.min(.05, (now - last) / 1000)); last = now; draw(); }); }
 </script>

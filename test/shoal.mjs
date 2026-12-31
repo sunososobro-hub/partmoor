@@ -54,6 +54,11 @@ out.tall = Math.max(...shots.map(l => { const b = bounds(l); return b[3] - b[2];
 // a lit material with normals compiles, and the source material is not touched
 const lit = new THREE.MeshStandardMaterial({ color: 0xffffff }), shaped = createManta(THREE, TSL, { model: { geometry: new THREE.SphereGeometry(1).computeTangents() ?? new THREE.SphereGeometry(1), material: lit } });
 scene.clear(); scene.add(shaped.object, new THREE.AmbientLight(0xffffff, 3)); R.setRenderTarget(rt); R.render(scene, front); R.setRenderTarget(null); out.untouched = !lit.positionNode; shaped.dispose(); out.gone = !shaped.object.parent;
+// lit from above, the back of a flapping ray stays bright: the normals bend with the wings (and turn with the animal)
+const sun = new THREE.DirectionalLight(0xffffff, 3); sun.position.set(0, 1, 0);
+const ray = createManta(THREE, TSL, { model: { geometry: new THREE.PlaneGeometry(4, 1, 48, 1).rotateX(-Math.PI / 2), material: new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1 }) }, range: [6, 6], speed: 1, bob: 0, spread: [0, 0, 0], size: 4, jitter: 0 });
+out.light = [];
+for (let i = 0; i < 4; i++) { scene.clear(); scene.add(ray.object, sun); R.setRenderTarget(rt); R.render(scene, top); R.setRenderTarget(null); const d = await R.readRenderTargetPixelsAsync(rt, 0, 0, N, N), v = []; for (let k = 0; k < d.length; k += 4) if (d[k] > .001) v.push(d[k]); v.sort((a, b) => a - b); out.light.push([v.length, v[v.length * .05 | 0], v[v.length >> 1], v.at(-1)].map(x => +x.toFixed(3))); run(ray, 1.3); }
 out.scare = [stepScare(0, .2, true), stepScare(1, 10, false)];
 window.out = out;
 } catch (e) { window.out = { error: e.stack || String(e) }; }
@@ -71,7 +76,7 @@ try {
     assert.ok(o.back > .97, 'back again: ' + o.back); assert.ok(o.far > .999, 'far from the player nothing changes: ' + o.far);
     for (const h of o.heading) assert.ok(h < .25, 'looks where it goes: ' + o.heading); assert.ok(Math.abs(o.radius - 8) < .3, 'on the loop: ' + o.radius); assert.ok(Math.abs(o.turned - 2 * 2 / 8) < .05, 'metres per second: ' + o.turned); assert.equal(o.none, 0, 'setCount');
     assert.ok(o.ys[0] > -1.4 && o.ys[1] < 1.4, 'between: ' + o.ys); assert.ok(o.tall > 1.5 && o.flaps < .9, 'wings flap: ' + o.tall + ' ' + o.flaps); assert.ok(o.untouched && o.gone);
-    assert.ok(o.scare[0] > .7 && o.scare[1] === 0); console.log('shoal', o.webgpu ? 'WebGPU' : 'WebGL 2', 'ok');
+    for (const l of o.light) assert.ok(l[0] > 300 && l[2] > .5 && l[1] > .25, 'lit from above: ' + l); assert.ok(o.scare[0] > .7 && o.scare[1] === 0); console.log('shoal', o.webgpu ? 'WebGPU' : 'WebGL 2', 'ok');
   }
   // the demo page: desktop on both, then a phone held upright and sideways
   const phone = { isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
@@ -80,9 +85,10 @@ try {
     const calls = await p.evaluate('demo.step(3)'), shot = async n => { if (process.env.SHOW) await p.screenshot({ path: path.join(process.env.SHOW, `shoal-${name}-${n}.png`) }); return p.screenshot(); };
     await p.waitForTimeout(300); const calm = await shot('calm');
     // a real finger (or mouse) puts the player into the school
-    const [x, y] = await p.evaluate(() => { const v = demo.where.clone().set(0, 0, 3).project(demo.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
+    const [x, y] = await p.evaluate(() => { const v = demo.school().project(demo.camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
     if (shape.hasTouch) await p.touchscreen.tap(x, y); else await p.mouse.click(x, y);
-    assert.equal(await p.getAttribute('#near', 'aria-pressed'), 'true', name + ': the player is in'); await p.evaluate('demo.step(1.5)'); await p.waitForTimeout(300); const scare = await shot('scare');
+    assert.equal(await p.getAttribute('#near', 'aria-pressed'), 'true', name + ': the player is in'); await p.evaluate('demo.step(1.2)'); await p.waitForTimeout(300); const scare = await shot('scare');
+    await p.click('#rays'); await p.evaluate('demo.step(1)'); await p.waitForTimeout(300); await shot('manta');
     assert.ok(!calm.equals(scare)); assert.ok(!bad.length, bad.join('\n')); assert.ok(calls <= 6, 'sea bed and one call a kind: ' + calls); console.log('shoal demo', name, calls, 'draw calls ok'); await p.close();
   }
 } finally { await br.close(); srv.close(); }

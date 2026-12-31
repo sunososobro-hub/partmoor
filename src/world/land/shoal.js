@@ -127,7 +127,7 @@ function swimmers(THREE, TSL, o, manta) {
     side.assign(normalize(cross(up, forward)));
     back.assign(cross(forward, side));
 
-    const normal = normals ? normalize(uNormal.mul(normalGeometry)).toVar() : vec3(0, 1, 0).toVar();
+    let normal = normals ? normalize(uNormal.mul(normalGeometry)).toVar() : vec3(0, 1, 0);
     if (manta) {
       const lean = u.bank.mul(u.way), s = side.mul(cos(lean)).add(back.mul(sin(lean))).toVar(), b = back.mul(cos(lean)).sub(side.mul(sin(lean))).toVar();
       side.assign(s); back.assign(b);
@@ -136,7 +136,7 @@ function swimmers(THREE, TSL, o, manta) {
       const phase = u.beat.add(seed.x.mul(5)).sub(reachOut.mul(1.2)).toVar();
       body.y.addAssign(pow(reachOut, 1.6).mul(sin(phase)).sub(sin(u.beat.add(seed.x.mul(5))).mul(.28)).mul(u.swing).mul(span));
       const slope = pow(reachOut, .6).mul(1.6).mul(sin(phase)).sub(pow(reachOut, 1.6).mul(1.2).mul(cos(phase))).mul(u.swing).mul(sign(out));
-      normal.assign(vec3(normal.x.sub(normal.y.mul(slope)), normal.y, normal.z));
+      normal = vec3(normal.x.sub(normal.y.mul(slope)), normal.y, normal.z);
       const along = body.z.sub(float(end).mul(grown)).div(float(long).mul(grown));
       const tail = clamp(along.div(o.tail), 0, 1).oneMinus().mul(smoothstep(.04, .14, abs(out)).oneMinus());
       body.x.addAssign(tail.mul(u.sway).mul(span).mul(sin(u.slow.sub(along.mul(4)))));
@@ -147,7 +147,7 @@ function swimmers(THREE, TSL, o, manta) {
       const phase = u.beat.add(seed.x.mul(40)).add(along.mul(4)).toVar(), swing = u.swing.mul(size).mul(fright.add(1)).toVar();
       body.x.addAssign(swing.mul(part).mul(sin(phase)));
       const slope = swing.mul(sin(phase).mul(step(along, PIVOT)).div(-PIVOT).add(part.mul(cos(phase)).mul(4))).div(size);
-      normal.assign(vec3(normal.x, normal.y, normal.z.sub(normal.x.mul(slope))));
+      normal = vec3(normal.x, normal.y, normal.z.sub(normal.x.mul(slope)));
     }
     const out = v => side.mul(v.x).add(back.mul(v.y)).add(forward.mul(v.z));
     if (normals) normalLocal.assign(normalize(out(normal)));
