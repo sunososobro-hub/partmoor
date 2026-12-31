@@ -5,7 +5,7 @@
 - `src/` 裡一個零件一個檔（太大的見下一條）。零件之間不互相 import，只能用 `src/base/`（沒有狀態、不碰 three.js 和 DOM 的小函式；打包時內嵌進各自的 `dist/`，不掛到 `Partmoor`）。
 - 零件實作放在依用途分的資料夾（`src/<分類>/<零件>.js`，分類見 `PARTS.md` 的「src/ 目錄」）。一層超過 10 個零件就往下分。`src/` 最上層只放 `index.js` 和舊路徑的轉接檔（不算在 10 個裡）；已有的轉接檔不能刪、不能放程式。新零件不用做轉接檔。
 - 太大的零件可以在零件檔旁開同名資料夾放它自己的檔（`src/<分類>/<零件>/*.js`，例如 `forest`、`ground`）。零件檔只用 `export { … } from` 轉出公開名字（順序照舊）；那些檔不算零件，只能引入同一個資料夾的檔和 `src/base/`，引入不能用 `as` 改同層的名字，檔名不必登記。`npm run build` 把它們併回一個 `dist/<零件>.js`。
-- 只有 `light`、`outdoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`underwaterview`、`grass`、`ground`、`grime`、`lens`、`forest`、`indoor`、`warmup`、`sendless`、`keepshaders`、`bodylight`、`shoal` 碰 three.js，而且由遊戲把自己的 THREE 傳進來，這裡不 import、不綁版本；對不上的著色器要提醒並保持原樣，不可以換一半。
+- 只有 `light`、`outdoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`underwaterview`、`grass`、`ground`、`grime`、`lens`、`forest`、`indoor`、`warmup`、`sendless`、`keepshaders`、`bodylight`、`shoal`、`rail` 碰 three.js，而且由遊戲把自己的 THREE 傳進來，這裡不 import、不綁版本；對不上的著色器要提醒並保持原樣，不可以換一半。
 - **已經公開的名字、參數、預設值、回傳形狀不能改名、刪掉或換意思，只能新增。** 非改不可就加新名字，舊的留著。用線上載入的遊戲不重新部署就會拿到新版。
 - 改 `src/` 後：`npm run build`，`dist/` 一起提交，然後 `npm test` 和 `npm run test:browser` 都要過。
 - **每個零件都要顧電腦、手機直拿、手機橫拿。** 新零件和改動三種都要試過；跟操作或畫面位置有關的，在 `test/phone.mjs` 用真的手指跑直拿和橫拿，再加一段電腦。

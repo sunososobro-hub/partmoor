@@ -148,7 +148,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-src/people/ride/rail.js (and dist/rail.js), the train half of src/av/engine.js (and dist/engine.js), and the reference sums in test/rail.test.js: ported and rewritten from web/viewer.js and sound_system.py of https://github.com/pondahai/train_sim (commit 4be6a36a4fbad5b95e253a68522c0f03d9e6e4cd). Code only; none of its pictures, sounds or scene files.
+vendor/train_sim/ (viewer.js and LICENSE, untouched), vendor/train_sim.mjs and dist/rail.js (the functions cut out of it), and the lines src/people/ride/rail.js copies from it or from sound_system.py: https://github.com/pondahai/train_sim (commit in vendor/train_sim/pin.json). Code only; none of its pictures, sounds or scene files.
 
 MIT License
 

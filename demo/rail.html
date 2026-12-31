@@ -1,5 +1,6 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>partmoor 列車範例</title>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#9cc3dc;color:#fff;font:15px/1.45 system-ui,sans-serif;touch-action:none}canvas{position:fixed;inset:0;width:100%;height:100%}
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#9cc3dc;color:#fff;font:15px/1.45 system-ui,sans-serif;touch-action:none}#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#m{position:fixed;right:calc(6px + env(safe-area-inset-right));top:calc(60px + env(safe-area-inset-top));pointer-events:none}
 #hud{position:fixed;left:calc(12px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));pointer-events:none;white-space:pre-line;text-shadow:0 1px 3px #000,0 0 3px #000}
 button{position:fixed;border:0;padding:0;border-radius:50%;width:76px;height:76px;background:#2d5b6b;color:#fff;font:700 17px system-ui,sans-serif;box-shadow:0 2px 8px #0006;touch-action:none}
 button[aria-pressed=true]{background:#ffd76a;color:#222}
@@ -8,13 +9,14 @@ button[aria-pressed=true]{background:#ffd76a;color:#222}
 #reverse{left:calc(18px + env(safe-area-inset-left));bottom:calc(22px + env(safe-area-inset-bottom));width:66px;height:66px}
 #sound{right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));width:auto;height:44px;padding:0 16px;border-radius:22px;font-size:15px}
 @media (pointer:fine){#hud::after{content:"\A W／↑ 加速　S／空白 煞車　R 倒車　M 聲音";white-space:pre}}</style>
-<canvas id="c"></canvas><div id="hud"></div>
+<canvas id="c"></canvas><canvas id="m"></canvas><div id="hud"></div>
 <button id="sound" aria-pressed="false">聲音：開</button><button id="go">加速</button><button id="brake">煞車</button><button id="reverse">倒車</button>
-<script src="../dist/screen.js"></script><script src="../dist/buttons.js"></script><script src="../dist/pause.js"></script><script src="../dist/loop.js"></script><script src="../dist/sound.js"></script><script src="../dist/engine.js"></script><script src="../dist/rail.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../dist/screen.js"></script><script src="../dist/buttons.js"></script><script src="../dist/pause.js"></script><script src="../dist/loop.js"></script><script src="../dist/sound.js"></script><script src="../dist/rail.js"></script>
 <script>
 const $ = i => document.getElementById(i), P = Partmoor, TAU = Math.PI * 2;
 // ---- the line: a made-up ring of bends and two hills; a game brings its own points ----
-const path = P.createRailPath(Array.from({ length: 240 }, (_, i) => { const a = i / 240 * TAU, r = 80 + 24 * Math.cos(3 * a); return { x: r * Math.sin(a), y: 5.5 + 4.5 * Math.sin(2 * a), z: r * Math.cos(a) }; }), { closed: true });
+const path = P.createRailPath(THREE, Array.from({ length: 240 }, (_, i) => { const a = i / 240 * TAU, r = 80 + 24 * Math.cos(3 * a); return { x: r * Math.sin(a), y: 5.5 + 4.5 * Math.sin(2 * a), z: r * Math.cos(a) }; }), { closed: true });
 const SPEC = { length: 12, spacing: 8, wheelbase: 1.8, cars: 2, coupling: .8, maxSpeed: 25 };
 const axles = P.trainAxles(SPEC);
 const joints = []; for (let at = 12; at < path.length - 6; at += 25) joints.push({ at, gain: .55 });
@@ -54,97 +56,64 @@ const KEYS = { KeyW: 'go', ArrowUp: 'go', KeyS: 'brake', ArrowDown: 'brake', Spa
 addEventListener('keydown', e => { if (KEYS[e.code]) { e.preventDefault(); wake(); set(KEYS[e.code], e.code, true); } else if (e.code === 'KeyM' && !e.repeat) toggle(); });
 addEventListener('keyup', e => { if (KEYS[e.code]) set(KEYS[e.code], e.code, false); });
 addEventListener('pointerdown', wake); addEventListener('pointerup', wake); addEventListener('blur', release);
-// ---- the picture: a small camera of its own, so this page needs no three.js ----
-const canvas = $('c'), pen = canvas.getContext('2d'), screen = P.createScreen({ onChange: size });
-let W = 0, H = 0, focal = 1, eye = { x: 0, y: 0, z: 0 }, axes = null;
+// ---- the picture: a ring of track and two cars made of boxes ----
+const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .5, 900), screen = P.createScreen({ onChange: size });
+scene.background = new THREE.Color('#9cc3dc'); scene.fog = new THREE.Fog('#9cc3dc', 150, 420);
+scene.add(new THREE.HemisphereLight('#ffffff', '#5c6b4a', .8)); const sun = new THREE.DirectionalLight('#ffffff', .6); sun.position.set(60, 100, 30); scene.add(sun);
+const mats = new Map(), mat = color => mats.get(color) || mats.set(color, new THREE.MeshLambertMaterial({ color })).get(color);
+function box(to, wide, high, long, color, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(new THREE.BoxGeometry(wide, high, long), mat(color)); m.position.set(x, y, z); to.add(m); return m; }
+scene.add(new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000).rotateX(-Math.PI / 2), mat('#6f8f55')));
+const grid = new THREE.GridHelper(260, 13, '#64824c', '#64824c'); grid.position.y = .02; scene.add(grid);
+// the track: short pieces laid along the path, a tie every 2 metres, a pillar where it is high
+const RAIL = .2, piece = path.length / Math.round(path.length / 2);
+for (let at = 0, i = 0; at < path.length - piece / 2; at += piece, i++) {
+  const a = path.at(at), b = path.at(at + piece), bed = new THREE.Group(), flat = Math.hypot(b.x - a.x, b.z - a.z);
+  bed.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); bed.rotation.order = 'YXZ'; bed.rotation.set(-Math.atan2(b.y - a.y, flat), Math.atan2(b.x - a.x, b.z - a.z), 0);
+  const long = Math.hypot(flat, b.y - a.y) + .05;
+  box(bed, 3, .14, long, '#8a8378', 0, -.1); box(bed, 2.4, .08, .5, '#4d3b2c', 0, .01);
+  for (const side of [-.72, .72]) box(bed, .1, .15, long, '#e8ecef', side, RAIL / 2);
+  scene.add(bed);
+  if (i % 6 === 0 && a.y > 1.2) box(scene, .6, a.y - .15, .6, '#8b8f93', a.x, (a.y - .15) / 2, a.z);
+}
+for (const j of joints) if (j.gain > .8) { const p = path.at(j.at), mark = box(scene, 3.4, .06, .35, '#ffd76a', p.x, p.y + .1, p.z); mark.rotation.y = p.heading; }
+// the cars: the origin is the middle of the car on the rail head, as placeRail gives it
+const cars = Array.from({ length: SPEC.cars }, (_, car) => {
+  const g = new THREE.Group(), half = SPEC.length / 2 - .1; g.rotation.order = 'YXZ'; scene.add(g);
+  box(g, 2.7, 2.75, half * 2, car ? '#2f7f73' : '#c8552f', 0, 2.2); box(g, 2.72, .18, half * 2 + .02, '#d8dee2', 0, 3.66);
+  for (let a = -half + 1.45; a < half - .8; a += 2.1) box(g, 2.74, 1.1, 1.5, '#bfe3ee', 0, 2.55, a);
+  for (const end of [-1, 1]) box(g, 2, 1.1, .04, '#bfe3ee', 0, 2.6, end * (half + .01));
+  if (car === 0) for (const s of [-.8, .8]) box(g, .4, .28, .05, '#fff3b0', s, 1.35, half + .01);
+  if (car === SPEC.cars - 1) for (const s of [-.8, .8]) box(g, .4, .28, .05, '#e0362c', s, 1.35, -half - .01);
+  for (const end of [-1, 1]) box(g, 2.3, .7, 3.2, '#2b3136', 0, .5, end * SPEC.spacing / 2);
+  return g;
+});
+let W = 0, H = 0;
 function size() {
-  const ratio = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; canvas.width = W * ratio; canvas.height = H * ratio; pen.setTransform(ratio, 0, 0, ratio, 0, 0);
-  focal = H / 2 / Math.tan(screen.fov({ across: 62, min: 46, max: 72 }) * Math.PI / 360);
+  W = innerWidth; H = innerHeight; renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.setSize(W, H, false);
+  camera.aspect = W / H; camera.fov = screen.fov({ across: 62, min: 46, max: 72 }); camera.updateProjectionMatrix();
+  const flat = $('m'), ratio = Math.min(2, devicePixelRatio || 1), r = Math.min(W, H) < 500 ? 40 : 62; flat.width = flat.height = (r * 2 + 16) * ratio; flat.style.width = flat.style.height = r * 2 + 16 + 'px';
 }
-function look(from, at) {
-  const fx = at.x - from.x, fy = at.y - from.y, fz = at.z - from.z, flat = Math.hypot(fx, fz) || 1, far = Math.hypot(flat, fy);
-  const f = [fx / far, fy / far, fz / far], r = [-fz / flat, 0, fx / flat];
-  eye = from; axes = { f, r, u: [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]] };
-}
-const seen = p => { const x = p.x - eye.x, y = p.y - eye.y, z = p.z - eye.z, d = a => x * a[0] + y * a[1] + z * a[2]; return [d(axes.r), d(axes.u), d(axes.f)]; };
-const NEAR = .6, flat = ([x, y, z]) => [W / 2 + focal * x / z, H * .5 - focal * y / z];
-/** corners in the world -> the part in front of the eye, on the screen */
-function project(points) {
-  const c = points.map(seen), out = [];
-  for (let i = 0; i < c.length; i++) {
-    const a = c[i], b = c[(i + 1) % c.length];
-    if (a[2] >= NEAR) out.push(flat(a));
-    if ((a[2] >= NEAR) !== (b[2] >= NEAR)) { const t = (NEAR - a[2]) / (b[2] - a[2]); out.push(flat([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR])); }
-  }
-  return out;
-}
-function shape(points, fill, stroke, width = 1) {
-  const s = project(points); if (s.length < 2) return;
-  pen.beginPath(); s.forEach(([x, y], i) => i ? pen.lineTo(x, y) : pen.moveTo(x, y));
-  if (fill) { pen.closePath(); pen.fillStyle = fill; pen.fill(); }
-  if (stroke) { pen.strokeStyle = stroke; pen.lineWidth = width; pen.stroke(); }
-}
-/** a point `left`, `up`, `ahead` of a pose {x, y, z, heading, pitch}, in the way of three.js 'YXZ' */
-function on3(p, left, up, ahead) {
-  const cp = Math.cos(p.pitch || 0), sp = Math.sin(p.pitch || 0), y = up * cp - ahead * sp, z = up * sp + ahead * cp, c = Math.cos(p.heading), s = Math.sin(p.heading);
-  return { x: p.x + left * c + z * s, y: p.y + y, z: p.z - left * s + z * c };
-}
-// the track, cut into short pieces once
-const pieces = Array.from({ length: Math.ceil(path.length / 2.5) }, (_, i) => { const n = Math.ceil(path.length / 2.5), at = i * path.length / n, a = path.at(at), b = path.at(at + path.length / n); return { at, a, b }; });
-function drawTrack() {
-  const list = pieces.map(p => ({ p, z: seen(p.a)[2] })).filter(o => o.z > -3 && o.z < 260).sort((a, b) => b.z - a.z);
-  for (const { p, z } of list) {
-    const i = Math.round(p.at / 2.5);
-    if (i % 5 === 0 && p.a.y > 1.2) shape([on3(p.a, 0, -.3, 0), { x: p.a.x, y: 0, z: p.a.z }], null, '#8b8f93', Math.max(1, focal * .5 / Math.max(z, 8)));
-    shape([on3(p.a, -1.5, -.15, 0), on3(p.a, 1.5, -.15, 0), on3(p.b, 1.5, -.15, 0), on3(p.b, -1.5, -.15, 0)], '#8a8378');
-    shape([on3(p.a, -1.2, -.05, .4), on3(p.a, 1.2, -.05, .4), on3(p.a, 1.2, -.05, 1.1), on3(p.a, -1.2, -.05, 1.1)], '#4d3b2c');
-    for (const side of [-.72, .72]) shape([on3(p.a, side, .05, 0), on3(p.b, side, .05, 0)], null, '#e8ecef', Math.max(1, focal * .12 / Math.max(z, 6)));
-  }
-  for (const j of joints) if (j.gain > .8) shape([on3(path.at(j.at), -1.6, .1, 0), on3(path.at(j.at), 1.6, .1, 0)], null, '#ffd76a', 3);
-}
-/** a box standing on a pose; `paint` is one colour for the top, one for the sides, one for the ends; `more` draws on a face that shows */
-function box(pose, wide, low, high, from, to, paint, more) {
-  const l = wide / 2, v = (s, u, a) => on3(pose, s * l, u ? high : low, a ? to : from);
-  const faces = [['top', [v(-1, 1, 0), v(1, 1, 0), v(1, 1, 1), v(-1, 1, 1)], [0, 1, 0]], ['left', [v(1, 0, 0), v(1, 0, 1), v(1, 1, 1), v(1, 1, 0)], [1, 0, 0]], ['right', [v(-1, 0, 0), v(-1, 0, 1), v(-1, 1, 1), v(-1, 1, 0)], [-1, 0, 0]],
-    ['front', [v(-1, 0, 1), v(1, 0, 1), v(1, 1, 1), v(-1, 1, 1)], [0, 0, 1]], ['back', [v(-1, 0, 0), v(1, 0, 0), v(1, 1, 0), v(-1, 1, 0)], [0, 0, -1]]];
-  const shown = [];
-  for (const [name, corners, n] of faces) {
-    const o = on3({ x: 0, y: 0, z: 0, heading: pose.heading, pitch: pose.pitch }, ...n), m = corners.reduce((s, p) => ({ x: s.x + p.x / 4, y: s.y + p.y / 4, z: s.z + p.z / 4 }), { x: 0, y: 0, z: 0 });
-    if (o.x * (eye.x - m.x) + o.y * (eye.y - m.y) + o.z * (eye.z - m.z) > 0) shown.push({ name, corners, m, far: seen(m)[2] });
-  }
-  for (const f of shown.sort((a, b) => b.far - a.far)) { shape(f.corners, paint[f.name === 'top' ? 0 : f.name === 'left' || f.name === 'right' ? 1 : 2], '#1d2b33'); more?.(f.name); }
-}
-function drawTrain() {
-  const cars = Array.from({ length: SPEC.cars }, (_, car) => ({ car, pose: P.placeRail(path, state.distance, SPEC, car) })).sort((a, b) => seen(b.pose)[2] - seen(a.pose)[2]);
-  for (const { car, pose } of cars) {
-    const middle = state.distance + P.RAIL_DEFAULTS.front - SPEC.length / 2 - car * (SPEC.length + SPEC.coupling);
-    // the bogies sit on the rails themselves: in a bend they stick out from under the straight body
-    for (const end of [-1, 1]) { const at = middle + end * SPEC.spacing / 2, p = path.at(at); p.pitch = pose.pitch; box(p, 2.3, .15, .85, -1.6, 1.6, ['#3b4248', '#2b3136', '#23282c']); }
-    const half = SPEC.length / 2 - .1;
-    box(pose, 2.7, .95, 3.7, -half, half, ['#d8dee2', car ? '#2f7f73' : '#c8552f', car ? '#256259' : '#9d4224'], face => {
-      if (face === 'left' || face === 'right') { const s = face === 'left' ? 1.36 : -1.36; for (let a = -half + .7; a < half - 1.6; a += 2.1) shape([on3(pose, s, 2.1, a), on3(pose, s, 2.1, a + 1.5), on3(pose, s, 3.2, a + 1.5), on3(pose, s, 3.2, a)], '#bfe3ee'); }
-      if (face === 'front' || face === 'back') { const a = face === 'front' ? half + .01 : -half - .01; shape([on3(pose, -1, 2.1, a), on3(pose, 1, 2.1, a), on3(pose, 1, 3.3, a), on3(pose, -1, 3.3, a)], '#bfe3ee'); const lamp = face === 'front' && car === 0 ? '#fff3b0' : face === 'back' && car === SPEC.cars - 1 ? '#e0362c' : null; if (lamp) for (const s of [-.8, .8]) shape([on3(pose, s - .2, 1.2, a), on3(pose, s + .2, 1.2, a), on3(pose, s + .2, 1.5, a), on3(pose, s - .2, 1.5, a)], lamp); }
-    });
-  }
-}
+const spot = {};
+function place() { cars.forEach((g, car) => { const p = P.placeRail(path, state.distance, SPEC, car, spot); g.position.set(p.x, p.y + RAIL, p.z); g.rotation.set(p.pitch, p.heading, 0); }); }
 let view = null;
 function draw() {
+  place();
   // behind and above the middle of the train, a little to one side so the bend shows
-  const total = SPEC.cars * SPEC.length + (SPEC.cars - 1) * SPEC.coupling, mid = state.distance + P.RAIL_DEFAULTS.front - total / 2, m = path.at(mid), tall = H > W;
+  const total = SPEC.cars * SPEC.length + (SPEC.cars - 1) * SPEC.coupling, m = path.at(state.distance + 1 - total / 2), tall = H > W;
   const back = tall ? 34 : 27, side = tall ? 7 : 11;
   view ??= m.heading;
   view += Math.atan2(Math.sin(m.heading - view), Math.cos(m.heading - view)) * .08;
-  look({ x: m.x - Math.sin(view) * back + Math.cos(view) * side, y: m.y + (tall ? 17 : 13), z: m.z - Math.cos(view) * back - Math.sin(view) * side }, { x: m.x + Math.sin(view) * 4, y: m.y + 1, z: m.z + Math.cos(view) * 4 });
-  const horizon = H * .5 + focal * axes.f[1] / Math.hypot(axes.f[0], axes.f[2]);
-  pen.fillStyle = '#9cc3dc'; pen.fillRect(0, 0, W, H); pen.fillStyle = '#6f8f55'; pen.fillRect(0, Math.max(0, horizon), W, H);
-  for (let i = -130; i <= 130; i += 20) { shape([{ x: i, y: 0, z: -130 }, { x: i, y: 0, z: 130 }], null, '#64824c'); shape([{ x: -130, y: 0, z: i }, { x: 130, y: 0, z: i }], null, '#64824c'); }
-  drawTrack(); drawTrain(); map();
+  camera.position.set(m.x - Math.sin(view) * back + Math.cos(view) * side, m.y + (tall ? 17 : 13), m.z - Math.cos(view) * back - Math.sin(view) * side);
+  camera.lookAt(m.x + Math.sin(view) * 4, m.y + 1, m.z + Math.cos(view) * 4);
+  renderer.render(scene, camera); map();
 }
+const way = Array.from({ length: 200 }, (_, i) => path.at(i * path.length / 200));
 function map() {
-  const r = Math.min(W, H) < 500 ? 40 : 62, cx = W - r - 14, cy = 66 + r, k = r / 110;
-  pen.fillStyle = '#0006'; pen.beginPath(); pen.arc(cx, cy, r + 8, 0, TAU); pen.fill();
-  pen.strokeStyle = '#fff'; pen.lineWidth = 2; pen.beginPath(); pieces.forEach((p, i) => i ? pen.lineTo(cx - p.a.x * k, cy - p.a.z * k) : pen.moveTo(cx - p.a.x * k, cy - p.a.z * k)); pen.closePath(); pen.stroke();
-  for (let car = 0; car < SPEC.cars; car++) { const p = P.placeRail(path, state.distance, SPEC, car); pen.fillStyle = car ? '#6fe0cf' : '#ff8a5c'; pen.beginPath(); pen.arc(cx - p.x * k, cy - p.z * k, 4, 0, TAU); pen.fill(); }
+  const flat = $('m'), pen = flat.getContext('2d'), size = parseFloat(flat.style.width), r = size / 2 - 8, k = r / 110, c = size / 2;
+  pen.setTransform(flat.width / size, 0, 0, flat.width / size, 0, 0); pen.clearRect(0, 0, size, size);
+  pen.fillStyle = '#0006'; pen.beginPath(); pen.arc(c, c, r + 8, 0, TAU); pen.fill();
+  pen.strokeStyle = '#fff'; pen.lineWidth = 2; pen.beginPath(); way.forEach((p, i) => i ? pen.lineTo(c - p.x * k, c - p.z * k) : pen.moveTo(c - p.x * k, c - p.z * k)); pen.closePath(); pen.stroke();
+  for (let car = 0; car < SPEC.cars; car++) { const p = P.placeRail(path, state.distance, SPEC, car); pen.fillStyle = car ? '#6fe0cf' : '#ff8a5c'; pen.beginPath(); pen.arc(c - p.x * k, c - p.z * k, 4, 0, TAU); pen.fill(); }
 }
 function hud() {
   const slope = -Math.tan(P.placeRail(path, state.distance, SPEC).pitch) * 100;
@@ -152,5 +121,5 @@ function hud() {
 }
 size();
 P.createLoop({ step: 0, update: dt => { P.stepRail(state, input, path, SPEC, dt); hear(dt); }, draw: () => { draw(); hud(); }, paused: () => pause.paused, drawPaused: true }).start();
-window.demo = { path, state, input, sound, pause, get noise() { return noise; }, get clacks() { return clacks; }, get voice() { return voice; } };
+window.demo = { path, spec: SPEC, state, input, sound, pause, cars, place, get noise() { return noise; }, get clacks() { return clacks; }, get voice() { return voice; } };
 </script></html>

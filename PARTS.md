@@ -64,8 +64,7 @@
 | 上車、開車、騎車、下車、駕駛鏡頭；慣性、側滑、壓車、煞車點頭、上下坡、撞牆反彈和撞擊力道、鏡頭跟著甩和震（不用 three.js） | `drive`（手感給 `spec.feel`、`spec.camera`） |
 | 人被撞飛、摔車、倒地：鬆掉、飛出、翻滾、貼地停下，再爬起來或躺著；關節不反折、不穿地、不穿牆（不用 three.js、不用物理引擎） | `ragdoll`（搭 `motion`，也可以自己用） |
 | 引擎聲跟著油門和車速走：轉速、換檔、怠速和行駛兩層各多大聲多快（只算數字） | `engine`（檔位和音高由遊戲給） |
-| 火車、電車、雲霄飛車在軌道上跑：加速、煞車、倒車、到端點停住或繞回起點，彎道車身切弦、上下坡俯仰，可接多節（只算數字） | `rail`（路徑點、車長、軸距、加減速、最高速由遊戲給） |
-| 列車行駛聲：滾動、馬達、煞車多大聲，馬達起步音階和滑升，車軸壓過接縫、岔軌（只算數字） | `engine`（`stepTrainSound`、`trainJoints`、`trainAxles`） |
+| 火車、電車、雲霄飛車在軌道上跑：加速、煞車、倒車、到端點停住或繞回起點，彎道車身切弦、上下坡俯仰，可接多節；列車行駛聲多大聲、馬達音階、壓過接縫（只算數字，要傳 THREE） | `rail`（路徑點、車長、軸距、加減速、最高速由遊戲給） |
 | 車上電台、店裡播歌：沒人聽也一直播，打開聽到的是歌的中間；每輪每首一次；音量旋鈕（只算時間，不放聲音） | `radio`（亂數傳 `createRandom` 給它） |
 | 浮潛：從岸邊走下水、漂著、低頭看水下、憋氣潛一小段、走上岸（只算眼睛高度和氣，不受傷）；要放開停在原深度、看哪裡游哪裡就開 `hold` | `swim`（水深和按鍵由遊戲給；水下怎麼畫、什麼聲音另外做） |
 | 第三人稱鏡頭被擋住：樹叢、草、樹幹該變淡多少；矮牆擋住時鏡頭抬高、拉近多少（只算數字） | `sight`（什麼算遮擋、怎麼變淡由遊戲做） |
@@ -109,7 +108,7 @@
 | 伺服器滿了或連不上就自動退成單機，不一直重試 | `online`（搭 `server/guard.js`；排行榜把它傳給 `createBoard({ online })`） |
 | 玩家按一下回報問題（斷線、卡頓），只送白名單欄位 | `report` 加 `server/report.js` |
 
-除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`underwaterview`、`grass`、`grime`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders`、`bodylight`、`shoal` 要 three.js，其他任何網頁遊戲都能用。
+除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`underwaterview`、`grass`、`grime`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders`、`bodylight`、`shoal`、`rail` 要 three.js，其他任何網頁遊戲都能用。
 
 ## 會連到伺服器的，先看這頁
 
