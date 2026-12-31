@@ -1,0 +1,136 @@
+# 地、草、林、水、成批的東西（`src/world/land/`）
+
+零件：`ground` `grass` `forest` `grime` `water` `batch` `shoal` `underwaterview`
+
+[總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
+
+## 批次（`batch`）
+
+範例和模型庫、批次寫在同一段：[perf.md 的「模型、批次、室內燈光」](perf.md#模型批次室內燈光)。
+
+## 水、草、地面
+
+```js
+const water = Partmoor.createWater(THREE, { size: [200, 40], at: [0, 0, -14], flow: [.8, 0], bank: .14, depth: (x, z) => 0 - groundHeight(x, z) });
+water.ring(0, rock.x, rock.z, .5); water.colors({ sky: day.horizon }); water.update(dt);
+// 可選：createWater 的 sunGlint: { direction: [0,.25,-1], color: '#fff2cf', strength: 1, gloss: 180 }
+// direction 為水面朝太陽的方向；可隨日夜更新 water.uniforms.uSunDir.value.copy(toSun).normalize()。
+// 流動水面（WebGPURenderer，r180 以上；和上面的 createWater 是兩條路，互不影響）。在 Fn() 裡用；picture 是可重複的波紋貼圖（紅綠 = 坡度，waveNoise 可以現做）：
+const stream = Partmoor.flowWaterNodes(TSL, Partmoor.groundNodes(TSL));
+const s = stream.surface({ picture, at: TSL.positionWorld.xz, time, flow, slope, shore });   // flow：vec2 流向，長度 0 靜水、0.5 以上是河；shore：離岸公尺，小於 0 丟掉
+// s.color、s.roughness、s.normal（世界座標、y 朝上）接到自己的材質；離岸很遠的大片水面用 stream.openSea({ picture, at, time })。數字在 Partmoor.FLOW_WATER，第二個參數可改。
+// 不給 sunGlint 時舊 shader 不變；手機可不開。使用既有波浪法線，不增加貼圖或繪製次數。
+const grass = Partmoor.createGrass(THREE, { height: groundHeight, density: (x, z) => onPath(x, z) ? 0 : 1 }); grass.update(dt, camera); grass.setAmount(.4);
+Partmoor.createGrass(THREE, { TSL, geometry, tall: .3, scale: (x, z) => 1, dryness: (x, z) => 0, origin: [x0, z0] });   // WebGPURenderer（r180 以上，THREE 是 three/webgpu）；很大的地圖用 origin，搬原點叫 setOrigin(x, z)；setWalker(x, y, z) 把腳邊的草撥開
+Partmoor.createGrass(THREE, { TSL, ready: (x0, z0, x1, z1) => tileVersion(x0, z0), cull: true });   // 地圖一塊一塊到的：還沒到回 false，之後回一個數字，數字變了那一格重長、舊的留到新的好；cull：鏡頭後面和遠處看不到的不送顯示卡，畫面一樣、三角形約剩三到六成
+Partmoor.mixGround(landMaterial, { map: concrete, height: null, size: 3, baseSize: 2 });   // 原本的 map 上再混一層；amount 可以自己寫 GLSL
+Partmoor.layerGround(landMaterial, { lines: 'float big = groundNoise(at / 17.);', layers: [{ map: soil, normal: soilN, size: 3 }, { map: gravel, size: 2, amount: 'smoothstep(.5, .7, big)', tint: [1, .95, .9] }] });   // 由下往上；材質自己有 map 就留在最底（路面），土只蓋邊緣
+// 不用 three.js：把 Partmoor.GROUND_GLSL 貼進自己的著色器，裡面有 groundNoise、groundBlend、groundTexture、groundTwoSizes、groundTilt、groundYard
+const { groundPlace, groundTexture, groundYard, paintLine } = Partmoor.groundNodes(TSL);   // WebGPURenderer（r180 以上）；數字和 GLSL 版一樣。在 Fn() 裡用：
+const place = groundPlace(positionWorld.xz.toVar()), yard = groundYard(place.at, .5, place.pixel), stone = groundTexture(map, null, place, 3);   // 陣列貼圖把 null 換成第幾層
+const white = paintLine(toMiddle.abs(), .075, place.pixel);   // 離線中間幾公尺、半寬、一個像素幾公尺
+// 可選：雪的比例 0..1，海拔、坡度、像素尺度、雪線與過渡寬度、兩種斑塊尺寸、露岩斜度及比例由遊戲給。
+const { groundSnow } = Partmoor.groundNodes(TSL);
+const snow = groundSnow(place.at, elevation, slope, place.pixel, snowLine, edgeWidth, patchSize, detailSize, steepStart, steepEnd, rockShare);
+color.assign(mix(color, snowColor, snow)); // 雪色由遊戲決定；GLSL 版 groundSnow 的參數相同
+// 通用山地覆蓋：在 Fn() 內，以已存在的地表明暗 mixedCoarse 和遊戲地理資料作輸入。
+const profile = {
+  heightRange: [1000, 2200], raggedHeight: 320, slopeRange: [.25, .7],
+  distanceRange: [250, 650], usageRange: [.02, .15], patchSize: [160, 240], patchOffset: 7,
+  gentleColors: [[.32, .24, .18], [.47, .39, .31]], steepColors: [[.2, .22, .24], [.38, .4, .42]],
+  brightnessRange: [.6, 1.4], brightnessMix: .5,
+};
+const mountain = Partmoor.groundAlpine(TSL, {at: relativeXZ, height: elevation, slope, distance, usage, coarse: mixedCoarse}, profile);
+color.assign(mix(color, mountain.color, mountain.amount));
+forestCover.mulAssign(mountain.amount.oneMinus());
+// CPU 點地材質查詢：相同 profile，at 是數字 [x,z]，其他數字輸入也照 shader。
+const share = Partmoor.groundAlpineShare({at: [x, z], height: h, slope: rise, distance: away, usage: built}, profile);
+const { wallGrime, groundGrime } = Partmoor.grimeNodes(TSL, Partmoor.groundNodes(TSL));   // 雜訊從 ground 來。一樣在 Fn() 裡用，乘在還是 sRGB 的顏色上：
+color.mulAssign(wallGrime(vec2(alongInWindows, upInFloors), dirty.mul(glass.mul(.7).oneMinus()), { footHeight: .32, streak: .5, color: [.68, .64, .57] }));   // 不給第三個就是預設（GRIME.wall）；strength 0 是乾淨
+color.mulAssign(groundGrime(place.at, .8, { size: 1.5 }));   // 公尺
+```
+
+高地的明暗塑形可另外使用 `groundRelief(TSL, {slope, sun, height, distance}, profile)`。坡度是世界 x/z 的升高／水平距離，sun 是朝向太陽的單位向量；profile 由遊戲提供 `heightRange`、`distanceRange`、`daylightRange`、`contrast`、`maxShade`、`maxLight`。若地形頂點本來就有坡度，在頂點計算並插值，將回傳值乘到最終線性漫反射顏色（建成區可再淡出）。平地、正午直射、近距離及夜間回到 1；不查新貼圖、不改幾何或覆蓋率，不是真正的遠山投影。
+
+## 魚群和魟魚（WebGPU）
+
+```js
+const fish = Partmoor.createShoal(THREE, TSL, { model: gltf.scene, count: 120, at: [0, -2, 0], range: [8, 5], speed: 1, flee: { radius: 2.5 }, between: [-6, -.3] });
+const rays = Partmoor.createManta(THREE, TSL, { model: rayScene, count: 2, at: [0, -3, -10], range: [14, 10] });
+scene.add(fish.object, rays.object);
+fish.update(dt, player.position); rays.update(dt);                 // 每一格一次；沒有要避開的就不給第二個
+fish.set({ speed: 1.6 }); fish.setCount(60);                       // 隨時可改；手機弱就少畫
+```
+
+- **模型怎麼做**（同 glTF）：鼻子朝 +Z、背朝 +Y、翅膀沿 ±X、單位公尺、原點在身體中間；魟魚翅膀攤平、尾巴朝 -Z。朝別的方向就給 `facing`（繞 Y 的弧度）。
+- 翅膀和身體要有夠多的頂點才彎得起來（展示頁的魟魚橫向 24 段）。一種魚做成一個網格就是一次繪製；幾個網格就幾次。
+- `flee.radius` 內的魚會讓開，最近約剩半徑的四分之三；走遠後約 `regroup` 秒聚回來。`between` 是 y 的上下限（海底和水面）。魟魚預設不避，要避就給 `flee`。
+- 座標是 `object` 自己的座標；`update` 的點給世界座標。材質、貼圖、霧沿用遊戲模型的；要影子自己在 `object` 的網格上開。所有數字在 `Partmoor.SHOAL_DEFAULTS`、`MANTA_DEFAULTS`。
+- 展示：`demo/shoal.html`（臨時形狀；`?gl=1` 走 WebGL 2）。實機幀時間**未實測**。
+
+## 水下（WebGPU）
+
+```js
+const under = createUnderwaterView(THREE, TSL, { level: 0, color: [.16, .58, .9], clarity: 1, sun: toSun.toArray(), quality: 弱手機 ? 'low' : 'high', hide: [water.object] });
+for (const m of 水底的材質) under.apply(m);     // 光紋；第一次畫之前
+under.attach(scene);                            // 霧和背景；遊戲設好自己的 fog、background 之後
+scene.add(under.object);                        // 從下面看的水面
+under.update(renderer, camera, dt);             // 每格畫之前；回傳 0（水上）到 1
+```
+
+- `level` 水面高度、`color` 水色、`clarity` 清澈度（1 = 清澈外海，.3 = 海灣）都能用 `set({...})` 改；晚上把 `light` 調低。光紋用 `causticScale`、`causticStrength`、`causticSpeed`、`causticFade` 調。
+- 遊戲自己組霧節點的，不用 `attach`，用 `fogNode(原本的)`、`backgroundNode(原本的)`、`caustics()`（乘在顏色上，水上是 1）。注意：手動掛的背景節點在水上也會畫一次；`attach` 只在水下掛。
+- 第一次下水會編水面和背景的著色器，載入畫面裡可以先把眼睛放到水下熱身一次（`warmup`）。
+- 不支援舊的 `WebGLRenderer`。水面是一整片：水面上的東西（岸、船身水上部分）從水下看不到，只看到天空。`scene.background` 是圖片時不換（會提醒）。
+- 看 `demo/underwaterview.html`。電腦：![電腦](../demo/underwaterview-desktop.jpg) 手機直拿：![直拿](../demo/underwaterview-portrait.jpg) 手機橫拿：![橫拿](../demo/underwaterview-landscape.jpg)
+
+## 山林
+
+```js
+import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';                 // r180 以上；renderer 用 WebGPURenderer
+const assets = await Partmoor.loadForestPlants(THREE, name => gltf.loadAsync(plantUrl(name)));   // meshmoor nature/forest/<name>.glb，silvergrass 在 nature/
+const forest = Partmoor.createForest(THREE, TSL, { area: [-250, -250, 250, 250], assets, height: groundHeight, sun, seed: 7,
+  trees: (x, z) => offRoad(x, z) > 5 ? 1 : 0, plants: (x, z) => offRoad(x, z) > 3.5 ? 1 : 0, edge: (x, z) => offRoad(x, z) < 9 ? 1 : 0 });   // edge = 曬得到太陽的路邊：芒草、灌木、野花
+scene.add(forest.object); landMesh.material = Partmoor.createForestGround(THREE, TSL, { uniforms: forest.uniforms, cover: forest.coverMap(512), area: [-250, -250, 250, 250], maps: { humus: { c, n }, moss: { c, n } } });
+forest.update(dt, camera); forest.setAmount(.6); forest.stats();                                 // 每一幀；手機太卡就少種；三角形數和繪製次數
+```
+
+- **沒有邊界的地圖用 `createForestAround`**：不給 `area`，走到哪長到哪，樹種再多也只有兩次繪製（近的一次、遠的照片一次）。`ready(x0, z0, x1, z1)` 說那塊地載好沒有，回傳值變了就重種；座標很大的話給 `origin`，原點搬動時叫 `setOrigin`。影子圖用 `within(公尺)` 只畫近的那幾個。
+- 鏡頭跟在人後面：`uniforms.clear.value` 設成比人近一點的距離，擋在中間的枝葉就不畫（`createForestAround`）。
+- 地面材質是自己的，遠山樹冠用 `forestCanopy(THREE, TSL, { sun }).crowns(xz, normal, pixel)` 混進去；`createForestGround` 也是用它做的。
+- 路邊的坡（長草壓過路緣、灌木、半埋的石頭）：擺放用 `bankRules`，畫用兩個 `createForestAround`（草、石頭各一），一共 3 次繪製。看 `demo/bank.html`；模型在 meshmoor `nature/bank/`。
+
+```js
+const rules = Partmoor.bankRules({ height, cover: (x, z) => 0..1, edge: (x, z) => 離路緣幾公尺, dry: (x, z, h) => 0..1 });
+const plants = Partmoor.createForestAround(THREE, TSL, { assets: 草和灌木, rules: rules.plants, height, sun, lean: true, sink: 0, farShadow: false, levels: [18, 48, 130], underLevels: [9, 19, 36] });
+const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: rules.stones, height, sun, lean: true, solid: true, sink: 0, sway: 0, levels: [14, 40, 120], underLevels: [6, 14, 34], most: [9000] });
+```
+
+- `createForestAround` 可以換成自己的擺放規則（`rules`）；`lean` 讓底部貼著斜坡；`solid` 給遠近同一張貼圖的東西（石頭），只畫一次。
+- 看實際的樣子：`demo/forest.html`（站在路上、林子裡、空中俯看；500 × 500 公尺，約 1.6 萬棵）。
+- 同一個座標永遠長同一棵，隔壁那塊用同一個種子就接得起來。只要規則不要畫面：`forestRules`，不用 three.js。
+- 柳杉從海拔 500 公尺開始混進來，竹子在 1,100 公尺以下；`cedar`、`bamboo` 可以自己給。
+- 地面網格 `position` 要是世界座標。遠處的地面會抬高到樹冠的高度，`levels` 最後一個數字和 `from` 要對得上。畫出來的樹冠是給 250 公尺以外看的，走到種樹範圍的邊緣會看出是一球一球：範圍要跟著玩家走，或種到走不到的地方。
+- 自己改葉子材質的話，不要讓 three.js 翻背面的法線：樹是整棵當一顆球打光，翻了會半棵發黑。
+
+## 用現成還是自己寫（2026-12）
+
+- **水：自己寫。** three.js 的 Water 要把整個場景多畫一次，手機吃不消，也不知道哪裡深哪裡淺。
+- **山林：自己寫。** 現成的（ez-tree、three.js 的 BatchedMesh 範例）只管「一棵樹」或「很多個一樣的」，沒有種樹規則、三級換法和遠山。樹的模型在 meshmoor，也是自己做的。
+- 水下畫面（2026-12）：three.js 本身沒有現成的水下零件；Abyssal Garden（MIT）是手寫 WGSL、綁自己的引擎，只能改寫，收水色、霧、水面圓窗。它的光紋函式長得像常見的 Shadertoy 範例、原始授權不明，沒有照抄，光紋自己寫。
+
+## 已經踩過的坑
+
+- TSL 裡有名字的函式（`setLayout`），同一個著色器出現兩份就編不過：`groundNodes` 同一份 three.js 只做一套，叫幾次都拿到同一套。
+- 批次畫的東西轉個頭整批消失：three.js 只拿第一個的位置判斷在不在鏡頭裡，要關掉這個判斷。
+- 水面只倒映天空顏色，晴天缺少沿波峰移動的日光亮帶：可選 `water.sunGlint`（建立時的參數），不另畫一次場景。
+- 地面用一種貼圖平鋪，從空中看是一格一格：`layerGround` 同一張用兩種大小疊，第二張轉向，用雜訊換。
+- 山體光照太平：`groundRelief` 使用既有 DEM 坡度和光向塑形；設定海拔、距離及日光淡入，頂點算完只需一個插值和線性乘法，避免平地、近景和夜間變色。
+- 高山遠處全是同色植被：`groundAlpine` 接收遊戲的海拔、坡度、距離、土地使用、色盤；與 `groundAlpineShare` 共用過渡公式。可用 `bounds: [minX, minZ, maxX, maxZ]` 與 `enabled` 限制區域；不讀新貼圖。若已有 TSL 同名雜訊函式，傳入第四參數（CPU 第三參數為相應數值噪音），避免重複定義。僅 WebGPURenderer（含 WebGL2 fallback）。
+- 海拔積雪切出一道白線，遠看細斑閃爍：`groundSnow` 讓雪線隨世界位置和坡度變化，細斑小於像素時漸淡，過渡區外不算雜訊；海拔與位置必須使用同一套公尺尺度，雪區範圍由遊戲決定。
+- 用 `outdoor` 的空氣（`airNode`）時，不透明的東西透明度那一格放的是別的數字；材質又開 `alphaToCoverage` 的話，草和樹會變半透明，看得到後面的地：`createForestAround` 給 `coverage: false`（`forest`）。
+- 一幀很慢就在下一幀多種一點：畫面卡一次，後面跟著再卡一次，手機開場多停約 0.3 秒。要連續四幀都慢才多種（`forest`）。
+- 樹種在格子中間再亂數一點，斜看還是一排一排：亂數要鋪滿整格（`forest`）。
+- 相鄰兩棵同種、同方向，一眼看出是複製的：每 3 × 3 格的方向錯開，測試會抓。
+- 遠的樹換成照片以後變禿、變黑：縮小的貼圖把透明門檻放寬，法線朝鏡頭鼓起來。
+- `positionNode` 裡對 `toVar()` 出來的法線再 `.assign()`，那行沒進著色器，翅膀彎了光卻不變：直接換成新的節點值，不要回頭寫同一個變數；用打光的亮度檢查法線（`shoal`）。

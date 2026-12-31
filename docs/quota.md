@@ -45,7 +45,7 @@ export async function onRequest({ request, env }) {
 
 - `perDay` 用「帳號一天的額度 ÷ 這個接口一次花多少 ÷ 遊戲數」估，留一半給別款。
 - 數字不是一次不差：每個 Worker 分身最多多放 `every`（50）次。它自己大約每 50 次才寫一列。
-- 連線房間不用 `guard`，用 `server/gate.js`（寫法在 README 的連線房間那段）；一般接口（排行榜、統計、回報）用 `guard`。
+- 連線房間不用 `guard`，用 `server/gate.js`（寫法在 [net.md 的連線房間](net.md#連線房間)那段）；一般接口（排行榜、統計、回報）用 `guard`。
 - **擋不住的**：被擋掉的請求還是算一次 Worker 請求。要在進 Worker 之前擋，得在 Cloudflare 後台設限速規則，這要擁有者設。
 
 遊戲：

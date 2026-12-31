@@ -1,0 +1,75 @@
+# 操作、版面、主迴圈（`src/control/`）
+
+零件：`screen` `input` `buttons` `pause` `loop` `pace`
+
+[總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
+
+## 操作、按鈕
+
+```js
+const input = Partmoor.createInput(canvas, { onLook(dx, dy) { yaw -= dx; pitch -= dy; }, onUnlock() { pause.add('menu'); } });
+const { x, y, amount } = input.move;   // 每格讀：x 右、y 前、amount 0 到 1
+
+Partmoor.guardTouch([fireButton]);     // 按住不會跳出「全選」
+Partmoor.press(fireButton, { down() {}, move(dx, dy) {}, up({ tap, cancelled }) { if (!cancelled) shoot(); } });
+```
+
+## 電腦、手機直拿、手機橫拿
+
+```js
+const screen = Partmoor.createScreen({ onChange(now, before) { layout(); } });   // 大小、拿法、手指或滑鼠變了才叫；now.kind 是 'computer'、'upright'、'sideways'
+camera.aspect = screen.aspect; camera.fov = screen.fov({ across: 75, min: 60, max: 80 }); camera.updateProjectionMatrix();
+
+const input = Partmoor.createInput(canvas, { onLook, onTap(x, y) { grabAt(x, y); } });   // 只算手指短短點一下；滑動、按鈕、滑鼠都不算
+
+const action = Partmoor.placeAction(actButton, { side: screen.touch ? 'right' : 'center', avoid: [caption, gauge] });   // 會擋到字幕或儀表就自己往上移
+action.side = 'center';   // 之後可以換邊
+```
+
+- 視角範圍、抓取距離、閉氣秒數這類手感數值由遊戲決定，不放在這裡。`screen.fov` 的數字只是預設值。
+- 頁面的 viewport 要有 `viewport-fit=cover`，避開瀏海才有作用。
+- `placeAction` 只管位置，按鈕的大小和樣子寫在遊戲的 CSS；要藏起來就用 `hidden`。
+
+## 主迴圈
+
+```js
+const loop = Partmoor.createLoop({ paused: () => pause.paused, update(dt) { step(dt); }, draw(dt, part) { render(); } }); loop.start();
+```
+
+## 固定幀數
+
+```js
+const pace = Partmoor.createPace();
+function frame(ms) {
+  requestAnimationFrame(frame);
+  if (!pace.take(ms, isPhone ? Partmoor.pickRate([[paused, 10], [loading, null]], 30) : null)) return;   // 沒輪到就整格跳過
+  for (let n = pace.ticks({ code, card }); n > 0; n--) quality.tick(ms);   // 不能直接叫 quality.tick：鎖 30 看起來就像手機很慢
+  step(); if (pace.wantsPicture()) draw();
+}
+pace.cover(panel, 'part'); pace.cover(panel, null);      // 面板開、關；'all' 是整個蓋住，完全不畫
+```
+
+## 用現成還是自己寫（2026-12）
+
+- **搖桿：用 nipplejs。** MIT、還在維護、不綁框架。它不管手機邊緣返回、切背景放開、滑鼠穿透，由 `input` 補。
+- **點一下、直拿橫拿：自己寫。** 手勢套件會跟 nipplejs 搶同一隻手指，這裡只要分出點和滑，十幾行就夠。直橫用瀏覽器內建的 `matchMedia` 和 `resize`。
+- **固定幀數、開場紀錄：自己寫。** 各幾十行。three.js 和瀏覽器都沒有鎖幀的開關；線上錯誤服務（Sentry 之類）收不到「頁面被手機強制關掉」，因為那一刻沒有任何程式在跑。
+
+## 已經踩過的坑
+
+- 手機鎖 30 格以後，自動畫質以為手機很慢，一路降到最低：照真正花的時間換算成沒鎖時的格數再給 `quality`（`pace` 的 `ticks`）。
+- 鎖幀用「離上一格夠久才跑」會越跑越慢（60 Hz 上變成 20 或忽快忽慢）：要對著節拍算，差 4 毫秒內都算準時（`pace`）。
+- 手指從左邊緣開始滑，手機會當成返回：離邊緣 20 px 內不收。
+- 切到背景或開選單時手指、按鍵還按著，回來角色自己走：一律放開。
+- 長按按鈕跳出「全選」，按壓還被系統中斷：擋掉選字和長按選單。被系統中斷的按壓標成 `cancelled`，不要當成放開射擊。
+- 轉向後有些手機先回報舊的大小：`screen` 過一下再看一次，真的變了才通知。
+- 直拿時跳出鍵盤，剩下的畫面變成寬的，被當成橫拿：正在打字而且寬度沒變，就不算轉向。
+- 觸控筆電說自己是滑鼠：第一次用手指碰到畫面就改成手機的操作。
+- 直拿橫拿用同一個上下視角，直拿像從鑰匙孔看出去：照左右寬度算，再夾在上下限之間。
+- 點一下只在右半邊有用，因為左半邊被搖桿收走：在搖桿之前先看。一隻手指走路時，另一隻點也要算；兩隻拇指輪流快點，每一下都算。
+- 動作按鈕在小螢幕上蓋住三行字幕或儀表：量到重疊就往上移。字幕淡出時不動，免得按鈕在拇指下跳來跳去。
+- 斜走比直走快；在名字欄打字，角色跟著走。
+- 切回分頁那一格時間超長，角色瞬移：每格時間設上限。
+- 120 Hz 手機跑得比較快、跳得比較高：`loop` 每步時間固定。
+- 在步驟裡重新開始一局，變成兩個主迴圈一起跑：`loop` 只認最後一次 `start`。
+- 手指剛拖完畫面馬上點按鈕，`click` 有時不會來（模擬觸控的 Chrome 抓到的）：遊戲按鈕用 `press`，按下就動作（`demo/ragdoll.html`）。

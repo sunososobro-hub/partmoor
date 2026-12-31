@@ -1,0 +1,100 @@
+# 畫質、預熱、載入（`src/perf/`）
+
+零件：`quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models`
+
+[總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
+
+## 載入
+
+```js
+const load = Partmoor.createLoading({ title: '我的遊戲', first: 'code', steps: {
+  code: { at: .1, next: .5, sec: 5, msg: '載入中…' }, build: { at: .5, next: .95, sec: 8, msg: '佈置場景…' } } });
+load.step('build');   // 真的開始那一步時呼叫
+load.done();          // 第一個畫面畫出來後
+```
+
+## 開場熱身、效能紀錄
+
+```js
+const warmup = Partmoor.createWarmup(THREE, { renderer, scene, camera });
+await warmup.run({ onProgress: k => {} }); load.done();   // 東西都放進場景後、載入畫面收掉前；藏著的、很遠的也會準備好
+
+const timing = Partmoor.createTiming({ title: '我的遊戲', renderer, label: () => level });
+timing.frame(ms); timing.part('模擬', () => step(dt));     // 每格第一行叫 frame；暫停時叫 timing.frame(null)
+copyButton.onclick = () => Partmoor.copyText(timing.text());   // 玩家貼給你，看得出是程式慢、還是中途才做材質
+```
+
+走路中途才到的東西（新的一塊地圖、剛下載的模型），放進場景前先準備好：
+
+```js
+await warmup.prepare(tile); scene.add(tile);              // 一次一個，照順序；warmup.busy 看還有沒有
+```
+
+用 `WebGPURenderer`（r188 以上）時，著色器在旁邊編，不擋遊戲，可以邊玩邊熱身；這時給 `shadows: false`，不然影子會閃一下。畫面先畫進一張圖再加效果的（`outdoor` 的 `finish`），給 `target: () => 那張圖`，不然編好的對不上。
+
+中途改了畫質、影子或燈的數量，材質要重做：`warmup.reset()` 再 `run()` 一次。操作範例：`demo/basics.html`。
+
+## 一格做不完的工作
+
+```js
+const budget = Partmoor.createBudget({ ms: 4 });                 // 每格最多 4 毫秒，至少做一步
+budget.add(function* () { buildWalls(tile); yield; buildRoofs(tile); }, { order: distance, key: tile.id });   // 每個 yield 是可以停的地方
+budget.run();                                                    // 每格叫一次；載入畫面還在時 budget.run(Infinity)
+budget.drop(tile.id);                                            // 走遠了，不用做了
+```
+
+## 模型、批次、室內燈光
+
+```js
+const store = Partmoor.createModelStore(THREE, { game: 'my-game', folder: 'styles/modern-realistic/' });
+const lamps = Partmoor.createLampLight({ ambient: level => [.4, .34, .25] });
+lamps.add({ x: 3, z: 5, room: 'bar', color: [1.1, .8, .45] });
+scene.environment = Partmoor.roomReflection(THREE, renderer);
+
+const batch = Partmoor.createBatch(THREE, { light: i => lamps.at(i.x, i.z, 0, i.room) });
+const id = batch.add('round_table', { parent: floor1, x: 4, z: 5, room: 'bar' });
+batch.build('round_table', [{ geometry: box, material: plain }]);        // 先用方塊頂著，馬上能玩
+
+await store.open();                                                      // 抓不到會 reject：不用處理，方塊還在
+await Partmoor.runJobs(batch.names().map(n => async () => batch.build(n, store.parts(await store.load(n)))));
+batch.set(id, { tilt: .03 });                                            // 晃一下；{ hidden: true } 藏起來
+```
+
+遊戲要自己載入 three.js 和 `GLTFLoader`。在 meshmoor 的 `games/<遊戲>/version.json` 決定用哪一版。在 three.js r128 上測過。
+
+## 用現成還是自己寫（2026-12）
+
+- **不重送資料、留住著色器：自己寫。** three.js 沒有開關可以關掉這兩件事，只能包它內部的函式（r188 看過）；內部變了就原樣照跑。
+- **模型和批次：用 three.js 內建的**（GLTFLoader、InstancedMesh），這裡只補「版本從哪來、抓不到怎麼辦、先方塊後模型」。
+- **自動畫質：自己寫。** drei 的 PerformanceMonitor 做法接近，但要 React。detect-gpu 是用顯示卡型號猜起點，不會隨發燙調整。
+- **熱身：自己寫。** three.js 的 `compile()` 不管藏著的燈和陰影用的材質，也不會上傳貼圖；真的畫一次才保險。
+- **效能紀錄：自己寫。** stats.js 只給一個即時數字，看不到「卡的那一下在做什麼」，玩家也不能複製給你。
+
+## 已經踩過的坑
+
+- 台灣連 Cloudflare 免費方案常被接到美國，來回 0.14 秒、每秒約 1 MB：7 MB 的遊戲第一次開要 8 秒，在自己電腦上看不出來。只等小圖就放人進場（`stream`），彼此不相干的下載同時開始，不要一個等一個。測試時要模擬慢網路。
+- 載入畫面卡住不動，玩家以為當掉：兩步之間用 CSS 慢慢前進，主程式忙的時候也會動。
+- 模型庫搬了資料夾，遊戲就找不到模型：用檔名找，不要寫死路徑。
+- 切背景被誤判成裝置太慢，畫質一路掉。
+- 畫質記住就永遠回不去：只記 12 小時。
+- 在卡與不卡之間來回跳：升回去又變慢，下次等待加倍。
+- iPhone 低耗電模式鎖 30 fps，降畫質也沒用：認出來就還原。
+- `sendless` 只送改到的那一段之後，手上留的副本是舊的：要丟掉，不然值改回原樣時不會送，顯示卡停在舊值。
+- 熱身時把藏著的燈也打開，燈數變了，做好的材質全部不能用：`warmup` 不動燈。
+- `WebGPURenderer` 的影子圖，只有畫到「會被影子照到的東西」才會重畫，而且瀏覽器一格只畫一次：`warmup` 熱影子時旁邊放一個接影子的，一格一個。
+- `InstancedMesh` 的數量寫在 WebGPU 的著色器裡，熱身時畫 1 個，正式出場又編一次：`warmup` 用滿的數量編。
+- `WebGPURenderer` 的 `info.render.calls` 從開頁一直加上去，`info.programs` 沒有：`timing` 改看 `drawCalls` 和 `memory.programs`。
+- 圖片越慢、一格補越多張，結果更慢：用 `budget` 限時間，不要照經過的時間算張數。
+- 最輕的畫面剛好跑 30 格，被當成省電模式，跳回最重的就不動了：`quality` 跳回去後看到更慢，就知道不是限速。
+- 用文字做的 worker 沒有自己的網址，相對路徑抓不到東西：`pictures` 先換成完整網址再送過去。
+
+### 3D 遊戲在手機上會頓（2026-12 真機紀錄抓到的）
+
+熱身用 `warmup`，量測用 `timing`；其他幾條還沒有對應的零件，寫遊戲時自己守。數字是一款 three.js r128、上千人的戰場遊戲量到的。
+
+- **改一小塊，只算一小塊。** 地形只動一點，卻整片重算法線再整片上傳，每次頓 76～109 ms。只重算動過的頂點和旁邊的三角形，上傳用 `updateRange`。
+- **會在中途出場的東西，開場先熱身。** 模型載好了，材質和貼圖仍要等第一次畫出來才編譯、上傳，中途一次頓 140～209 ms。開場就載好，一幀一個零件縮到看不見畫一次；換畫質會換一套著色器，要再熱身一次。
+- **看不到的不要算。** 先判斷在不在鏡頭裡，再算姿勢、避讓、矩陣；電腦模擬裡這段少了約六成。判定範圍放寬一點，免得快速轉頭時缺人。有影子的話，鏡頭外的也可能要畫。
+- **介面的值沒變就不要寫。** 每格寫 DOM、每格讀 `innerWidth`，都會逼瀏覽器重新排版。視窗大小等 `resize` 時再讀。
+- **先量再改。** 每格分段計時（模擬、擺放、繪圖），記下最慢的幾格和當時新編譯的材質數，讓玩家能一鍵複製出來。電腦上常常看不出手機的頓。
+- `scene.backgroundNode` 常駐會讓水上多一次繪製（測試抓到的）：`underwaterview` 只在眼睛在水下時掛上去。

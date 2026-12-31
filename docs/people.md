@@ -1,0 +1,130 @@
+# 人、動作、載具、人群（`src/people/`）
+
+零件：`people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `bodylight`
+
+[總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
+
+## 上車、駕駛、下車
+
+`drive` 只算數字：畫車、按鈕和聲音由遊戲做。每台車的大小、速度、座位、鏡頭距離（`spec`）由遊戲給，欄位寫在 `src/people/drive.js` 開頭。長度是公尺，`scale` 是遊戲世界幾個單位算一公尺。
+
+```js
+const car = findVehicle(cars, x, z, reach, scale);            // cars：[{pose: {x, z, heading}, spec}]
+const state = createDriveState(car.pose);
+const stick = input.move;                                     // input 零件的拇指搖桿
+const hit = stepDrive(state, getDriveInput(keys, stick.x, stick.y), car.spec, seconds, scale, depth);
+const eye = getDriverEye(state, car.spec, ground, scale);     // 後方鏡頭用 getChaseCamera
+const out = getExitSpot(state, car.spec, radius, scale, isFree);   // null：卡住了，不能下車
+```
+
+鍵盤用 `KeyboardEvent.code`：W S A D 或方向鍵開，`Space` 手煞車。上下車和切換視角的鍵、按鈕由遊戲決定。
+
+### 手感：慣性、側滑、壓車、撞擊
+
+不給 `spec.feel` 和 `spec.camera`，每個數字都跟以前一模一樣（測試逐位元比）。給了才有，裡面每一項不寫就是關。完整欄位在 `src/people/drive.js` 開頭。
+
+```js
+const feel = { response: 25, slip: .3, handbrakeGrip: .35, handbrakeBrake: .4, slope: 1, dive: .05, roll: .07, bounce: .35, jolt: .1 };
+const car = { ...spec, feel, camera: { wide: 14, lag: .22, shake: .3 } };
+const bike = { ...spec, feel: { ...feel, roll: undefined, bank: .65 }, camera: car.camera };   // 兩輪往內壓車，角度在 state.lean
+const camera = createDriveCamera(state);                      // 上車時一次
+const hit = stepDrive(state, input, car, seconds, scale, depth, { ground });   // ground(x, z)：地面高度，世界單位，算坡度用
+stepDriveCamera(camera, state, car, seconds);
+body.rotation.set(state.pitch, 0, state.roll + state.lean);   // 車身：點頭、側傾；車頭朝 +z、左邊是 +x
+if (hit > 6) crash(state.hit);                                // {speed, x, z（車被推的方向）, left, forward（撞在車上哪裡，公尺）}
+const view = getChaseCamera(state, car, y, getForwardYaw(camera.heading), pitch, scale, isBlocked);   // 再加 camera.x、camera.y、camera.roll，視角加 camera.wide 度
+```
+
+- `depth` 要說得出「多深」，反彈方向才準；只會回答有沒有撞到的，就照原路彈回去。
+- 撞多大力算摔車、扣多少體力由遊戲決定，這裡只回報力道和方向。
+
+## 被撞飛、跌倒、爬起來
+
+`ragdoll` 接 `motion` 的人，寫回同一份 `man.bones`，原本怎麼畫就怎麼畫。推力和速度是公尺／秒；位置和 `depth` 用遊戲世界的單位，`man.scale` 是一公尺幾個單位。完整欄位在 `src/ragdoll.js` 開頭。
+
+```js
+const dolls = Partmoor.createRagdolls({ ground: (x, z, y) => height, depth: (x, z, radius, y) => deep, friction: .8 });   // depth 跟 drive 同一個函式；地上濕滑 .4、草叢 1.2
+const doll = dolls.fall(man, { push: { x, y, z }, height: .5, spin: 0 });     // 力道多大、撞在離腳幾公尺：撞腿頭往後甩，撞胸口往前撲
+motion.update(men, dt, eye); dolls.update(dt);                                // 每格，順序不能反
+if (doll.knock > 3) thud(doll.knock);                                         // 這一格身體撞到地或牆多重
+if (doll.state === 'lying' && doll.time > 1) doll.rise();                     // falling → lying → rising → up；不叫 rise 就一直躺著
+if (doll.state === 'up') dolls.release(man);                                  // 站好了，還給遊戲
+```
+
+- 倒地期間不要改 `man.x`、`y`、`z`；鏡頭跟 `doll.x`、`y`、`z`（屁股的位置）。`rise()` 之後 `man` 已經在要站起來的地方，等 `up` 再讓他走。
+- 不用 `motion` 的：`dolls.stand(bones, { x, y, z, turn, scale })` 做一個站著的人，`bones` 是 `people.make()` 給的那份。
+- 躺著、倒下、爬起來的途中都能再撞一次：再叫 `fall` 或 `doll.push`。
+- 撞多大力才跌、扣多少體力由遊戲決定。人跟人不會互相擋。身體是用球去碰地的，衣服可能陷進地面幾公分；很薄的牆角、樓梯邊也可能露出一點。
+- 四個人同時翻滾，一格約 0.2 毫秒（在 Node 量的）；躺好之後不花時間，也不再問地面高度。
+
+## 會動的人
+
+```js
+const crowd = Partmoor.createCrowd(THREE, { clips: (await store.load('people_clips')).animations, distances: [7, 18] });
+const day = crowd.look([await store.load('guest_1'), await store.load('guest_1_mid'), await store.load('guest_1_far')]), a = crowd.actor(day);
+scene.add(a.object); a.play('Walk', { speed: 1.1 });     // 每一幀：a.tint(...lamps.at(x, z)); a.update(dt, distance)
+a.play('Turn', { at: 1.2 });                              // 倒地、爬起來這種由遊戲計時的動作，直接指定秒數
+```
+
+街上幾十個身材都不同的人，走路不滑步（`motion`，不用 three.js；60 人、8 個細算，一格約 0.2 毫秒，在 Node 量的）：
+
+```js
+const people = Partmoor.createPeople({ male, female }), motion = Partmoor.createMotion({
+  motions: { ...Partmoor.readMotions(clips), ...Partmoor.readMotions(moves) },            // people_clips.glb、people_moves.glb 的 ArrayBuffer；同名的後面蓋前面
+  styles: { living: { still: ['Stand', 'StandBack', 'StandHips'], moves: ['Walk', 'Jog', 'Run'] }, undead: { still: ['ZIdle'], moves: ['ZWalk'] } }, near: 8 });
+const who = people.make(7), body = motion.body(who.bones), man = motion.person(body, { style: 'living', seed: 7 });   // body 同一種身材共用一份
+man.x = x; man.y = ground; man.z = z; man.turn = Math.atan2(dx, dz); man.scale = who.tall;                             // 每一格由遊戲給；站、走、跑自己看速度決定
+man.look = { x, y, z }; man.carry.R = 1; man.play('ZBite', { legs: false }); man.play('Turn', { from: .05, to: .3, hold: true });
+motion.update(all, dt, camera.position);  motion.near = 4;                                                              // 太卡就調小：只有最近幾個人細算
+bag.position.copy(man.hand('R'));                                                                                       // 手在哪裡
+```
+
+在手上貼一個傷口或繞一圈繃帶（`wear`）。拿到的網格跟 `people` 的同一種形狀，換一張貼圖、同一組骨頭畫就好：
+
+```js
+const bite = Partmoor.wearOn(who, { from: 'Forearm.L', to: 'Grip.L', at: .5, long: .1, around: .1, facing: [-.7, 0, .7], picture: [0, 0, .5, .5] });    // wounds.webp 左上格；材質要半透明、不寫深度
+const wrap = Partmoor.wearOn(who, { from: 'Forearm.R', to: 'Grip.R', long: .12, around: Infinity, facing: [.7, 0, .7], lift: .005, picture: [.5, .5, 1, 1] });   // 繞一整圈，不透明
+```
+
+人面向 +z，所以骨頭名字的 `.L` 在 -x，是**這個人自己的右手**；字幕要寫左手右手時別寫反。
+
+`man.bones` 是每根骨頭 3 列、每列 4 個數，已含轉向和身高。每人一列放進浮點貼圖（寬 = 骨頭數 × 3），著色器裡取頂點的四根骨頭：點 = Σ 權重 × (三列 · (x, y, z, 1))，再加上人的位置；WebGPU、WebGL2 都一樣。
+
+## 一大群人
+
+```js
+const horde = Partmoor.createHorde(THREE, { levels: [near, mid, far], clips, once: ['DeathFront'], max: 1000, distances: [16, 60],
+  show: name => !name.startsWith('w_') || name === 'w_spear', tinted: name => name === 'Cloth' });   // 只拿長矛；只有衣服染成軍隊顏色
+scene.add(horde.object);
+const m = horde.add({ x, y, z, turn, clip: 'Walk', tint: [1, .5, .4] });   // 之後直接改 m.x、m.z、m.turn
+horde.play(m, 'DeathFront'); horde.update(dt, camera);                     // 每一格 update 一次
+```
+
+`max` 要給到最多會有的人數；超過時，先加入的人優先畫。
+
+## 人身上的光（WebGPU）
+
+```js
+// 每個點是什麼（1 皮膚、2 布、3 頭髮）放在頂點資料裡；手機想省就不要呼叫
+const what = varying(attribute('what', 'float')), is = n => what.sub(n).abs().oneMinus().clamp();
+Partmoor.addBodyLight(THREE, TSL, material, { skin: is(1), cloth: is(2), hair: is(3), strand, strength: 1 });   // 第一次畫之前叫；strand：頭髮的走向（視角空間），沒給就沒有光帶；其他數字在 Partmoor.BODY_LIGHT
+```
+
+## 用現成還是自己寫（2026-12）
+
+- **一大群人：自己寫。** three.js 沒有內建「骨架動畫加大量複製」；現成的套件多半綁新版 three.js，遊戲還在 r128。
+- **駕駛：自己寫。** 物理引擎的車（cannon-es、Rapier）要整個場景有碰撞體；這裡只要街上開得順、撞到會停，也不綁引擎。
+
+## 已經踩過的坑
+
+- 加長袖時手臂的布直接沿用皮膚的 UV 會染上膚色；袖子和手要切成兩片，各用各的圖。
+- 腳踩地時鎖住腳踝，腳跟抬起那半步就會打滑或膝蓋亂抖：腳踝本來就會動，要鎖的是碰到地的那一點（先腳跟、後腳掌）。`motion` 這樣做，測試量每公尺滑多少。
+- 骨架模型直接 `clone()`，每個人都掛在第一個人的骨頭上，一起動：`crowd` 會替每個人重接骨架。
+- 人躺下時包圍球還停在站姿，走近就整個人消失：`crowd` 把包圍球放大到躺著也算在內。
+- 真的人物模型帶表情變形，加上每人的資料就超過顯示卡 16 個欄位，整批不見：`horde` 關掉變形。方塊人測不出來，要拿真模型測。
+- 染軍隊顏色連臉一起染紅：`horde` 用 `tinted` 指定哪些部位染。
+- 車貼著牆一直磨，每一小步都准許多深一點點，磨久了就鑽進牆裡：已經碰到時不准再深（`drive` 的 `feel`）。
+- 上坡起步被坡度往後拉一點點，就被當成「正在倒車」一直踩煞車，永遠起不了步：引擎直接跟坡度對拉，煞車和阻力才是先拉再擋（`drive` 的 `feel`）。
+- 倒地的人剛好碰到路緣或樓梯邊，一步之內被推出十幾公分，等於用槍打出去：推出的速度要有上限，畫面上另外把整個人抬到地面上（`ragdoll`）。
+- 倒地的人卡在樓梯邊一直抖，永遠不算停：除了看速度，也要看一秒內有沒有真的移動（`ragdoll`）。
+- 爬起來時每格把 `man.x` 改成屁股的位置，`motion` 就以為他在走，越走越遠：人的位置定在要站的地方，只動骨頭（`ragdoll`）。
