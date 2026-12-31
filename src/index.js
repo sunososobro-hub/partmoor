@@ -56,3 +56,4 @@ export * from './data/startlog.js';
 export * from './data/device.js';
 export * from './av/radio.js';
 export * from './av/sight.js';
+export * from './people/move/swim.js';
