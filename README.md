@@ -58,6 +58,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `engine` | 引擎聲的數字：油門、車速算出轉速、換檔、怠速和行駛循環的音量與速度；有檔車和速克達兩種；不放聲音、不碰物理 | 自己寫（現成的多半要自己的錄音切法和音訊框架） |
 | `radio` | 電台節目表：`createRadio(歌單, 種子, {random: createRandom})`，`at(秒)` 回現在哪首、播到第幾秒，`skip` 跳掉抓不到的；每輪每首一次；`radioGain`、`readRadioChoice`、`nextRadioStop` 管音量和記住的選擇；歌自己用 `<audio>` 串流 | 自己寫，只有幾十行；現成的是播放器，不是一直走的節目表 |
 | `sight` | 鏡頭看得到角色：`getSightShare` 算樹叢、草、樹幹該變淡多少，`stepSight` 淡入淡出；`findSightLift` 給一個「這點是不是實心」的函式，回鏡頭要抬高、拉近、多往下看多少；只算數字，不綁畫圖引擎 | 自己寫，只有幾十行；現成的鏡頭控制套件綁 three.js 或整套引擎，`drive` 的 `getChaseCamera` 只會沿直線拉近 |
+| `swim` | 浮潛的身體：走下水眼睛跟著降、踩不到底就漂著、低頭臉入水、按住潛下去、沒氣自己浮上來、走上岸；不穿海底；只算數字 | 自己寫，只有幾十行；現成的角色控制器綁物理引擎或整套引擎 |
 | `ragdoll` | 人被撞飛、摔車、倒地：從當下的姿勢鬆掉，照力道飛出、翻滾、貼著地面停下，再爬起來或躺著；膝蓋手肘不反折、不穿地；地面和牆由遊戲用函式給；只算數字，任何畫圖引擎都能用 | 自己寫（Rapier、cannon-es 要多載一整套引擎，關節限制和「絕不穿地」還是得自己補） |
 | `loop` | 主迴圈：遊戲每步時間固定，每格畫一次；切背景不會暴衝 | 自己寫 |
 | `pace` | 每秒跑幾格由遊戲說了算：手機鎖 30、選單和暫停更少，節拍穩；面板底下少畫；鎖住時 `quality` 還是判斷得出手機快慢 | 自己寫 |
@@ -104,7 +105,7 @@ git commit -am "Release" && git push
 
 玩家大約 5 分鐘內拿到，已經開著的頁面要重新整理。
 
-會打包的專案也可以直接 `import` `src/index.js`。實作依用途放在 `src/` 的資料夾（[目錄](PARTS.md#src-目錄)），所有參數都寫在各檔案開頭；舊路徑 `src/<零件>.js` 照樣能用。範例：`demo/index.html`（操作）、`demo/phone.html`（直拿橫拿、點一下、動作按鈕）、`demo/light.html`（打光，可以拉時間）、`demo/world.html`（小兵、草、水、雨、煙塵、聲音）、`demo/ragdoll.html`（撞飛、翻滾、爬起來）、`demo/forest.html`（山林，要能連網抓植物）、`demo/drive.html`（汽車和機車的手感，可以切回原本的比）、`demo/shoal.html`（魚群和魟魚，點畫面放玩家進去）。
+會打包的專案也可以直接 `import` `src/index.js`。實作依用途放在 `src/` 的資料夾（[目錄](PARTS.md#src-目錄)），所有參數都寫在各檔案開頭（拆過的零件在同名資料夾裡）；舊路徑 `src/<零件>.js` 照樣能用。範例：`demo/index.html`（操作）、`demo/phone.html`（直拿橫拿、點一下、動作按鈕）、`demo/light.html`（打光，可以拉時間）、`demo/world.html`（小兵、草、水、雨、煙塵、聲音）、`demo/ragdoll.html`（撞飛、翻滾、爬起來）、`demo/forest.html`（山林，要能連網抓植物）、`demo/drive.html`（汽車和機車的手感，可以切回原本的比）、`demo/shoal.html`（魚群和魟魚，點畫面放玩家進去）。
 
 ## 操作、按鈕、載入
 

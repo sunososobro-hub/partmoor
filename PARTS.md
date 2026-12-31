@@ -3,7 +3,7 @@
 給所有做遊戲的代理。**開新遊戲**先看[最短清單](docs/shared-inventory.md#開新遊戲最短清單)，兩個倉庫各拿什麼都在那裡。順序固定，照做：
 
 1. **找**：下面兩張表。程式零件在這裡（partmoor），模型、貼圖、音效在 [meshmoor](https://github.com/sunososobro-hub/meshmoor)。
-2. **有就用。** 參數寫在零件檔最上面（在哪個資料夾看 [src/ 目錄](#src-目錄)），用法在 [README](README.md)。
+2. **有就用。** 參數寫在零件檔最上面（在哪個資料夾看 [src/ 目錄](#src-目錄)；拆過的零件看同名資料夾裡），用法在 [README](README.md)。
 3. **差一點**（少一個選項、少一個顏色）：去共用倉庫補，只新增、不改舊名字，再回來用。沒有寫入權限就在那個倉庫開一張 issue，遊戲先用現有的。
 4. **沒有，但別款也會用到**：做成零件放進共用倉庫，再回來用。
 5. **只有這款用得到**（玩法、劇情、關卡）：自己寫。如果跟表裡的東西同類，在 PR 內文留一行 `自己寫 <零件名>：<為什麼現成的不行>`；沒有 PR 就寫在 commit。
@@ -19,6 +19,7 @@
 | `src/control/` | 輸入、按鈕、版面、主迴圈 | `screen` `input` `buttons` `pause` `loop` `pace` |
 | `src/data/` | 存檔、亂數、線上數字、裝置 | `save` `random` `config` `startlog` `device` |
 | `src/people/` | 人、動作、布娃娃、載具、人群 | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` |
+| `src/people/move/` | 人在特別的地方怎麼動：游泳 | `swim` |
 | `src/people/look/` | 人的樣子：受光 | `bodylight` |
 | `src/world/land/` | 地、草、林、水、成批的東西 | `ground` `grass` `forest` `grime` `water` `underwaterview` `batch` `shoal` |
 | `src/world/sky/` | 天光、室內燈、雨、煙塵 | `light` `outdoor` `indoor` `rain` `particles` |
@@ -29,6 +30,8 @@
 `src/base/` 不是零件，是零件之間唯一可以共用的小函式（沒有狀態、不碰 three.js 和 DOM；現在有 `math.js`）。零件寫 `import { smoothBetween } from '<相對路徑>/base/math.js'`（可以用 `as` 改名），`npm run build` 把用到的那幾個內嵌進 `dist/<零件>.js`。只有算出來逐位元相同的才合併；著色器字串不合併。零件裡另外從 `TSL` 取同名節點時，引入要改名。
 
 `src/<零件>.js` 是舊路徑的轉接檔，只有一行 `export *`；改東西改資料夾裡那份。`dist/<零件>.js` 沒有分資料夾。
+
+太大的零件把程式放在零件檔旁的同名資料夾（現在是 `src/world/land/forest/`、`src/world/land/ground/`）：零件檔只轉出公開名字，資料夾裡的檔不算零件，打包時併回一個 `dist/<零件>.js`。
 
 ## 我要做…… → 用這個（程式）
 
@@ -61,6 +64,7 @@
 | 人被撞飛、摔車、倒地：鬆掉、飛出、翻滾、貼地停下，再爬起來或躺著；關節不反折、不穿地、不穿牆（不用 three.js、不用物理引擎） | `ragdoll`（搭 `motion`，也可以自己用） |
 | 引擎聲跟著油門和車速走：轉速、換檔、怠速和行駛兩層各多大聲多快（只算數字） | `engine`（檔位和音高由遊戲給） |
 | 車上電台、店裡播歌：沒人聽也一直播，打開聽到的是歌的中間；每輪每首一次；音量旋鈕（只算時間，不放聲音） | `radio`（亂數傳 `createRandom` 給它） |
+| 浮潛：從岸邊走下水、漂著、低頭看水下、憋氣潛一小段、走上岸（只算眼睛高度和氣，不受傷） | `swim`（水深和按鍵由遊戲給；水下怎麼畫、什麼聲音另外做） |
 | 第三人稱鏡頭被擋住：樹叢、草、樹幹該變淡多少；矮牆擋住時鏡頭抬高、拉近多少（只算數字） | `sight`（什麼算遮擋、怎麼變淡由遊戲做） |
 | 分享、複製連結、複製成績 | `share` |
 | 開場先熱身，中途出現新東西不會頓 | `warmup`（`WebGLRenderer`、`WebGPURenderer` 都行） |

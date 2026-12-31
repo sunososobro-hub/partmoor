@@ -1,8 +1,8 @@
 // Tidying the inside must not show outside: the same names on Partmoor and the same numbers as written in same.json.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
-import { CHECKED, builtParts, namesOf, numbersOf } from './same.mjs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { CHECKED, builtParts, namesOf, numbersOf } from './same.mjs'; import { layout } from '../scripts/layout.mjs';
 const was = JSON.parse(readFileSync(new URL('same.json', import.meta.url), 'utf8')), how = 'if that is meant: node test/same.mjs --write';
-const src = new URL('../src/', import.meta.url), files = readdirSync(src, { recursive: true }).map(f => f.replaceAll('\\', '/'));
+const src = new URL('../src/', import.meta.url), { all, ownerOf } = layout(src), files = all.filter(f => !ownerOf(f));
 
 test('every built part hangs exactly its own public names on Partmoor', async () => {
   for (const p of builtParts()) {
