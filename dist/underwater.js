@@ -29,6 +29,24 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE. */
 
+const { clamp01 } = (() => {
+// Small sums that several parts need. Not a part: no state, no three.js, no DOM, no imports. build.mjs copies what a part asks
+// for into its dist/ file, where nothing else can see it. Two sums belong together here only if they give the very same bits.
+// Not named like TSL nodes (smoothstep…): a part's `const { smoothstep } = TSL` would hide ours without a word.
+
+/** x held between a and b; a NaN stays a NaN. */
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+/** x held between 0 and 1; a NaN stays a NaN. */
+const clamp01 = x => Math.max(0, Math.min(1, x));
+/** The smooth S between 0 and 1, for a t already known to lie there: nothing is held. */
+const smoothCurve = t => t * t * (3 - 2 * t);
+/** smoothCurve of x, held between 0 and 1 first. */
+const smooth01 = x => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+/** 0 at a, 1 at b, smooth between and held outside; b below a runs the other way. */
+const smoothBetween = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+return { clamp01 };
+})();
+
 const UNDERWATER_DEFAULTS = {
   volume: 1,           // 0 to 1: of all of this, on top of the volume of `sound`
   fadeIn: .6,          // seconds, going under
@@ -43,7 +61,7 @@ const UNDERWATER_DEFAULTS = {
 
 /** How loud each layer is at this depth (metres) and speed (m/s): {wash, rush, rushHz, stroke}. */
 function underwaterMix(depth = 0, speed = 0, o = UNDERWATER_DEFAULTS) {
-  const near = Math.max(0, Math.min(1, 1 - (depth || 0) / o.surfaceReach)), k = Math.max(0, Math.min(1, (speed || 0) / o.fullSpeed));
+  const near = clamp01(1 - (depth || 0) / o.surfaceReach), k = clamp01((speed || 0) / o.fullSpeed);
   return { wash: .25 + .55 * near * near, rush: .5 * k ** 1.2, rushHz: 220 + 360 * k, stroke: .5 + .7 * k };
 }
 
@@ -65,7 +83,7 @@ function createUnderwater(opts = {}) {
   let under = false, depth = 0, speed = 0, g = null, timer = null, ending = null, gone = false, noiseOf = null, noise = null, echo = null;
   const sound = opts.sound;
 
-  const loudness = () => Math.max(0, Math.min(1, o.volume)) * .6;   // above 1 the peaks would clip
+  const loudness = () => clamp01(o.volume) * .6;   // above 1 the peaks would clip
   /** A stereo buffer that lasts as long as the context does: making it takes a moment, so it is made once. */
   function buffer(ac, seconds, fill) {
     const n = Math.round(ac.sampleRate * seconds), b = ac.createBuffer(2, n, ac.sampleRate);
@@ -82,7 +100,7 @@ function createUnderwater(opts = {}) {
   const wave = (ac, frequency, to, type = 'sine') => { const n = ac.createOscillator(); n.type = type; n.frequency.value = frequency; n.connect(to); n.start(); return n; };
 
   /** Where the fade stands now. Worked out here, because not every browser tells the value of a ramping knob. */
-  function level(t) { const f = g.fade; return f.from + (f.to - f.from) * Math.max(0, Math.min(1, (t - f.at) / f.seconds)); }
+  function level(t) { const f = g.fade; return f.from + (f.to - f.from) * clamp01((t - f.at) / f.seconds); }
   function fade(to, seconds) {
     const t = g.ac.currentTime, p = g.out.gain, from = level(t), s = Math.max(.01, seconds);
     p.cancelScheduledValues(t); p.setValueAtTime(from, t); p.linearRampToValueAtTime(to, t + s);

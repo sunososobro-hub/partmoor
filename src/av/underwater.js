@@ -26,6 +26,8 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE. */
 
+import { clamp01 } from '../base/math.js';
+
 export const UNDERWATER_DEFAULTS = {
   volume: 1,           // 0 to 1: of all of this, on top of the volume of `sound`
   fadeIn: .6,          // seconds, going under
@@ -40,7 +42,7 @@ export const UNDERWATER_DEFAULTS = {
 
 /** How loud each layer is at this depth (metres) and speed (m/s): {wash, rush, rushHz, stroke}. */
 export function underwaterMix(depth = 0, speed = 0, o = UNDERWATER_DEFAULTS) {
-  const near = Math.max(0, Math.min(1, 1 - (depth || 0) / o.surfaceReach)), k = Math.max(0, Math.min(1, (speed || 0) / o.fullSpeed));
+  const near = clamp01(1 - (depth || 0) / o.surfaceReach), k = clamp01((speed || 0) / o.fullSpeed);
   return { wash: .25 + .55 * near * near, rush: .5 * k ** 1.2, rushHz: 220 + 360 * k, stroke: .5 + .7 * k };
 }
 
@@ -62,7 +64,7 @@ export function createUnderwater(opts = {}) {
   let under = false, depth = 0, speed = 0, g = null, timer = null, ending = null, gone = false, noiseOf = null, noise = null, echo = null;
   const sound = opts.sound;
 
-  const loudness = () => Math.max(0, Math.min(1, o.volume)) * .6;   // above 1 the peaks would clip
+  const loudness = () => clamp01(o.volume) * .6;   // above 1 the peaks would clip
   /** A stereo buffer that lasts as long as the context does: making it takes a moment, so it is made once. */
   function buffer(ac, seconds, fill) {
     const n = Math.round(ac.sampleRate * seconds), b = ac.createBuffer(2, n, ac.sampleRate);
@@ -79,7 +81,7 @@ export function createUnderwater(opts = {}) {
   const wave = (ac, frequency, to, type = 'sine') => { const n = ac.createOscillator(); n.type = type; n.frequency.value = frequency; n.connect(to); n.start(); return n; };
 
   /** Where the fade stands now. Worked out here, because not every browser tells the value of a ramping knob. */
-  function level(t) { const f = g.fade; return f.from + (f.to - f.from) * Math.max(0, Math.min(1, (t - f.at) / f.seconds)); }
+  function level(t) { const f = g.fade; return f.from + (f.to - f.from) * clamp01((t - f.at) / f.seconds); }
   function fade(to, seconds) {
     const t = g.ac.currentTime, p = g.out.gain, from = level(t), s = Math.max(.01, seconds);
     p.cancelScheduledValues(t); p.setValueAtTime(from, t); p.linearRampToValueAtTime(to, t + s);

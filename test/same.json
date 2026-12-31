@@ -55,6 +55,7 @@
     "stream": "createStream loadPicture",
     "timing": "TIMING_DEFAULTS createTiming",
     "titlesign": "createTitleSign titleLines",
+    "underwater": "UNDERWATER_DEFAULTS createUnderwater underwaterMix",
     "warmup": "createWarmup",
     "water": "FLOW_WATER WATER_DEFAULTS createWater flowWaterNodes waveNoise",
     "wear": "wearOn"
