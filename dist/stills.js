@@ -1,4 +1,4 @@
-/* partmoor 0.35.0 stills | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.36.0 stills | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Still moments of a person with bones, for a renderer that draws only still meshes: every picture of a motion is skinned once on the CPU,
@@ -143,5 +143,5 @@ function shambleTracks(tracks, angles = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { readStills, bakePose, shambleTracks });
-P.parts.stills = '0.35.0';
+P.parts.stills = '0.36.0';
 })();
