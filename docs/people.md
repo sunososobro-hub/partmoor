@@ -1,6 +1,6 @@
 # 人、動作、載具、人群（`src/people/`）
 
-零件：`people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `bodylight` `rail`
+零件：`people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `unstuck` `bodylight` `rail`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -197,3 +197,17 @@ const f = free.step({ depth, pitch, dive, up, forward }, seconds);       // forw
 - 爬起來時每格把 `man.x` 改成屁股的位置，`motion` 就以為他在走，越走越遠：人的位置定在要站的地方，只動骨頭（`ragdoll`）。
 - `swim` 原本放開下潛鍵就一直浮上來，沒辦法停在水裡看東西：加 `hold`（預設不開）。
 - 從原檔抽函式時，`motorNote` 有個參數叫 `start`，被當成最上層的 `start()`，整個網頁檢視器都打包進來：抽取時參數和區域變數不算引用（`rail`）。
+
+## 卡住脫困（`unstuck`）
+
+```js
+const stuck = Partmoor.createStuck();
+// 走路時每格
+if (Partmoor.stepStuck(stuck, x, z, pushing, dt, scale)) showButton();
+// 按下去
+const to = Partmoor.findWayOut({ x, z }, { isClear(a, b) {}, isFree(x, z) {} }, scale, goal);   // null：附近沒有空地
+if (to) { moveTo(to); stuck.pushed = 0; stuck.wait = 20; }
+```
+
+- `scale` 是一公尺幾個地圖單位。最後可傳 `{ after, progress, letGo }`、`{ cell, reach, least, room }` 改秒數和公尺。
+- 用現成還是自己寫：自己寫。現成的尋路要先建整張導航網格，這裡只在原地附近一格一格找。
