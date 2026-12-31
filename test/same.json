@@ -54,11 +54,13 @@
     "stats": "STATS_DEFAULTS createStats returnBucket",
     "stills": "bakePose readStills shambleTracks",
     "stream": "createStream loadPicture",
+    "swim": "createSwim",
     "timing": "TIMING_DEFAULTS createTiming",
     "titlesign": "createTitleSign titleLines",
     "underwater": "UNDERWATER_DEFAULTS createUnderwater underwaterMix",
+    "underwaterview": "UNDERWATER_VIEW_DEFAULTS UNDERWATER_VIEW_QUALITY createUnderwaterView",
     "warmup": "createWarmup",
-    "water": "FLOW_WATER WATER_DEFAULTS createWater flowWaterNodes waveNoise",
+    "water": "CLEAR_WATER FLOW_WATER WATER_DEFAULTS clearWaterNodes createWater flowWaterNodes rippleNoise waveNoise",
     "wear": "wearOn"
   },
   "numbers": {

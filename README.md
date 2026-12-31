@@ -24,6 +24,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `water` | 河、池塘、海：波紋、倒映天色、岸邊變淺、石頭和船旁的水沫 | 自己寫，給 three.js |
 | `underwaterview` | 水下畫面：水色和霧（紅光先消失、越深越遠越藍）、套在遊戲材質上的水底光紋、從水下看的水面（圓窗和晃動）；鏡頭穿過水面平順切換，水上不多畫任何東西；手機有低檔 | TSL，給 three.js r180 以上的 `WebGPURenderer`；水色、霧、圓窗改寫自 Abyssal Garden（MIT），光紋自己寫 |
 | `water`（`flowWaterNodes`） | 流動水面：每處各自的流向和坡度，波紋、亮暗條紋、白水、貼岸泡沫，遠海接得上；只畫表面，回傳顏色、粗糙度、法線給遊戲的材質。顏色和流速都能調。水在哪、多高、往哪流由遊戲決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer`；靜水和顏色源自 Streets GL（MIT） |
+| `water`（`clearWaterNodes`） | 清楚的河面：深淺水色、菲涅耳天空反射、三層會重新長出來的波紋、風斑、斷續泡沫，沿流向走。不用倒影相機、不多畫一次場景，一格一格的地圖也能用；回傳顏色、反射光、粗糙度、法線給遊戲的材質 | 從 [Cozywater](https://github.com/LeanEntropy/cozywater) 0.4.4（MIT）移植畫法。不整包用：它自己管一片有邊界的水、深度圖和倒影相機，接不上圖磚 |
 | `grass` | 鏡頭周圍的草：同一個地方永遠長同一叢，遠處慢慢變少，會隨風擺；可換成 meshmoor 的草；`WebGPURenderer` 也能用，人走過會撥開 | 自己寫，給 three.js |
 | `shoal` | 魚群和魟魚自己游：繞圈、擺尾、拍翅、轉彎傾斜，避開玩家再聚回來；一種一次畫完，每格不逐隻算 | 游法改寫自 Abyssal Garden（MIT），避開是自己寫；給 three.js r180 以上的 `WebGPURenderer` |
 | `forest` | 整片山林：給範圍、地面高度、種子，長出疏密不一的樹和林下；近的有枝有葉，遠的是照片，換的時候不跳；葉子透光、隨風動；再遠直接在地面畫樹冠 | 自己寫，給 three.js r180 以上（WebGPU，不支援就自動退 WebGL 2） |
