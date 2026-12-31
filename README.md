@@ -77,6 +77,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `rail` | 列車在軌道上跑：路徑點給里程回位置和朝向，加速、煞車、倒車、端點停住或繞回起點，車身架在兩組轉向架上、可接多節；行駛聲的數字；不畫、不放聲音 | 用 train_sim 的原檔（MIT），外面包一層 |
 | `engine` | 引擎聲的數字：油門、車速算出轉速、換檔、怠速和行駛循環的音量與速度；有檔車和速克達兩種；不放聲音、不碰物理 | 自己寫（現成的多半要自己的錄音切法和音訊框架） |
 | `radio` | 電台節目表：`createRadio(歌單, 種子, {random: createRandom})`，`at(秒)` 回現在哪首、播到第幾秒，`skip` 跳掉抓不到的；每輪每首一次；`radioGain`、`readRadioChoice`、`nextRadioStop` 管音量和記住的選擇；歌自己用 `<audio>` 串流 | 自己寫，只有幾十行；現成的是播放器，不是一直走的節目表 |
+| `unstuck` | 卡住脫困：`createStuck()`，每格 `stepStuck(...)` 回要不要提示，`findWayOut(位置, {isClear, isFree}, 比例)` 回不穿牆的最近空地或 `null` | 自己寫，只有幾十行；現成的尋路要先建整張導航網格 |
 | `sight` | 鏡頭看得到角色：`getSightShare` 算樹叢、草、樹幹該變淡多少，`stepSight` 淡入淡出；`findSightLift` 給一個「這點是不是實心」的函式，回鏡頭要抬高、拉近、多往下看多少；只算數字，不綁畫圖引擎 | 自己寫，只有幾十行；現成的鏡頭控制套件綁 three.js 或整套引擎，`drive` 的 `getChaseCamera` 只會沿直線拉近 |
 | `swim` | 浮潛的身體：走下水眼睛跟著降、踩不到底就漂著、低頭臉入水、按住潛下去、沒氣自己浮上來、走上岸；不穿海底；可選 `hold`（自由潛游：停在原深度、看哪裡游哪裡、不限時間）；只算數字 | 自己寫，只有幾十行；現成的角色控制器綁物理引擎或整套引擎 |
 | `ragdoll` | 人被撞飛、摔車、倒地：從當下的姿勢鬆掉，照力道飛出、翻滾、貼著地面停下，再爬起來或躺著；膝蓋手肘不反折、不穿地；地面和牆由遊戲用函式給；只算數字，任何畫圖引擎都能用 | 自己寫（Rapier、cannon-es 要多載一整套引擎，關節限制和「絕不穿地」還是得自己補） |
@@ -101,7 +102,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 |---|---|
 | [操作、版面、主迴圈](docs/control.md) | `screen` `input` `buttons` `pause` `loop` `pace` `menu` |
 | [存檔、亂數、線上數字、裝置](docs/data.md) | `save` `random` `config` `startlog` `device` |
-| [人、動作、載具、人群](docs/people.md) | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `rail` `bodylight` |
+| [人、動作、載具、人群](docs/people.md) | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `unstuck` `rail` `bodylight` |
 | [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `water` `batch` `shoal` `underwaterview` `cables` |
 | [天光、室內燈、雨、煙塵](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` |
 | [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |

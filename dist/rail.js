@@ -1,4 +1,4 @@
-/* partmoor 0.39.0 rail | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.40.0 rail | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* A train, tram or coaster on its track: speed up, brake, coast, back up, stop at the end of the line, where every car stands, and the
@@ -454,5 +454,5 @@ function trainJoints(before, after, speed, joints, spec = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { RAIL_DEFAULTS, createRailPath, createRailState, fitRail, stepRail, placeRail, TRAIN_SOUND_DEFAULTS, trainMotorNote, stepTrainSound, trainAxles, trainJoints });
-P.parts.rail = '0.39.0';
+P.parts.rail = '0.40.0';
 })();
