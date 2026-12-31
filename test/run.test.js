@@ -9,6 +9,7 @@ test('every browser test in test/ is in a batch, once', () => {
   assert.deepEqual(files.filter(f => !(f in NOT_TESTS)).sort(), [...every].sort(), 'put a new test/<name>.mjs with its seconds in TESTS of test/run.mjs');
   for (const f of Object.keys(NOT_TESTS)) assert.ok(files.includes(f), `${f} is gone: take it out of NOT_TESTS`);
   assert.deepEqual(share(every, BATCHES).flat().sort(), [...every].sort());
+  assert.deepEqual(share(SMOKE, BATCHES), [[...SMOKE].sort((a, b) => TESTS[b] - TESTS[a]), ...Array(BATCHES - 1).fill([])], 'a few short ones share one batch');
   for (const t of every) assert.ok(TESTS[t] > 0, `${t}: how many seconds does it take?`);
   for (const t of SMOKE) assert.ok(every.includes(t), t);
 });

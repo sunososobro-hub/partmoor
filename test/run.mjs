@@ -12,8 +12,8 @@ const root = new URL('../', import.meta.url), read = f => readFileSync(new URL(f
 
 /** Every browser test and the seconds it takes on GitHub (2026-12-31). The seconds only share the work out evenly */
 export const TESTS = {
-  browser: 28, phone: 23, basics: 9, dash: 4, loader: 1, forest: 10, grass: 4, ground: 3, alpine: 2, relief: 2, grime: 6, bodylight: 3, lens: 7, drive: 15, ragdoll: 21,
-  webgpu: 2, outdoor: 24, stars: 9, water: 5, flowwater: 11, clearwater: 5, 'clearwater-scene': 17, underwaterview: 3, pictures: 1, titlesign: 1, underwater: 14, starts: 14, shoal: 7,
+  browser: 27, phone: 19, basics: 10, dash: 5, loader: 1, forest: 10, grass: 4, ground: 3, alpine: 2, relief: 2, grime: 6, bodylight: 3, lens: 8, drive: 17, ragdoll: 27,
+  webgpu: 3, outdoor: 30, stars: 11, water: 7, flowwater: 11, clearwater: 5, 'clearwater-scene': 17, underwaterview: 3, pictures: 1, titlesign: 1, underwater: 18, starts: 15, shoal: 7,
 };
 /** Files beside them that are not tests, and why */
 export const NOT_TESTS = { run: 'this file', touched: 'used by this file', same: 'helper of same.test.js', 'terrain-compare': 'takes pictures by hand, checks nothing' };
@@ -56,11 +56,13 @@ export function wanted(changed) {
   }
   return every.filter(t => need.has(t));
 }
-/** Shares tests out over n batches, the longest first, each to the batch with the least to do */
+/** Shares tests out over n batches, the longest first, each to the batch with the least to do. A few tests fill only the first
+ *  batches, no fuller than when all the tests run: a batch with nothing in it gives its computer back at once */
 export function share(tests, n) {
-  const batches = Array.from({ length: n }, () => ({ s: 0, tests: [] }));
+  const sum = list => list.reduce((s, t) => s + TESTS[t], 0), used = Math.min(n, Math.ceil(sum(tests) / (sum(Object.keys(TESTS)) / n)) || 1);
+  const batches = Array.from({ length: used }, () => ({ s: 0, tests: [] }));
   for (const t of [...tests].sort((a, b) => TESTS[b] - TESTS[a] || (a < b ? -1 : 1))) { const b = batches.reduce((x, y) => y.s < x.s ? y : x); b.s += TESTS[t]; b.tests.push(t); }
-  return batches.map(b => b.tests);
+  return Array.from({ length: n }, (_, i) => batches[i]?.tests ?? []);
 }
 
 function run(tests) {
