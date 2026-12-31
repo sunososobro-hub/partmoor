@@ -250,16 +250,20 @@ function flowWaterNodes(TSL, { groundNoise }) {
 
 /* Clear water for WebGPURenderer (TSL): dark and blue where it is deep, green and light along the bank, the sky in it, crests that catch the sun
  * and torn strands of foam, all carried by the current. For the many separate pieces of water of a map: no mirror camera, no second drawing.
+ * Given what was drawn before it (`depth`, `behind`), it also foams round stones and pillars and mirrors the trees and houses on the bank.
  *
  * Ported from Cozywater 0.4.4 (https://github.com/LeanEntropy/cozywater): the ripple picture, the ripple layers that form anew, the wind patches,
- * depth colours, reflection and foam lace. MIT License, Copyright (c) 2026 Ohad Barzilay (Civax) (full text in NOTICE).
+ * depth colours, reflection, foam lace and the foam where the depth behind the water comes close (opaqueGap, contact). MIT License, Copyright (c) 2026 Ohad Barzilay (Civax) (full text in NOTICE).
  * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"),
  * to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
  * and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above
  * copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS",
  * WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
  * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
- * CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+ * CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ *
+ * The walk of a mirrored line of sight through the depths of the screen follows three.js r188, examples/jsm/tsl/display/SSRNode.js and
+ * utils/traceLinear.js: MIT License, Copyright © 2010-2026 three.js authors (full text in NOTICE; the permission and the disclaimer above hold for it too). */
 
 /** What is used when nothing is said. Colours are handed back in the space they come in */
 const CLEAR_WATER = {
@@ -274,6 +278,12 @@ const CLEAR_WATER = {
   calm: .45,                            // share of the water that lies smooth between the patches of wind
   strands: 1, strandSize: 17,           // white lines on the water, and metres one picture of them covers
   roughness: .1, foamRoughness: .8,
+  // only with input.depth
+  contact: 1, contactSize: .45,         // foam round what stands in the water, and how many metres wide; contact 0 = none, nothing is read for it
+  contactReads: 4,                      // extra reads of the depth for the sides and the back of a thing; 0 = foam only in front of it, cheaper
+  // only with input.depth and input.behind
+  steps: 16, reach: 60, thick: 1.2,     // reads of the depth per pixel for the mirrored bank (0 = none); how many metres it looks; how thick things are taken to be
+  shatter: .5,                          // how far ripples throw the mirrored bank about, 1 = as far as the sky
 };
 
 /** The picture clearWaterNodes reads, repeats without a seam. Red and green = slope of crested waves, .5 = level; blue and alpha = two smooth noises. size x size x 4 bytes */
@@ -313,9 +323,14 @@ function rippleNoise(size = 256) {
  *          .flow .slope    which way the water runs, 0 still to .5 and more fully running; how steeply it runs down
  *          .shore          metres to the bank; below 0 is land and is discarded unless clip is false. Leave it out far from banks (1000)
  *          .strength       how high the waves stand (1)
+ *          .depth          the depth of what was drawn before the water, a texture node: TSL.viewportDepthTexture(). Foam round stones and pillars
+ *          .behind         the colours of the same, TSL.viewportTexture(): with depth, the water mirrors what is on the screen. What is not (behind the
+ *                          camera, hidden, outside the picture) fades to the sky. The water must be drawn last (material.transparent = true), toEye must be
+ *                          true metres, the camera a perspective one. Make each node once and share it: every new one copies the picture again
  */
 function clearWaterNodes(TSL) {
   const { float, vec2, vec3, mix, smoothstep, texture, floor, fract, exp, reflect, fwidth, Discard } = TSL;
+  const { vec4, int, bool, max, cross, dFdx, dFdy, If, Loop, Break, screenUV, cameraNear, cameraFar, cameraViewMatrix, cameraProjectionMatrix, perspectiveDepthToViewZ } = TSL;
   const tint = c => Array.isArray(c) ? vec3(...c) : typeof c === 'string' ? vec3(...[1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255)) : vec3(c), pair = v => Array.isArray(v) ? vec2(...v) : vec2(v);
 
   // One layer of ripples: runs at a speed of its own, is carried by the current, and forms anew from two halves that take turns, or the bends of a river would pull it apart
@@ -328,7 +343,63 @@ function clearWaterNodes(TSL) {
   };
   const slopes = l => mix(l.a.xy, l.b.xy, l.turn).mul(2).sub(1).div(l.even);
 
-  const surface = ({ picture, at, time, toEye, sky, strength = 1, flow = [0, 0], slope = 0, shore = 1000, clip = true }, look = {}) => {
+  // What was drawn before the water: metres in front of the camera at a place of the screen. Directions and places in the camera's space, and on the screen
+  const metresAt = (depth, uv) => perspectiveDepthToViewZ(depth.sample(uv).r, cameraNear, cameraFar).negate();
+  const turned = v => cameraViewMatrix.mul(vec4(v, 0)).xyz, onScreen = v => { const c = cameraProjectionMatrix.mul(vec4(v, 1)).toVar(); return c.xy.div(c.w.max(1e-4)).mul(vec2(.5, -.5)).add(.5); };
+
+  // 0..1: how close something stands that comes up through the water. The bed of a shallow, level bank comes close too, but lies flat: that is left out
+  const standing = (depth, way, away, bank, torn, o) => {
+    const water = turned(way.negate()).toVar(), z = water.z.negate().toVar(), there = metresAt(depth, screenUV).toVar(), size = float(o.contactSize);
+    // both derivatives outside the branch
+    const bed = way.negate().mul(there.div(z)).toVar(), face = cross(dFdx(bed), dFdy(bed)).toVar(), steep = smoothstep(.72, .9, face.y.abs().div(face.length().max(1e-9))).oneMinus();
+    const gap = there.sub(z).mul(away).div(z).toVar();
+    const near = smoothstep(size.mul(.05), size, gap).oneMinus().mul(gap.greaterThan(-.02).select(1, 0)).mul(steep).toVar();
+    if (o.contactReads > 0) If(away.lessThan(55).and(near.lessThan(1)), () => {
+      // Points of the water to the left and the right, a little towards the eye: is one covered by something that stands right there? How far out they lie is as ragged as the foam
+      const toward = way.xz.div(way.xz.length().max(.01)).toVar(), wide = size.mul(torn.mul(.7).add(.5)).toVar();
+      for (let i = 0; i < o.contactReads; i++) {
+        const side = i % 2 ? -.8 : .8, out = (Math.floor(i / 2) + 1) / Math.ceil(o.contactReads / 2), to = vec2(toward.y, toward.x.negate()).mul(side).add(toward.mul(.6)).mul(wide).mul(out);
+        const spot = water.add(turned(vec3(to.x, 0, to.y))).toVar(), cover = spot.z.negate().sub(metresAt(depth, onScreen(spot))).toVar();
+        near.assign(near.max(cover.greaterThan(.01).and(cover.lessThan(size.mul(4))).select(1.1 - out * .5, 0)));
+      }
+    });
+    return near.mul(smoothstep(.3, .9, bank)).mul(smoothstep(35, 55, away).oneMinus());
+  };
+
+  // Follows the mirrored line of sight over the screen until something stands in front of it. Colour, and how sure it is (0..1)
+  const mirrored = (depth, behind, way, R, worth, o) => {
+    const found = vec4(0).toVar();
+    If(worth, () => {
+      const from = turned(way.negate()).toVar(), along = turned(R).toVar(), z = from.z.negate().toVar();
+      // not past the camera
+      const far = along.z.greaterThan(1e-4).select(z.sub(cameraNear.mul(2)).div(along.z.max(1e-4)).min(float(o.reach)), float(o.reach)).toVar(), last = from.add(along.mul(far)).toVar();
+      // on the screen a line stays a line, and one over the distance changes evenly along it. Cut off at the edge of the picture, so no step is lost
+      const start = vec3(screenUV, z.reciprocal()).toVar(), whole = vec3(onScreen(last), last.z.negate().max(1e-3).reciprocal()).sub(start).toVar();
+      const room = (p, d) => d.greaterThan(0).select(p.oneMinus(), p).div(d.abs().max(1e-6)), way1 = whole.mul(room(start.x, whole.x).min(room(start.y, whole.y)).min(1)).toVar();
+      const count = int(o.steps), low = float(0).toVar(), high = float(0).toVar(), hit = bool(false).toVar(), before = z.toVar();
+      const ray = s => start.add(way1.mul(s));
+      Loop({ start: int(0), end: count, type: 'int', condition: '<' }, ({ i }) => {
+        // short steps first: what stands at the water matters most
+        const s = float(i).add(1).div(float(count)).pow(1.5).toVar(), p = ray(s).toVar(), deep = p.z.reciprocal().toVar(), over = deep.sub(metresAt(depth, p.xy)).toVar();
+        // behind it, but not further than it is thick or than this step went
+        If(over.greaterThan(0).and(over.lessThan(max(float(o.thick), deep.sub(before).abs().mul(1.5)))), () => { hit.assign(true); high.assign(s); Break(); });
+        low.assign(s); before.assign(deep);
+      });
+      If(hit, () => {
+        Loop({ start: int(0), end: int(5), type: 'int', condition: '<' }, () => {
+          const s = low.add(high).mul(.5).toVar(), p = ray(s).toVar();
+          If(p.z.reciprocal().greaterThan(metresAt(depth, p.xy)), () => { high.assign(s); }).Else(() => { low.assign(s); });
+        });
+        const p = ray(high).toVar(), over = p.z.reciprocal().sub(metresAt(depth, p.xy)).abs(), rim = p.xy.min(p.xy.oneMinus()).toVar();
+        const sure = smoothstep(float(o.thick), float(o.thick).mul(2), over).oneMinus().mul(smoothstep(0, .12, rim.x.min(rim.y)))
+          .mul(smoothstep(.7, 1, p.xy.sub(start.xy).length().div(whole.xy.length().max(1e-6))).oneMinus()).mul(smoothstep(0, .5, along.z).oneMinus());
+        found.assign(vec4(behind.sample(p.xy).level(0).rgb, sure));
+      });
+    });
+    return found;
+  };
+
+  const surface = ({ picture, at, time, toEye, sky, strength = 1, flow = [0, 0], slope = 0, shore = 1000, clip = true, depth: drawn, behind }, look = {}) => {
     const o = { ...CLEAR_WATER, ...look }, p = vec2(at).toVar(), t = float(time), bank = float(shore).toVar(), steep = float(slope).max(0).toVar(), run = pair(flow).toVar();
     if (clip) Discard(bank.lessThan(0));
     const pixel = fwidth(p).length().toVar(), way = vec3(toEye), away = way.length().toVar(), V = way.div(away.max(.01)).toVar();
@@ -365,7 +436,14 @@ function clearWaterNodes(TSL) {
     const lap = patch.z.mul(1.6).add(t.mul(.5)).add(small.x.mul(.4)).sin().mul(.14).add(.26);
     const edge = smoothstep(lap.mul(.5), lap, bank.sub(small.y.mul(.25))).oneMinus().mul(torn.mul(.75).add(.12)).mul(.65);
     const rapid = smoothstep(.12, .8, steep).mul(current).toVar(), wild = smoothstep(mix(1.02, .3, rapid), mix(1.3, .75, rapid), small.length().mul(.6).add(long.length().mul(.5))).mul(rapid.min(.25).mul(4)).mul(.85);
-    const foam = arcs.max(edge).max(wild).clamp(0, 1).toVar();
+    let white = arcs.max(edge).max(wild);
+    if (drawn && o.contact !== 0) {
+      const near = standing(drawn, way, away, bank, torn, o).toVar();
+      // it breathes, and is torn like the rest: pieces of a ring, not a painted circle
+      const beat = p.dot(vec2(1.72, 1.16)).add(t.mul(.9)).sin().mul(.17).add(.85);
+      white = white.max(smoothstep(.3, .62, near.mul(beat).mul(torn.mul(.8).add(.4))).mul(.85).mul(o.contact));
+    }
+    const foam = white.clamp(0, 1).toVar();
 
     // Schlick, with the ripples too small to be seen taken in: far away they turn the mirror towards the eye
     const unseen = smoothstep(.05, 1.2, pixel).mul(.11).add(.02);
@@ -376,6 +454,11 @@ function clearWaterNodes(TSL) {
       // a dark far bank below the sky, or a river far off is one pale sheet
       const hill = smoothstep(0, float(o.bank).add(.02), up.add(tilt.x.mul(.3))).oneMinus().mul(smoothstep(0, .02, float(o.bank)));
       light = mix(air, tint(o.hill).mul(vec3(sky.horizon)), hill.mul(.8)).mul(mirror);
+    }
+    if (drawn && behind && o.steps !== 0) {
+      const flat = reflect(V.negate(), vec3(normal.x.mul(o.shatter), normal.y, normal.z.mul(o.shatter)).normalize()).toVar();
+      const bankside = mirrored(drawn, behind, way, vec3(flat.x, flat.y.abs(), flat.z), mirror.greaterThan(.025), o);
+      light = mix(light, bankside.rgb.mul(mirror), bankside.a);
     }
     return {
       color: mix(water.mul(mirror.oneMinus()), tint(o.foam), foam), light, normal, foam,
