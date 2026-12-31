@@ -1,5 +1,6 @@
 /* A river, a pond or the sea: moving waves, sky in the surface, clear at the edge and dark where it is deep, foam at the bank and around things.
- * No pictures to download and no second drawing of the scene. Needs three.js from the game; nothing is imported here. */
+ * No pictures to download and no second drawing of the scene. Needs three.js from the game; it is not imported here. */
+import { smoothCurve as ease } from '../../base/math.js';
 
 export const WATER_DEFAULTS = {
   size: [100, 100],                 // metres, x and z
@@ -14,7 +15,7 @@ export const WATER_DEFAULTS = {
 
 /** Noise that repeats without a seam: red and green = slope, blue = height. size x size x 4 bytes. */
 export function waveNoise(size = 128, seed = 1) {
-  const h = new Float32Array(size * size), rnd = (x, y, p, s) => { let n = Math.imul(((x % p + p) % p) + 1, 374761393) ^ Math.imul(((y % p + p) % p) + 1, 668265263) ^ Math.imul(s, 2147483647 / 7 | 0); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; }, ease = t => t * t * (3 - 2 * t);
+  const h = new Float32Array(size * size), rnd = (x, y, p, s) => { let n = Math.imul(((x % p + p) % p) + 1, 374761393) ^ Math.imul(((y % p + p) % p) + 1, 668265263) ^ Math.imul(s, 2147483647 / 7 | 0); n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
   for (let o = 0, p = 4, a = .5; o < 5; o++, p *= 2, a *= .55) for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const u = x / size * p, v = y / size * p, i = Math.floor(u), j = Math.floor(v), s = ease(u - i), t = ease(v - j), q = seed * 31 + o;
     h[y * size + x] += a * ((rnd(i, j, p, q) * (1 - s) + rnd(i + 1, j, p, q) * s) * (1 - t) + (rnd(i, j + 1, p, q) * (1 - s) + rnd(i + 1, j + 1, p, q) * s) * t);

@@ -1,8 +1,8 @@
 /* Outdoor lighting for three.js games: time of day (sun, moon, stars, sky, fog, exposure), film colour, layered haze,
- * and a sharp shadow that follows the camera. Nothing is imported: hand your own THREE in. Written against r128 with
+ * and a sharp shadow that follows the camera. three.js is not imported: hand your own THREE in. Written against r128 with
  * MeshLambert / Phong / Standard materials; a shader line that no longer matches is reported and left alone, never half replaced. */
+import { smoothBetween as smooth } from '../../base/math.js';
 
-const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const num = x => x.toFixed(3), vec = a => `vec3(${a.map(num).join(',')})`;
 /** Replace text in shader chunks, all or nothing. edits: [[chunk, from, to]] */
 function patch(THREE, what, edits) {
