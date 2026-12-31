@@ -51,6 +51,11 @@ const low = createShoal(THREE, TSL, { model: fish(), count: 100, bob: 3, spread:
 const manta = createManta(THREE, TSL, { model: wing(), count: 1, range: [.1, .1], speed: 0, bank: 0, bob: 0, spread: [0, 0, 0], size: 4, jitter: 0, beat: .25, at: [0, 0, 0] });
 const shots = []; for (let i = 0; i < 4; i++) { const l = await look(manta, front); shots.push(l); run(manta, 1); } out.mantaCalls = out.calls;
 out.tall = Math.max(...shots.map(l => { const b = bounds(l); return b[3] - b[2]; })); out.flaps = same(shots[0], shots[1]);
+// rigid: the middle half (a turtle's shell) stays flat while the wings beat. Only the middle is drawn; unseen tips give the model its span
+const plate = () => { const g = new THREE.Group(), unseen = new THREE.MeshBasicMaterial({ visible: false }); g.add(new THREE.Mesh(new THREE.BoxGeometry(2, .1, 1, 24, 1, 1), white)); for (const x of [-2, 2]) { const tip = new THREE.Mesh(new THREE.BoxGeometry(.01, .01, .01), unseen); tip.position.x = x; g.add(tip); } return g; };
+out.shell = [];
+for (const rigid of [0, .5]) { const ray = createManta(THREE, TSL, { model: plate(), count: 1, range: [.1, .1], speed: 0, bank: 0, bob: 0, spread: [0, 0, 0], size: 4, jitter: 0, beat: .25, sway: 0, rigid });
+  let most = 0; for (let i = 0; i < 4; i++) { const v = (await look(ray, front)).map(q => q[1]); most = Math.max(most, Math.max(...v) - Math.min(...v)); run(ray, 1); } out.shell.push(most); }
 // a lit material with normals compiles, and the source material is not touched
 const lit = new THREE.MeshStandardMaterial({ color: 0xffffff }), shaped = createManta(THREE, TSL, { model: { geometry: new THREE.SphereGeometry(1).computeTangents() ?? new THREE.SphereGeometry(1), material: lit } });
 scene.clear(); scene.add(shaped.object, new THREE.AmbientLight(0xffffff, 3)); R.setRenderTarget(rt); R.render(scene, front); R.setRenderTarget(null); out.untouched = !lit.positionNode; shaped.dispose(); out.gone = !shaped.object.parent;
@@ -76,7 +81,7 @@ try {
     assert.ok(o.before < .5, 'fish were there: ' + o.before); assert.ok(o.after > 1.6, 'they keep clear: ' + o.after); assert.ok(o.still > 300, 'still there, only elsewhere');
     assert.ok(o.back > .97, 'back again: ' + o.back); assert.ok(o.far > .999, 'far from the player nothing changes: ' + o.far);
     for (const h of o.heading) assert.ok(h < .25, 'looks where it goes: ' + o.heading); assert.ok(Math.abs(o.radius - 8) < .3, 'on the loop: ' + o.radius); assert.ok(Math.abs(o.turned - 2 * 2 / 8) < .05, 'metres per second: ' + o.turned); assert.equal(o.none, 0, 'setCount');
-    assert.ok(o.ys[0] > -1.4 && o.ys[1] < 1.4, 'between: ' + o.ys); assert.ok(o.tall > 1.5 && o.flaps < .9, 'wings flap: ' + o.tall + ' ' + o.flaps); assert.ok(o.untouched && o.gone);
+    assert.ok(o.ys[0] > -1.4 && o.ys[1] < 1.4, 'between: ' + o.ys); assert.ok(o.tall > 1.5 && o.flaps < .9, 'wings flap: ' + o.tall + ' ' + o.flaps); assert.ok(o.untouched && o.gone); assert.ok(o.shell[0] > .8 && o.shell[1] < .7, 'soft without rigid, a flat middle with it: ' + o.shell);
     for (const l of o.light) assert.ok(l[0] > 300 && l[2] > .5 && l[1] > .25, 'lit from above: ' + l); assert.ok(o.scare[0] > .7 && o.scare[1] === 0); console.log('shoal', o.webgpu ? 'WebGPU' : 'WebGL 2', 'ok');
   }
   // the demo page: desktop on both, then a phone held upright and sideways
