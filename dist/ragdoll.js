@@ -15,8 +15,25 @@
  *
  * Kept whatever happens: a knee and an elbow never bend the wrong way, bones stay as long as they are, and no ball is under the ground when the
  * numbers are handed out. A body on the ground is slowed more and more, so it always comes to rest; then it costs nothing. */
+const { clamp, smooth01: smooth } = (() => {
+// Small sums that several parts need. Not a part: no state, no three.js, no DOM, no imports. build.mjs copies what a part asks
+// for into its dist/ file, where nothing else can see it. Two sums belong together here only if they give the very same bits.
+// Not named like TSL nodes (smoothstep…): a part's `const { smoothstep } = TSL` would hide ours without a word.
 
-const TAU = Math.PI * 2, clamp = (x, a, b) => x < a ? a : x > b ? b : x, long = (x, y, z) => Math.sqrt(x * x + y * y + z * z), smooth = x => (x = clamp(x, 0, 1), x * x * (3 - 2 * x));
+/** x held between a and b; a NaN stays a NaN. */
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+/** x held between 0 and 1; a NaN stays a NaN. */
+const clamp01 = x => Math.max(0, Math.min(1, x));
+/** The smooth S between 0 and 1, for a t already known to lie there: nothing is held. */
+const smoothCurve = t => t * t * (3 - 2 * t);
+/** smoothCurve of x, held between 0 and 1 first. */
+const smooth01 = x => { const t = Math.max(0, Math.min(1, x)); return t * t * (3 - 2 * t); };
+/** 0 at a, 1 at b, smooth between and held outside; b below a runs the other way. */
+const smoothBetween = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+return { clamp, smooth01 };
+})();
+
+const TAU = Math.PI * 2, long = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
 const STEP = 1 / 480, LOOK = 8, OUT = 2.5, FASTEST = 45;                         // seconds of one step; every how many steps ground and walls are asked for again; metres per second: out of the ground, at all
 
 // bone, kilos, how far it may turn against the bone it hangs on (radians: about x = forward and back, y = along itself, z = sideways; y and z for the
