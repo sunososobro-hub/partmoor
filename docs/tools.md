@@ -43,6 +43,16 @@ jobs:
 
 釘在 commit SHA，這裡改了不會悄悄影響遊戲；要換版就改呼叫端那一行。分批測試的批數和名稱裡的分母要一起改，少一批就等於少跑。
 
+## 瀏覽器測試怎麼跑
+
+本機 `npm run test:browser` 照舊跑全部；`node test/run.mjs water grass` 只跑點名的。GitHub 上把同一批測試照秒數分成 7 個平行工作：
+
+- **PR 按改到的檔挑**：每支測試會用到哪些檔，由 `test/run.mjs` 從程式裡的引用自動算（測試檔 → 展示頁 → `dist/` → `src/`）。再加一組每次都跑的 smoke：`loader`、`dash`、`webgpu`。
+- **一律跑全部**：`src/base/`、`tools/`、`.github/`、`loader.js`、`package.json`、打包程式、認不得的檔，還有推到 `main`。加了新版號就會動到 `package.json`，所以也是全部。
+- **`test` 是總結工作**，合併只看它：任何一批紅、被取消或沒跑，它都紅。
+
+加一支瀏覽器測試：放 `test/<名字>.mjs`，在 `test/run.mjs` 的 `TESTS` 加名字和秒數；漏了 `npm test` 會紅。批數要改就改 `BATCHES` 和 `test.yml` 兩處，不一致也會紅。
+
 ## 用現成還是自己寫（2026-12）
 
 - **手指測試：用 [Playwright](https://playwright.dev) 送觸控**，這裡只補多指、滑動和按鈕位置的檢查。不包進來，要自己裝。
@@ -51,3 +61,5 @@ jobs:
 
 - `loader` 換版本前會丟掉整個 `globalThis.Partmoor`：遊戲打包在裡面的其他零件跟著不見。這種遊戲給 `keep: true`。
 - 在沒有螢幕的 Chromium 拍 WebGPU 畫布是空白的：畫進 `RenderTarget` 再讀出來；瀏覽器要加 `--use-vulkan=swiftshader --use-angle=vulkan --disable-vulkan-surface`。
+- 按路徑挑測試最怕漏挑：檔名是拼出來的（`'dist/' + 名字`），從文字就找不到。`test/run.mjs` 跑每支測試時會記下它真的讀了哪些檔，有對不上的就紅；在那支測試裡用註解把路徑寫全就好。
+- Playwright 的 Chromium 只快取瀏覽器不夠：中文字型是 `--with-deps` 用 apt 裝的，比下載瀏覽器還久，少了它中文寬度會變。字型和瀏覽器一起放進快取。
