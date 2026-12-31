@@ -1,6 +1,6 @@
 # partmoor
 
-Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, 3D sound, big animated armies, dust and spray, rain, water, grass, online rooms, high scores, saves, repeatable chance, the main loop, captions, a corner panel for numbers, sharing, warming up the graphics card, frame timing, work spread over frames, a steady frame rate for phones, a note of how far the last start got. No framework. Code comments are in English; this page is in Traditional Chinese.
+Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, 3D sound, big animated armies, dust and spray, rain, water, the view under water, grass, online rooms, high scores, saves, repeatable chance, the main loop, captions, a corner panel for numbers, sharing, warming up the graphics card, frame timing, work spread over frames, a steady frame rate for phones, a note of how far the last start got. No framework. Code comments are in English; this page is in Traditional Chinese.
 
 **做遊戲的代理先看 [PARTS.md](PARTS.md)**：我要做什麼、用哪個零件、模型去哪找。開新遊戲看[最短清單](docs/shared-inventory.md#開新遊戲最短清單)。
 
@@ -22,6 +22,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `particles` | 煙塵、濃煙、水花、火星，幾百顆一次畫完 | 自己寫，給 three.js |
 | `rain` | 跟著鏡頭的雨，一次畫完，不吃主程式時間 | 自己寫，給 three.js |
 | `water` | 河、池塘、海：波紋、倒映天色、岸邊變淺、石頭和船旁的水沫 | 自己寫，給 three.js |
+| `underwaterview` | 水下畫面：水色和霧（紅光先消失、越深越遠越藍）、套在遊戲材質上的水底光紋、從水下看的水面（圓窗和晃動）；鏡頭穿過水面平順切換，水上不多畫任何東西；手機有低檔 | TSL，給 three.js r180 以上的 `WebGPURenderer`；水色、霧、圓窗改寫自 Abyssal Garden（MIT），光紋自己寫 |
 | `water`（`flowWaterNodes`） | 流動水面：每處各自的流向和坡度，波紋、亮暗條紋、白水、貼岸泡沫，遠海接得上；只畫表面，回傳顏色、粗糙度、法線給遊戲的材質。顏色和流速都能調。水在哪、多高、往哪流由遊戲決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer`；靜水和顏色源自 Streets GL（MIT） |
 | `grass` | 鏡頭周圍的草：同一個地方永遠長同一叢，遠處慢慢變少，會隨風擺；可換成 meshmoor 的草；`WebGPURenderer` 也能用，人走過會撥開 | 自己寫，給 three.js |
 | `shoal` | 魚群和魟魚自己游：繞圈、擺尾、拍翅、轉彎傾斜，避開玩家再聚回來；一種一次畫完，每格不逐隻算 | 游法改寫自 Abyssal Garden（MIT），避開是自己寫；給 three.js r180 以上的 `WebGPURenderer` |
@@ -81,7 +82,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | [操作、版面、主迴圈](docs/control.md) | `screen` `input` `buttons` `pause` `loop` `pace` |
 | [存檔、亂數、線上數字、裝置](docs/data.md) | `save` `random` `config` `startlog` `device` |
 | [人、動作、載具、人群](docs/people.md) | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `bodylight` |
-| [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `water` `batch` `shoal` |
+| [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `water` `batch` `shoal` `underwaterview` |
 | [天光、室內燈、雨、煙塵](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` |
 | [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
 | [畫質、預熱、載入](docs/perf.md) | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |

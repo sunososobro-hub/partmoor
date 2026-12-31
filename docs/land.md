@@ -1,6 +1,6 @@
 # 地、草、林、水、成批的東西（`src/world/land/`）
 
-零件：`ground` `grass` `forest` `grime` `water` `batch` `shoal`
+零件：`ground` `grass` `forest` `grime` `water` `batch` `shoal` `underwaterview`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -68,6 +68,22 @@ fish.set({ speed: 1.6 }); fish.setCount(60);                       // 隨時可�
 - 座標是 `object` 自己的座標；`update` 的點給世界座標。材質、貼圖、霧沿用遊戲模型的；要影子自己在 `object` 的網格上開。所有數字在 `Partmoor.SHOAL_DEFAULTS`、`MANTA_DEFAULTS`。
 - 展示：`demo/shoal.html`（臨時形狀；`?gl=1` 走 WebGL 2）。實機幀時間**未實測**。
 
+## 水下（WebGPU）
+
+```js
+const under = createUnderwaterView(THREE, TSL, { level: 0, color: [.16, .58, .9], clarity: 1, sun: toSun.toArray(), quality: 弱手機 ? 'low' : 'high', hide: [water.object] });
+for (const m of 水底的材質) under.apply(m);     // 光紋；第一次畫之前
+under.attach(scene);                            // 霧和背景；遊戲設好自己的 fog、background 之後
+scene.add(under.object);                        // 從下面看的水面
+under.update(renderer, camera, dt);             // 每格畫之前；回傳 0（水上）到 1
+```
+
+- `level` 水面高度、`color` 水色、`clarity` 清澈度（1 = 清澈外海，.3 = 海灣）都能用 `set({...})` 改；晚上把 `light` 調低。光紋用 `causticScale`、`causticStrength`、`causticSpeed`、`causticFade` 調。
+- 遊戲自己組霧節點的，不用 `attach`，用 `fogNode(原本的)`、`backgroundNode(原本的)`、`caustics()`（乘在顏色上，水上是 1）。注意：手動掛的背景節點在水上也會畫一次；`attach` 只在水下掛。
+- 第一次下水會編水面和背景的著色器，載入畫面裡可以先把眼睛放到水下熱身一次（`warmup`）。
+- 不支援舊的 `WebGLRenderer`。水面是一整片：水面上的東西（岸、船身水上部分）從水下看不到，只看到天空。`scene.background` 是圖片時不換（會提醒）。
+- 看 `demo/underwaterview.html`。電腦：![電腦](../demo/underwaterview-desktop.jpg) 手機直拿：![直拿](../demo/underwaterview-portrait.jpg) 手機橫拿：![橫拿](../demo/underwaterview-landscape.jpg)
+
 ## 山林
 
 ```js
@@ -101,6 +117,7 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 
 - **水：自己寫。** three.js 的 Water 要把整個場景多畫一次，手機吃不消，也不知道哪裡深哪裡淺。
 - **山林：自己寫。** 現成的（ez-tree、three.js 的 BatchedMesh 範例）只管「一棵樹」或「很多個一樣的」，沒有種樹規則、三級換法和遠山。樹的模型在 meshmoor，也是自己做的。
+- 水下畫面（2026-12）：three.js 本身沒有現成的水下零件；Abyssal Garden（MIT）是手寫 WGSL、綁自己的引擎，只能改寫，收水色、霧、水面圓窗。它的光紋函式長得像常見的 Shadertoy 範例、原始授權不明，沒有照抄，光紋自己寫。
 
 ## 已經踩過的坑
 
