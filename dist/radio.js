@@ -1,4 +1,4 @@
-/* partmoor 0.35.0 radio | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.36.0 radio | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* The clock of a radio station: it plays on whether anyone listens or not, so whoever turns it on hears the middle of a song.
@@ -67,5 +67,5 @@ const nextRadioStop = (knob, stops = [0.45, 0.75, 1]) => stops.find(stop => stop
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { roundOrder, createRadio, radioGain, readRadioChoice, nextRadioStop });
-P.parts.radio = '0.35.0';
+P.parts.radio = '0.36.0';
 })();

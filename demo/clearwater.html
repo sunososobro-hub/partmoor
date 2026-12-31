@@ -3,7 +3,7 @@
 <div id="bar"><button data-k="foam">石頭邊泡沫</button><button data-k="mirror">岸上倒影</button><button id="view">換位置</button><span id="n"></span></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js"}}</script>
 <script type="module">
-// 網址參數：?gl=1 走 WebGL 2、?foam=0、?mirror=0、?steps=16、?view=0|1|2、?reversed=1 反向深度、?aa=0 不要反鋸齒、?still=秒 停在那一刻
+// 網址參數：?gl=1 走 WebGL 2、?foam=0、?mirror=0、?steps=16、?view=0|1|2|3、?reversed=1 反向深度、?aa=0 不要反鋸齒、?still=秒 停在那一刻
 import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';
 import { clearWaterNodes, rippleNoise } from '../src/index.js';
 const q = new URLSearchParams(location.search), on = { foam: q.get('foam') !== '0', mirror: q.get('mirror') !== '0' }, steps = +(q.get('steps') || 16);
@@ -30,7 +30,7 @@ for (const [x, z, c, r] of [[21, -20, '#d9d2c0', '#a2402e'], [20, -58, '#cfd6d8'
 
 // 水：兩個輸入節點只做一次，每一種水面材質共用
 const picture = new THREE.DataTexture(rippleNoise(256), 256, 256, THREE.RGBAFormat); picture.wrapS = picture.wrapT = THREE.RepeatWrapping; picture.magFilter = THREE.LinearFilter; picture.minFilter = THREE.LinearMipmapLinearFilter; picture.generateMipmaps = true; picture.needsUpdate = true;
-const { Fn, positionWorld, cameraPosition, cameraViewMatrix, uniform, property, float, vec2, vec3, vec4, sin, cos } = TSL, water = clearWaterNodes(TSL), time = uniform(0), depth = TSL.viewportDepthTexture(), behind = TSL.viewportTexture();
+const { Fn, positionWorld, cameraPosition, cameraViewMatrix, uniform, property, float, vec2, vec3, vec4, sin, cos } = TSL, water = clearWaterNodes(TSL), time = uniform(0), { depth, behind } = water.drawnBefore(THREE, renderer, q.has('stencil') ? { stencil: true } : {});
 const sky = { horizon: vec3(horizon.r, horizon.g, horizon.b), zenith: vec3(zenith.r, zenith.g, zenith.b) };
 function make(foam, mirror) {
   const m = new THREE.MeshStandardNodeMaterial({ transparent: true }), light = property('vec3', 'waterLight'), rough = property('float', 'waterRough'), normal = property('vec3', 'waterNormal');

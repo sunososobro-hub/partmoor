@@ -304,14 +304,16 @@ export function rippleNoise(size = 256) {
  *          .flow .slope    which way the water runs, 0 still to .5 and more fully running; how steeply it runs down
  *          .shore          metres to the bank; below 0 is land and is discarded unless clip is false. Leave it out far from banks (1000)
  *          .strength       how high the waves stand (1)
- *          .depth          the depth of what was drawn before the water, a texture node: TSL.viewportDepthTexture(). Foam round stones and pillars
- *          .behind         the colours of the same, TSL.viewportTexture(): with depth, the water mirrors what is on the screen. What is not (behind the
- *                          camera, hidden, outside the picture) fades to the sky. The water must be drawn last (material.transparent = true), toEye must be
- *                          true metres, the camera a perspective one. Make each node once and share it: every new one copies the picture again
+ *          .depth          the depth of what was drawn before the water, a texture node from drawnBefore. Foam round stones and pillars
+ *          .behind         the colours of the same: with depth, the water mirrors what is on the screen. What is not (behind the camera, hidden, outside
+ *                          the picture) fades to the sky. The water must be drawn after the rest (material.transparent = true), toEye must be true
+ *                          metres, the camera a perspective one, the depth not logarithmic
+ *   drawnBefore(THREE, renderer, { float, stencil })   { depth, behind } for the above. Once per game, all waters share them: every new pair copies the
+ *                          picture again. The options say what the depth is like when the game draws into a target of its own that differs from the renderer
  */
 export function clearWaterNodes(TSL) {
   const { float, vec2, vec3, mix, smoothstep, texture, floor, fract, exp, reflect, fwidth, Discard } = TSL;
-  const { vec4, int, bool, max, cross, dFdx, dFdy, If, Loop, Break, screenUV, cameraNear, cameraFar, cameraViewMatrix, cameraProjectionMatrix, perspectiveDepthToViewZ } = TSL;
+  const { vec4, int, bool, max, cross, dFdx, dFdy, If, Loop, Break, screenUV, screenSize, cameraNear, cameraFar, cameraViewMatrix, cameraProjectionMatrix, perspectiveDepthToViewZ } = TSL;
   const tint = c => Array.isArray(c) ? vec3(...c) : typeof c === 'string' ? vec3(...[1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255)) : vec3(c), pair = v => Array.isArray(v) ? vec2(...v) : vec2(v);
 
   // One layer of ripples: runs at a speed of its own, is carried by the current, and forms anew from two halves that take turns, or the bends of a river would pull it apart
@@ -336,11 +338,13 @@ export function clearWaterNodes(TSL) {
     const gap = there.sub(z).mul(away).div(z).toVar();
     const near = smoothstep(size.mul(.05), size, gap).oneMinus().mul(gap.greaterThan(-.02).select(1, 0)).mul(steep).toVar();
     if (o.contactReads > 0) If(away.lessThan(55).and(near.lessThan(1)), () => {
-      // Points of the water to the left and the right, a little towards the eye: is one covered by something that stands right there? How far out they lie is as ragged as the foam
+      // Points to the left and the right, a little towards the eye: is one covered by something that stands right there? How far out they lie is as ragged as the foam.
+      // They lie a little above the water, and a pixel more: a beach that rises slowly does not reach them, a stone does
       const toward = way.xz.div(way.xz.length().max(.01)).toVar(), wide = size.mul(torn.mul(.7).add(.5)).toVar();
+      const lift = size.mul(.2).add(away.mul(2).div(cameraProjectionMatrix.element(1).y.mul(screenSize.y))).toVar();
       for (let i = 0; i < o.contactReads; i++) {
         const side = i % 2 ? -.8 : .8, out = (Math.floor(i / 2) + 1) / Math.ceil(o.contactReads / 2), to = vec2(toward.y, toward.x.negate()).mul(side).add(toward.mul(.6)).mul(wide).mul(out);
-        const spot = water.add(turned(vec3(to.x, 0, to.y))).toVar(), cover = spot.z.negate().sub(metresAt(depth, onScreen(spot))).toVar();
+        const spot = water.add(turned(vec3(to.x, lift, to.y))).toVar(), cover = spot.z.negate().sub(metresAt(depth, onScreen(spot))).toVar();
         near.assign(near.max(cover.greaterThan(.01).and(cover.lessThan(size.mul(4))).select(1.1 - out * .5, 0)));
       }
     });
@@ -358,10 +362,11 @@ export function clearWaterNodes(TSL) {
       const start = vec3(screenUV, z.reciprocal()).toVar(), whole = vec3(onScreen(last), last.z.negate().max(1e-3).reciprocal()).sub(start).toVar();
       const room = (p, d) => d.greaterThan(0).select(p.oneMinus(), p).div(d.abs().max(1e-6)), way1 = whole.mul(room(start.x, whole.x).min(room(start.y, whole.y)).min(1)).toVar();
       const count = int(o.steps), low = float(0).toVar(), high = float(0).toVar(), hit = bool(false).toVar(), before = z.toVar();
-      const ray = s => start.add(way1.mul(s));
+      const ray = s => start.add(way1.mul(s)), dots = way1.xy.mul(screenSize).abs().toVar(), texel = dots.x.max(dots.y).max(1).reciprocal().toVar();
       Loop({ start: int(0), end: count, type: 'int', condition: '<' }, ({ i }) => {
-        // short steps first: what stands at the water matters most
-        const s = float(i).add(1).div(float(count)).pow(1.5).toVar(), p = ray(s).toVar(), deep = p.z.reciprocal().toVar(), over = deep.sub(metresAt(depth, p.xy)).toVar();
+        // short steps first: what stands at the water matters most. But a pixel each at least, or far off the ray would meet the bed under its own pixel
+        const s = float(i).add(1).div(float(count)).pow(1.5).max(float(i).add(1.5).mul(texel)).toVar(), p = ray(s).toVar(), deep = p.z.reciprocal().toVar(), over = deep.sub(metresAt(depth, p.xy)).toVar();
+        If(s.greaterThan(1), () => { Break(); });
         // behind it, but not further than it is thick or than this step went
         If(over.greaterThan(0).and(over.lessThan(max(float(o.thick), deep.sub(before).abs().mul(1.5)))), () => { hit.assign(true); high.assign(s); Break(); });
         low.assign(s); before.assign(deep);
@@ -447,5 +452,11 @@ export function clearWaterNodes(TSL) {
       roughness: mix(float(o.roughness).add(smoothstep(.03, .8, pixel).mul(.2)), o.foamRoughness, foam),
     };
   };
-  return { surface };
+  // The kind of depth must be the very one that is drawn into, or the graphics card refuses to copy it and nothing is seen: three.js r188 always makes the plain one
+  const drawnBefore = (THREE, renderer, { float: exact = renderer.reversedDepthBuffer === true, stencil = renderer.stencil === true } = {}) => {
+    if (!exact && !stencil) return { depth: TSL.viewportDepthTexture(), behind: TSL.viewportTexture() };   // all that r180 knows
+    const kind = new THREE.DepthTexture(1, 1, exact ? THREE.FloatType : THREE.UnsignedInt248Type); if (stencil) kind.format = THREE.DepthStencilFormat;
+    return { depth: TSL.viewportDepthTexture(screenUV, null, kind), behind: TSL.viewportTexture() };
+  };
+  return { surface, drawnBefore };
 }
