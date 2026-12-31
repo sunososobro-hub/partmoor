@@ -20,7 +20,7 @@ function createTitleSign({ text, glyphs = {}, font = 'serif', fill = '#efe6cc', 
   const places = lines.flatMap((chars, row) => chars.map((c, i) => ({ c, x: row * indent + i * CELL, y: row * CELL * 0.98 })));
   const last = lines.length - 1, end = last * indent + (lines[last]?.length || 0) * CELL, foot = last * CELL * 0.98 + CELL;
   const right = Math.max(end + 520, ...places.map(p => p.x + CELL)), bottom = foot, pad = DEPTH + OUT * 4, lean = Math.ceil(right * 0.027);   // half of what the skew lifts and drops
-  const svg = make('svg', { viewBox: `${900-pad / 2} ${-pad / 2 - lean} ${right + pad * 1.5} ${bottom + pad * 1.5 + lean * 2}`, preserveAspectRatio: 'xMinYMin slice', role: 'img', 'aria-label': String(label).replace(/\n/g, '') });
+  const svg = make('svg', { viewBox: `${-pad / 2} ${-pad / 2 - lean} ${right + pad * 1.5} ${bottom + pad * 1.5 + lean * 2}`, preserveAspectRatio: 'xMinYMin meet', role: 'img', 'aria-label': String(label).replace(/\n/g, '') });
   svg.style.cssText = `display:block;overflow:visible;${width ? `width:${width}` : 'width:100%;height:100%'}`;
   const all = make('g', { transform: `translate(0 ${bottom / 2}) skewY(-3) translate(0 ${-bottom / 2})` }, svg);
   const shape = (into, at, dx, dy, attrs) => {
