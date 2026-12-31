@@ -1,4 +1,4 @@
-/* partmoor 0.30.0 ground | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.31.0 ground | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Ground made of several textures: concrete yards with weeds in the joints, bare soil, lawn. The textures are in the shared model library
@@ -419,5 +419,5 @@ function groundSoil(TSL, { ground, land, grass, usage, usageAt, groundGrime }, p
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { GROUND_GLSL, groundNodes, groundAlpine, groundRelief, groundAlpineShare, mixGround, layerGround, groundSoil });
-P.parts.ground = '0.30.0';
+P.parts.ground = '0.31.0';
 })();

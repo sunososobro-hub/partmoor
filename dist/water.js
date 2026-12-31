@@ -1,4 +1,4 @@
-/* partmoor 0.30.0 water | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.31.0 water | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* A river, a pond or the sea: moving waves, sky in the surface, clear at the edge and dark where it is deep, foam at the bank and around things.
@@ -120,7 +120,135 @@ function createWater(THREE, opts = {}) {
   };
 }
 
+/* Running water for WebGPURenderer (TSL): ripples, streaks and foam drawn out along the river and carried by the current, one direction and speed
+ * per place. It only says how the surface looks; where water is, how high, which way and how fast it runs are the game's business.
+ * Nothing is imported here: TSL and the noise (groundNodes of `ground`) are handed in.
+ *
+ * The still waves and the colours come from water.glsl of Streets GL, MIT License, Copyright (c) 2020-2023 StrandedKitty (full text in NOTICE).
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"),
+ * to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
+ * and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above
+ * copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS",
+ * WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF
+ * CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+
+/** What is used when nothing is said */
+const FLOW_WATER = {
+  speed: .55, slopeSpeed: 4.6,          // metres per second on level water, and how much more per unit of `slope`
+  period: 4,                            // seconds after which a patch of the pattern starts anew
+  swell: [26, 7], ripple: [7.5, 2.3],   // metres along and across the river, how large the wave picture is laid
+  contrast: 2.2,                        // how far light and dark streaks are drawn apart
+  shore: [.37, .36, .26], deep: [.21, .262, .205], deepSilt: [.268, .302, .225], foam: [.66, .7, .68],   // colours, linear
+  depthAt: 9,                           // metres from the bank where the water has its full depth colour
+  roughness: .12, foamRoughness: .7,
+  stillWaves: 1,
+};
+
+/**
+ * Call the results inside Fn(). Colours and the single numbers of `look` may also be TSL nodes (uniforms); `swell` and `ripple` may be vec2 nodes.
+ * @param {object} TSL              three/tsl (r180 or newer)
+ * @param {object} o
+ *   groundNoise(p)                 smooth noise 0..1, one bump per unit: hand over groundNodes(TSL)
+ * @returns {object}
+ *   surface(input, look)           { color, roughness, normal, foam } of water with banks
+ *   openSea(input, look)           { color, roughness, normal } far from any shore, where nothing flows: goes on without a seam where surface ends
+ *   input.picture                  texture that repeats; red and green = slope of the waves, .5 = level (waveNoise above makes one)
+ *        .at                       vec2, place in metres (world x and z, shifted as the game likes)
+ *        .time                     seconds
+ *        .strength                 how high the waves stand in the normal (1)
+ *        .flow                     vec2, which way the water runs here; its length is how much of a river it is: 0 still, .5 and more fully running
+ *        .slope                    how steeply it runs down here, 0 = level (0)
+ *        .shore                    metres to the bank; below 0 is land and is discarded. Leave it out far from banks (1000)
+ *        .clip                     false: do not discard below 0 (true)
+ *   normal is in world space, y up; hand it on the way the material wants it.
+ */
+function flowWaterNodes(TSL, { groundNoise }) {
+  const { float, vec2, vec3, mix, smoothstep, texture, floor, fract, cos, sin, atan, dFdx, dFdy, fwidth, If, Discard } = TSL;
+  const DIRECTIONS = 16;   // the pattern is laid along one of so many directions, and blended over to the next one where the river turns
+  const tint = c => Array.isArray(c) ? vec3(...c) : vec3(c), size2 = v => Array.isArray(v) ? vec2(...v) : vec2(v);
+
+  const running = (picture, at, flow, slope, shore, pixel, time, o) => {
+    const current = smoothstep(.03, .5, flow.length()).toVar();
+    const ripples = vec2(0).toVar(), streaks = float(0).toVar(), foam = float(0).toVar(), rough = float(0).toVar();
+    // taken out here: inside a branch they are not allowed, and at the seams of the pattern they would be wrong
+    const dx = dFdx(at).toVar(), dy = dFdy(at).toVar();
+    If(current.greaterThan(0), () => {
+      const steepness = slope.max(0).toVar();
+      // slower along the bank
+      const middle = smoothstep(-.5, 4, shore).toVar();
+      const speed = steepness.mul(o.slopeSpeed).add(o.speed).mul(mix(.4, 1, middle)).toVar();
+      const turn = atan(flow.y, flow.x).div(Math.PI * 2).mul(DIRECTIONS).toVar();
+      const sector = floor(turn).toVar();
+      const toNext = smoothstep(.15, .85, turn.sub(sector)).toVar();
+      // not everywhere at once, or the whole river would pulse
+      const clock = time.div(o.period).add(groundNoise(at.div(23).add(7)).mul(2)).toVar();
+      const lights = float(0).toVar(), power = float(0).toVar();
+      for (const side of [0, 1]) {
+        const angle = sector.add(side).mul(Math.PI * 2 / DIRECTIONS).toVar();
+        const along = vec2(cos(angle), sin(angle)).toVar(), across = vec2(along.y.negate(), along.x).toVar();
+        const turned = v => vec2(v.dot(along), v.dot(across));
+        const place = turned(at).toVar(), stepX = turned(dx).toVar(), stepY = turned(dy).toVar();
+        for (const half of [0, .5]) {
+          const phase = fract(clock.add(half)).toVar(), round = floor(clock.add(half)).toVar();
+          const weight = phase.mul(2).sub(1).abs().oneMinus().mul(side === 0 ? toNext.oneMinus() : toNext).toVar();
+          // every round another part of the picture, or the same ripples would come back
+          const carried = place.sub(vec2(speed.mul(phase.sub(.5)).mul(o.period), 0)).toVar();
+          const read = (size, drift) => texture(picture, carried.div(size).add(round.mul(drift)))
+            .grad(stepX.div(size), stepY.div(size)).xy.mul(2).sub(1).toVar();
+          const swell = read(size2(o.swell), vec2(.37, .71)), ripple = read(size2(o.ripple), vec2(.59, .23));
+          // the picture is drawn out along the river, so its slopes are flatter that way
+          const tilt = vec2(swell.x.mul(.35).add(ripple.x.mul(.45)), swell.y.mul(.8).add(ripple.y.mul(.9)));
+          ripples.addAssign(along.mul(tilt.x).add(across.mul(tilt.y)).mul(weight));
+          // across only: with both, the streaks would lie askew to the river
+          lights.addAssign(swell.y.mul(.9).add(ripple.y.mul(.75)).mul(weight));
+          power.addAssign(weight.mul(weight));
+        }
+      }
+      // two patterns on top of each other are paler than one
+      const even = power.max(.01).sqrt().toVar();
+      rough.assign(smoothstep(.05, .22, steepness));
+      ripples.divAssign(even);
+      streaks.assign(lights.div(even).mul(o.contrast).clamp(-1, 1));
+      // white where it is steep, a few flecks where it is not, and a line where it rubs along the bank
+      const white = smoothstep(.1, .8, steepness).add(smoothstep(1.4, .1, shore).mul(.12)).clamp(0, 1);
+      const threshold = mix(.92, .2, white).toVar();
+      foam.assign(smoothstep(threshold, threshold.add(.4), streaks).mul(.8));
+      ripples.mulAssign(mix(.35, .6, rough).mul(mix(1, .4, smoothstep(.1, 1.2, pixel))));
+    });
+    return { current, ripples, streaks, foam, rough };
+  };
+  // two pictures of waves that drift across each other: how steep the still water is
+  const stillWaves = (picture, at, pixel, time, o) => {
+    const waves = (size, x, z) => texture(picture, at.add(vec2(x, z).mul(time)).div(size)).xy.mul(2).sub(1);
+    return waves(17, .5, .3).add(waves(6.3, .35, -.45)).mul(mix(.5, .15, smoothstep(.05, .6, pixel))).mul(o.stillWaves).toVar();
+  };
+  const siltAt = (at, time) => groundNoise(at.div(29).add(time.mul(.01))).mul(.6).add(groundNoise(at.div(9).add(30)).mul(.4)).toVar();
+  const deepColor = (silt, o) => mix(tint(o.deep), tint(o.deepSilt), smoothstep(.25, .75, silt));
+
+  const openSea = ({ picture, at, time, strength = 1 }, look = {}) => {
+    const o = { ...FLOW_WATER, ...look }, p = vec2(at).toVar(), t = float(time);
+    const tilt = stillWaves(picture, p, fwidth(p).length().toVar(), t, o).mul(strength);
+    return { color: deepColor(siltAt(p, t), o), roughness: float(o.roughness), normal: vec3(tilt.x, 1.6, tilt.y).normalize() };
+  };
+  const surface = ({ picture, at, time, strength = 1, flow = [0, 0], slope = 0, shore = 1000, clip = true }, look = {}) => {
+    const o = { ...FLOW_WATER, ...look }, p = vec2(at).toVar(), t = float(time), bank = float(shore);
+    const pixel = fwidth(p).length().toVar();
+    const still = stillWaves(picture, p, pixel, t, o);
+    const run = running(picture, p, size2(flow).toVar(), float(slope), bank, pixel, t, o);
+    if (clip) Discard(bank.lessThan(0));
+    const silt = siltAt(p, t);
+    const depth = smoothstep(0, o.depthAt, bank.add(silt.sub(.5).mul(3)));
+    const color = mix(tint(o.shore), deepColor(silt, o), depth.sqrt()).mul(run.streaks.mul(run.current).mul(mix(.12, .2, run.rough)).add(1));
+    const tilt = mix(still, run.ripples, run.current).mul(strength);
+    const foam = run.foam.mul(run.current).toVar();
+    // not rougher where it is steep: the sun would spread over a whole bend, which then looks like paper
+    return { color: mix(color, tint(o.foam), foam), roughness: mix(o.roughness, o.foamRoughness, foam), normal: vec3(tilt.x, 1.6, tilt.y).normalize(), foam };
+  };
+  return { surface, openSea };
+}
+
 const P = globalThis.Partmoor ??= { parts: {} };
-Object.assign(P, { WATER_DEFAULTS, waveNoise, createWater });
-P.parts.water = '0.30.0';
+Object.assign(P, { WATER_DEFAULTS, waveNoise, createWater, FLOW_WATER, flowWaterNodes });
+P.parts.water = '0.31.0';
 })();

@@ -56,7 +56,7 @@
     "timing": "TIMING_DEFAULTS createTiming",
     "titlesign": "createTitleSign titleLines",
     "warmup": "createWarmup",
-    "water": "WATER_DEFAULTS createWater waveNoise",
+    "water": "FLOW_WATER WATER_DEFAULTS createWater flowWaterNodes waveNoise",
     "wear": "wearOn"
   },
   "numbers": {

@@ -22,6 +22,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `particles` | 煙塵、濃煙、水花、火星，幾百顆一次畫完 | 自己寫，給 three.js |
 | `rain` | 跟著鏡頭的雨，一次畫完，不吃主程式時間 | 自己寫，給 three.js |
 | `water` | 河、池塘、海：波紋、倒映天色、岸邊變淺、石頭和船旁的水沫 | 自己寫，給 three.js |
+| `water`（`flowWaterNodes`） | 流動水面：每處各自的流向和坡度，波紋、亮暗條紋、白水、貼岸泡沫，遠海接得上；只畫表面，回傳顏色、粗糙度、法線給遊戲的材質。顏色和流速都能調。水在哪、多高、往哪流由遊戲決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer`；靜水和顏色源自 Streets GL（MIT） |
 | `grass` | 鏡頭周圍的草：同一個地方永遠長同一叢，遠處慢慢變少，會隨風擺；可換成 meshmoor 的草；`WebGPURenderer` 也能用，人走過會撥開 | 自己寫，給 three.js |
 | `forest` | 整片山林：給範圍、地面高度、種子，長出疏密不一的樹和林下；近的有枝有葉，遠的是照片，換的時候不跳；葉子透光、隨風動；再遠直接在地面畫樹冠 | 自己寫，給 three.js r180 以上（WebGPU，不支援就自動退 WebGL 2） |
 | `ground` | 地面：幾張貼圖照雜訊混，接縫處高的先露出來；水泥地的格線、污漬、縫裡的草；`groundSoil` 給 `block` 和 `usageAt` 時鋪面整塊鋪或整塊不鋪、外圈缺塊缺角、泥土蓋到磚邊；一張貼圖鋪兩次看不出重複；`layerGround` 疊任意幾層並帶法線，還能蓋到路緣上。純 GLSL，另有 three.js 的接法；`groundNodes` 是同一套算式的 TSL 版（`WebGPURenderer`），多一個畫線 | 自己寫，任何 WebGL 2 都能用 |
@@ -393,6 +394,10 @@ const water = Partmoor.createWater(THREE, { size: [200, 40], at: [0, 0, -14], fl
 water.ring(0, rock.x, rock.z, .5); water.colors({ sky: day.horizon }); water.update(dt);
 // 可選：createWater 的 sunGlint: { direction: [0,.25,-1], color: '#fff2cf', strength: 1, gloss: 180 }
 // direction 為水面朝太陽的方向；可隨日夜更新 water.uniforms.uSunDir.value.copy(toSun).normalize()。
+// 流動水面（WebGPURenderer，r180 以上；和上面的 createWater 是兩條路，互不影響）。在 Fn() 裡用；picture 是可重複的波紋貼圖（紅綠 = 坡度，waveNoise 可以現做）：
+const stream = Partmoor.flowWaterNodes(TSL, Partmoor.groundNodes(TSL));
+const s = stream.surface({ picture, at: TSL.positionWorld.xz, time, flow, slope, shore });   // flow：vec2 流向，長度 0 靜水、0.5 以上是河；shore：離岸公尺，小於 0 丟掉
+// s.color、s.roughness、s.normal（世界座標、y 朝上）接到自己的材質；離岸很遠的大片水面用 stream.openSea({ picture, at, time })。數字在 Partmoor.FLOW_WATER，第二個參數可改。
 // 不給 sunGlint 時舊 shader 不變；手機可不開。使用既有波浪法線，不增加貼圖或繪製次數。
 const grass = Partmoor.createGrass(THREE, { height: groundHeight, density: (x, z) => onPath(x, z) ? 0 : 1 }); grass.update(dt, camera); grass.setAmount(.4);
 Partmoor.createGrass(THREE, { TSL, geometry, tall: .3, scale: (x, z) => 1, dryness: (x, z) => 0, origin: [x0, z0] });   // WebGPURenderer（r180 以上，THREE 是 three/webgpu）；很大的地圖用 origin，搬原點叫 setOrigin(x, z)；setWalker(x, y, z) 把腳邊的草撥開
