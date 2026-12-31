@@ -21,6 +21,7 @@
 | `src/people/` | 人、動作、布娃娃、載具、人群 | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` |
 | `src/people/look/` | 人的樣子：受光 | `bodylight` |
 | `src/world/land/` | 地、草、林、水、成批的東西 | `ground` `grass` `forest` `grime` `water` `batch` |
+| `src/world/surface/` | 模型表面的材質 | `surface` |
 | `src/world/sky/` | 天光、室內燈、雨、煙塵 | `light` `outdoor` `indoor` `rain` `particles` |
 | `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
@@ -82,6 +83,7 @@
 | 路邊的土坡：長草壓過路緣、灌木、半埋的石頭 | `forest` 的 `bankRules` 加 `createForestAround`（植物和石頭在 meshmoor `nature/bank/`） |
 | 地面：水泥、土、雜草混在一起，不重複、不用畫遮罩 | `ground`（GLSL，不用 three.js 也行；好幾層一起用 `layerGround`；`WebGPURenderer` 用 `groundNodes`，另有畫線 `paintLine`）；高山植被、岩石過渡用 `groundAlpine` / `groundAlpineShare`，數值由遊戲提供；山脊與山谷坡面明暗用 `groundRelief`（可在頂點算） |
 | 牆腳濺泥、雨水流痕、污漬、鋪面的髒斑：顏色、大小、高度、強度都能調，不用貼圖 | `grime`（`WebGPURenderer`，搭 `groundNodes`） |
+| 模型的 PBR 貼圖（顏色、法線、ORM），用另一組 UV、只開給核准的材質、多個模型共用一份貼圖 | `surface`（three.js r180 以上、`WebGPURenderer`；貼圖在 meshmoor） |
 | 密錄器、監視器那種鏡頭：魚眼、色差、暗角、顆粒、銳化、轉頭的動態模糊；走路和開槍的鏡頭晃動；進出室內的曝光適應 | `lens`（畫面那半要 `WebGPURenderer`；晃動 `createShake`、曝光 `stepExposure` 不用 three.js） |
 | 音效、背景聲、遠近左右、爆炸聲、腳步聲 | `sound` |
 | 暫停、切到背景、每格時間 | `pause` |
@@ -95,7 +97,7 @@
 | 伺服器滿了或連不上就自動退成單機，不一直重試 | `online`（搭 `server/guard.js`；排行榜把它傳給 `createBoard({ online })`） |
 | 玩家按一下回報問題（斷線、卡頓），只送白名單欄位 | `report` 加 `server/report.js` |
 
-除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`grass`、`grime`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders`、`bodylight` 要 three.js，其他任何網頁遊戲都能用。
+除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`grass`、`grime`、`surface`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders`、`bodylight` 要 three.js，其他任何網頁遊戲都能用。
 
 ## 會連到伺服器的，先看這頁
 
