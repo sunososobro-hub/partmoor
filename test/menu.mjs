@@ -40,7 +40,27 @@ try {
   const state = () => p.evaluate(() => [demo.menu.isOpen, demo.seen.paused, demo.seen.keys]);
   await p.click('#gear'); assert.deepEqual(await state(), [true, true, 0]);
   assert.ok(await p.locator('.pm-keys').isVisible(), 'keys for a computer'); if (out) await p.screenshot({ path: `${out}/desk.png` });
-  assert.equal(await p.evaluate(() => document.activeElement.textContent), '繼續');
+  assert.equal(await p.evaluate(() => document.activeElement.textContent), '繼續Esc');
+  // a wide screen with a mouse: three columns, everything in sight without 「更多」
+  const desk = () => p.evaluate(() => {
+    const m = demo.menu.element, shown = e => !!e?.getClientRects().length, cols = [...m.querySelectorAll('.pm-panel')].filter(shown).map(e => e.getBoundingClientRect());
+    return { desk: m.classList.contains('pm-desk'), cols: cols.length, row: cols.every((r, i) => !i || (r.top === cols[0].top && r.left >= cols[i - 1].right)),
+      fits: m.scrollHeight <= m.clientHeight && m.scrollWidth <= m.clientWidth, full: [...m.querySelectorAll('button')].some(e => e.textContent === '全螢幕' && shown(e)),
+      compass: shown(m.querySelector('.pm-dial')), places: m.querySelectorAll('.pm-places button').length, mice: m.querySelectorAll('.pm-keys svg').length,
+      now: m.querySelector('.pm-now')?.textContent || '', goto: m.querySelectorAll('input').length };
+  });
+  for (const [width, height] of [[1366, 768], [1920, 1080], [1200, 800]]) {
+    await p.setViewportSize({ width, height }); await p.waitForTimeout(100);
+    assert.deepEqual(await desk(), { desk: true, cols: 3, row: true, fits: true, full: true, compass: true, places: 4, mice: 2, now: '目前套用：高', goto: 1 }, `${width}x${height}`);
+    if (out) await p.screenshot({ path: `${out}/desk-${width}.png` });
+  }
+  await p.getByRole('radio', { name: '低' }).click(); assert.equal((await desk()).now, '目前套用：低');
+  await p.getByRole('radio', { name: '自動' }).click();
+  await p.getByRole('button', { name: '收起' }).click(); assert.equal((await desk()).full, false, '收起 folds');
+  await p.getByRole('button', { name: '更多' }).click(); assert.equal((await desk()).full, true);
+  await p.setViewportSize({ width: 700, height: 800 }); await p.waitForTimeout(100);
+  assert.deepEqual(await desk(), { desk: false, cols: 0, row: true, fits: true, full: false, compass: false, places: 0, mice: 0, now: '', goto: 1 }, 'a narrow window is the plain menu');
+  await p.setViewportSize({ width: 1200, height: 800 }); await p.waitForTimeout(100); assert.equal((await desk()).cols, 3);
   await p.getByLabel('去哪裡').click(); await p.keyboard.type('abc def'); await p.keyboard.press('Enter');
   assert.deepEqual(await p.evaluate(() => [demo.seen.done, demo.seen.keys, demo.menu.isOpen]), [['goto:abc def'], 0, true], 'typed in the menu, unheard by the game');
   await p.evaluate(() => document.activeElement.blur()); await p.keyboard.press('KeyV'); assert.equal((await state())[2], 0, 'a key of the game does nothing under the menu');
@@ -48,7 +68,12 @@ try {
   await p.keyboard.press('KeyV'); assert.equal((await state())[2], 1, 'and the keys are the game’s again');
   await p.evaluate(() => { demo.menu.open(); demo.menu.update({ title: '另一座島', colors: { accent: '#ff0000' } }); });
   assert.deepEqual(await p.evaluate(() => [demo.menu.element.querySelector('h2').textContent, getComputedStyle(demo.menu.element.querySelector('.pm-resume')).backgroundColor]), ['另一座島', 'rgb(255, 0, 0)']);
+  // a game without `panels` keeps the plain menu on the widest screen
+  await p.evaluate(() => demo.menu.update({ panels: null }));
+  assert.deepEqual(await p.evaluate(() => [demo.menu.element.classList.contains('pm-desk'), demo.menu.element.querySelector('.pm-resume').textContent]), [false, '繼續']);
   await p.evaluate(() => demo.menu.destroy()); assert.deepEqual(await p.evaluate(() => [demo.seen.paused, demo.input.enabled, document.querySelectorAll('.pm-menu').length]), [false, true, 0]);
   assert.deepEqual(errs, []);
+  const tablet = await (await br.newContext({ viewport: { width: 1366, height: 1024 }, hasTouch: true, isMobile: true })).newPage(); await tablet.goto(site.url + 'demo/menu.html'); await tablet.tap('#gear');
+  assert.equal(await tablet.evaluate(() => demo.menu.element.classList.contains('pm-desk')), false, 'fingers get no columns');
 } finally { await br.close(); site.close(); }
 console.log('menu: ok');
