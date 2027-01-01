@@ -132,6 +132,9 @@ forest.update(dt, camera); forest.setAmount(.6); forest.stats();                
 ```
 
 - **沒有邊界的地圖用 `createForestAround`**：不給 `area`，走到哪長到哪，樹種再多也只有兩次繪製（近的一次、遠的照片一次）。`ready(x0, z0, x1, z1)` 說那塊地載好沒有，回傳值變了就重種；座標很大的話給 `origin`，原點搬動時叫 `setOrigin`。影子圖用 `within(公尺)` 只畫近的那幾個。
+- **圖片版以外還有樹**（`createForestAround` 的 `distant`，可選）：`distant: true` 或 `FOREST_DISTANT` 的任何一項。同一批樹越遠越稀，每棵一片轉向鏡頭的圖、4 個三角形；看得出是稜線的地方多留一些，山的輪廓才不會光滑。多一次繪製、不多著色器（跟圖片版同一個材質），不丟影子。樹跟近處是同一棵，換的時候溶接，到了自己的距離才沉進畫出來的樹冠裡，不會跳。`to` 多遠、`most` 最多幾棵，`height`、`trees`、`ready` 可以另外給遠處用的。
+  - 起伏山地（整片都是樹）電腦上：四周約 5.5 萬棵、畫面內約 8,700 棵＝3.5 萬個三角形；整圈種完約 0.6 秒，分散在每格 1.5 毫秒；轉頭超過約 11 度或走 8 公尺才重挑，一次約 4 毫秒。**真手機未測**，手機請把 `to`、`most` 調小。
+- 畫出來的樹冠（`forestCanopy`）太像地毯時，三個可選參數：`hold: 1` 背光的山坡整片暗下來（不給的話，影子圖畫不到的遠處每顆樹冠各自發亮）；`soft: [.06, .55]` 遠處早一點淡成平均色；`patchy: .7` 保留二十到六十公尺的樹群明暗。都不給就和以前一樣。
 - 鏡頭跟在人後面：`uniforms.clear.value` 設成比人近一點的距離，擋在中間的枝葉就不畫（`createForestAround`）。
 - 地面材質是自己的，遠山樹冠用 `forestCanopy(THREE, TSL, { sun }).crowns(xz, normal, pixel)` 混進去；`createForestGround` 也是用它做的。
 - 路邊的坡（長草壓過路緣、灌木、半埋的石頭）：擺放用 `bankRules`，畫用兩個 `createForestAround`（草、石頭各一），一共 3 次繪製。看 `demo/bank.html`；模型在 meshmoor `nature/bank/`。
@@ -158,6 +161,7 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 
 ## 已經踩過的坑
 
+- 遠山在影子圖以外：只用樹冠自己的朝向打光，背光坡也會整片閃亮，半山腰還有一條橫的明暗線（就是影子圖的盡頭）。樹冠受的光不能比山坡多：`forestCanopy` 的 `hold`（`forest`）。
 - TSL 裡有名字的函式（`setLayout`），同一個著色器出現兩份就編不過：`groundNodes` 同一份 three.js 只做一套，叫幾次都拿到同一套。
 - 水泥地像鋪磁磚：格線等距、筆直、一樣深，板的明暗又在板中間換一次，等於多一組格線。`groundYard` 第四個參數讓遊戲調淡、斷開、加裂縫，明暗改沿著縫換（`ground`）。
 - 批次畫的東西轉個頭整批消失：three.js 只拿第一個的位置判斷在不在鏡頭裡，要關掉這個判斷。

@@ -1,4 +1,4 @@
-/* partmoor 0.47.0 outdoor | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.48.0 outdoor | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Outdoor light for three.js games drawn with WebGPURenderer (r188 or newer; it falls back to WebGL 2 by itself): what `light` does for the
@@ -49,6 +49,8 @@ const OUTDOOR_DEFAULTS = {
   moonFrom: [-4, -9],          // height of the sun where the moon starts to light and where it does fully
   moonDir: [.38, .72, .58],    // used while the real moon is down or not given
   clear: 100,                  // metres without any haze
+  layered: false,              // true: `uniforms.reach`, metres, 0 = as always. The haze comes as fast as ever nearby and gets hardly any thicker beyond that: hills one behind
+                               // the other are paler step by step, and a mountain at the horizon is still there
   mistHeight: 90,              // metres above the ground around the camera where only a third of the mist is left
   blue: .6,                    // how blue shadows are, 1 = as the bare sky
   stars: 1,
@@ -132,6 +134,7 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
     zenith: color(), horizon: color(), glow: color(), ground: color(), fill: color(), disc: color(), moonDisc: color(),
     toSun: uniform(new THREE.Vector3(0, 1, 0)), toMoon: uniform(new THREE.Vector3(...o.moonDir).normalize()),
     fillPower: uniform(1), beams: uniform(0), air: uniform(0), mist: uniform(0), base: uniform(0), stars: uniform(0), night: uniform(0), share: uniform(0),
+    ...(o.layered ? { reach: uniform(0) } : {}),
   };
   const lum = c => vec3(c).dot(vec3(.2126, .7152, .0722));
   // Light that did not come straight from the sun, of the surface being drawn; airNode turns it into a share
@@ -193,7 +196,7 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
 
   /** Light through `metres` of air from the camera to a place: x, y, z what is left of it */
   const airTo = (place, eye) => {
-    const v = place.sub(eye), far = v.length().toVar(), d = far.sub(o.clear).max(0), e = y => exp(max(y.sub(U.base).div(o.mistHeight), -1).negate());
+    const v = place.sub(eye), far = v.length().toVar(), way = far.sub(o.clear).max(0), d = o.layered ? U.reach.greaterThan(0).select(float(1).sub(exp(way.div(U.reach.max(1)).negate())).mul(U.reach), way) : way, e = y => exp(max(y.sub(U.base).div(o.mistHeight), -1).negate());
     const k = v.y.div(o.mistHeight), thin = k.abs().lessThan(.01).select(e(eye.y), e(eye.y).sub(e(place.y)).div(k.abs().lessThan(.01).select(1, k)));
     return { far, dir: v.div(far.max(1e-3)), left: exp(vec3(.72, .95, 1.35).mul(U.air).add(U.mist.mul(thin)).mul(d).negate()).toVar() };
   };
@@ -363,5 +366,5 @@ function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { OUTDOOR_KEYS, OUTDOOR_DEFAULTS, CONTACT_DEFAULTS, outdoorMoment, createOutdoorLight });
-P.parts.outdoor = '0.47.0';
+P.parts.outdoor = '0.48.0';
 })();

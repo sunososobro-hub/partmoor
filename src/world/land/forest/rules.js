@@ -30,12 +30,23 @@ export function forestRules(opts = {}) {
     return l.length ? pickOf(l, hash(i, j, S + 24)) : null;
   }
   const over = (size, x0, z0, x1, z1, one) => { const out = []; for (let j = Math.floor(z0 / size); j <= Math.floor(z1 / size); j++) for (let i = Math.floor(x0 / size); i <= Math.floor(x1 / size); i++) { const p = one(i, j); if (p && p.x >= x0 && p.x < x1 && p.z >= z0 && p.z < z1) out.push(p); } return out; };
+  // which of the big trees stay with fewer and fewer: first every third one in each direction, so that few are still spread evenly
+  const rankOf = (i, j) => mod3(i) || mod3(j) ? (1 + hash(i, j, S + 80) * 8) / 9 : hash(i, j, S + 80) / 9;
   const nearTrunk = (x, z, d) => { const i = Math.floor(x / o.spacing), j = Math.floor(z / o.spacing); for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const b = stands(i + u, j + v); if (b && Math.hypot(b.x - x, b.z - z) < d) return true; } return false; };
   return {
     thick,
     /** trees() has a new answer in this rectangle */
     forget(x0, z0, x1, z1) { const s = o.spacing; for (let j = Math.floor(z0 / s) - 2; j <= Math.floor(z1 / s) + 2; j++) for (let i = Math.floor(x0 / s) - 2; i <= Math.floor(x1 / s) + 2; i++) memo.delete((i + 8388608) * 16777216 + j + 8388608); },
     big: (...r) => over(o.spacing, ...r, (i, j) => { const a = stands(i, j), kind = a && bigKind(a, i, j); return kind ? { kind, x: a.x, y: height(a.x, a.z) - .08, z: a.z, scale: a.scale, ...look(i, j, S + 30) } : null; }),
+    /** Of the big trees only those of rank < share, without looking at the others: {..., rank, chance}. wanted(p) has x, z and rank and may say no */
+    sparse(x0, z0, x1, z1, share, wanted = () => true) {
+      const s = o.spacing, step = share <= 1 / 9 ? 3 : 1, out = [], first = v => Math.ceil(Math.floor(v / s) / step) * step;
+      for (let j = first(z0); j <= Math.floor(z1 / s); j += step) for (let i = first(x0); i <= Math.floor(x1 / s); i += step) {
+        const rank = rankOf(i, j); if (rank >= share) continue; const x = (i + hash(i, j, S + 10)) * s, z = (j + hash(i, j, S + 11)) * s; if (!(x >= x0 && x < x1 && z >= z0 && z < z1)) continue;
+        const p = { x, z, rank }; if (!wanted(p)) continue; const a = stands(i, j), kind = a && bigKind(a, i, j); if (kind) out.push({ ...p, kind, y: height(x, z) - .08, scale: a.scale, chance: hash(Math.round(x * 100), Math.round(z * 100), 7), ...look(i, j, S + 30) });
+      }
+      return out;
+    },
     young: (...r) => over(o.young, ...r, (i, j) => {
       const x = (i + hash(i, j, S + 40)) * o.young, z = (j + hash(i, j, S + 41)) * o.young, e = edge(x, z), t = thick(x, z);
       if (hash(i, j, S + 42) >= trees(x, z) * Math.max(.34, .85 * (1 - smooth(.2, .6, t)), .8 * e) || nearTrunk(x, z, 1.3)) return null;

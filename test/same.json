@@ -17,7 +17,7 @@
     "drivepad": "DRIVEPAD_DEFAULTS createDrivePad createPedals slidePedal sliderSteer",
     "engine": "stepCvtEngine stepGearedEngine",
     "follow": "FOLLOW_DEFAULTS createFollower createSender",
-    "forest": "BANK_PLANTS BANK_STONES FOREST_DEFAULTS FOREST_KINDS bankRules createForest createForestAround createForestGround forestCanopy forestLevels forestRules loadForestPlants",
+    "forest": "BANK_PLANTS BANK_STONES FOREST_DEFAULTS FOREST_DISTANT FOREST_KINDS bankRules createForest createForestAround createForestGround forestCanopy forestLevels forestRules loadForestPlants",
     "grass": "GRASS_DEFAULTS createGrass placeRandom shareAt sowChunk tuftGeometry",
     "grime": "GRIME grimeNodes",
     "ground": "GROUND_GLSL groundAlpine groundAlpineShare groundNodes groundRelief groundSoil layerGround mixGround",
