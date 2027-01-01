@@ -1,4 +1,4 @@
-/* partmoor 0.59.0 seawaves | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.60.0 seawaves | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* A sea that really rises: waves out of wind and swell in the units of a weather report. Two tiers from the same numbers: whole (WebGPU compute shaders, an
@@ -451,5 +451,5 @@ function seaSheet({ near = .4, far = 4000, around = 160 } = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { SEA_WAVES, swellWavelength, travelWay, createSeaWaves, seaSheet });
-P.parts.seawaves = '0.59.0';
+P.parts.seawaves = '0.60.0';
 })();
