@@ -190,6 +190,7 @@ Partmoor.addSnowLight(THREE, TSL, material, { amount, pixel, ...look });        
 
 - **`surface`** 回傳 `amount`、`color`、`roughness`、`normal`（世界座標、y 朝上），照 `amount` 混到地面上。`at` 公尺；`pixel` 一定要給，比它細的紋路會淡掉，不給遠處會閃。`hollow`（可選，0 到 1）是背風的程度，越大越鬆越白。
 - **`addSnowLight`** 管受光：明暗交界柔和偏藍、陰影偏藍、逆光透光、細碎閃光。每盞燈各算各的、帶自己的影子，所以陰影裡不會閃；月光、車燈也有效。要 `MeshStandardNodeMaterial` 或 `MeshPhysicalNodeMaterial`（r180 以上），認不得就保持原樣並提醒。
+- `amount` 給節點時，沒有雪的像素每盞燈只多一次比較，所以整張地圖可以共用一個材質。
 - 自己算光的材質不用 `addSnowLight`，直接叫 `snowNodes(…).shine({ at, pixel, normal, toSun, toEye })`，得到 `body`（乘反照率和光色）、`spark`（乘光色）；影子要自己乘。
 - **`quality: 'low'`**：只有顏色、藍陰影、粗糙度，著色器裡沒有紋路和閃光的程式。
 - `windFrom` 是風**從哪來**，正北 0、順時針（跟 `seawaves` 一樣）；`north` 是遊戲的 [x, z] 哪邊是北，預設 `[0, -1]`。這兩個和 `quality`、`drift` 只能寫死，其他數字可以給 uniform。

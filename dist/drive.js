@@ -1,4 +1,4 @@
-/* partmoor 0.66.1 drive | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.66.2 drive | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';const Step=0.25;const Touch=0.001;function createDriveState({x,z,heading}){return{x,z,heading,speed:0,steer:0,lean:0,run:0};}
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));const towards=(value,target,step)=>(value<target?Math.min(target,value+step):Math.max(target,value-step));function getVehiclePoint({x,z,heading},left,forward,scale){const sin=Math.sin(heading);const cos=Math.cos(heading);return[x+(sin*forward+cos*left)*scale,z+(cos*forward-sin*left)*scale];}
 function getFootprint(pose,{length,width},scale){const radius=width/2;const reach=Math.max(0,length/2-radius);const count=Math.max(1,Math.ceil(2*reach/radius)+1);return Array.from({length:count},(_,i)=>{const forward=count===1?0:-reach+2*reach*i/(count-1);const[x,z]=getVehiclePoint(pose,0,forward,scale);return{x,z,radius:radius*scale};});}
@@ -56,4 +56,4 @@ function getDriverEye(pose,{eye},ground,scale){const[x,z]=getVehiclePoint(pose,e
 function getChaseCamera({x,z},{chase},ground,yaw,pitch,scale,isBlocked){const at=(distance)=>({x:x-Math.cos(pitch)*Math.cos(yaw)*distance*scale,y:ground+(chase.up+Math.sin(pitch)*distance)*scale,z:z-Math.cos(pitch)*Math.sin(yaw)*distance*scale,distance});let distance=0;while(distance<chase.back){const next=Math.min(chase.back,distance+Step);const point=at(next);if(isBlocked(point.x,point.y,point.z)){break;}
 distance=next;}
 return at(distance);}
-const getForwardYaw=(heading)=>Math.PI/2-heading;const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{createDriveState,getVehiclePoint,getFootprint,stepDrive,createDriveCamera,stepDriveCamera,getDistanceToVehicle,findVehicle,getExitSpot,getDriveInput,getDriverEye,getChaseCamera,getForwardYaw});P.parts.drive='0.66.1';})();
+const getForwardYaw=(heading)=>Math.PI/2-heading;const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{createDriveState,getVehiclePoint,getFootprint,stepDrive,createDriveCamera,stepDriveCamera,getDistanceToVehicle,findVehicle,getExitSpot,getDriveInput,getDriverEye,getChaseCamera,getForwardYaw});P.parts.drive='0.66.2';})();
