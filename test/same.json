@@ -22,6 +22,7 @@
     "grass": "GRASS_DEFAULTS createGrass placeRandom shareAt sowChunk tuftGeometry",
     "grime": "GRIME grimeNodes",
     "ground": "GROUND_GLSL groundAlpine groundAlpineShare groundNodes groundRelief groundSoil layerGround mixGround",
+    "homepage": "HOME_PAGE_DEFAULTS createHomePage homeModes",
     "horde": "createHorde rowsAt",
     "indoor": "createLampLight roomReflection",
     "input": "INPUT_DEFAULTS createInput stickVector",
@@ -32,7 +33,6 @@
     "loop": "LOOP_DEFAULTS createLoop",
     "lossrecord": "LOSSRECORD_DEFAULTS createLossRecord",
     "menu": "MENU_DEFAULTS createMenu",
-    "homepage": "HOME_PAGE_DEFAULTS createHomePage homeModes",
     "modelist": "MODE_LIST_DEFAULTS createModeList nextMode",
     "models": "createModelStore runJobs storedUrl",
     "motion": "createMotion readMotions",
@@ -76,7 +76,8 @@
     "unstuck": "createStuck findWayOut stepStuck",
     "warmup": "createWarmup",
     "water": "CLEAR_WATER FLOW_WATER WATER_DEFAULTS clearWaterNodes createWater flowWaterNodes rippleNoise waveNoise",
-    "wear": "wearOn"
+    "wear": "wearOn",
+    "weather": "WEATHER_DEFAULTS createWeather fetchFor temperatureAt"
   },
   "numbers": {
     "light": "3dcd5bec276a3103edaedd0d",
