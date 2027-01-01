@@ -1,4 +1,4 @@
-/* partmoor 0.55.0 scrub | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.56.0 scrub | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Takes personal things out of a problem report. The page and the server use this same file (it imports nothing: copy it beside
@@ -102,5 +102,5 @@ function scrubFields(value, shape) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { SCRUB_DEFAULTS, scrubText, scrubNumber, scrubList, scrubFields });
-P.parts.scrub = '0.55.0';
+P.parts.scrub = '0.56.0';
 })();

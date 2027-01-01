@@ -1,4 +1,4 @@
-/* partmoor 0.55.0 stats | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.56.0 stats | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Anonymous play counts, browser side. Pairs with server/stats.js. Sends no name, no IP, no browser fingerprint, no cookie;
@@ -136,5 +136,5 @@ function createStats(opts) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { STATS_DEFAULTS, returnBucket, stayRange, isTestTraffic, createStats });
-P.parts.stats = '0.55.0';
+P.parts.stats = '0.56.0';
 })();

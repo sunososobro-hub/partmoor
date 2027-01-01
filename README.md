@@ -72,6 +72,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `boardview` | 排行榜畫面：填名字小視窗（記住上次的、可略過、手機鍵盤不擋）、名次和前幾名，一律純文字，顏色用 CSS 變數 | 自己寫 |
 | `report` + `server/report.js` | 回報問題：玩家按了才送、給短編號；只存遊戲白名單留下的欄位，不存 IP、60 天後刪，每人和全站都有上限 | 自己寫，跑在 Cloudflare D1 |
 | `scrub` | 回報裡的個資清掉：網址參數、座標、信箱、長數字；只留列出的欄位；頁面和伺服器同一份 | 自己寫，從鐵皮末日整理 |
+| `weather` + `server/weather.js` | 真實的風、浪、氣溫、積雪：後端每格每小時問一次外面、全部玩家共用、每日有上限，岸邊自動往外海找；前端慢慢變，沒有即時資料就用遊戲的預設值 | 自己寫，資料來自 [Open-Meteo](https://open-meteo.com/)（CC BY 4.0，免費版限非商用） |
 | `online` + `guard`（`server/guard.js`） | 省額度：後端每人每分鐘和每天總量的上限，滿了回「幾點再開」；遊戲收到就退成單機，到時間才再問；連不上時越等越久（說明在 [docs/quota.md](docs/quota.md)） | 自己寫，跑在 Cloudflare D1；付費的限速產品和 Rate Limiting binding 都沒有「每天總量」 |
 | `save` | 存檔：設定、最佳成績、進度、裝置編號；瀏覽器擋住或滿了也不會壞 | 自己寫 |
 | `startlog` | 記下開場走到哪一步：手機把頁面強制關掉也查得到，連續失敗就先用輕量畫面 | 自己寫 |
@@ -118,7 +119,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | [天光、室內燈、雨、煙塵](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` |
 | [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
 | [畫質、預熱、載入](docs/perf.md) | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
-| [房間、排行、統計、分享、斷線退單機](docs/net.md) | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` |
+| [房間、排行、統計、分享、斷線退單機](docs/net.md) | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` `weather` |
 | [工具與檢查](docs/tools.md) | 手指測試 `tools/fingers.mjs`、線上載入 `loader.js`、共用的 PR 檢查 |
 
 伺服器免費額度另看 [docs/quota.md](docs/quota.md)。
