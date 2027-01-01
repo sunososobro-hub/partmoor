@@ -66,6 +66,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `server/gate.js` | 連線房間的總管：一天能用多少請求、同時幾間房，到了就不開房；加總匿名的每日用量 | 自己寫，跑在 Cloudflare Durable Objects |
 | `follow` | 別的玩家在哪：兩邊各自照直線往前猜，猜錯才送一則，遠的 5 秒一則；畫面滑過去不跳 | 自己寫，只有數字 |
 | `board` + `server/board.js` | 排行榜：每人留最好的一次，擋亂填、重送、快得不合理的時間；存檔續玩可帶著局號再交（`again`、`keep`、`resume`） | 自己寫，跑在 Cloudflare D1 |
+| `boardview` | 排行榜畫面：填名字小視窗（記住上次的、可略過、手機鍵盤不擋）、名次和前幾名，一律純文字，顏色用 CSS 變數 | 自己寫 |
 | `report` + `server/report.js` | 回報問題：玩家按了才送、給短編號；只存遊戲白名單留下的欄位，不存 IP、60 天後刪，每人和全站都有上限 | 自己寫，跑在 Cloudflare D1 |
 | `scrub` | 回報裡的個資清掉：網址參數、座標、信箱、長數字；只留列出的欄位；頁面和伺服器同一份 | 自己寫，從鐵皮末日整理 |
 | `online` + `guard`（`server/guard.js`） | 省額度：後端每人每分鐘和每天總量的上限，滿了回「幾點再開」；遊戲收到就退成單機，到時間才再問；連不上時越等越久（說明在 [docs/quota.md](docs/quota.md)） | 自己寫，跑在 Cloudflare D1；付費的限速產品和 Rate Limiting binding 都沒有「每天總量」 |
@@ -114,7 +115,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | [天光、室內燈、雨、煙塵](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` |
 | [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
 | [畫質、預熱、載入](docs/perf.md) | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
-| [房間、排行、統計、分享、斷線退單機](docs/net.md) | `room` `follow` `board` `stats` `share` `report` `online` `scrub` |
+| [房間、排行、統計、分享、斷線退單機](docs/net.md) | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` |
 | [工具與檢查](docs/tools.md) | 手指測試 `tools/fingers.mjs`、線上載入 `loader.js`、共用的 PR 檢查 |
 
 伺服器免費額度另看 [docs/quota.md](docs/quota.md)。

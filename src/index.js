@@ -71,3 +71,4 @@ export * from './control/modelist.js';
 export * from './data/settings.js';
 export * from './net/scrub.js';
 export * from './data/lossrecord.js';
+export * from './net/boardview.js';

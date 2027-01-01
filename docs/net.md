@@ -1,6 +1,6 @@
 # 房間、排行、統計、分享、斷線退單機（`src/net/`）
 
-零件：`room` `follow` `board` `stats` `share` `report` `online` `scrub`
+零件：`room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -44,7 +44,23 @@ import { board } from '../_lib/partmoor-board.js';
 export const onRequest = ({ request, env }) => board(request, env.DB, { games: { 'my-game': { best: 'low', range: [30000, 3600000], seconds: ms => ms / 1000 } } });
 ```
 
-名字是陌生人打的，放上網頁要用 `textContent`。成績由玩家的瀏覽器回報，認真改程式的人擋不掉，不要拿來發獎。
+### 畫面（`boardview`）
+
+`board` 只管送收，畫面用它：
+
+```js
+const view = Partmoor.createBoardView({ board: list, format: ms => (ms / 1000).toFixed(1) + ' 秒' });
+view.show(score, list.send(score, { name: view.name }));   // 一局結束：送出中 → 名次、前幾名、填名字；關掉時得到 { name, answer }
+view.list();                                               // 首頁只看前幾名
+```
+
+- `show(score, sent, extra)`：`extra` 是這一局的附加資料，只交給 `format(score, extra)`。名字沒填按略過，`name` 是 `null`。
+- 名字記在 `partmoor-name`（`slot` 可換），`view.name` 讀得到。遊戲自己要擋的字給 `allow(name)`；字串都在 `text` 可換；`top` 列幾名（後端給多少才有多少）、`maxLength` 要跟後端的 `nameLength` 一樣。
+- 顏色在 `:root` 或任何外層設：`--pm-board-bg` `--pm-board-text` `--pm-board-line` `--pm-board-accent` `--pm-board-accent-text` `--pm-board-shade` `--pm-board-mine` `--pm-board-field` `--pm-board-field-text` `--pm-board-z`。
+- 手機鍵盤出來時視窗縮到看得到的範圍（`visualViewport`）；太矮就只留名字欄和按鈕。不自動對焦，鍵盤不會自己跳出來。
+- 遊戲要加自己的按鈕（例如複製成績）：`show()` 之後加進 `view.element.querySelector('form')`。
+
+不用 `boardview`、自己畫的話：名字是陌生人打的，放上網頁要用 `textContent`。成績由玩家的瀏覽器回報，認真改程式的人擋不掉，不要拿來發獎。
 
 ## 回報問題
 
@@ -159,6 +175,8 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 
 ## 用現成還是自己寫（2026-12）
 
+- **排行榜畫面（`boardview`）：自己寫。** 現成的排行榜畫面都綁框架或綁自家後端，這裡只要接 `board` 的回應。
+
 - **統計：自己寫。** Cloudflare Web Analytics 免費，但還不支援自訂事件，看不到「有沒有開打、玩完沒」。只想看瀏覽量的話用它就好。
 - **連線：自己寫。** PartyKit 接近，但多綁一套部署工具；這裡只要一個檔。
 - **限速和每日上限（`guard`、`online`）：自己寫。** Cloudflare 的限速規則在免費方案只有短時間的次數，Worker 的 Rate Limiting binding 也只有 10 秒和 60 秒，都沒有「全部人一天多少」；計數放 D1、合併著寫，約 50 次請求寫一列。
@@ -178,3 +196,4 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - 別人的位置只用滑的追，跑步時永遠落後半公尺多：`follow` 先照速度帶著走，再修正誤差。
 - 同一局成績同時送兩次都算數：`board` 讀出和刪掉那一局是同一個動作。
 - 關掉分享視窗跳出「分享失敗」：那是玩家自己關的，`shareIt` 回 `closed`。
+- 手機鍵盤蓋住下半頁，置中的小視窗連按鈕一起被蓋掉；中文選字時按 Enter 就把半個名字送出：`boardview` 照 `visualViewport` 擺、名字欄放在清單上面，選字中的 Enter 和 Esc 不算。
