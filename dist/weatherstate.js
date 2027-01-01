@@ -1,4 +1,4 @@
-/* partmoor 0.58.0 weatherstate | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.59.0 weatherstate | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* One weather for everything that shows it: clouds, mist, rain, snow, wind, how wet the ground is, how much snow lies and when lightning strikes.
@@ -185,5 +185,5 @@ function createWeatherState(opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { WEATHERS, WEATHER_STATE_DEFAULTS, windVector, stepWetness, stepSnowCover, createWeatherState });
-P.parts.weatherstate = '0.58.0';
+P.parts.weatherstate = '0.59.0';
 })();

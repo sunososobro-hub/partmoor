@@ -31,6 +31,18 @@ air.burst('dust', { x, y, z, count: 30, radius: 1 }); air.update(dt, camera);   
 const rain = Partmoor.createRain(THREE); rain.update(dt, camera, { amount: .6, wind: [1.5, 0] });
 ```
 
+`WebGPURenderer` 的雨（WebGPU 和它的 WebGL 2 備援，three.js r180 以上），`update` 一樣，還是一次繪製：
+
+```js
+const rain = Partmoor.createRain(THREE, { TSL });      // THREE 是 three/webgpu，TSL 是 three/tsl；不給 TSL 就是原本 WebGLRenderer 的版本
+scene.add(rain.object); rain.update(dt, camera, { amount: .6, wind: [1.5, 0], inside });
+rain.uniforms.uColor.value.setRGB(...light.moment.horizon).multiplyScalar(1.7);   // 可選：跟著天色，夜裡雨才不會發亮；uAlpha 也能改
+```
+
+- `amount` 0 或 `inside` 時不畫（0 次繪製）。第一次下雨才編著色器，會頓就在開場用 `warmup`，或開 `keepshaders`。
+- 位置從鏡頭算起，鏡頭在地圖原點外一萬公里也不抖；反轉深度（`reversedDepthBuffer`）照樣被牆擋住。
+- 展示頁 `demo/rain.html`：雨、雲、霧、濕地吃同一份 `weatherstate`，可切夜裡和屋內。
+
 ## 一份天氣（`weatherstate`）
 
 ```js
@@ -84,6 +96,7 @@ finish.set({ contact: true, bounce: true, beams: true, glare: true }); finish.re
 
 ## 已經踩過的坑
 
+- 雨的顏色在 `WebGPURenderer` 會跟整個畫面一起過曝光和色調：白天剛好的灰，夜裡會發亮，所以 `uniforms.uColor` 要跟著天色調暗（`rain`）。
 - 乾濕、閃電每格照 `dt` 算，60 和 120 Hz 結果就不同，閃電更是每台都不一樣：`weatherstate` 固定每 0.25 秒算一步，畫面在兩步之間取值。
 - 風向「從哪來」和「往哪去」差 180 度：對外一律「從哪來」，只有 `wind` 這對數字是往哪走；四個方位有測試釘住。
 - 照比例慢慢靠近目標，永遠到不了 0，雨停了還留幾滴、多畫一次：差不到 0.005 就當作到了。
