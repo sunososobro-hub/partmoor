@@ -52,6 +52,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `forest` | 整片山林：給範圍、地面高度、種子，長出疏密不一的樹和林下；近的有枝有葉，遠的是照片，換的時候不跳；葉子透光、隨風動；再遠直接在地面畫樹冠 | 自己寫，給 three.js r180 以上（WebGPU，不支援就自動退 WebGL 2） |
 | `ground` | 地面：幾張貼圖照雜訊混，接縫處高的先露出來；水泥地的格線、污漬、縫裡的草；`groundSoil` 給 `block` 和 `usageAt` 時鋪面整塊鋪或整塊不鋪、外圈缺塊缺角、泥土蓋到磚邊；一張貼圖鋪兩次看不出重複；`layerGround` 疊任意幾層並帶法線，還能蓋到路緣上。純 GLSL，另有 three.js 的接法；`groundNodes` 是同一套算式的 TSL 版（`WebGPURenderer`），多一個畫線 | 自己寫，任何 WebGL 2 都能用 |
 | `grime` | 髒污：牆腳濺的泥、雨水往下流的痕、污漬、鋪面上的大塊濕斑和小斑；顏色、大小、泥的高度、每一種的強度都是參數，也能給 uniform 邊玩邊調；回傳一個乘在顏色上的值，哪面牆髒由遊戲用 `strength` 決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer` |
+| `imprint` | 地面的踩痕：腳、輪胎、滑雪板、拖行蓋上去，記住壓多深、旁邊隆起多少、壓實多少，照每種地面自己的速度恢復；跟著玩家走的一塊，沒人踩就不畫也不佔記憶體；回傳高度差、法線、壓實程度給遊戲的材質 | TSL，給 three.js r180 以上的 `WebGPURenderer`；改寫自 [snowflow_demo](https://github.com/Noniv/snowflow_demo)（MIT） |
 | `bodylight` | 人身上的光：皮膚、布、頭髮在同一個材質裡各照各的方式受光，不多一次繪製；數字都能調，`strength` 0 等於原樣 | 自己寫，給 three.js（`WebGPURenderer`）；內建的 `MeshSSSNodeMaterial`、`sheen` 要換材質，也不能一個材質分三種 |
 | `lens` | 胸前小鏡頭看到的畫面：魚眼、色差、暗角、顆粒、銳化、動態模糊，每個強度都能調，也能給 uniform 邊玩邊調，全關等於原畫面；`createShake` 算走路、轉身、急停、開槍的晃動，`stepExposure` 算進出室內要適應一下的亮度；誰看得到、畫面上的字、著色器壞掉怎麼辦由遊戲決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer`；晃動和曝光只有數字 |
 | `sound` | 聲音：點一下解鎖、遠近左右、遠的比較慢到也比較悶、同時太多會擋、音量（總的和分組）和靜音、整體悶住（`muffle`，接在 `direct` 的聲音不悶）；放檔案或現場合成 | 自己寫，用瀏覽器的 WebAudio |
@@ -116,7 +117,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | [操作、版面、主迴圈](docs/control.md) | `screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist` `spots` `sideways` `homepage` |
 | [存檔、亂數、線上數字、裝置](docs/data.md) | `save` `random` `config` `settings` `startlog` `device` `lossrecord` |
 | [人、動作、載具、人群](docs/people.md) | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `unstuck` `rail` `bodylight` |
-| [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `water` `batch` `shoal` `underwaterview` `cables` |
+| [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `water` `batch` `shoal` `underwaterview` `cables` `imprint` |
 | [會起伏的海](docs/sea.md) | `seawaves` |
 | [天光、室內燈、雨、煙塵](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` |
 | [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
