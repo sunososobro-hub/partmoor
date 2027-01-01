@@ -19,6 +19,14 @@ test('no hurry after a slow frame; a higher rate counts at once; a clock set bac
   const p = createPace(); assert.equal(p.take(0, 10), true); assert.equal(p.gap, 0); assert.equal(p.take(17, 10), false); assert.equal(p.take(33, 30), true); assert.equal(p.gap, 33);
   assert.equal(p.take(-9000, 30), true); assert.equal(p.gap, 0);
 });
+test('minGapMs: sixty takes the same frame every time, on any screen', () => {
+  for (const [hz, every] of [[60, 1], [90, 2], [120, 2], [144, 3]]) {
+    const pace = createPace(), ran = [];
+    for (let i = 0; i < hz * 5; i++) if (pace.take(5000 + i * 1000 / hz + (i % 3 - 1) * .4, 60, { minGapMs: 1000 / 60 - 1.4 })) ran.push(i);
+    assert.ok(gaps(ran).every(v => v === every), `${hz}: ${[...new Set(gaps(ran))]}`);
+  }
+  const p = createPace(), how = { minGapMs: 15 }; assert.equal(p.take(100, 60, how), true); assert.equal(p.take(108, 60, how), false); assert.equal(p.take(0, 60, how), true, 'clock set back');
+});
 test('pickRate: the first state that is true decides', () => {
   assert.equal(pickRate([[false, 10], [true, null], [true, 5]], 30), null); assert.equal(pickRate([[false, 10]], 30), 30); assert.equal(pickRate([]), null);
 });
