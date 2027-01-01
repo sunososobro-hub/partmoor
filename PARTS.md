@@ -17,7 +17,7 @@
 | 資料夾 | 放什麼 | 零件 |
 |---|---|---|
 | `src/control/` | 輸入、按鈕、版面、主迴圈 | `screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` |
-| `src/data/` | 存檔、亂數、線上數字、裝置 | `save` `random` `config` `startlog` `device` |
+| `src/data/` | 存檔、亂數、線上數字、裝置 | `save` `random` `config` `settings` `startlog` `device` |
 | `src/people/` | 人、動作、布娃娃、載具、人群 | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` |
 | `src/people/move/` | 人在特別的地方怎麼動：游泳、卡住脫困 | `swim` `unstuck` |
 | `src/people/look/` | 人的樣子：受光 | `bodylight` |
@@ -44,7 +44,8 @@
 | 分電腦、手機直拿、手機橫拿，轉向時調版面和視角 | `screen` |
 | 載入畫面、進度條 | `loading` |
 | 載入太久：先用小圖讓玩家進場，大圖和模型在背景補 | `stream` 加 `tools/small.py` |
-| 不部署就能調的數字 | `config` |
+| 不部署就能調的數字（可分組、清單、成套風格） | `config` |
+| 玩家自己改的設定：畫質、音量、開關，存的壞值回預設、改了通知 | `settings` |
 | 存設定、最佳成績、玩到哪、裝置編號 | `save` |
 | 每次都一樣的亂數（地圖、人群、對戰） | `random` |
 | 每個都長得不一樣的台灣路人（編號決定臉、身高、髮型、衣服；可指定性別、年齡、穿外套、長袖；不用 three.js） | `people` |

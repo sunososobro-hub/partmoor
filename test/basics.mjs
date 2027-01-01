@@ -30,6 +30,16 @@ try {
   await p.evaluate(() => { delete navigator.clipboard; }); assert.equal(await clip(), '舊方法');
   await p.evaluate(() => { const c = Partmoor.copyText; Partmoor.copyText = async t => { const v = await c(t); window.copied = true; return v; }; }); await p.click('#copy'); await p.waitForFunction(() => window.copied); const report = await clip(); assert.match(report, /基本功範例 效能紀錄[\s\S]*fps[\s\S]*畫圖/); assert.ok(!report.includes('basics.html'), 'no address in it');
 
+  // settings and styles from the built files, on a computer and a phone held both ways: a choice is still there after a reload
+  for (const [width, height, phone] of [[1200, 700, false], [390, 760, true], [844, 390, true]]) {
+    const cs = await br.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone }), s = await cs.newPage(); s.on('pageerror', e => errs.push(e.message));
+    const open = async () => { await s.goto(url); await s.addScriptTag({ url: site.url + 'dist/config.js' }); await s.addScriptTag({ url: site.url + 'dist/settings.js' });
+      return s.evaluate(() => { window.mine = Partmoor.createSettings({ volume: { range: [0, 1], usual: .8 } }, { save: Partmoor.createSave('settings-test') }); return mine.get('volume'); }); };
+    assert.equal(await open(), .8); assert.equal(await s.evaluate(() => mine.set('volume', .3)), true); assert.equal(await open(), .3, 'kept after a reload');
+    assert.deepEqual(await s.evaluate(() => Partmoor.layStyle({ a: { b: 1 } }, Partmoor.pickStyle({ night: { a: { c: 2 } } }, 'night'))), { a: { b: 1, c: 2 } });
+    await cs.close();
+  }
+
   // warmup: afterwards nothing new is built when hidden, far away and shadowed things are drawn for the first time
   const w = await cx.newPage(), said = []; w.on('pageerror', e => errs.push(e.message)); w.on('console', m => { if (/warmup|THREE.*(error|Shader)/i.test(m.text())) said.push(m.text()); }); await w.goto(site.url + 'demo/basics.html'); await w.addScriptTag({ content: three }); await w.addScriptTag({ url: site.url + 'dist/warmup.js' });
   const r = await w.evaluate(async () => {

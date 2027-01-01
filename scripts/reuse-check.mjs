@@ -28,6 +28,7 @@ export const SIGNS = {
   assets: [/\br\/\$\{[^}\n]{1,60}\}\.json/g, '讀素材庫清單、備援和換檔'],
   drivepad: [/\b(?:function|class)\s+(?:\w*DrivePad\w*|\w*(?:Gas|Brake)Pedals?\w*|\w*Steer(?:ing)?Slider\w*)/g, '手機開車的方向滑桿和踏板'],
   soundlist: [/\b(?:function|class)\s+(?:\w*SoundBanks?|\w*SoundList|soundBanks?|soundList)\b/g, '音效清單（代號對檔案、音量、距離）'],
+  settings: [/\b(?:function|class)\s+(?:makeSettingsMatch\w*|(?:validate|sanitize)\w*Settings|SettingsContainer)\b/g, '玩家設定（照表檢查、存起來、改了通知）'],
   guard: [/\bfunction\s+(?:rateLimit|isRateLimited|checkRate(?:Limit)?)\s*\(/g, '後端限速、每日上限（server/guard.js）'],
 };
 /** kind of file -> where it belongs */
