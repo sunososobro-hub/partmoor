@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { execFile, execFileSync } from 'node:child_process';
 import http from 'node:http'; import { tmpdir } from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { layout } from '../scripts/layout.mjs'; import { libraryFiles, missing } from '../scripts/needs-check.mjs';
+import { layout } from '../scripts/layout.mjs'; import { libraryFiles, missing, missingBeside } from '../scripts/needs-check.mjs';
 import { FOREST_KINDS } from '../src/world/land/forest/kinds.js'; import { BANK_PLANTS, BANK_STONES } from '../src/world/land/forest/bank.js';
 
 const root = new URL('../', import.meta.url), needs = JSON.parse(readFileSync(new URL('needs.json', root), 'utf8')).parts;
@@ -33,18 +33,18 @@ test('a library file named in a part is listed', () => {
   }
 });
 
-test('the library beside this checkout has every file, and the pictures its models point at are listed', { skip: here }, () => {
-  assert.deepEqual(missing(needs, libraryFiles(library, 'HEAD').files), []);
-  for (const [part, files] of Object.entries(needs)) for (const f of files.filter(f => f.endsWith('.glb'))) {
-    const b = readFileSync(library + f), glb = JSON.parse(b.toString('utf8', 20, 20 + b.readUInt32LE(12)));
-    for (const { uri } of [...glb.images ?? [], ...glb.buffers ?? []]) if (uri && !uri.startsWith('data:')) assert.ok(files.includes(path.posix.join(path.posix.dirname(f), uri)), `${part}: ${f} points at ${uri}`);
-  }
+test('the library beside this checkout has every file, and what its models point at', { skip: here }, async () => {
+  const { files, read } = libraryFiles(library, 'HEAD');
+  assert.deepEqual(missing(needs, files), []); assert.deepEqual((await missingBeside(needs, files, read)).gone, []);
 });
+
+// a model that holds nothing but the addresses of its pictures
+const model = (...uris) => { const j = Buffer.from(JSON.stringify({ images: uris.map(uri => ({ uri })) })), head = Buffer.alloc(20); head.write('glTF'); head.writeUInt32LE(j.length, 12); return Buffer.concat([head, j]); };
 
 // a small partmoor and a small library of their own
 function world(t) {
   const dir = mkdtempSync(path.join(tmpdir(), 'needs-')); t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const put = (f, text = 'x') => { mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); writeFileSync(path.join(dir, f), text); };
+  const put = (f, text = f.endsWith('.glb') ? model() : 'x') => { mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); writeFileSync(path.join(dir, f), text); };
   const git = (repo, ...a) => execFileSync('git', ['-C', path.join(dir, repo), '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8' }).trim();
   const commit = repo => { git(repo, 'add', '-A'); git(repo, 'commit', '-qm', 'x'); return git(repo, 'rev-parse', 'HEAD'); };
   const list = parts => put('parts/needs.json', JSON.stringify({ parts }));
@@ -69,21 +69,34 @@ test('needs-check: a missing file fails, by either version, and moved files coun
   r = await w.run('--library', lib, '--meshmoor', before, 'lamp', 'plain'); assert.equal(r.code, 0, 'only the parts the game has: ' + r.text);
 });
 
+test('needs-check: the pictures a model points at, as that version has it', async t => {
+  const w = world(t), lib = path.join(w.dir, 'lib'); w.list({ lamp: ['styles/x/lamp.glb'] });
+  w.put('lib/styles/x/lamp.glb', model('tex/c.webp', 'data:,')); w.put('lib/styles/x/tex/c.webp'); const first = w.commit('lib');
+  w.put('lib/styles/x/lamp.glb', model('tex/c.webp', '../shared%20n.webp')); const second = w.commit('lib');
+  let r = await w.run('--library', lib, '--meshmoor', first); assert.equal(r.code, 0, r.text); assert.match(r.text, /and 1 that the models point at/);
+  r = await w.run('--library', lib, '--meshmoor', second); assert.equal(r.code, 1, r.text); assert.match(r.text, /lamp: styles\/shared n\.webp/);
+  w.put('lib/styles/y/lamp.glb', model()); w.put('lib/tools/r2/moved.json', JSON.stringify([['styles/y/', 'styles/z/']])); const moved = w.commit('lib');
+  w.list({ lamp: ['styles/z/lamp.glb'] }); r = await w.run('--library', lib, '--meshmoor', moved); assert.equal(r.code, 0, 'read under its old name: ' + r.text);
+});
+
 test('needs-check: the list on line', async t => {
   const w = world(t), ref = 'a'.repeat(40), pages = { [`/r/${ref}.json`]: { ref, files: { 'base/a/lamp.glb': '1.glb' } }, '/v/main.json': { ref: 'b'.repeat(40), files: { 'base/a/other.glb': '2.glb' } } };
-  const server = http.createServer((q, s) => pages[q.url] ? s.end(JSON.stringify(pages[q.url])) : s.writeHead(404).end()).listen(0); t.after(() => server.close());
+  pages['/o/1.glb'] = model('tex/c.webp');
+  const server = http.createServer((q, s) => pages[q.url] ? s.end(Buffer.isBuffer(pages[q.url]) ? pages[q.url] : JSON.stringify(pages[q.url])) : s.writeHead(404).end()).listen(0); t.after(() => server.close());
   await new Promise(ok => server.once('listening', ok)); const base = `http://127.0.0.1:${server.address().port}`;
   w.list({ lamp: ['base/a/lamp.glb'] });
-  let r = await w.run('--base', base, '--meshmoor', ref); assert.equal(r.code, 0, r.text);
+  let r = await w.run('--base', base, '--meshmoor', ref); assert.equal(r.code, 1, r.text); assert.match(r.text, /base\/a\/tex\/c\.webp/);
+  pages[`/r/${ref}.json`].files['base/a/tex/c.webp'] = '3.webp';
+  r = await w.run('--base', base, '--meshmoor', ref); assert.equal(r.code, 0, r.text);
   r = await w.run('--base', base, '--meshmoor', 'main'); assert.equal(r.code, 1, r.text); assert.match(r.text, /lamp\.glb/);
   r = await w.run('--base', base, '--meshmoor', 'c'.repeat(40)); assert.equal(r.code, 2, 'a list that cannot be read is no pass: ' + r.text);
 });
 
 test('needs-check: what cannot be checked does not pass', async t => {
   const w = world(t), lib = path.join(w.dir, 'lib'); w.put('parts/x'); const old = w.commit('parts');
-  w.list({ lamp: ['base/a/lamp.glb'] }); w.put('lib/base/a/lamp.glb'); w.commit('lib');
+  w.list({ lamp: ['base/a/lamp.glb'] }); w.put('lib/base/a/lamp.glb', 'broken'); w.commit('lib');
   for (const [args, why] of [[[], /--meshmoor/], [['--meshmoor'], /needs a value/], [['--meshmoor', 'HEAD'], /40-character/], [['--library', lib, '--meshmoor', 'nowhere'], /could not check/],
-    [['--library', lib, '--meshmoor', 'HEAD', 'lmap'], /no part named lmap/], [['--library', lib, '--meshmoor', 'HEAD', '--partmoor', old], /has no needs\.json/], [['--all', '--meshmoor', 'main'], /unknown option/]]) {
+    [['--library', lib, '--meshmoor', 'HEAD', 'lmap'], /no part named lmap/], [['--library', lib, '--meshmoor', 'HEAD', '--partmoor', old], /has no needs\.json/], [['--all', '--meshmoor', 'main'], /unknown option/], [['--library', lib, '--meshmoor', 'HEAD'], /is not a GLB/]]) {
     const r = await w.run(...args); assert.equal(r.code, 2, args.join(' ') + ': ' + r.text); assert.match(r.text, why);
   }
 });

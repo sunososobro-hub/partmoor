@@ -57,7 +57,7 @@ node scripts/needs-check.mjs --library ../meshmoor --meshmoor origin/main      #
 - 線上清單是 `https://models.jovenven.com/r/<commit>.json`；`--library` 照 meshmoor `tools/r2/upload.py` 的規則算，搬過家的檔舊名字也算在。
 - 清單出現之前的 partmoor 版本沒有 `needs.json`：不給 `--partmoor`，用這份的清單問（可能比那一版要得多）。
 - 沒列的：`grass` 不要素材（草叢是程式做的）；地面貼圖、遠山樹冠貼圖、音效、車和魚的模型由遊戲自己挑。
-- 模型外掛的貼圖（`tex/`）也要列；旁邊有 meshmoor 時 `npm test` 會抓漏。
+- 模型外掛的貼圖不用列：檢查會打開清單裡的 `.glb`，照「那一版」模型的引用去查（舊版引用的比較少）。走線上時會因此下載這些模型。
 - 新零件用到素材：在 `needs.json` 加一條。原始碼裡寫了檔名卻沒列，`npm test` 會紅。
 - 目前沒有接進 CI；要接另開單。
 
