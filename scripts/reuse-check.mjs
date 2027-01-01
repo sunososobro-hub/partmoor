@@ -17,6 +17,7 @@ export const SIGNS = {
   imprint: [/\b(?:function|class)\s+\w*(?:[Ff]ootprint(?:Map|Field|Texture)|[Ss]now(?:Trail|Track|Deform)|[Tt](?:yre|ire)(?:Track|Trail)|DeformationField)\w*/g, '踩過留下的痕跡（腳印、輪胎痕）'],
   underwaterview: [/\b(?:function|fn)\s+\w*[Cc]austics?\w*\s*\(/g, '水下光紋和水下畫面'],
   random: [/0x6D2B79F5|\b1831565813\b/gi, '有種子的亂數'],
+  interact: [/\b(?:function|const)\s+\w*(?:[Pp]ickInteraction|[Nn]earestInteract)\w*/g, '附近能做什麼（一個動作鍵）'],
   share: [/\bnavigator\s*\.\s*(?:share|clipboard\s*\.\s*writeText)\s*\(/g, '分享或複製'],
   drive: [/\bfunction\s+(?:stepDrive|stepVehicle|driveCar|updateCar)\s*\(/g, '上車和駕駛'],
   ragdoll: [/\bfunction\s+(?:step|solve|simulate)Ragdolls?\s*\(|\bclass\s+\w*Ragdoll\w*|\bRAPIER\s*\.\s*init\b|\bnew\s+CANNON\s*\.\s*World\b/g, '跌倒翻滾、物理引擎'],

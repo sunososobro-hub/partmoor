@@ -17,6 +17,7 @@
 | 資料夾 | 放什麼 | 零件 |
 |---|---|---|
 | `src/control/` | 輸入、按鈕、版面、主迴圈 | `screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist` `spots` |
+| `src/control/play/` | 玩的人按鍵做什麼 | `interact` |
 | `src/control/view/` | 整個畫面怎麼擺 | `sideways` `homepage` |
 | `src/data/` | 存檔、亂數、線上數字、裝置 | `save` `random` `config` `settings` `startlog` `device` `lossrecord` |
 | `src/people/` | 人、動作、布娃娃、載具、人群 | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` |
@@ -80,6 +81,7 @@
 | 車上電台、店裡播歌：沒人聽也一直播，打開聽到的是歌的中間；每輪每首一次；音量旋鈕（只算時間，不放聲音） | `radio`（亂數傳 `createRandom` 給它） |
 | 浮潛：從岸邊走下水、漂著、低頭看水下、憋氣潛一小段、走上岸（只算眼睛高度和氣，不受傷）；要放開停在原深度、看哪裡游哪裡就開 `hold` | `swim`（水深和按鍵由遊戲給；水下怎麼畫、什麼聲音另外做） |
 | 第三人稱鏡頭被擋住：樹叢、草、樹幹該變淡多少；矮牆擋住時鏡頭抬高、拉近多少（只算數字） | `sight`（什麼算遮擋、怎麼變淡由遊戲做） |
+| 身邊好幾樣東西共用一個動作鍵：挑準心對著的那個 | `interact`（誰在伸手範圍內、提示和按鍵由遊戲做） |
 | 推著走卻動不了（卡在家具、牆角）：提示脫困，找最近、不穿牆的空地（只算數字） | `unstuck`（牆和空地由遊戲回答；按鈕和移動由遊戲做） |
 | 分享、複製連結、複製成績 | `share` |
 | 開場先熱身，中途出現新東西不會頓 | `warmup`（`WebGLRenderer`、`WebGPURenderer` 都行） |
