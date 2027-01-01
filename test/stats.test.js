@@ -1,6 +1,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { collect, report, overview, sameKey } from '../server/stats.js'; import { fakeD1 } from './d1.js';
-import { createStats } from '../src/net/stats.js';
+import { createStats, stayRange, isTestTraffic } from '../src/net/stats.js';
+import { readFileSync } from 'node:fs';
 const cfg = { games: ['g1', 'g2'], events: ['start', 'end', 'score'], labels: 3 }, id = n => n.toString(16).padStart(16, '0');
 const post = (db, b, c = cfg) => collect(new Request('https://x/api/ev', { method: 'POST', body: typeof b === 'string' ? b : JSON.stringify(b) }), db, c);
 const read = (db, qs, key = 'k') => report(new Request('https://x/api/stats?' + qs, { headers: key ? { authorization: 'Bearer ' + key } : {} }), db, 'k');
@@ -80,3 +81,52 @@ test('no storage: no code, still counted; opted out: nothing at all', async () =
   const blocked = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } }, full = { getItem: () => null, setItem() { throw new Error('full'); } };
   for (const s of [blocked, full]) { const [a] = await sent(s); assert.ok(a.id && !('u' in a)); }
   const s = memory(); assert.deepEqual(await sent(s, '?nostats=1'), []); assert.equal(s.getItem('stats-g1-device'), null); });
+
+// one page: what a game does with it, and what leaves it
+async function funnel(opts, use) {
+  const keys = ['document', 'location', 'localStorage', 'matchMedia', 'navigator', 'addEventListener', 'removeEventListener', 'performance', 'setInterval', 'clearInterval'];
+  const old = keys.map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
+  const put = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+  const heard = {}, on = (n, f) => (heard[n] ??= new Set()).add(f), off = (n, f) => heard[n]?.delete(f), blobs = [], ticks = []; let now = 0;
+  const document = { referrer: '', hidden: false, addEventListener: on, removeEventListener: off };
+  put('document', document); put('location', { protocol: 'https:', hostname: 'game.example', search: '' }); put('localStorage', memory());
+  put('matchMedia', () => ({ matches: true })); put('addEventListener', on); put('removeEventListener', off);
+  put('performance', { now: () => now }); put('setInterval', f => ticks.push(f)); put('clearInterval', () => {});
+  put('navigator', { language: 'zh-TW', userAgent: 'Mozilla/5.0', sendBeacon: (_, b) => (blobs.push(b), true) });
+  const fire = n => [...heard[n] ?? []].forEach(f => f({}));
+  const page = {
+    wait(s) { for (let i = 0; i < s; i++) { now += 1000; ticks.forEach(f => f()); } },
+    touch: () => fire('pointerdown'), hide(h = true) { document.hidden = h; fire('visibilitychange'); }, close: () => fire('pagehide'),
+  };
+  try { const s = createStats({ game: 'g1', ...opts }); use(s, page); s.destroy(); const out = []; for (const b of blobs) out.push(JSON.parse(await b.text())); return out; }
+  finally { for (const [k, d] of old) if (d) Object.defineProperty(globalThis, k, d); else delete globalThis[k]; }
+}
+const STEPS = ['load', 'home', 'press', 'in', 'end'], events = out => out.flatMap(b => b.ev), stay = { from: 'home', to: 'press' };
+test('a step is sent once a page, at once, and only a name on the list', async () => {
+  const out = await funnel({ steps: STEPS }, (s, p) => { p.wait(2); assert.equal(s.step('load'), true); assert.equal(s.step('load'), false); assert.equal(s.step('made_up'), false); p.wait(1); s.step('home'); });
+  assert.deepEqual(events(out), [['step', 'load', 2000], ['step', 'home', 3000]]); assert.equal(out.filter(b => b.ev.length).length, 2); });
+test('the home page left without pressing start tells how long, once; not after start, not before home', async () => {
+  const left = await funnel({ steps: STEPS, stay }, (s, p) => { s.step('home'); p.wait(12); p.hide(); p.hide(false); p.wait(5); p.close(); });
+  assert.deepEqual(events(left).filter(e => e[0] === 'stay'), [['stay', '10-30s', 12000]]);
+  for (const use of [(s, p) => { s.step('home'); s.step('press'); p.close(); }, (s, p) => { s.step('load'); p.close(); }]) assert.ok(!events(await funnel({ steps: STEPS, stay }, use)).some(e => e[0] === 'stay'));
+  assert.deepEqual([0, 3000, 10000, 30000, 60000, 180000].map(stayRange), ['0-3s', '3-10s', '10-30s', '30-60s', '1-3m', '3m+']); });
+test('watch: only time with a hand on it and the game on is play time; playing() takes over again', async () => {
+  const act = async use => (await funnel({ flushMs: 1e9 }, use)).reduce((a, b) => a + b.act, 0);
+  assert.equal(await act((s, p) => { s.watch(); p.wait(20); }), 0, 'never touched');
+  assert.equal(await act((s, p) => { s.watch(); p.touch(); p.wait(100); }), 29, 'stops 30 s after the last touch');
+  assert.equal(await act((s, p) => { let on = false; s.watch(() => on); p.touch(); p.wait(5); on = true; p.wait(5); }), 5);
+  assert.equal(await act((s, p) => { s.watch(() => { throw new Error('x'); }); p.touch(); p.wait(5); }), 0);
+  assert.equal(await act((s, p) => { s.watch(() => false); s.playing(true); p.wait(7); }), 7); });
+test('test traffic: other addresses, driven browsers and ?debug; the game\'s own dev wins', async () => {
+  const is = (hostname, search = '', driven = false) => isTestTraffic(['game.example'], { hostname, search, driven });
+  assert.deepEqual([is('game.example'), is('abc.game.example'), is('localhost'), is('game.example', '?debug'), is('game.example', '', true)], [false, true, true, true, true]);
+  const dev = async o => (await funnel(o, () => {}))[0].dev;
+  assert.equal(await dev({ hosts: ['game.example'] }), 0); assert.equal(await dev({ hosts: ['other.example'] }), 1); assert.equal(await dev({ hosts: ['other.example'], dev: false }), 0); assert.equal(await dev({}), 0); });
+test('the queries in docs/net.md run on what the server keeps', async () => { const db = fakeD1(), c = { games: ['my-game'], events: ['step', 'stay'], steps: STEPS };
+  await post(db, { game: 'my-game', id: id(1), ev: [['step', 'load', 1000], ['step', 'home', 3000], ['stay', '3-10s', 5000]], open }, c);
+  await post(db, { game: 'my-game', id: id(2), ev: [['step', 'load', 3000], ['step', 'home', 5000], ['step', 'press', 9000]], open }, c);
+  const queries = [...readFileSync(new URL('../docs/net.md', import.meta.url), 'utf8').matchAll(/```sql\n([\s\S]*?)```/g)].map(m => db.raw(m[1].trim().replace(/;$/, '')));
+  assert.equal(queries.length, 3); const [last, secs, stayed] = queries;
+  assert.deepEqual(last.map(r => [r.最後一步, r.全部]).sort(), [['home', 1], ['press', 1]]);
+  assert.deepEqual(secs.map(r => [r.步驟, r.次數, r.開頁後平均秒, r.比上一步多幾秒]), [['load', 2, 2, null], ['home', 2, 4, 2], ['press', 1, 9, 5], ['in', 0, null, null], ['end', 0, null, null]]);
+  assert.deepEqual(stayed, [{ 停留: '3-10s', 次數: 1, 平均秒: 5 }]); });
