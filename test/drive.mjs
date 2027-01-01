@@ -17,6 +17,9 @@ const bad = await fingers({ url: 'about:blank', exit: false, out, phones: { up: 
   await f.down(...await f.middle('#brake'), 2); await felt(() => demo.control().handbrake); s = await f.get(go, .5); f.check(s.slide > .8, `the other thumb pulls the handbrake: it slides ${s.slide.toFixed(1)}`); await f.shot('drive-3'); await f.up(); await felt(() => !demo.control().handbrake && demo.control().throttle === 0);
   f.check(!(await f.get(() => demo.control().handbrake)) && (await f.get(() => demo.control().throttle)) === 0, 'and lets go of both');
   await f.tapOn('#home'); await f.tapOn('#ride'); await f.down(stickX, stickY, 1); await f.move(stickX + 40, stickY - 48, 1); await felt(() => demo.control().steer > .5); s = await f.get(go, 2); f.check(await f.get(() => demo.kind) === 'bike' && s.lean > .2, 'the motorbike leans into the bend'); await f.shot('drive-4'); await f.up();
+  // the third one leans before it turns
+  await f.tapOn('#ride'); await f.down(stickX, stickY, 1); await f.move(stickX, stickY - 60, 1); await felt(() => demo.control().throttle > .9); await f.get(go, 1.5); await f.move(stickX + 52, stickY - 30, 1); await felt(() => demo.control().steer > .6);
+  const first = await f.get(go, .1), then = await f.get(go, .9); f.check(await f.get(() => demo.kind) === 'moto' && first.lean > .01 && Math.abs(first.heading) < .01 && then.lean > .25 && then.heading < -.15, `the motorcycle leans, then turns: ${first.lean.toFixed(2)} ${first.heading.toFixed(3)}, ${then.lean.toFixed(2)} ${then.heading.toFixed(2)}`); await f.shot('drive-6');
   await f.turn(); await f.get(go, .1); await f.clear('#brake', ['#t', '#top']); await f.shot('drive-5');
 } });
 
@@ -31,6 +34,7 @@ try {
   let c = await crash(); assert.ok(c.hit > 8 && c.back < -2 && c.shook > .05, JSON.stringify(c)); await p.click('#feel'); c = await crash(); assert.ok(c.hit > 8 && c.back === 0 && c.shook === 0, JSON.stringify(c)); await p.click('#feel');
   await p.click('#ride'); await p.keyboard.down('KeyW'); await p.keyboard.down('KeyA'); s = await p.evaluate(go, 1.6); assert.ok(s.lean < -.3); await shot(3); await p.keyboard.up('KeyA'); await p.keyboard.up('KeyW');
   await p.evaluate(() => { Object.assign(demo.state, { x: -46, z: -30, heading: 0, speed: 12 }); }); await p.keyboard.down('KeyW'); s = await p.evaluate(go, 1.6); await shot(4); await p.keyboard.up('KeyW'); assert.ok(await p.evaluate(() => demo.state.grade) > .1, 'uphill');
+  await p.click('#ride'); await p.evaluate(() => demo.home()); await p.keyboard.down('KeyW'); await p.evaluate(go, 1.5); await p.keyboard.up('KeyW'); await p.keyboard.down('KeyD'); const a = await p.evaluate(go, .1); s = await p.evaluate(go, .9); assert.ok(a.lean > 0 && Math.abs(a.heading) < .01 && s.lean > .5 && s.heading < -.3, JSON.stringify([a, s])); await shot(5); await p.keyboard.up('KeyD');
   // and by itself, as a player opens it
   await p.goto(url); await p.keyboard.down('KeyW'); await p.waitForFunction(() => demo.state.speed > 3, null, { timeout: 60000 }); await p.keyboard.up('KeyW'); assert.deepEqual(errs, []);
 } finally { await br.close(); site.close(); }

@@ -14,6 +14,8 @@ const camera_ = { wide: 14, lag: .22, shake: .3 };
 const SPECS = {
   car: { length: 4.4, width: 1.8, maxSpeed: 22, reverseSpeed: 5, acceleration: 6, braking: 11, drag: 1.6, turnRadius: 5, grip: 8, lean: 0, eye: { left: .4, up: 1.2, forward: 0 }, chase: { back: 7.5, up: 1.7 }, feel, camera: camera_ },
   bike: { length: 1.9, width: .7, maxSpeed: 19, reverseSpeed: 1.5, acceleration: 7, braking: 10, drag: 1.6, turnRadius: 2.2, grip: 9, lean: .35, eye: { left: 0, up: 1.45, forward: 0 }, chase: { back: 4.4, up: 1.4 }, feel: { ...feel, roll: undefined, bank: .65, dive: .07, stiffness: 8, damping: .6, jolt: .14 }, camera: camera_ },
+  // turns by leaning: `tilt` in place of `bank`
+  moto: { length: 2.1, width: .7, maxSpeed: 33, reverseSpeed: 1.5, acceleration: 7, braking: 11, drag: 1.4, turnRadius: 3.4, grip: 9.5, lean: .785, steerRate: 3, eye: { left: 0, up: 1.4, forward: 0 }, chase: { back: 4.4, up: 1.4 }, feel: { ...feel, roll: undefined, slip: .06, dive: .09, lift: .07, tilt: .785, rise: .3, circle: .75, steerBack: 5 }, camera: { ...camera_, wide: 24, rush: .007 } }
 };
 const PLAIN = Object.fromEntries(Object.entries(SPECS).map(([k, { feel, camera, ...old }]) => [k, old]));
 // ---- the yard: a flat place with a hill to one side, walls round it, blocks and poles ----
@@ -60,12 +62,13 @@ const shadow = P.followShadow(THREE, { sun, camera, radius: 45 });
 let kind = 'car', heavy = true, state, cam, yaw = 0, pitch = .12, idle = 9, braking = false, last = null;
 const spec = () => (heavy ? SPECS : PLAIN)[kind];
 function home() { state = P.createDriveState({ x: 0, z: -20, heading: 0 }); cam = P.createDriveCamera(state); yaw = 0; last = null; laid = marks.count = 0; }
-function names() { $('ride').textContent = kind === 'car' ? '換機車' : '換汽車'; $('feel').textContent = heavy ? '手感：新' : '手感：原本'; for (const k in LOOKS) LOOKS[k].root.visible = k === kind; }
+const shape = () => kind === 'moto' ? 'bike' : kind;
+function names() { $('ride').textContent = { car: '換機車', bike: '換重機', moto: '換汽車' }[kind]; $('feel').textContent = heavy ? '手感：新' : '手感：原本'; for (const k in LOOKS) LOOKS[k].root.visible = k === shape(); }
 const screen_ = P.createScreen({ onChange: () => { size(); hands(); } });
 const input = P.createInput($('c'), { pointerLock: false, onLook(dx, dy) { yaw += dx; pitch = Math.max(-.05, Math.min(1.2, pitch + dy)); idle = 0; } });
 P.guardTouch([$('brake')]); P.press($('brake'), { down() { braking = true; }, up() { braking = false; } }); P.placeAction($('brake'), { side: 'right', bottom: 48 });
 function hands() { $('brake').hidden = !screen_.touch; }
-$('ride').onclick = () => { kind = kind === 'car' ? 'bike' : 'car'; names(); home(); }; $('feel').onclick = () => { heavy = !heavy; names(); const { x, z, heading, speed } = state; state = Object.assign(P.createDriveState({ x, z, heading }), { speed }); cam = P.createDriveCamera(state); }; $('home').onclick = home;
+$('ride').onclick = () => { kind = { car: 'bike', bike: 'moto', moto: 'car' }[kind]; names(); home(); }; $('feel').onclick = () => { heavy = !heavy; names(); const { x, z, heading, speed } = state; state = Object.assign(P.createDriveState({ x, z, heading }), { speed }); cam = P.createDriveCamera(state); }; $('home').onclick = home;
 for (const b of document.querySelectorAll('#top button')) b.addEventListener('click', () => b.blur());   // or Space would press it again
 const CODES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'];
 function control() { const keys = new Set(CODES.filter(input.held)), moving = [...keys].some(k => k !== 'Space'), m = input.move, by = P.getDriveInput(keys, moving ? 0 : m.x, moving ? 0 : m.y); by.handbrake ||= braking; return by; }
@@ -76,7 +79,7 @@ function drive(dt, by = control()) {
   idle += dt; if (idle > 1.2) { yaw *= Math.exp(-3 * dt); pitch += (.12 - pitch) * (1 - Math.exp(-2 * dt)); }
 }
 function draw() {
-  const s = spec(), look = LOOKS[kind], { x, z, heading } = state, y = ground(x, z), [ax, az] = P.getVehiclePoint(state, 1, 0, 1), [bx, bz] = P.getVehiclePoint(state, -1, 0, 1), [fx, fz] = P.getVehiclePoint(state, 0, 1, 1), [rx, rz] = P.getVehiclePoint(state, 0, -1, 1);
+  const s = spec(), look = LOOKS[shape()], { x, z, heading } = state, y = ground(x, z), [ax, az] = P.getVehiclePoint(state, 1, 0, 1), [bx, bz] = P.getVehiclePoint(state, -1, 0, 1), [fx, fz] = P.getVehiclePoint(state, 0, 1, 1), [rx, rz] = P.getVehiclePoint(state, 0, -1, 1);
   look.root.position.set(x, y, z); look.root.rotation.set(-Math.atan2(ground(fx, fz) - ground(rx, rz), 2), heading, kind === 'car' ? Math.atan2(ground(ax, az) - ground(bx, bz), 2) : 0);
   look.body.rotation.set(state.pitch ?? 0, 0, (state.roll ?? 0) + state.lean); for (const w of look.front) w.rotation.y = -state.steer * .45; for (const [w, r] of look.wheels) w.rotation.x = state.run / r;
   const way = P.getForwardYaw(cam.heading) + yaw, at = P.getChaseCamera(state, s, y, way, pitch, 1, (px, py, pz) => py < ground(px, pz) + .3 || (py < 2.6 && depth(px, pz, .2) > 0));
