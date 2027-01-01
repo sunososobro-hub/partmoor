@@ -41,6 +41,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `horde` | 幾百到上千個會動的人一起畫：動作先算好存成一張圖，每人不用自己的骨架；近看的那幾個用 `crowd` | 自己寫，給 three.js |
 | `particles` | 煙塵、濃煙、水花、火星，幾百顆一次畫完 | 自己寫，給 three.js |
 | `rain` | 跟著鏡頭的雨，一次畫完，不吃主程式時間 | 自己寫，給 three.js |
+| `weatherstate` | 一份天氣狀態：雲、霧、雨、雪、風（有陣風）、地濕、積雪、閃電，名字和範圍跟 `rain`、`particles`、`outdoor` 一樣，不用換算；60、120 格和多人同時間都是同一個結果，能存檔接著跑；只算數字 | 想法和表格改寫自 [AllWeatherJS](https://github.com/maxliebscher/AllWeatherJS)（MIT）；不整包用，它的天空、雲、聲音跟 `outdoor`、`sound` 重複 |
 | `water` | 河、池塘、海：波紋、倒映天色、岸邊變淺、石頭和船旁的水沫 | 自己寫，給 three.js |
 | `underwaterview` | 水下畫面：水色和霧（紅光先消失、越深越遠越藍）、套在遊戲材質上的水底光紋、從水下看的水面（圓窗和晃動）；鏡頭穿過水面平順切換，水上不多畫任何東西；手機有低檔 | TSL，給 three.js r180 以上的 `WebGPURenderer`；水色、霧、圓窗改寫自 Abyssal Garden（MIT），光紋自己寫 |
 | `water`（`flowWaterNodes`） | 流動水面：每處各自的流向和坡度，波紋、亮暗條紋、白水、貼岸泡沫，遠海接得上；只畫表面，回傳顏色、粗糙度、法線給遊戲的材質。顏色和流速都能調。水在哪、多高、往哪流由遊戲決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer`；靜水和顏色源自 Streets GL（MIT） |
@@ -72,6 +73,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `boardview` | 排行榜畫面：填名字小視窗（記住上次的、可略過、手機鍵盤不擋）、名次和前幾名，一律純文字，顏色用 CSS 變數 | 自己寫 |
 | `report` + `server/report.js` | 回報問題：玩家按了才送、給短編號；只存遊戲白名單留下的欄位，不存 IP、60 天後刪，每人和全站都有上限 | 自己寫，跑在 Cloudflare D1 |
 | `scrub` | 回報裡的個資清掉：網址參數、座標、信箱、長數字；只留列出的欄位；頁面和伺服器同一份 | 自己寫，從鐵皮末日整理 |
+| `weather` + `server/weather.js` | 真實的風、浪、氣溫、積雪：後端每格每小時問一次外面、全部玩家共用、每日有上限，岸邊自動往外海找；前端慢慢變，沒有即時資料就用遊戲的預設值 | 自己寫，資料來自 [Open-Meteo](https://open-meteo.com/)（CC BY 4.0，免費版限非商用） |
 | `online` + `guard`（`server/guard.js`） | 省額度：後端每人每分鐘和每天總量的上限，滿了回「幾點再開」；遊戲收到就退成單機，到時間才再問；連不上時越等越久（說明在 [docs/quota.md](docs/quota.md)） | 自己寫，跑在 Cloudflare D1；付費的限速產品和 Rate Limiting binding 都沒有「每天總量」 |
 | `save` | 存檔：設定、最佳成績、進度、裝置編號；瀏覽器擋住或滿了也不會壞 | 自己寫 |
 | `startlog` | 記下開場走到哪一步：手機把頁面強制關掉也查得到，連續失敗就先用輕量畫面 | 自己寫 |
@@ -101,7 +103,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `stream` | 先進場、再變漂亮：開場只等小圖，大圖和模型照重要順序在背景換上，抓不到就留著小的 | 自己寫，給 three.js |
 | `warmup` | 開場先把貼圖和材質準備好，中途出現新東西不會頓 | 自己寫，給 three.js（`WebGPURenderer` 用它的 `compileAsync`） |
 | `sendless` | 沒變的資料不重送顯示卡 | 自己寫，給 three.js 的 `WebGPURenderer`（改它內部的函式，對不上就不動） |
-| `keepshaders` | 編過的著色器留著；沒編好的晚幾格出現，不卡住整個畫面 | 自己寫，同上 |
+| `keepshaders` | 編過的著色器留著；沒編好的晚幾格出現，不卡住整個畫面；好幾種新東西分幾格出現 | 自己寫，同上 |
 | `pictures` | 圖片在旁邊的執行緒開、縮、讀像素；做不到就在頁面做或回 `null` | 自己寫 |
 | `timing` | 效能紀錄：最慢的幾格在做什麼，玩家一鍵複製 | 自己寫 |
 
@@ -115,10 +117,10 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | [存檔、亂數、線上數字、裝置](docs/data.md) | `save` `random` `config` `settings` `startlog` `device` `lossrecord` |
 | [人、動作、載具、人群](docs/people.md) | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `unstuck` `rail` `bodylight` |
 | [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `water` `batch` `shoal` `underwaterview` `cables` |
-| [天光、室內燈、雨、煙塵](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` |
+| [天光、室內燈、雨、煙塵、天氣狀態](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
 | [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
 | [畫質、預熱、載入](docs/perf.md) | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
-| [房間、排行、統計、分享、斷線退單機](docs/net.md) | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` |
+| [房間、排行、統計、分享、斷線退單機](docs/net.md) | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` `weather` |
 | [工具與檢查](docs/tools.md) | 手指測試 `tools/fingers.mjs`、線上載入 `loader.js`、共用的 PR 檢查 |
 
 伺服器免費額度另看 [docs/quota.md](docs/quota.md)。

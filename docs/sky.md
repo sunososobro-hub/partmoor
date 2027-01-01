@@ -1,6 +1,6 @@
-# 天光、室內燈、雨、煙塵（`src/world/sky/`）
+# 天光、室內燈、雨、煙塵、天氣狀態（`src/world/sky/`）
 
-零件：`light` `outdoor` `indoor` `rain` `particles`
+零件：`light` `outdoor` `indoor` `rain` `particles` `weatherstate`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -31,6 +31,30 @@ air.burst('dust', { x, y, z, count: 30, radius: 1 }); air.update(dt, camera);   
 const rain = Partmoor.createRain(THREE); rain.update(dt, camera, { amount: .6, wind: [1.5, 0] });
 ```
 
+## 一份天氣（`weatherstate`）
+
+```js
+const weather = Partmoor.createWeatherState({ weather: 'clear', seed: 7, onLightning: e => thunder(e) }), s = weather.state;   // 開場的天氣算已經持續很久：下雨開場，地就是濕的
+air.wind = s.wind;                                     // 同一對數字，接一次就好
+// 每格
+weather.update(dt, camera.position);                   // 觀察點只用在閃電落在哪
+rain.update(dt, camera, { amount: s.rain, wind: s.wind, inside });
+light.apply({ toSun, toMoon, ground, clouds: s.clouds, mist: s.mist });   // outdoor
+material.wetness.value = s.wetness;                    // 濕地怎麼畫由材質決定
+weather.set('rain');                                   // 之後才換：clear fair cloudy fog drizzle rain storm snow，或只給要改的數字 { rain: .3 }
+```
+
+- **單位和範圍**：`clouds` `rain` `snow` `thunder` `wetness` `snowCover` 是 0 到 1；`mist` 是平常霧的幾倍（1 = 平常，跟 `outdoor` 一樣）；`windSpeed`、`gust` m/s；`temperature` °C；`snowDepth` m；`snowfall` 公分／小時。
+- **風向**：`windFrom` 是風「從哪來」，正北 0 度、順時針，跟 `weather` 一樣。輸出的 `wind`（`[x, z]`，m/s，含陣風）是空氣「往哪走」，直接給 `rain`、`particles`。北是 `-Z`（同 `sunDirection`）；地圖的北在 `+X` 就給 `north: 90`。單獨換算用 `windVector(風速, 從哪來, north)`。
+- **換天氣**：`easeSeconds`（12 秒）走三分之二，雨、雪、雷比雲晚一點。`{ now: true }` 立刻換（載入畫面後面用），地的乾濕和積雪不跟著跳。
+- **乾濕**：`surfaces` 每種表面各有 `wets`、`dries` 秒數（`state.wet.ground`、`.cloth`、`.leaves`；`wetness` 就是 `ground`），陰天乾得慢，最多 2.5 倍久。小雨只會半濕（`soakedBy`）。只要這一塊：`wet = stepWetness(wet, dt, { rain, clouds })`；積雪同理 `stepSnowCover`。
+- **積雪由別處決定**（地圖、真實資料）：`weather.update(dt, { x, z, snowCover })`，給了就照用、不重算；不給就從那個值接著走。
+- **真實天氣**：`weather.set(real.step(dt))` 每格給也行，`real` 是 `createWeather()`；認得 `windSpeed` `gust` `windFrom` `temperature` `snowDepth` `snowfall`，其他名字和沒有值的略過。有給 `snowDepth` 就由它決定積雪。那份資料沒有雨和雲，要另外給。
+- **閃電**：`onLightning({ id, time, x, z, strength })` 一道只叫一次，同一道在每台裝置的 `id` 一樣；也能自己看 `state.lightning.id` 變了沒。`lightningEvery` 是 `thunder` 為 1 時平均隔幾秒。離開頁面很久再回來不會補放一堆雷。閃光多亮、雷聲由遊戲做（`sound` 給 `x`、`z` 就會照距離晚到）。
+- **多人**：同一個 `seed`，用共用時鐘 `weather.updateTo(秒)`，換天氣給 `weather.set('storm', { at: 共用時間 })` 並提早一點送到，兩邊就一模一樣。中途加入的人拿房主的 `weather.save()` 去 `load()`。
+- 存檔：`save()` 是純數字，可以放 JSON；`load()` 看不懂就回 `false`、不動原本的。
+- 展示頁 `demo/weatherstate.html`：同一份狀態推動雨、煙塵、雲、地濕、雪。
+
 ## 戶外光照（WebGPU）
 
 ```js
@@ -54,7 +78,15 @@ finish.set({ contact: true, bounce: true, beams: true, glare: true }); finish.re
 
 **山一層比一層淡、遠山又不消失**（可選）：`createOutdoorLight(THREE, TSL, { sun, layered: true })`，每格把 `light.uniforms.reach.value` 設成公尺數（0 = 跟平常一樣）。霧照 `air` 的速度變濃，過了 `reach` 就幾乎不再加；例：`air` 1/4000、`reach` 2500，1 公里外剩八成、2.5 公里剩七成、十幾公里外還有五成多。不給 `layered` 著色器一字不變。
 
+## 用現成還是自己寫（2027-01）
+
+- **天氣狀態自己寫**，想法來自 [AllWeatherJS](https://github.com/maxliebscher/AllWeatherJS)（MIT）：表面各自的乾濕、天氣種類表。不整包用：天空、體積雲、聲音跟 `outdoor`、`sound` 重複；它的乾濕和閃電跟每格時間長短有關，多人對不上；風向是「往哪去」。
+
 ## 已經踩過的坑
+
+- 乾濕、閃電每格照 `dt` 算，60 和 120 Hz 結果就不同，閃電更是每台都不一樣：`weatherstate` 固定每 0.25 秒算一步，畫面在兩步之間取值。
+- 風向「從哪來」和「往哪去」差 180 度：對外一律「從哪來」，只有 `wind` 這對數字是往哪走；四個方位有測試釘住。
+- 照比例慢慢靠近目標，永遠到不了 0，雨停了還留幾滴、多畫一次：差不到 0.005 就當作到了。
 
 - 陰影蓋整張地圖會糊成一團，跟著鏡頭走又會閃：只平移、對齊陰影格，邊界漸淡。
 - 亮度倍率每格一直乘上去，畫面越來越亮：要在遊戲設完當格的燈光之後才乘。

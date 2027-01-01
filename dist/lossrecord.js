@@ -1,4 +1,4 @@
-/* partmoor 0.55.0 lossrecord | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.58.0 lossrecord | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* What the game was doing when it broke, such as a graphics card taken away: a phone gives a word or two and after a reload nothing
@@ -127,5 +127,5 @@ function createLossRecord(game, opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { LOSSRECORD_DEFAULTS, createLossRecord });
-P.parts.lossrecord = '0.55.0';
+P.parts.lossrecord = '0.58.0';
 })();

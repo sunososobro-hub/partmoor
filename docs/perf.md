@@ -32,6 +32,16 @@ await warmup.prepare(tile); scene.add(tile);              // 一次一個，照�
 
 用 `WebGPURenderer`（r188 以上）時，著色器在旁邊編，不擋遊戲，可以邊玩邊熱身；這時給 `shadows: false`，不然影子會閃一下。畫面先畫進一張圖再加效果的（`outdoor` 的 `finish`），給 `target: () => 那張圖`，不然編好的對不上。
 
+來不及先準備、一到就要看到的（第一塊地圖：地、路、房子、圍牆），不要等熱身，讓它們分幾格出現：
+
+```js
+await renderer.init();
+Partmoor.spreadShaders(renderer);        // 要比其他會換掉「怎麼畫一個 mesh」的程式先叫；{ ms: 8 } 一格花超過這麼久，其他新的留到下一格
+Partmoor.keepShaders(renderer);
+```
+
+每格第一件新的一定畫，所以不會比原本晚多少。蓋滿畫面的、影子圖、render bundle 照舊當場畫。整個場景只畫一次就留著用的圖，要先 `warmup.prepare`，不然會少東西。
+
 中途改了畫質、影子或燈的數量，材質要重做：`warmup.reset()` 再 `run()` 一次。操作範例：`demo/basics.html`。
 
 ## 一格做不完的工作
@@ -84,6 +94,7 @@ batch.set(id, { tilt: .03 });                                            // 晃�
 - `WebGPURenderer` 的影子圖，只有畫到「會被影子照到的東西」才會重畫，而且瀏覽器一格只畫一次：`warmup` 熱影子時旁邊放一個接影子的，一格一個。
 - `InstancedMesh` 的數量寫在 WebGPU 的著色器裡，熱身時畫 1 個，正式出場又編一次：`warmup` 用滿的數量編。
 - `WebGPURenderer` 的 `info.render.calls` 從開頁一直加上去，`info.programs` 沒有：`timing` 改看 `drawCalls` 和 `memory.programs`。
+- 第一塊地圖一次帶來五種材質，五支著色器的文字在同一格寫完，慢手機停一秒：`keepshaders` 的 `spreadShaders` 一格只寫幾毫秒，其他排到後面幾格。
 - 圖片越慢、一格補越多張，結果更慢：用 `budget` 限時間，不要照經過的時間算張數。
 - 最輕的畫面剛好跑 30 格，被當成省電模式，跳回最重的就不動了：`quality` 跳回去後看到更慢，就知道不是限速。
 - 用文字做的 worker 沒有自己的網址，相對路徑抓不到東西：`pictures` 先換成完整網址再送過去。

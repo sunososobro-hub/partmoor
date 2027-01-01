@@ -1,6 +1,6 @@
 # 房間、排行、統計、分享、斷線退單機（`src/net/`）
 
-零件：`room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub`
+零件：`room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` `weather`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -91,6 +91,57 @@ const clean = (data, note) => {
 
 要附畫面：`send(data, note, shot)`，`shot` 是 JPEG 的 data URL；伺服器要給 `shotBytes`，不給就不收。按鈕旁要寫明會送畫面。
 
+## 真實天氣（`weather`）
+
+給經緯度，回那片海現在的風和浪，或那塊地的氣溫和積雪。不畫東西、不寫死地點。
+
+```js
+const online = Partmoor.createOnline();                       // 跟排行榜共用一個就好
+const sea = Partmoor.createWeather({ kind: 'sea', online, fallback: { windSpeed: 5, windFrom: 45, fetch: 100, swellHeight: 1, swellPeriod: 8, swellFrom: 90 } });
+sea.look(lat, lon);                                           // 每格叫也行：同一格、一小時內不再問
+const now = sea.step(dt);                                     // 慢慢變過去，名字和單位就是海浪零件吃的
+label.hidden = !sea.live;                                     // false = 遊戲自己的預設值，不是即時
+const hill = Partmoor.createWeather({ kind: 'land', online, fallback: { temperature: 2, elevation: 3000, snowDepth: 0, freezingHeight: 4500 } });
+Partmoor.temperatureAt(hill.step(dt), 3952);                  // 換到別的高度：每上升 1000 公尺冷 6.5 °C
+// functions/api/weather.js（複製 server/guard.js、server/weather.js，綁定 D1：DB；資料表會自己建）
+import { guard } from '../_lib/partmoor-guard.js'; import { weather } from '../_lib/partmoor-weather.js';
+export async function onRequestGet({ request, env }) {
+  const no = await guard(request, env.DB, { game: 'my-game', what: 'weather', perMinute: 30, perDay: 10000 }); if (no) return no;
+  return weather(request, env.DB, { game: 'my-game', allow: (lat, lon) => lat > 21 && lat < 26.5 && lon > 118 && lon < 123 });   // 遊戲沒有的地方不給問
+}
+```
+
+| `kind` | 名字（`fallback` 列了哪些就回哪些） |
+|---|---|
+| `sea` | `windSpeed` `gust`（10 公尺高，m/s）、`windFrom`、`fetch`（吹送距離 km）、`waveHeight`（合計）、`swellHeight`（m）、`swellPeriod`（s）、`swellFrom`、`windWaveHeight` `windWavePeriod` `windWaveFrom` |
+| `land` | `temperature`（°C）、`elevation`（這個氣溫所在的高度 m）、`snowDepth`（m）、`snowfall`（過去一小時 cm）、`freezingHeight`（0 °C 的海拔 m） |
+
+- **方向都是「從哪來」**，正北 0 度、順時針；Open-Meteo 的風和浪本來就是這樣，不用換。
+- `fetch` 不在資料裡，是用風速和風浪高度照 JONSWAP 成長關係反推的（`fetchFor`，夾在 1 到 1000 km）。`swellPeriod` 是譜峰週期；模型沒有就用平均週期，會短一點。
+- 第一次也是從預設值慢慢變（`easeSeconds`）；載入畫面後面想直接到位叫 `jump()`。
+- `missing` 是模型沒給、用預設值補的名字；`at` 是資料的時間；`place` 是實際取值的格子，岸邊會在外海。
+- **雪深很粗**：是模型格子（5～25 km）的平均，山頂有雪、格子沒雪很常見。雪線建議看 `freezingHeight` 或 `temperatureAt`，`snowDepth` 只當參考。
+
+### 會打外面幾次
+
+- 一格海一小時 2 次（浪一次、風一次），一格陸地 1 次，跟玩家人數無關。一天最多 `48 × 海的格數 + 24 × 陸地的格數`。
+- 岸邊的格子沒有浪：第一次往外找，每圈 8 次、最多 3 圈（`+8`、`+16` 或 `+24`），找到就記住；整片沒有海的一週才再找一次（25 次）。
+- 不管上面算出多少，**每款遊戲一天不超過 `outsidePerDay`（2000）**：先在資料庫扣，扣不到就不打。一次問 8 格算 8 次。到了就回預設值，UTC 0 點重算。
+- 外面出錯或太慢：所有地點停 10 分鐘才再試一次，最壞一天 144 次失敗。這段時間給 3 小時內的舊資料，再舊就是預設值。
+- Open-Meteo 免費版是每天 10,000 次、每小時 5,000 次、每分鐘 600 次，同一個 Cloudflare 帳號的遊戲合計；四款以上要把 `outsidePerDay` 調低。
+- 自己這邊：每位玩家每格每小時 1 次 Worker 請求、讀 2 列 D1。
+
+### 來源標示和商用限制
+
+- 資料是 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，**顯示或用到的地方旁邊要有連結**。`source` 給文字、網址和授權網址，沒有即時資料時是 `null`：
+
+```html
+<a href="https://open-meteo.com/">Weather data by Open-Meteo.com</a>（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>，數值經取整、換高度與平滑）
+```
+
+- **免費版限非商用**：有廣告或訂閱就算商用（[條款](https://open-meteo.com/en/terms)）。商用要買方案，把 `key`（放加密環境變數）、`seaUrl`、`landUrl` 傳給 `weather`；這裡不放金鑰。
+- 條款和額度是 2027-01-01 查的，會變。不能拿來航海或判斷登山安全。
+
 ## 統計
 
 ```js
@@ -178,12 +229,17 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 
 - **排行榜畫面（`boardview`）：自己寫。** 現成的排行榜畫面都綁框架或綁自家後端，這裡只要接 `board` 的回應。
 
+- **真實天氣（`weather`）：資料用 [Open-Meteo](https://open-meteo.com/)，接的程式自己寫。** 免金鑰、風浪和湧浪分開給。它的官方套件是解二進位格式用的，這裡要的是快取、上限、往外海找和慢慢變。備案是中央氣象署的浮標觀測（要申請金鑰），沒接。
+
 - **統計：自己寫。** Cloudflare Web Analytics 免費，但還不支援自訂事件，看不到「有沒有開打、玩完沒」。只想看瀏覽量的話用它就好。
 - **連線：自己寫。** PartyKit 接近，但多綁一套部署工具；這裡只要一個檔。
 - **限速和每日上限（`guard`、`online`）：自己寫。** Cloudflare 的限速規則在免費方案只有短時間的次數，Worker 的 Rate Limiting binding 也只有 10 秒和 60 秒，都沒有「全部人一天多少」；計數放 D1、合併著寫，約 50 次請求寫一列。
 
 ## 已經踩過的坑
 
+- 天氣的格子過期那一刻，同時來的人會各問一次外面：`weather` 在資料庫搶到那一列的才去問，其他人先拿舊的。只在記憶體記的話，每個 Worker 分身各問一次。
+- 站在兩格的邊界上來回走，每一步都算換地方：`weather` 要走過邊界一段（0.2 格）才算；伺服器有問題時換地方也不重問。
+- 風向從 350 度變到 20 度，直接內插會繞一大圈：方向走短的那邊。切到背景再回來的長時間差也不能讓數字跳過去。
 - 漏斗的步驟重複送、開著沒人碰也算在玩、自動測試算成玩家：每款遊戲各寫一次就各錯一次，收進 `stats`（`step`、`watch`、`hosts`）。
 - 清個資只換掉控制字元：藏在信箱、電話中間的零寬字元會把它切開漏掉一半，全形和 `%40` 認不出：`scrub` 先拿掉看不見的字、轉半形、解開百分號。
 - 排行榜每開一局都把留著的局號整張比一次，局數越多越貴：改成只看過期的；總人數超過 500 人一分鐘才數一次。房間連上就被踢會一直重連：撐過 5 秒（`steadyMs`）才把重試次數還回去。上限和清單看 [docs/quota.md](quota.md)。

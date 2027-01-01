@@ -70,6 +70,7 @@ export * from './av/soundlist.js';
 export * from './control/modelist.js';
 export * from './data/settings.js';
 export * from './net/scrub.js';
+export * from './net/weather.js';
 export * from './data/lossrecord.js';
 export * from './net/boardview.js';
 export * from './control/spots.js';
