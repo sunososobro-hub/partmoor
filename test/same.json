@@ -10,6 +10,7 @@
     "buttons": "guardTouch placeAction placeButtons press",
     "cables": "CABLE_DEFAULTS cableHeight findAnchor hangCable hangerPlaces rodMatrix sagTo",
     "caption": "CAPTION_DEFAULTS createCaption readingTime",
+    "concrete": "CONCRETE concreteNodes",
     "config": "cleanNumbers layStyle loadConfig numberList pickStyle",
     "crowd": "createCrowd levelFor",
     "dash": "DASH_DEFAULTS createDash dashText",
