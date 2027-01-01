@@ -24,3 +24,8 @@ test('rubbish and blocked storage are like the first time', () => {
   for (const storage of [null, { getItem: no, setItem: no }]) { const l = next(storage); l.reach('a'); l.play(1); l.fail('b'); assert.equal(l.last, null); }
   assert.throws(() => createStartLog(''));
 });
+test('fail with safe brings the light picture at once, only while the start has not lasted (tin-apocalypse#885)', () => {
+  const s = box(), a = next(s); a.play(1); a.fail('lost', { safe: true }); assert.equal(a.safe, false, 'this start stays as it was');
+  const b = next(s); assert.deepEqual([b.fails, b.safe], [1, true]);
+  for (const [opts, seconds] of [[{}, 121], [{ mayBeSafe: false }, 1]]) { const t = box(), c = next(t, opts); for (let i = 0; i < seconds; i++) c.play(1); c.fail('lost', { safe: true }); assert.equal(next(t).safe, false); }
+});

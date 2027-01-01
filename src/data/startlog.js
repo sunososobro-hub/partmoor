@@ -33,7 +33,8 @@ export function countFails(last, now, forgetMs = STARTLOG_DEFAULTS.forgetMs) {
  *   seconds, note    of this start
  *   reach(step, about)  this far now; about = a few words the game wants to find again, such as the way it draws
  *   play(seconds)    once per frame of the game
- *   fail(error)      this start went wrong and the page knows it (the graphics card was taken away). Then reload or ask the player
+ *   fail(error, how) this start went wrong and the page knows it (the graphics card was taken away). Then reload or ask the player.
+ *                    how {safe: true}: before lastingSeconds, have the next start be `safe` at once, without waiting for safeAfter
  *   noteError(error) uncaught errors are noted by themselves
  *   forget()         back to the usual picture; then reload
  */
@@ -70,7 +71,11 @@ export function createStartLog(game, opts = {}) {
       else if ((now.seconds - written) * 1000 >= o.writeMs) { written = now.seconds; write(); }
     },
     noteError,
-    fail(error) { if (!failed) { failed = true; now.fails++; } if (error !== undefined) noteError(error); write(); },   // counted here, not again by the next start
+    fail(error, how) {
+      if (!failed) { failed = true; now.fails++; }                       // counted here, not again by the next start
+      if (how?.safe && !lasted && o.safe === undefined && o.mayBeSafe !== false) now.safe = true;
+      if (error !== undefined) noteError(error); write();
+    },
     forget() { failed = true; now.fails = 0; now.safe = false; write(); },
     destroy() { off.forEach(f => f()); },
   };
