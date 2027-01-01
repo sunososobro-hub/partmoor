@@ -45,7 +45,7 @@ test('soil hands profile.joints on to groundYard, and nothing when there are non
   const node = new Proxy(() => node, {get: () => node}), got = [];
   const TSL = {vec2: node, vec3: node, float: node, smoothstep: node, mix: node, texture: () => node, If: (_, fn) => fn()};
   const kit = {groundNoise: node, groundTexture: () => node, groundYard: (at, share, pixel, joints) => { got.push(joints); return node; }};
-  const profile = {damp: [0,0,0], dry: [1,1,1], leaf: [0,1,0], straw: [1,1,0], gravel: [1,0,0], paving: [0,0,1]}, input = {ground: {at: node, pixel: node}, land: 'land', grass: 'grass', usage: node};
+  const profile = {damp: [0,0,0], dry: [1,1,1], leaf: [0,1,0], straw: [1,1,0], gravel: [1,0,0], paving: [0,0,1]}, input = {ground: {at: node, pixel: node, dx: node, dy: node}, land: 'land', grass: 'grass', usage: node};
   const joints = {size: 3.6, gaps: .3};
   groundSoil(TSL, input, profile, kit); groundSoil(TSL, input, {...profile, joints}, kit);
   assert.deepEqual(got, [undefined, joints]);
