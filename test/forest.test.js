@@ -12,3 +12,14 @@ test('cedars up the mountain, bamboo below, silvergrass and flowers in the sun, 
   const sun = forestRules({ edge: () => 1 }).under(0, 0, 60, 60), shade = R.under(100, 100, 160, 160); assert.ok(share(sun, /silver|weed/) > .5); assert.ok(share(shade, /fern|taro/) > .5);
 });
 test('while one copy dissolves into the next every pixel is drawn once', () => { for (let d = 0; d < 330; d += .7) { const l = forestLevels(d, [30, 85, 400]); let sum = 0; for (const [, a, b] of l) sum += b - a; assert.ok(Math.abs(sum - 1) < 1e-3, d + ': ' + JSON.stringify(l)); assert.ok(l.length <= 2); } assert.deepEqual(forestLevels(900, [30, 85, 400]), []); });
+test('a mix says which trees grow where; null and no mix leave every tree as it was', () => {
+  const o = { seed: 5, height: x => x * 4 }, old = forestRules(o).big(0, 0, 300, 300); assert.deepEqual(forestRules({ ...o, mix: () => null }).big(0, 0, 300, 300), old);
+  const grove = { kinds: { bamboo_clump: 1, 'not loaded': 9 } }, kinds = ['bamboo_clump', 'cryptomeria_a', 'tree_round_a'], r = forestRules({ ...o, kinds, mix: () => grove }); assert.ok(r.big(0, 0, 300, 300).every(p => p.kind === 'bamboo_clump'));
+  assert.deepEqual(r.big(0, 0, 300, 300).map(p => [p.x, p.z, p.scale]), old.map(p => [p.x, p.z, p.scale]), 'the same places'); assert.deepEqual(forestRules({ ...o, kinds, mix: () => ({ kinds: {} }) }).big(0, 0, 90, 90), []);
+  const small = forestRules({ ...o, mix: () => ({ ...grove, scale: .4 }) }); small.big(0, 0, 300, 300).forEach((p, i) => assert.ok(Math.abs(p.scale - old[i].scale * .4) < 1e-9)); const key = p => [p.kind, p.x, p.z, p.scale].join(), near = new Set(small.big(0, 0, 300, 300).map(key)); assert.ok(small.sparse(0, 0, 300, 300, .2).every(p => near.has(key(p))), 'far away the same trees');
+  const shares = forestRules({ ...o, mix: () => ({ kinds: { cryptomeria_a: 3, tree_round_a: 1 } }) }).big(0, 0, 400, 400), part = shares.filter(p => p.kind === 'cryptomeria_a').length / shares.length; assert.ok(Math.abs(part - .75) < .03, String(part));
+});
+test('the edge between two mixes wanders and is no straight line', () => {
+  const two = x => ({ kinds: x < 150 ? { bamboo_clump: 1 } : { cryptomeria_a: 1 } }), l = forestRules({ seed: 5, mix: two }).big(0, 0, 300, 600), wrong = l.filter(p => (p.kind === 'bamboo_clump') !== p.x < 150), far = Math.max(...wrong.map(p => Math.abs(p.x - 150))); assert.ok(wrong.length > 15 && far > 5 && far < 21, `${wrong.length}, ${far}`);
+  assert.ok(forestRules({ seed: 5, mix: two, mixEdge: 0 }).big(0, 0, 300, 600).every(p => (p.kind === 'bamboo_clump') === p.x < 150));
+});
