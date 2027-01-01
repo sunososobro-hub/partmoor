@@ -1,4 +1,4 @@
-/* partmoor 0.59.0 soundlist | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.60.0 soundlist | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* A game's list of sounds: code name -> its files (several takes), how loud, how far. It fetches them and hands them to `sound`,
@@ -86,5 +86,5 @@ function createSoundList(o = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createSoundList });
-P.parts.soundlist = '0.59.0';
+P.parts.soundlist = '0.60.0';
 })();

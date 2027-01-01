@@ -14,6 +14,7 @@ export const SIGNS = {
   particles: [/\bnew\s+THREE\.Points\s*\(/g, '煙塵水花'],
   crowd: [/\bnew\s+(?:THREE\.)?AnimationMixer\b/g, '會動的人（crowd 或 horde）'],
   save: [/\blocalStorage\s*\.\s*setItem\s*\(/g, '存檔'],
+  imprint: [/\b(?:function|class)\s+\w*(?:[Ff]ootprint(?:Map|Field|Texture)|[Ss]now(?:Trail|Track|Deform)|[Tt](?:yre|ire)(?:Track|Trail)|DeformationField)\w*/g, '踩過留下的痕跡（腳印、輪胎痕）'],
   underwaterview: [/\b(?:function|fn)\s+\w*[Cc]austics?\w*\s*\(/g, '水下光紋和水下畫面'],
   random: [/0x6D2B79F5|\b1831565813\b/gi, '有種子的亂數'],
   share: [/\bnavigator\s*\.\s*(?:share|clipboard\s*\.\s*writeText)\s*\(/g, '分享或複製'],
