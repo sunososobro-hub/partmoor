@@ -107,6 +107,13 @@ test('browser: no answer, no server, too old: the game\'s own numbers, said so, 
   }
   const s = await setup(t), said = [], { w } = browser(t, s, { on: x => said.push(x) }); await w.look(22.66, 121.49); w.jump(); s.skip(WEATHER_DEFAULTS.oldMs + 1000); w.step(.016); assert.deepEqual([w.live, w.why], [false, 'old']); assert.ok(w.values.windSpeed > 8.4, 'back to our own slowly too'); assert.equal(w.target.windSpeed, 4); assert.deepEqual(said, [true, false]);
 });
+test('browser: along the edge of a square, and from place to place while the server is down, it does not ask again and again', async t => {
+  const s = await setup(t), { w, sent } = browser(t, s); for (let i = 0; i < 40; i++) await w.look(i % 2 ? 22.749 : 22.751, 121.49); assert.equal(sent.length, 1); await w.look(22.9, 121.49); assert.equal(sent.length, 2);
+  s.answer = () => new Response('', { status: 503 }); for (let i = 0; i < 20; i++) await w.look(30 + i, 121.49); assert.equal(sent.length, 3); assert.equal(w.live, false);
+  s.skip(301000); s.answer = null; assert.ok(await w.look(49, 121.49));
+  // a place with no numbers says nothing about the next one
+  s.answer = () => Response.json({ live: false, why: 'none', again: 9999 }); await w.look(10, 120); s.answer = null; assert.ok(await w.look(11, 120));
+});
 test('browser: what we had here outlives a failure, but not a move', async t => {
   const s = await setup(t), { w } = browser(t, s); await w.look(22.66, 121.49); s.answer = () => new Response('', { status: 500 }); s.skip(HOUR + 1000); assert.equal(await w.look(22.66, 121.49), true); assert.equal(await w.look(25, 122), false); assert.equal(w.target.windSpeed, 4);
 });

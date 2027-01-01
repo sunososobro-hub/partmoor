@@ -59,7 +59,7 @@ const fetchFor = (windSpeed, windWaveHeight) => windSpeed >= 1 && windWaveHeight
 function createWeather(opts) {
   const o = { ...WEATHER_DEFAULTS, ...opts, cell: { ...WEATHER_DEFAULTS.cell, ...opts?.cell } }, own = { ...o.fallback }, names = Object.keys(own), size = o.cell[o.kind];
   if (!size) throw new Error('weather: kind is sea or land'); if (!names.length || !names.every(k => Number.isFinite(own[k]))) throw new Error('weather: fallback needs a number for every name');
-  const values = { ...own }, target = { ...own }; let live = false, why = '', missing = [], news = null, here = '', moved = false, asking = null, next = 0, since = 0;
+  const values = { ...own }, target = { ...own }; let live = false, why = '', missing = [], news = null, here = '', moved = false, asking = null, next = 0, rest = 0, since = 0, at = null;
   const say = (now, because) => { why = now ? '' : because; if (now !== live) { live = now; o.on?.(live); } };
   function drop(because) { Object.assign(target, own); missing = []; news = null; say(false, because); }
   function take(n) {
@@ -78,6 +78,7 @@ function createWeather(opts) {
     if (n?.live === true && n.values && typeof n.values === 'object') return take(n);
     // no answer, or one that says there is none: not before the time it gives, and never within a minute
     next = Date.now() + clamp(Number(n?.again) * 1000 || 300000, n?.why === 'busy' ? 5000 : 60000, 86400000); if (o.online) next = Math.max(next, o.online.until);
+    if (!['none', 'busy'].includes(n?.why)) rest = next;   // the trouble is the server's: another place would not fare better
     if (!news || moved) drop(n?.why || 'down');   // what we had here is still good until it is too old
   }
   return {
@@ -85,10 +86,13 @@ function createWeather(opts) {
     get place() { return news ? { lat: news.lat, lon: news.lon } : null; },
     async look(lat, lon) {
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) return live;
-      const round = x => String(Math.round(Math.round(x / size) * size * 1e4) / 1e4), y = round(lat), x = round(lon), key = `${y},${x}`;
-      if (key !== here) { here = key; next = 0; moved = true; }   // the old numbers stay on the screen until there are new ones
+      // a little way over the edge still counts as the same square, or walking along the edge would ask all the time
+      if (!at || Math.abs(lat - at[0]) > size * .7 || Math.abs(lon - at[1]) > size * .7) at = [lat, lon].map(x => Math.round(Math.round(x / size) * size * 1e4) / 1e4);
+      const [y, x] = at, key = `${y},${x}`;
+      if (key !== here) { here = key; next = rest; moved = true; }   // the old numbers stay on the screen until there are new ones
       while (asking) await asking;
-      if (key !== here || Date.now() < next) return live;
+      if (key !== here) return live;
+      if (Date.now() < next) { if (moved && news) drop('down'); return live; }   // the numbers of the last place are not those of this one
       asking = ask(y, x, key); try { await asking; } finally { asking = null; }
       return live;
     },
