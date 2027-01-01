@@ -1,0 +1,53 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>partmoor 一份天氣</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#8ea3b0;color:#fff;font:15px/1.45 system-ui,sans-serif}canvas{display:block}#bar{position:fixed;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;text-shadow:0 1px 3px #000}button{font:inherit;min-height:44px;padding:8px 16px;border:0;border-radius:8px;background:#f0e2bd;color:#2a2010;margin-right:-6px}button[aria-pressed=true]{background:#1d4f66;color:#fff}#n{font-variant-numeric:tabular-nums}</style>
+<div id="bar"><button data-w="clear">晴</button><button data-w="storm">雷雨</button><button data-w="cloudy">雨停</button><button data-w="snow">下雪</button><span id="n"></span></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../dist/weatherstate.js"></script><script src="../dist/outdoor.js"></script><script src="../dist/rain.js"></script><script src="../dist/particles.js"></script>
+<script>
+// One state moves everything here: the rain, the dust and the chimney's smoke, the clouds, the haze, the wet and the white ground, the flash of lightning.
+// The times are short so that there is something to see; a game leaves them as they are.  ?still=1 no clock of its own (for tests)
+const P = Partmoor, $ = id => document.getElementById(id), R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.prepend(R.domElement); R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping;
+let flash = 0, strokes = 0, dust = 0, puff = 0;
+const weather = P.createWeatherState({ weather: 'clear', seed: 7, windFrom: 290, easeSeconds: 3, settles: 8, melts: 20, lightningEvery: 5, surfaces: { ground: { wets: 8, dries: 30 } }, onLightning: e => { flash = e.strength; strokes++; } }), s = weather.state;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .1, 900), v3 = () => ({ value: new THREE.Vector3() });
+const u = { sunDir: { value: new THREE.Vector3(.45, .55, -.7).normalize() }, sun: v3(), fill: v3(), zenith: v3(), horizon: v3(), clouds: { value: 0 }, haze: { value: 0 }, wet: { value: 0 }, white: { value: 0 }, flash: { value: 0 }, drift: { value: new THREE.Vector2() } };
+const noise = `float h2(vec2 p){ p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
+float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y); }
+float fbm(vec2 p){ return n2(p)*.5+n2(p*2.1+7.)*.27+n2(p*4.3+3.)*.15+n2(p*8.9)*.08; }
+uniform vec3 sunDir,sun,fill,zenith,horizon; uniform float clouds,haze,wet,white,flash; uniform vec2 drift;
+vec3 skyAt(vec3 d){ float y=max(d.y,0.); vec3 c=mix(horizon,zenith,pow(y,.55)); c+=sun*.012*pow(max(dot(d,sunDir),0.),60.);
+  float k=fbm(d.xz/(y+.16)*1.3+drift), hide=smoothstep(1.-clouds*1.05,1.25-clouds*.95,k+.12)*smoothstep(.0,.12,d.y);
+  vec3 lit=horizon*1.15+sun*.05*(1.-clouds)-vec3(.16)*clouds*(k-.35); return mix(c,max(lit,0.),hide*.92)+flash*vec3(.5,.55,.7); }`;
+const end = `gl_FragColor=vec4(c,1.);
+  #include <tonemapping_fragment>
+  #include <encodings_fragment>
+  }`;
+const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), new THREE.ShaderMaterial({ uniforms: u, side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `varying vec3 d; ${noise} void main(){ vec3 c=skyAt(normalize(d)); ${end}` })); sky.renderOrder = -1; scene.add(sky);
+const solid = (color, paved) => new THREE.ShaderMaterial({ uniforms: { ...u, color: { value: new THREE.Color(color).convertSRGBToLinear() }, paved: { value: paved ? 1 : 0 } },
+  vertexShader: 'varying vec3 at,nn; void main(){ vec4 w=modelMatrix*vec4(position,1.); at=w.xyz; nn=mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*w; }',
+  fragmentShader: `varying vec3 at,nn; uniform vec3 color; uniform float paved; ${noise} void main(){ vec3 n=normalize(nn),v=normalize(at-cameraPosition); float grain=fbm(at.xz*.9)*.5+fbm(at.xz*7.)*.5, low=1.-fbm(at.xz*.33+4.);
+    float damp=clamp(wet*1.6-(1.-low)*.6,0.,1.), pool=paved*smoothstep(.52,.62,low*.5+wet*.3)*wet, snow=white*smoothstep(.1,.7,n.y)*smoothstep(0.,.25,white*1.25-grain*.3);
+    vec3 base=color*(.75+.5*grain)*mix(1.,.45,damp*(.4+.6*paved)); base=mix(base,vec3(.82,.86,.92),snow);
+    vec3 c=base*(sun*max(dot(n,sunDir),0.)+fill*(.65+.35*n.y)+flash*vec3(.7,.75,.9));
+    float edge=pow(1.-max(-dot(v,n),0.),5.); c=mix(c,skyAt(reflect(v,normalize(n+vec3(n2(at.xz*9.)-.5,0.,n2(at.zx*9.)-.5)*.05*(1.-pool)))),paved*(1.-snow)*(damp*.25+pool*.75)*(.04+.96*edge));
+    float far=length(at-cameraPosition); c=mix(horizon,c,exp(-far*haze)); ${end}` });
+const add = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); scene.add(o); return o; }, box = (w, h, d) => new THREE.BoxGeometry(w, h, d), wall = solid('#a79a86'), dark = solid('#5d5148');
+add(new THREE.PlaneGeometry(600, 600).rotateX(-Math.PI / 2), solid('#8d8069', true), 0, 0, 0);
+add(box(7, 4, 6), wall, -7, 2, -14); add(box(7.8, .5, 6.8), dark, -7, 4.2, -14); add(box(.8, 2, .8), dark, -5, 5.2, -13); add(box(6, 3, 5), wall, 9, 1.5, -20); add(box(6.8, .5, 5.8), dark, 9, 3.2, -20); for (let i = 0; i < 7; i++) add(box(.16, 1.1, .16), dark, -4.5 + i * 1.7, .55, -8.5); add(box(10.4, .1, .07), dark, .6, .95, -8.5);
+const rain = P.createRain(THREE), air = P.createParticles(THREE, { floor: 0 }); scene.add(rain.object, air.object); air.wind = s.wind;   // the same pair of numbers, never copied
+function size() { R.setPixelRatio(Math.min(devicePixelRatio, 1.5)); R.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 74 : 54; camera.position.set(0, 1.7, 3); camera.rotation.set(.02, 0, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); } onresize = size; size();
+function step(dt, draw = true) {
+  weather.update(dt, camera.position);
+  const m = P.outdoorMoment(33, { clouds: s.clouds, mist: s.mist }); for (const k of ['sun', 'fill', 'zenith', 'horizon']) u[k].value.fromArray(m[k]); R.toneMappingExposure = m.exposure;
+  u.clouds.value = s.clouds; u.haze.value = (m.air + Math.max(m.mist, 1 / 9000 * s.mist)) * 6; u.wet.value = s.wetness; u.white.value = s.snowCover; u.flash.value = flash; flash = Math.max(0, flash - dt * 4); u.drift.value.x -= s.wind[0] * dt * .004; u.drift.value.y -= s.wind[1] * dt * .004;
+  rain.update(dt, camera, { amount: s.rain, wind: s.wind });
+  dust += dt * (1 - Math.min(1, s.wetness * 2 + s.snowCover * 2)) * s.windSpeed * .7; for (; dust > 1; dust--) air.burst('dust', { x: -6 + Math.random() * 9, y: .15, z: -3 - Math.random() * 5, count: 1, radius: .5 });   // wet ground gives no dust
+  puff += dt * 3.5; for (; puff > 1; puff--) air.burst('smoke', { x: -5, y: 6.3, z: -13, count: 1, radius: .15 });
+  for (let i = 0; i < 3 && Math.random() < s.snow; i++) air.burst({ color: '#ffffff', alpha: .9, size: [.02, .05], grow: 0, life: [5, 7], rise: -.6, spread: .2, gravity: .25, drag: .4, wind: .8 }, { x: -4 * s.wind[0] * .5 + (Math.random() - .5) * 14, y: 5, z: -2 - Math.random() * 7, count: 1, radius: 1 });
+  air.update(dt, camera); if (draw) R.render(scene, camera);
+  $('n').textContent = `雲 ${s.clouds.toFixed(2)}　雨 ${s.rain.toFixed(2)}　地濕 ${s.wetness.toFixed(2)}　雪 ${s.snowCover.toFixed(2)}　風 ${Math.hypot(...s.wind).toFixed(1)} m/s 從 ${s.windFrom.toFixed(0)}° 來　閃電 ${strokes}　畫 ${R.info.render.calls} 次`;
+}
+const buttons = [...document.querySelectorAll('button')]; for (const b of buttons) b.onclick = () => { weather.set(b.dataset.w); for (const c of buttons) c.setAttribute('aria-pressed', String(c === b)); }; buttons[0].setAttribute('aria-pressed', 'true');
+window.demo = { weather, s, rain, air, R, run(seconds, dt = 1 / 30) { for (let t = dt; t < seconds; t += dt) step(dt, false); step(dt); return R.info.render.calls; } };
+if (!/[?&]still/.test(location.search)) { let last = performance.now(); requestAnimationFrame(function loop(ms) { requestAnimationFrame(loop); step(Math.min(.1, (ms - last) / 1000)); last = ms; }); }
+</script></html>
