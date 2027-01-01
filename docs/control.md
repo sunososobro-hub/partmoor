@@ -1,6 +1,6 @@
 # 操作、版面、主迴圈（`src/control/`）
 
-零件：`screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist` `spots` `sideways`
+零件：`screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist` `spots` `sideways` `homepage`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -145,6 +145,38 @@ modes.update({ items });        // 加模式、改副字只改資料
 - 滑鼠移上去或上下鍵換列，Enter／點擊進入；手指點一下就進，鍵帽不出現。
 - 遊戲自己攔鍵盤（例如首頁蓋著時不讓按鍵傳出去）：給 `keyboard: false`，在自己的監聽裡叫 `modes.key(event)`；有對話框開著就不要叫。
 - 放不下時清單自己捲，亮的那列保持在框內。範例 `demo/modelist.html`（`?more=12` 多放幾列）。
+- 分組（兩層）：項目給 `items: [...]` 就是一組，點組名展開，同時只開一組；一開始開 `open` 那組，沒給就開 `selected` 所在的那組。組裡沒有東西可看時整組不出現；`id` 全部不能重複；只有兩層。
+- 單一列要別的顏色：那一列給 `color`。
+
+## 首頁版型
+
+```js
+const home = Partmoor.createHomePage({
+  parent: host, list: Partmoor.createModeList,      // 清單零件由遊戲傳進來
+  layout: {                                         // 純資料，可以整段放 JSON；沒寫的區塊就不出現
+    background: { image: 'bg.jpg', at: '45% 50%', upright: '80% 50%' },   // 橫的、直的各看圖的哪裡
+    title: '遊戲標題', tagline: { text: '一句話', only: 'upright' },
+    selected: 'play',
+    modes: [
+      { id: 'resume', label: '繼續' },
+      { id: 'story', label: '故事', items: [{ id: 'play', label: '開始', color: '#b3261e' }, { id: 'hard', label: '挑戰', sub: '測試中' }] },
+      { id: 'race', label: '賽車', hidden: true },   // 先收起來
+      { id: 'settings', label: '設定', stat: 'home-settings' },
+    ],
+    foot: [{ node: 'progress' }, { text: 'v1.2' }],
+    corners: { 'top-right': [{ text: '更多遊戲', href: 'https://…' }, { badge: ['輔', '15'], label: '輔15 級' }], bottom: [{ text: '純屬虛構' }] },
+  },
+  actions: { play: start, resume: { onPick: goOn, hidden: !going }, hard: hard, race: race, settings: openSettings },
+});
+home.slot('progress').append(bar);                  // {node: 名字} 是留給遊戲的格子，重畫也不換
+home.update({ actions });                           // 遊戲狀態變了（例如有得繼續）
+```
+
+- 增刪、排序、改名、隱藏都只改 `layout`；加一種新動作才要在 `actions` 寫程式。代號預設是 `id`，要兩列做同一件事就給 `action`。遊戲不認得的代號不畫，console 會提醒。
+- `hidden` 兩邊任一邊說藏就藏；`actions` 給的 `sub` 蓋過設定的，給空字串就是不要副字。
+- 標題要自己畫（例如 `titlesign`）：`title: { node: 'title' }`，再往 `home.slot('title')` 放。
+- 鍵盤、分組的規則同上面的模式清單；遊戲自己攔鍵盤就給 `keyboard: false`，叫 `home.key(event)`。
+- 範例 `demo/homepage.html`。
 
 ## 手機開車面板
 
@@ -237,4 +269,6 @@ const { x, y, amount } = run.move;                // 每格讀它，取代 input
 - `matchMedia` 每叫一次就多記一個監聽，永遠不放：有人聽 `change` 才記（`sideways`）。
 - 鍵盤捲動時，停著不動的滑鼠底下換了一列，選中被搶回去：只認滑鼠真的移動（`pointermove`），不用 `pointerenter`（`modelist`）。
 - 資料一更新就重做按鈕，正在按的那下會不見：按鈕照 `id` 沿用（`modelist`）。
+- 清單分組後，收合把亮著的那列藏掉，Enter 會進到看不見的項目：收合時改亮組名；組全空時連組名一起藏（`modelist`）。
+- 遊戲放進標題格子的招牌用 `height:100%` 卻比格子高：中間那層沒有高度，`title` 裡的格子要撐滿（`homepage`）。
 - 鎖定奔跑聽手指要聽在 `window` 的 capture：`input` 的搖桿區會把第二指攔掉，掛在元素上收不到（`spots`）。
