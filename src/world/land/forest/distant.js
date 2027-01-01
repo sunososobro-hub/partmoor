@@ -89,7 +89,7 @@ export function createDistant(THREE, { o, far, kinds, rules, height, ready, unif
     update(clock, camera, ms, amount) {
       work(clock, performance.now() + Math.max(ms, o.buildMs)); camera.getWorldDirection(look);
       const lens = camera.projectionMatrix.elements[0] + camera.projectionMatrix.elements[5] * 7, moved = Math.hypot(eye.x - was.x, eye.y - was.y, eye.z - was.z);
-      if (lens === was.lens && moved < 8 && look.distanceTo(was.look) < .2 && !(dirty && (clock - was.clock > .5 || !(moved < 1e9)))) return;
+      if (lens === was.lens && moved < 8 && look.distanceTo(was.look) < .2 && !(dirty && (clock - was.clock > .5 || next >= spots.length))) return;
       dirty = false; was.lens = lens; was.clock = clock; was.x = eye.x; was.y = eye.y; was.z = eye.z; was.look.copy(look); choose(camera, amount);
       g.instanceCount = n; mesh.visible = n > 0; if (n) { all.clearUpdateRanges(); all.addUpdateRange(0, n * S); all.needsUpdate = true; }
     },
