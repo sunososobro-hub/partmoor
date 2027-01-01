@@ -28,6 +28,7 @@ export const SIGNS = {
   assets: [/\br\/\$\{[^}\n]{1,60}\}\.json/g, '讀素材庫清單、備援和換檔'],
   drivepad: [/\b(?:function|class)\s+(?:\w*DrivePad\w*|\w*(?:Gas|Brake)Pedals?\w*|\w*Steer(?:ing)?Slider\w*)/g, '手機開車的方向滑桿和踏板'],
   soundlist: [/\b(?:function|class)\s+(?:\w*SoundBanks?|\w*SoundList|soundBanks?|soundList)\b/g, '音效清單（代號對檔案、音量、距離）'],
+  modelist: [/\b(?:function|class)\s+(?:\w*ModeList\w*|\w*ModeMenu\w*|\w*TitleMenu\w*)/g, '首頁的模式清單'],
   guard: [/\bfunction\s+(?:rateLimit|isRateLimited|checkRate(?:Limit)?)\s*\(/g, '後端限速、每日上限（server/guard.js）'],
 };
 /** kind of file -> where it belongs */

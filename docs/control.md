@@ -1,6 +1,6 @@
 # 操作、版面、主迴圈（`src/control/`）
 
-零件：`screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad`
+零件：`screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -80,6 +80,25 @@ panels: {
 - `items`、`more`、`bottom`、`nav.items`、`nav.places` 給函式時會收到 `{ desk }`，同一樣東西兩種版面可以放不同地方。
 - 畫質的「目前套用」：用 `createQuality` 的自動算；自己給 `options` 的再給 `applied: () => '中'`。
 
+## 首頁模式清單
+
+```js
+const modes = Partmoor.createModeList({
+  parent: host,                 // 填滿這個框；框的 font-size 就是字多大。標題、背景圖由遊戲放
+  items: () => [{ id: 'play', label: '開始', onPick: start },
+    { id: 'resume', label: '繼續', hidden: !going, onPick: goOn },
+    { id: 'hard', label: '挑戰', sub: '開發中', stat: 'home-hard', onPick: hard }],
+  selected: 'play',             // 一開始亮哪一列
+  footer: creditNode,           // 清單下面自由放一格；也能之後往 modes.footer 裡放
+  colors: { accent: '#b3261e' },
+});
+modes.update({ items });        // 加模式、改副字只改資料
+```
+
+- 滑鼠移上去或上下鍵換列，Enter／點擊進入；手指點一下就進，鍵帽不出現。
+- 遊戲自己攔鍵盤（例如首頁蓋著時不讓按鍵傳出去）：給 `keyboard: false`，在自己的監聽裡叫 `modes.key(event)`；有對話框開著就不要叫。
+- 放不下時清單自己捲，亮的那列保持在框內。範例 `demo/modelist.html`（`?more=12` 多放幾列）。
+
 ## 手機開車面板
 
 ```js
@@ -106,6 +125,7 @@ Partmoor.stepDrive(state, pad.step(state.speed), spec, dt); // 每格：{ thrott
 - **固定幀數、開場紀錄：自己寫。** 各幾十行。three.js 和瀏覽器都沒有鎖幀的開關；線上錯誤服務（Sentry 之類）收不到「頁面被手機強制關掉」，因為那一刻沒有任何程式在跑。
 
 - **開車面板：自己寫。** 搖桿套件（nipplejs）只管一支搖桿，沒有踏板、滑著換踏板和煞停後倒車；從鐵皮末日搬來（MIT）。
+- **首頁模式清單：自己寫。** 現成的多綁框架或整套主題；要的只是一排按鈕、上下鍵和捲動。不併進 `menu`：那是蓋在遊戲上的暫停選單，版面和開關行為都不同。
 - **選單：自己寫。** 現成的多是某個框架的元件，或只管彈窗；分段切換、鍵帽、手機橫拿的兩欄、接暫停和操作都還是要自己做。版型參考 abyssal-garden（MIT，見 NOTICE）。
 
 ## 已經踩過的坑
@@ -133,3 +153,6 @@ Partmoor.stepDrive(state, pad.step(state.speed), spec, dt); // 每格：{ thrott
 - 120 Hz 手機跑得比較快、跳得比較高：`loop` 每步時間固定。
 - 在步驟裡重新開始一局，變成兩個主迴圈一起跑：`loop` 只認最後一次 `start`。
 - 手指剛拖完畫面馬上點按鈕，`click` 有時不會來（模擬觸控的 Chrome 抓到的）：遊戲按鈕用 `press`，按下就動作（`demo/ragdoll.html`）。
+- 清單換列時用 `scrollIntoView` 會連遊戲的整頁一起捲：只改清單自己的 `scrollTop`（`modelist`）。
+- 鍵盤捲動時，停著不動的滑鼠底下換了一列，選中被搶回去：只認滑鼠真的移動（`pointermove`），不用 `pointerenter`（`modelist`）。
+- 資料一更新就重做按鈕，正在按的那下會不見：按鈕照 `id` 沿用（`modelist`）。

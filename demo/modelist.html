@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>partmoor modelist</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: linear-gradient(120deg, #1d2430, #8a5a4a 70%, #100c0a); color: #fff; font-family: system-ui, sans-serif }
+  h1 { position: fixed; left: 4%; top: 3vh; margin: 0; font-size: min(9vw, 11vh) }
+  #host { position: fixed; left: calc(3% + env(safe-area-inset-left)); top: calc(5vh + min(11vw, 13vh)); bottom: calc(10px + env(safe-area-inset-bottom)); width: min(440px, 92vw); font-size: clamp(22px, 5.4vh, 40px) }
+</style>
+<h1>遊戲標題</h1>
+<div id="host"></div>
+<script src="../dist/modelist.js"></script>
+<script>
+  const picked = [], more = +new URLSearchParams(location.search).get('more') || 0;
+  const item = (id, label, extra) => ({ id, label, stat: 'home-' + id, onPick: () => picked.push(id), ...extra });
+  const items = [item('play', '開始'), item('resume', '繼續', { hidden: true }), item('hard', '挑戰', { sub: '開發中' }), item('view', '風景', { sub: '晴天' }),
+    item('two', '雙人連線', { sub: '測試中' }), item('board', '排行榜'), item('settings', '設定'), ...Array.from({ length: more }, (_, i) => item('m' + i, '模式 ' + (i + 1), { sub: '實驗中' }))];
+  const footer = document.createElement('div'); footer.textContent = '署名・載入中 40%';
+  const modes = Partmoor.createModeList({ parent: document.getElementById('host'), items, footer, selected: 'play' });
+  window.demo = { modes, items, picked };
+</script>
