@@ -24,7 +24,7 @@ function createAssets(o = {}) {
   const base = o.base || 'https://models.jovenven.com/', slots = o.slots || {}, copies = o.copies || {}, shapes = o.shapes || {};
   const listMs = o.listMs ?? 20000, pinnedMs = o.pinnedMs ?? 8000, firstMs = o.firstMs ?? 4000;
   const onError = o.onError || ((message, e) => console.error(`partmoor assets: ${message}`, e ?? ''));
-  const byPath = new Map(), byCode = new Map(), missing = new Set();   // swaps: usual path -> other path; code -> {path, shape}
+  const byPath = new Map(), byCode = new Map(), missing = new Set();   // swaps: usual path -> {to, by}; code -> {path, shape}
   const own = (table, k) => Object.hasOwn(table, k) ? table[k] : undefined;
   let files = {}, loaded = null, opening = null, settled = false;
 
@@ -66,15 +66,16 @@ function createAssets(o = {}) {
     return false;
   }).map(p => `${base}o/${files[p]}`);
 
+  const swapOf = path => byPath.get(path)?.to;
   /** usual path and the path to use instead (or none) for a code name or a path */
   function find(name) {
     const slot = own(slots, name);
-    return slot ? [slot, byCode.get(name)?.path] : [name, byPath.get(name)];
+    return slot ? [slot, byCode.get(name)?.path] : [name, swapOf(name)];
   }
   // the _mid / _far copy follows its model: swapped model -> the same copy of the new one, else the new one itself
   function follow(path, swapped) {
     const m = !swapped && path.match(/^(.+)_(mid|far)(\.[^./]*)$/);
-    const other = m && !Object.values(slots).includes(path) && byPath.get(m[1] + m[3]);
+    const other = m && !Object.values(slots).includes(path) && swapOf(m[1] + m[3]);
     return other ? [levelled(other, m[2]), other] : swapped ? [swapped] : [path];
   }
 
@@ -92,7 +93,8 @@ function createAssets(o = {}) {
         const from = own(table, code), to = typeof entry === 'string' ? entry : entry?.path || entry?.file;
         if (!from || typeof to !== 'string' || !to) continue;
         const same = to === from;
-        if (same) byPath.delete(from); else byPath.set(from, to);
+        // a config lists every code: one left as usual must not undo another code's swap of the same file
+        if (!same) byPath.set(from, { to, by: code }); else if (byPath.get(from)?.by === code) byPath.delete(from);
         if (table !== slots) continue;
         if (same) byCode.delete(code); else byCode.set(code, { path: to, shape: typeof entry === 'object' ? entry : {} });
       }
@@ -119,7 +121,7 @@ function createAssets(o = {}) {
       const swapped = find(name)[1], out = [];
       if (far) {
         const path = levelled(usual, level);
-        const tries = swapped ? [levelled(swapped, level), swapped] : own(slots, name) ? [path] : follow(path, byPath.get(path));
+        const tries = swapped ? [levelled(swapped, level), swapped] : own(slots, name) ? [path] : follow(path, swapOf(path));
         out.push(...remote(tries, false));
       }
       const tries = swapped ? [swapped, usual] : own(slots, name) ? [usual] : [...new Set([...follow(usual), usual])];

@@ -51,6 +51,7 @@ test('another table of codes (sounds): asked for by the usual path', async t => 
 test('two codes on one file: swapping one leaves the other', async t => {
   net(t); const { a } = make({ slots: { a: 'm/lamp.glb', b: 'm/lamp.glb' } }); a.swap({ a: 'm/post.glb' });
   assert.deepEqual(await a.urls('b'), [O('1.glb'), 'c/lamp.glb']); assert.deepEqual(await a.urls('b', { level: 'far' }), [O('2.glb'), O('1.glb'), 'c/lamp.glb']);
+  a.swap({ a: 'm/post.glb', b: 'm/lamp.glb' }); assert.equal(a.path('m/lamp.glb'), 'm/post.glb', 'a code left as usual does not undo the other');
 });
 test('a file the library lacks is said once; a swap to nothing keeps the usual size', async t => {
   net(t); const { a, said } = make(); await a.open(); a.swap({ lamp: { path: 'm/nope.glb', max: [9, 9, 9] } });
