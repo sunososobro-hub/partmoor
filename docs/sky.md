@@ -80,7 +80,7 @@ finish.set({ contact: true, bounce: true, beams: true, glare: true }); finish.re
 
 ## 用現成還是自己寫（2027-01）
 
-- **天氣狀態自己寫**，想法來自 [AllWeatherJS](https://github.com/maxliebscher/AllWeatherJS)（MIT）：表面各自的乾濕、天氣種類表。不整包用：天空、體積雲、聲音跟 `outdoor`、`sound` 重複；它的乾濕和閃電跟每格時間長短有關，多人對不上；風向是「往哪去」。
+- **天氣狀態自己寫**，想法來自 [AllWeatherJS](https://github.com/maxliebscher/AllWeatherJS)（MIT）：表面各自的乾濕、天氣種類表。不整包用：天空、體積雲、聲音跟 `outdoor`、`sound` 重複；它的乾濕跟每格時間長短有關，閃電落在每個觀察者四周，多人對不上；風向是「往哪去」。
 
 ## 已經踩過的坑
 
