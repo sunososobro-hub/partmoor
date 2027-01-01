@@ -44,6 +44,15 @@ try {
     const act = far.reduce((a, b) => a + b.act, 0), ev = far.flatMap(b => b.ev); assert.ok(act >= 2 && act <= 6, 'play time stops with the hands: ' + act);
     assert.equal(ev.filter(e => e[0] === 'start').length, 1, 'one round'); assert.ok(ev.some(e => e[0] === 'error' && /boom/.test(e[1])), 'script error reported');
   }
+  // the funnel, on a phone held both ways and on a computer: one step once, and how long the home page was up
+  for (const o of [{ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, { viewport: { width: 1000, height: 700 } }]) {
+    const q = await page(o), from = posts.length;
+    await q.evaluate(() => { window.fn = Partmoor.createStats({ game: 'funnel', url: location.origin + '/ev', steps: ['home', 'press'], stay: { from: 'home', to: 'press' }, hosts: [location.hostname] }); fn.step('home'); fn.step('home'); });
+    await q.waitForTimeout(300); await hide(q, true); await q.waitForTimeout(400);
+    const got = posts.slice(from).filter(x => x.game === 'funnel'), ev = got.flatMap(x => x.ev);
+    assert.deepEqual(ev.map(e => e.slice(0, 2)), [['step', 'home'], ['stay', '0-3s']], JSON.stringify(ev)); assert.equal(got[0].dev, 1, 'a driven browser is not a player');
+    await q.context().close();
+  }
   const esm = await d.evaluate(async () => Object.keys(await import('/src/index.js')).sort().join()), dist = await d.evaluate(() => Object.keys(Partmoor).filter(k => k !== 'parts').sort().join()); assert.equal(esm, dist, 'both ways of loading offer the same');
   assert.deepEqual(errs, []); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
 

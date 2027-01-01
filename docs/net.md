@@ -89,6 +89,57 @@ stats.event('start'); stats.event('end', 'win'); stats.playing(true);
 
 想知道玩家在哪一步離開：伺服器設定加 `steps: ['load', 'home', …]`（`events` 要含 `'step'`），遊戲走到時叫 `stats.event('step', 'home', performance.now())`，每次造訪最後到哪一步記在 `pm_last`。
 
+### 漏斗
+
+步驟名稱由遊戲取，前後端用同一份清單（一個沒有其他引入的檔，兩邊各自引入）：
+
+```js
+// steps.js
+export const STEPS = ['load', 'home', 'press', 'in', 'end'];
+
+// 遊戲
+const stats = Partmoor.createStats({ game: 'my-game', steps: STEPS, stay: { from: 'home', to: 'press' }, hosts: ['my-game.pages.dev'] });
+stats.step('load');                              // 走到哪就叫哪一步；重複叫只記第一次
+stats.watch(() => started && !menuOpen);         // 有人在碰、遊戲也在跑，才算遊玩時間
+
+// functions/api/ev.js
+collect(request, env.DB, { games: ['my-game'], events: ['start', 'end', 'step', 'stay'], steps: STEPS });
+```
+
+- `step(name)`：一次開頁每步只送一次，值是開頁後的毫秒，當場送出。不在 `steps` 裡的不送。
+- `stay`：走到 `from`、還沒走到 `to` 就切走或關掉，送一次停了多久（分段的標籤加毫秒）。切回來再按開始的也算在內。
+- `watch(isOn)`：停手 `idleMs`（30 秒）就停錶。之後叫 `playing(on)` 就改回由遊戲說了算。
+- `hosts`：名單以外的網址（本機、預覽站）、自動操作或無頭瀏覽器、網址有 `?debug`，都記成 `dev=1`；自己給了 `dev` 以它為準。要單獨用判斷是 `isTestTraffic(hosts)`。
+
+查詢範本（Cloudflare 後台 → D1 → Console；把 `my-game` 換掉；`dev=0` 只看玩家）。最後停在哪一步：
+
+```sql
+SELECT l.step 最後一步, sum(v.mob=1) 手機, sum(v.mob=0) 電腦, count(*) 全部
+FROM pm_last l JOIN pm_visit v ON v.game=l.game AND v.id=l.id
+WHERE l.game='my-game' AND v.dev=0 AND v.day>=date('now','-13 days')
+GROUP BY l.step ORDER BY 全部 DESC;
+```
+
+每一步平均幾秒（`VALUES` 照 `steps` 的順序填；`比上一步多幾秒` 是兩個平均相減，走到兩步的不是同一批人，樣本小時只看大概，也可能是負的）：
+
+```sql
+WITH s(i,step) AS (VALUES (1,'load'),(2,'home'),(3,'press'),(4,'in'),(5,'end')),
+a AS (SELECT label, sum(n) n, sum(total)/sum(nv)/1000 secs FROM pm_event
+  WHERE game='my-game' AND dev=0 AND name='step' AND day>=date('now','-13 days') GROUP BY label)
+SELECT s.step 步驟, coalesce(a.n,0) 次數, round(a.secs,1) 開頁後平均秒, round(a.secs-lag(a.secs) OVER (ORDER BY s.i),1) 比上一步多幾秒
+FROM s LEFT JOIN a ON a.label=s.step ORDER BY s.i;
+```
+
+首頁停了多久還沒按開始：
+
+```sql
+SELECT label 停留, sum(n) 次數, round(sum(total)/sum(nv)/1000,1) 平均秒
+FROM pm_event WHERE game='my-game' AND dev=0 AND name='stay' AND day>=date('now','-13 days')
+GROUP BY label ORDER BY 平均秒;
+```
+
+### 裝後端
+
 1. 複製 `server/stats.js` 到遊戲的 `functions/_lib/partmoor-stats.js`。
 2. 建一個 D1 資料庫，綁定名稱 `DB`。資料表會自己建，多款遊戲可以共用同一個。
 3. 設加密環境變數 `STATS_TOKEN`。
@@ -114,6 +165,7 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 
 ## 已經踩過的坑
 
+- 漏斗的步驟重複送、開著沒人碰也算在玩、自動測試算成玩家：每款遊戲各寫一次就各錯一次，收進 `stats`（`step`、`watch`、`hosts`）。
 - 清個資只換掉控制字元：藏在信箱、電話中間的零寬字元會把它切開漏掉一半，全形和 `%40` 認不出：`scrub` 先拿掉看不見的字、轉半形、解開百分號。
 - 排行榜每開一局都把留著的局號整張比一次，局數越多越貴：改成只看過期的；總人數超過 500 人一分鐘才數一次。房間連上就被踢會一直重連：撐過 5 秒（`steadyMs`）才把重試次數還回去。上限和清單看 [docs/quota.md](quota.md)。
 - 統計每個事件寫一列會吃光免費額度：30 秒一包，按天加總。

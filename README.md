@@ -61,7 +61,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `drivepad` | 手機開車面板：方向滑桿和油門、煞車踏板，踏板可滑著換，煞停後再按才倒車；出 `drive` 吃的油門、方向、手煞車 | 從鐵皮末日搬來，自己寫；手指由 `buttons` 的 `press` 跟 |
 | `quality` | 太卡自動換輕一點的畫面，順了再換回來 | 自己寫 |
 | `budget` | 做不完的工作分幾格做：每格限定幾毫秒，近的先做，不要的可以抽掉 | 自己寫 |
-| `stats` + `server/stats.js` | 匿名統計：造訪、幾個人（瀏覽器裡的亂數裝置代號）、有玩、玩完、停留、回訪、來源、在哪一步離開（`steps`） | 自己寫 |
+| `stats` + `server/stats.js` | 匿名統計：造訪、幾個人（瀏覽器裡的亂數裝置代號）、有玩、玩完、停留、回訪、來源、在哪一步離開（`steps`）、首頁停多久、測試流量分開 | 自己寫 |
 | `room` + `server/room.js` | 連線房間：四碼房號、滿房、斷線自己接回原位、換房主、踢人、對時、限速 | 自己寫，跑在 Cloudflare Durable Objects |
 | `server/gate.js` | 連線房間的總管：一天能用多少請求、同時幾間房，到了就不開房；加總匿名的每日用量 | 自己寫，跑在 Cloudflare Durable Objects |
 | `follow` | 別的玩家在哪：兩邊各自照直線往前猜，猜錯才送一則，遠的 5 秒一則；畫面滑過去不跳 | 自己寫，只有數字 |
