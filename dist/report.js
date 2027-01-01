@@ -1,4 +1,4 @@
-/* partmoor 0.44.0 report | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.45.0 report | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* "Something went wrong" button, browser side. Pairs with server/report.js. Nothing is sent by itself: the game calls send()
@@ -38,5 +38,5 @@ function createReport({ url = '/api/report', timeoutMs = 8000, perDay = 5, slot 
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createReport });
-P.parts.report = '0.44.0';
+P.parts.report = '0.45.0';
 })();

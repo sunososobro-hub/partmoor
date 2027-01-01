@@ -1,4 +1,4 @@
-/* partmoor 0.44.0 ground | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.45.0 ground | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Ground made of several textures: concrete yards with weeds in the joints, bare soil, lawn. The textures are in the shared model library
@@ -83,6 +83,35 @@ vec3 groundYard(vec2 at, float concreteShare, float pixel) {
   float growth = joint * near * smoothstep(.5, .66, weeds) * .85;
   return vec3(concrete * (1. - growth), smoothstep(.3, .75, weeds), mix(tone, tone * .6, joint * near));
 }
+// The same, with the joints as the game wants them. joints: x metres between them, y how dark (0..1), z share of their length that is
+// missing (0..1), w share of the slabs with a crack (0..1). shade: how much one slab differs from the next; it changes on the joints.
+vec3 groundYard(vec2 at, float concreteShare, float pixel, vec4 joints, float shade) {
+  float big = groundNoise(at / 23.) * .6 + groundNoise(at / 9. + 40.) * .28 + groundNoise(at / 2.3 + 80.) * .12;
+  float concrete = smoothstep(-.02, .02, big - mix(.75, .25, concreteShare));
+  float weeds = groundNoise(at / 5.5 + 11.) * .65 + groundNoise(at / 1.3 + 60.) * .35;
+  float near = 1. - smoothstep(.04, .25, pixel);
+  float size = max(joints.x, .1);
+  vec2 slab = abs(fract(at / size) - .5) * size, cell = floor(at / size);
+  float joint = 1. - smoothstep(.01, .01 + max(.025, pixel), size * .5 - max(slab.x, slab.y));
+  if (joints.z > 0.) {
+    // the nearer of the two lines, and the way along it
+    vec2 line = floor(at / size + .5);
+    vec2 along = slab.x > slab.y ? vec2(at.y / 1.3, line.x * 7.) : vec2(at.x / 1.3, line.y * 7. + 3.);
+    joint *= smoothstep(joints.z - .1, joints.z + .1, groundNoise(along) * .8 + .1);
+  }
+  float crack = 0.;
+  if (joints.w > 0.) {
+    // one line from joint to joint, at its own angle, pushed about by two sizes of noise; finer than a joint, so fainter sooner
+    float turn = groundHash(cell + 19.) * 3.1416;
+    float off = (fract(at.x / size) - .5) * size * cos(turn) + (fract(at.y / size) - .5) * size * sin(turn) + (groundHash(cell + 71.) - .5) * size * .5
+      + (groundNoise(at / .55 + 13.) - .5) * .34 + (groundNoise(at / .13 + 29.) - .5) * .08;
+    crack = (1. - smoothstep(.003, .003 + max(.012, pixel), abs(off))) * step(groundHash(cell + 37.), joints.w)
+      * smoothstep(.2, .45, groundNoise(at / .9 + 57.)) * (1. - smoothstep(.02, .1, pixel));
+  }
+  float tone = 1. - .22 * smoothstep(.45, .8, groundNoise(at / 4. + 25.)) - .1 * groundNoise(at / .7) - shade * groundHash(cell);
+  float growth = joint * near * smoothstep(.5, .66, weeds) * .85;
+  return vec3(concrete * (1. - growth), smoothstep(.3, .75, weeds), mix(tone, tone * (1. - joints.y), max(joint * near, crack)));
+}
 // The texture at two sizes, the second 2.6 times larger and turned, swapped by noise: no repeats from close by or from the air.
 // swap: from groundSwap, once per texture. dx, dy: dFdx(at), dFdy(at), so it may stand inside an if. tilt: how far the bumps lean, along the two axes of at (w = 0 without a normal map)
 const mat2 GROUND_TURN = mat2(.8, .6, -.6, .8);
@@ -111,13 +140,14 @@ const groundKits = new WeakMap();
  *   groundSnow(at, height, slope, pixel, line, edge, patch, detail, steepStart, steepEnd, rockShare)  snow coverage, 0..1
  *   groundPlace(at)                               { at, dx, dy, pixel }: where a pixel is, in metres, and how that changes to the next ones. Make it outside any If()
  *   groundTexture(map, layer, place, size)        the texture twice, no visible repeats. layer: of an array texture, or null for a plain one. May stand inside an If()
- *   groundYard(at, concreteShare, pixel)          x: concrete, y: weeds, z: brightness of the concrete
+ *   groundYard(at, concreteShare, pixel, joints)  x: concrete, y: weeds, z: brightness of the concrete. joints, optional:
+ *                                                 { size = 3.6, dark = .4, gaps = 0, cracks = 0, shade = .1 }, see docs/land.md
  *   paintLine(distance, halfWidth, pixel)         share of a painted line, 0..1. distance: metres to its middle; a line thinner than a pixel gets fainter, it does not flicker
  */
 function groundNodes(TSL) {
   // functions with a name may be in a shader only once, so a second set would not compile next to the first
   if (groundKits.has(TSL.Fn)) return groundKits.get(TSL.Fn);
-  const { Fn, If, texture, vec2, vec3, float, uint, ivec2, uvec2, bitXor, floor, fract, mix, smoothstep, dFdx, dFdy, fwidth } = TSL;
+  const { Fn, If, texture, vec2, vec3, float, uint, ivec2, uvec2, bitXor, floor, fract, mix, smoothstep, select, dFdx, dFdy, fwidth } = TSL;
   const groundHash = Fn(([p]) => {
     const q = uvec2(ivec2(p)).mul(uvec2(1597334673, 3812015801)).toVar(), n = bitXor(q.x, q.y).mul(uint(1597334673));
     return float(n.shiftRight(uint(8))).div(16777215);
@@ -147,10 +177,40 @@ function groundNodes(TSL) {
     const a = at.div(size).toVar(), x = dx.div(size), y = dy.div(size), look = (uv, gx, gy) => { const t = texture(map, uv); return (layer === null ? t : t.depth(layer)).grad(gx, gy); };
     return mix(look(a, x, y), look(turn(a).add(.37), turn(x), turn(y)), smoothstep(.35, .65, groundNoise(a.mul(.45)))).toVar();
   };
-  const groundYard = (at, concreteShare, pixel) => {
+  // Joints as the game wants them: the numbers and sums of the five-argument groundYard of GROUND_GLSL
+  const yardJoints = (at, pixel, wide, near, weeds, { size = 3.6, dark = .4, gaps = 0, cracks = 0, shade = .1 }) => {
+    const apart = float(size).max(.1), slab = fract(at.div(apart)).sub(.5).abs().mul(apart).toVar(), cell = floor(at.div(apart)).toVar();
+    const joint = smoothstep(.01, wide.max(.025).add(.01), apart.mul(.5).sub(slab.x.max(slab.y))).oneMinus().toVar();
+    // a plain 0 leaves its sums out of the shader; a uniform or a node is always worked out
+    if (gaps !== 0) {
+      const line = floor(at.div(apart).add(.5)).toVar();
+      const along = select(slab.x.greaterThan(slab.y), vec2(at.y.div(1.3), line.x.mul(7)), vec2(at.x.div(1.3), line.y.mul(7).add(3)));
+      const open = float(gaps);
+      joint.mulAssign(select(open.greaterThan(0), smoothstep(open.sub(.1), open.add(.1), groundNoise(along).mul(.8).add(.1)), 1));
+    }
+    let crack = float(0);
+    if (cracks !== 0) {
+      const turn = groundHash(cell.add(19)).mul(3.1416).toVar(), local = fract(at.div(apart)).sub(.5).mul(apart).toVar();
+      const off = local.x.mul(turn.cos()).add(local.y.mul(turn.sin())).add(groundHash(cell.add(71)).sub(.5).mul(apart).mul(.5))
+        .add(groundNoise(at.div(.55).add(13)).sub(.5).mul(.34)).add(groundNoise(at.div(.13).add(29)).sub(.5).mul(.08));
+      // step(edge, x) of GLSL: 1 where the share reaches the slab's number
+      const here = float(cracks).greaterThan(0).and(groundHash(cell.add(37)).lessThanEqual(cracks));
+      crack = select(here, smoothstep(.003, wide.max(.012).add(.003), off.abs()).oneMinus()
+        .mul(smoothstep(.2, .45, groundNoise(at.div(.9).add(57)))).mul(smoothstep(.02, .1, wide).oneMinus()), 0).toVar();
+    }
+    const tone = float(1).sub(smoothstep(.45, .8, groundNoise(at.div(4).add(25))).mul(.22)).sub(groundNoise(at.div(.7)).mul(.1))
+      .sub(groundHash(cell).mul(shade)).toVar();
+    const grown = joint.mul(near).toVar();
+    return { growth: grown.mul(smoothstep(.5, .66, weeds)).mul(.85), tone: mix(tone, tone.mul(float(1).sub(dark)), grown.max(crack)) };
+  };
+  const groundYard = (at, concreteShare, pixel, joints) => {
     const noise = (size, shift = 0) => groundNoise(at.div(size).add(shift)), wide = float(pixel);
     const big = noise(23).mul(.6).add(noise(9, 40).mul(.28)).add(noise(2.3, 80).mul(.12)), concrete = smoothstep(-.02, .02, big.sub(mix(.75, .25, concreteShare)));
     const weeds = noise(5.5, 11).mul(.65).add(noise(1.3, 60).mul(.35)).toVar(), near = smoothstep(.04, .25, wide).oneMinus();
+    if (joints) {
+      const j = yardJoints(at, pixel, wide, near, weeds, joints);
+      return vec3(concrete.mul(j.growth.oneMinus()), smoothstep(.3, .75, weeds), j.tone).toVar();
+    }
     const slab = fract(at.div(3.6)).sub(.5).abs().mul(3.6).toVar(), joint = smoothstep(.01, wide.max(.025).add(.01), float(1.8).sub(slab.x.max(slab.y))).oneMinus().mul(near).toVar();
     const tone = float(1).sub(smoothstep(.45, .8, noise(4, 25)).mul(.22)).sub(noise(.7).mul(.1)).sub(groundHash(floor(at.div(3.6).add(.5))).mul(.1)).toVar();
     return vec3(concrete.mul(joint.mul(smoothstep(.5, .66, weeds)).mul(.85).oneMinus()), smoothstep(.3, .75, weeds), mix(tone, tone.mul(.6), joint)).toVar();
@@ -345,6 +405,7 @@ function layerGround(material, { layers, lines = '', soft = .15, drift = .25 }) 
  * weights and the existing ground kit to share named shader functions.
  * usage is the paving mask. Optional groundGrime returns a colour multiplier.
  * Keep stone and slab samples inside the paving branch. No per-frame JS.
+ * profile.joints: the joints of the concrete, handed to groundYard as its fourth argument; left out, as before.
  *
  * Whole blocks: with profile.block (metres) and input.usageAt(offset) (the paving mask `offset` metres from the pixel) a block is laid
  * or not as a whole, the outer ones miss here and there, have broken corners, and earth lies over their rim; far away, where a
@@ -390,7 +451,7 @@ function groundSoil(TSL, { ground, land, grass, usage, usageAt, groundGrime }, p
     color.assign(mix(color, earth, smoothstep(0.04, 0.46, reach).mul(profile.earthMix)));
     color.assign(mix(color, gravel, stony.mul(profile.stoneMix)));
 
-    const yard = groundYard(at, float(0.5), ground.pixel);
+    const yard = groundYard(at, float(0.5), ground.pixel, profile.joints);
     const blocks = profile.block && usageAt && groundHash;
     const slab = vec3(luminance(blocks
       ? texture(land, at.div(profile.slabSize)).depth(profile.slabLayer).grad(ground.dx.div(profile.slabSize), ground.dy.div(profile.slabSize))
@@ -433,5 +494,5 @@ function groundSoil(TSL, { ground, land, grass, usage, usageAt, groundGrime }, p
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { GROUND_GLSL, groundNodes, groundAlpine, groundRelief, groundAlpineShare, mixGround, layerGround, groundSoil });
-P.parts.ground = '0.44.0';
+P.parts.ground = '0.45.0';
 })();

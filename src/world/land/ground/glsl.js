@@ -55,6 +55,35 @@ vec3 groundYard(vec2 at, float concreteShare, float pixel) {
   float growth = joint * near * smoothstep(.5, .66, weeds) * .85;
   return vec3(concrete * (1. - growth), smoothstep(.3, .75, weeds), mix(tone, tone * .6, joint * near));
 }
+// The same, with the joints as the game wants them. joints: x metres between them, y how dark (0..1), z share of their length that is
+// missing (0..1), w share of the slabs with a crack (0..1). shade: how much one slab differs from the next; it changes on the joints.
+vec3 groundYard(vec2 at, float concreteShare, float pixel, vec4 joints, float shade) {
+  float big = groundNoise(at / 23.) * .6 + groundNoise(at / 9. + 40.) * .28 + groundNoise(at / 2.3 + 80.) * .12;
+  float concrete = smoothstep(-.02, .02, big - mix(.75, .25, concreteShare));
+  float weeds = groundNoise(at / 5.5 + 11.) * .65 + groundNoise(at / 1.3 + 60.) * .35;
+  float near = 1. - smoothstep(.04, .25, pixel);
+  float size = max(joints.x, .1);
+  vec2 slab = abs(fract(at / size) - .5) * size, cell = floor(at / size);
+  float joint = 1. - smoothstep(.01, .01 + max(.025, pixel), size * .5 - max(slab.x, slab.y));
+  if (joints.z > 0.) {
+    // the nearer of the two lines, and the way along it
+    vec2 line = floor(at / size + .5);
+    vec2 along = slab.x > slab.y ? vec2(at.y / 1.3, line.x * 7.) : vec2(at.x / 1.3, line.y * 7. + 3.);
+    joint *= smoothstep(joints.z - .1, joints.z + .1, groundNoise(along) * .8 + .1);
+  }
+  float crack = 0.;
+  if (joints.w > 0.) {
+    // one line from joint to joint, at its own angle, pushed about by two sizes of noise; finer than a joint, so fainter sooner
+    float turn = groundHash(cell + 19.) * 3.1416;
+    float off = (fract(at.x / size) - .5) * size * cos(turn) + (fract(at.y / size) - .5) * size * sin(turn) + (groundHash(cell + 71.) - .5) * size * .5
+      + (groundNoise(at / .55 + 13.) - .5) * .34 + (groundNoise(at / .13 + 29.) - .5) * .08;
+    crack = (1. - smoothstep(.003, .003 + max(.012, pixel), abs(off))) * step(groundHash(cell + 37.), joints.w)
+      * smoothstep(.2, .45, groundNoise(at / .9 + 57.)) * (1. - smoothstep(.02, .1, pixel));
+  }
+  float tone = 1. - .22 * smoothstep(.45, .8, groundNoise(at / 4. + 25.)) - .1 * groundNoise(at / .7) - shade * groundHash(cell);
+  float growth = joint * near * smoothstep(.5, .66, weeds) * .85;
+  return vec3(concrete * (1. - growth), smoothstep(.3, .75, weeds), mix(tone, tone * (1. - joints.y), max(joint * near, crack)));
+}
 // The texture at two sizes, the second 2.6 times larger and turned, swapped by noise: no repeats from close by or from the air.
 // swap: from groundSwap, once per texture. dx, dy: dFdx(at), dFdy(at), so it may stand inside an if. tilt: how far the bumps lean, along the two axes of at (w = 0 without a normal map)
 const mat2 GROUND_TURN = mat2(.8, .6, -.6, .8);
