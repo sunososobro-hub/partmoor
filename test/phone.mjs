@@ -1,5 +1,5 @@
 // The phone parts under real fingers, upright and sideways, played with the same tool the games use; then once on a computer,
-// and at the end upright phones with the page drawn turned a quarter.
+// then upright phones with the page drawn turned a quarter by `sideways`, and last what `sideways` does itself.
 import assert from 'node:assert/strict'; import { fingers, serve } from '../tools/fingers.mjs'; import { createRequire } from 'node:module';
 const { chromium } = createRequire(process.env.PLAYWRIGHT_FROM || import.meta.url)('playwright');
 const root = new URL('../', import.meta.url).pathname, out = process.env.SHOTS, SMALL = { 'small up': [320, 480], 'small side': [667, 320] };
@@ -37,7 +37,7 @@ try {
   await p.evaluate(() => { demo.action.destroy(); demo.screen.destroy(); demo.input.destroy(); }); assert.equal(await p.evaluate(() => document.querySelector('#act').style.position), ''); assert.deepEqual(errs, []);
 } finally { await br.close(); site.close(); }
 // ---- a page drawn turned a quarter (<html data-pm-turned>, docs/control.md): dist/input.js, dist/buttons.js, dist/dash.js, dist/caption.js,
-// dist/pause.js, dist/menu.js, dist/loading.js and dist/boardview.js, with the stand-in of test/turner.js. Nothing turned must look exactly
+// dist/pause.js, dist/menu.js, dist/loading.js and dist/boardview.js, turned by dist/sideways.js. Nothing turned must look exactly
 // as it did with a plain env() and vw.
 const INSETS = { top: 11, right: 22, bottom: 33, left: 44 };
 // everything those parts put against an edge of the screen or measure in vw, and what a browser works out for it
@@ -60,7 +60,7 @@ const turnedBad = await fingers({ url: site2.url + 'demo/phone.html', ready: '#a
   const side = f.name.split(' ')[1], p = f.page, cdp = await p.context().newCDPSession(p), pw = f.W, ph = f.H;
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: INSETS });
   for (const part of ['dash', 'caption', 'pause', 'menu', 'loading', 'boardview']) await p.addScriptTag({ url: site2.url + 'dist/' + part + '.js' });
-  await p.addScriptTag({ url: site2.url + 'test/turner.js' });
+  await p.addScriptTag({ url: site2.url + 'dist/sideways.js' });
   await f.get(() => {
     const P = Partmoor, v = Object.assign(new EventTarget(), { width: innerWidth, height: innerHeight, offsetLeft: 0, offsetTop: 0 });
     Object.defineProperty(window, 'visualViewport', { value: v, configurable: true });
@@ -76,7 +76,7 @@ const turnedBad = await fingers({ url: site2.url + 'demo/phone.html', ready: '#a
   assert.deepEqual(await measured(p), expected(PLAIN, pw), `${f.name}: nothing turned, nothing changed`);
   f.check(true, 'nothing turned: insets and vw as before');
   {
-    await f.get(s => demoTurn(s), side); await p.waitForTimeout(80);
+    await f.get(side => { window.turner = Partmoor.createSideways({ hint: false, sideKey: null }); if (turner.turned !== side) turner.turnRound(); }, side); await p.waitForTimeout(80);
     assert.equal(await f.turned(), side); assert.deepEqual([f.W, f.H], [ph, pw], 'the picture is what the test plays on');
     assert.deepEqual(await measured(p), expected(TURNED[side], ph), `${f.name} ${side}: each side of the picture has the inset of the page edge that lies there`);
     f.check(true, `${side}: insets and vw follow the turn`);
@@ -89,18 +89,24 @@ const turnedBad = await fingers({ url: site2.url + 'demo/phone.html', ready: '#a
     assert.equal(await f.get(() => 'pmKeyboard' in document.querySelector('.pm-board').dataset), true);
     // the keyboard comes up from the bottom of the page, which is a side of the picture; an iPhone also scrolls the page up to the box
     await f.tapOn('.pm-board input'); assert.equal(await f.get(() => document.activeElement.tagName), 'INPUT', 'a finger on the picture lands on the name');
-    for (const [height, offsetTop, shift] of [[Math.round(ph * .6), 0, 0], [Math.round(ph * .6), 90, 0], [Math.round(ph * .6), 0, 50]]) {
-      await f.get(([side, height, offsetTop, shift]) => { demoTurn(side, shift); Object.assign(visualViewport, { height, offsetTop }); visualViewport.dispatchEvent(new Event('resize')); }, [side, height, offsetTop, shift]);
-      const left = side === 'left' ? offsetTop + shift : ph - shift - offsetTop - height, from = Math.max(0, left), to = Math.min(ph, left + height);
-      assert.deepEqual(await within(), [from, 0, to, pw].map(Math.round), `${side}: keyboard, ${height} left over from ${offsetTop}, pushed ${shift}`);
+    const keyboard = (height, offsetTop) => f.get(([height, offsetTop]) => { Object.assign(visualViewport, { height, offsetTop }); visualViewport.dispatchEvent(new Event('resize')); }, [height, offsetTop]);
+    for (const [height, offsetTop] of [[Math.round(ph * .6), 0], [Math.round(ph * .6), 90]]) {
+      await keyboard(height, offsetTop);
+      const left = side === 'left' ? offsetTop : ph - offsetTop - height, from = Math.max(0, left), to = Math.min(ph, left + height);
+      assert.deepEqual(await within(), [from, 0, to, pw].map(Math.round), `${side}: keyboard, ${height} left over from ${offsetTop}`);
       const b = await f.box('.pm-board input'); assert.ok(b.left >= from && b.right <= to, 'the name is on the part that is seen');
+      assert.equal(await f.get(() => document.documentElement.style.getPropertyValue('--pm-turn-shift')), '', 'the box keeps off by itself: the picture is not pushed');
     }
+    // somebody else may have pushed the picture up before the box came: it counts that in (the numbers of its own box, no transform)
+    const own = await f.get(height => { document.documentElement.style.setProperty('--pm-turn-shift', '50px'); Object.assign(visualViewport, { height, offsetTop: 0 }); visualViewport.dispatchEvent(new Event('resize'));
+      const e = document.querySelector('.pm-board'), at = [e.offsetLeft, e.offsetLeft + e.offsetWidth]; document.documentElement.style.removeProperty('--pm-turn-shift'); return at; }, Math.round(ph * .6));
+    assert.deepEqual(own, side === 'left' ? [50, 50 + Math.round(ph * .6)] : [ph - 50 - Math.round(ph * .6), ph - 50], `${side}: a pushed picture`);
     f.check(true, `${side}: the box keeps off the keyboard`); await f.shot(side + '-board');
-    await f.get(([side, height]) => { document.activeElement.blur(); demoTurn(side); Object.assign(visualViewport, { height, offsetTop: 0 }); visualViewport.dispatchEvent(new Event('resize')); }, [side, ph]);
+    await f.get(() => document.activeElement.blur()); await keyboard(ph, 0); await p.waitForTimeout(450);
     // turned off while it is open: it follows visualViewport as it always did
-    await f.get(() => { demoTurn(null); Object.assign(visualViewport, { height: innerHeight, offsetTop: 0 }); }); await p.waitForTimeout(80);
+    await f.get(() => { turner.hold('portrait'); Object.assign(visualViewport, { height: innerHeight, offsetTop: 0 }); visualViewport.dispatchEvent(new Event('resize')); }); await p.waitForTimeout(80);
     assert.deepEqual(await within(), [0, 0, pw, ph], 'back to upright');
-    await f.get(s => demoTurn(s), side); await p.waitForTimeout(80); assert.deepEqual(await within(), [0, 0, ph, pw], 'and turned again');
+    await f.get(() => turner.hold('landscape')); await p.waitForTimeout(80); assert.deepEqual(await within(), [0, 0, ph, pw], 'and turned again');
     // controls: the picture's own points
     await f.get(() => { demo.board.close(); demo.menu.close(); demo.seen.taps.length = 0; demo.seen.yaw = 0; demo.seen.held = 0; document.querySelector('.pm-cap').hidden = true; for (const d of document.querySelectorAll('.pm-dash')) d.hidden = true; });
     const W = f.W, H = f.H, state = () => f.get(() => ({ taps: demo.seen.taps, yaw: demo.seen.yaw, held: demo.seen.held, move: demo.input.move }));
@@ -116,7 +122,7 @@ const turnedBad = await fingers({ url: site2.url + 'demo/phone.html', ready: '#a
     await f.clear('#act'); await f.tapOn('#act'); f.check((await state()).held === 1, `${side}: the button is pressed`);
   }
   // and with nothing turned again, the same fingers find the old edge on the left
-  await f.get(() => { demoTurn(null); document.querySelector('.pm-load').remove(); document.querySelector('.pm-cap').remove(); for (const d of document.querySelectorAll('.pm-dash')) d.remove(); demo.seen.yaw = 0; });
+  await f.get(() => { turner.destroy(); document.querySelector('.pm-load').remove(); document.querySelector('.pm-cap').remove(); for (const d of document.querySelectorAll('.pm-dash')) d.remove(); demo.seen.yaw = 0; });
   await p.waitForTimeout(80); assert.equal(await f.turned(), null); assert.deepEqual([f.W, f.H], [pw, ph]);
   assert.deepEqual(await p.evaluate(() => { const z = document.querySelector('.pm-stick').style; return [z.left, z.top, z.height]; }), ['20px', '0px', ph + 'px'], 'the strip of the stick as it was');
   const yaw = () => f.get(() => demo.seen.yaw);
@@ -125,4 +131,5 @@ const turnedBad = await fingers({ url: site2.url + 'demo/phone.html', ready: '#a
 } });
 site2.close();
 assert.equal(turnedBad, 0);
+await import('./sideways-play.mjs');
 console.log('phone: ok');

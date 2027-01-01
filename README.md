@@ -25,6 +25,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | 零件 | 做什麼 | 底子 |
 |---|---|---|
 | `screen` | 分得出電腦、手機直拿、手機橫拿，轉向時通知遊戲；算出適合這個形狀的視角 | 自己寫 |
+| `sideways` | 手機直拿也畫成橫的：畫面轉 90 度，座標、大小、直橫條件一起換；電腦和平板不動；全螢幕和鎖橫向 | 從屍戰鬼島搬來（MIT） |
 | `input` | 手機搖桿和拖曳轉頭、滑鼠鎖定、鍵盤，合成一個 `move`；分得出點一下和滑動，點在搖桿區也算 | [nipplejs](https://github.com/yoannmoinet/nipplejs) 加一層 |
 | `buttons` | 長按不會變成選字、按住／拖曳／放開、按鈕位置大小透明度；動作按鈕放在右手拇指的位置，避開瀏海、字幕和儀表 | 自己寫 |
 | `spots` | 按鈕版面表算出方框、互蓋和出畫面檢查、挑射擊鍵旁的動作、搖桿推到底放開繼續跑 | 從鐵皮末日搬來，自己寫；疊在 `buttons`、`input` 上 |
@@ -109,7 +110,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 
 | 分冊 | 零件 |
 |---|---|
-| [操作、版面、主迴圈](docs/control.md) | `screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist` `spots` |
+| [操作、版面、主迴圈](docs/control.md) | `screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist` `spots` `sideways` |
 | [存檔、亂數、線上數字、裝置](docs/data.md) | `save` `random` `config` `settings` `startlog` `device` `lossrecord` |
 | [人、動作、載具、人群](docs/people.md) | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `unstuck` `rail` `bodylight` |
 | [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `water` `batch` `shoal` `underwaterview` `cables` |

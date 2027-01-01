@@ -1,6 +1,6 @@
 # 操作、版面、主迴圈（`src/control/`）
 
-零件：`screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist` `spots`
+零件：`screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist` `spots` `sideways`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -30,20 +30,51 @@ action.side = 'center';   // 之後可以換邊
 - 頁面的 viewport 要有 `viewport-fit=cover`，避開瀏海才有作用。
 - `placeAction` 只管位置，按鈕的大小和樣子寫在遊戲的 CSS；要藏起來就用 `hidden`。
 
+## 直拿也畫成橫的
+
+有些手機鎖直向、或在別的 app 裡開，網頁轉不過來。`sideways` 把遊戲那一層（預設 `<body>`）轉 90 度畫在直的網頁上，視窗大小、手指座標、元素的框、樣式的直橫條件都照轉過的畫面給，零件和遊戲不用自己換算。只引入不做事；電腦和平板呼叫了也什麼都不改。
+
+```html
+<script src="partmoor/sideways.js"></script>
+<script>const sideways = Partmoor.createSideways({ sideKey: 'mygame-side' });</script>   <!-- 最先做，在別的程式讀大小之前 -->
+```
+
+```js
+sideways.hold('portrait');    // 這一頁要照手機拿法看（首頁、設定）；'landscape'（預設）再轉回橫的。哪一頁要哪一種由遊戲決定
+sideways.turned;              // 'left'、'right' 或 null；phone 是不是手機
+sideways.turnRound();         // 「畫面上下顛倒」的按鈕：換邊並記住（sideKey）
+sideways.start();             // 開始遊戲的按鈕裡叫：全螢幕並鎖橫向（做得到的瀏覽器才有）；玩家 leave() 過就不動
+sideways.enter(); sideways.leave();   // 全螢幕鈕；該不該顯示看 fullscreenMissing，iPhone Safari 看 fullscreenRefused
+sideways.onBeforeTurn((next, before) => {});   // 換邊、轉、不轉之前；之後按著的手指會收到 pointercancel
+sideways.onTurn((next, before) => {});         // 之後
+// 也可以在 createSideways 的參數給 onBeforeTurn、onTurn：裝上時就要轉的話，它們在回傳之前就會被叫到
+```
+
+- 參數（`SIDEWAYS_DEFAULTS`）：`hold`、`target`（轉哪個元素）、`sideKey`、`followHand`、`hint`／`hintMs`／`hintClass`（`false` 不說；自己的 class 蓋得掉內建樣子）、`tapToEnter`（點畫面就進全螢幕，點連結不算）、`phoneSide`、`keyboardGap`、`sliderThumb`。
+- **裝在最前面、整頁一份、中途不換。** 第二次呼叫（或第二份 partmoor）拿到同一個，參數不看。線上載入會比別的程式晚，遊戲應該複製固定版本。
+- `@media`、`matchMedia` 的寬高直橫會對調（裝上之前就拿到的 `matchMedia` 物件不會）。
+- 遊戲**自己**樣式裡的 `vw`、`vh`、`env()` 仍照直的網頁算，要改寫成下面約定的變數，例如 `--vw: var(--pm-vw, 1vw); --safe-left: var(--pm-safe-left, env(safe-area-inset-left, 0px));` 再讀自己的名字。打包時自動替換的工具（主遊戲的 `turn-loader`）可以照跑：零件自己設變數的那幾行不會被換到。
+- `touch-action: pan-y` 在轉過的畫面裡方向不同，遊戲自己的捲動區寫 `touch-action: var(--pm-pan-y, pan-y)`。
+- 遊戲的東西要全部在 `target` 裡面、一個畫面放得下（整頁不能捲）。滑桿（`input[type=range]`）和直向捲動清單由零件代動手指。
+- **沒換算到的**：`elementFromPoint`、`visualViewport`、`documentElement.clientWidth/Height`、`screen.*`、`getClientRects`、`Range` 的框、`IntersectionObserver`、橫向捲動清單、`aspect-ratio` 條件、`screenX/Y`、陀螺儀數值；自己 `new PointerEvent({clientX})` 造的事件會被換兩次。
+- **轉不了的**：系統鍵盤、系統對話框和分享面板、掛在 `<html>` 上的元素、`dialog.showModal` 和 popover。
+- 一起用的零件要 0.53.0 以上（樣式讀 `--pm-` 變數的那版），更舊的瀏海會用錯邊。
+- 範例 `demo/sideways.html`。手指測試在 `test/phone.mjs`（`test/sideways-play.mjs`）；iOS、App 內建瀏覽器、真機都還沒試。
+
 ## 轉橫時的約定
 
-有些手機鎖直向，遊戲會把整個畫面轉 90 度畫在直的網頁上。零件靠下面這組公開約定知道有沒有轉（現在只有約定，轉畫面的零件還沒做）。誰沒設，什麼都不變。
+零件靠下面這組公開約定知道畫面有沒有轉；`sideways` 照它做，遊戲自己轉畫面也要照做。誰沒設，什麼都不變。
 
 | 誰轉的畫面要做的事 | 內容 |
 |---|---|
 | `<html data-pm-turned="left">` 或 `"right"` | `left`：畫面的左緣在網頁上緣（手機往左躺）；沒轉就拿掉 |
 | 座標與大小講畫面的 | `clientX/Y`、`pageX/Y`、`getBoundingClientRect()`、`innerWidth/Height`；`position:fixed` 的東西排在畫面裡。打字時 `innerWidth/Height` 維持鍵盤出來前的值 |
-| `<html>` 上設變數 | `--pm-safe-top`、`-right`、`-bottom`、`-left`（畫面那一邊實際碰到的 `env()`）、`--pm-vw`（畫面寬的百分之一）；把畫面往網頁上方推開鍵盤時設 `--pm-turn-shift`（px）。都設在 `<html>` 的 `style` 上 |
+| `<html>` 上設變數 | `--pm-safe-top`、`-right`、`-bottom`、`-left`（畫面那一邊實際碰到的 `env()`）、`--pm-vw`（畫面寬的百分之一；`sideways` 另給 `--pm-vh` 和 `d`、`s`、`l` 開頭的版本、`--pm-pan-y`）；把畫面往網頁上方推開鍵盤時設 `--pm-turn-shift`（px）。都設在 `<html>` 的 `style` 上 |
 | 每次改變後 | 在 `window` 發 `resize` |
 | 鍵盤 | 打字處在 `[data-pm-keyboard]` 裡面的（`boardview`）自己避開鍵盤，不要替它推 |
 
 - 零件的樣式一律寫 `var(--pm-safe-top, env(safe-area-inset-top, 0px))`、`calc(70 * var(--pm-vw, 1vw))`，四邊各自寫全（打包時換 `env()` 的工具才認得到）；`test/turned.test.js` 會抓。
-- `@media` 和 `matchMedia`（`dash`、`caption` 的矮螢幕版）問到的仍是直的網頁，要由轉畫面的那一方處理。
+- `@media` 和 `matchMedia`（`dash`、`caption` 的矮螢幕版）問到的仍是直的網頁，要由轉畫面的那一方處理（`sideways` 有處理）。
 - 測試：`fingers` 看到這個屬性就用畫面座標操作（`docs/tools.md`）。
 
 ## 主迴圈
@@ -159,6 +190,8 @@ const { x, y, amount } = run.move;                // 每格讀它，取代 input
 
 ## 用現成還是自己寫（2026-12）
 
+- **直拿也畫成橫的：自己寫。** [pleaserotate.js](https://github.com/arscan/pleaserotate.js) 之類只叫玩家轉手機；用 CSS 旋轉的做法不換算手指座標和元素的框。從屍戰鬼島搬來（MIT，見 NOTICE）。
+
 - **搖桿：用 nipplejs。** MIT、還在維護、不綁框架。它不管手機邊緣返回、切背景放開、滑鼠穿透，由 `input` 補。
 - **點一下、直拿橫拿：自己寫。** 手勢套件會跟 nipplejs 搶同一隻手指，這裡只要分出點和滑，十幾行就夠。直橫用瀏覽器內建的 `matchMedia` 和 `resize`。
 - **固定幀數、開場紀錄：自己寫。** 各幾十行。three.js 和瀏覽器都沒有鎖幀的開關；線上錯誤服務（Sentry 之類）收不到「頁面被手機強制關掉」，因為那一刻沒有任何程式在跑。
@@ -196,6 +229,12 @@ const { x, y, amount } = run.move;                // 每格讀它，取代 input
 - 清單換列時用 `scrollIntoView` 會連遊戲的整頁一起捲：只改清單自己的 `scrollTop`（`modelist`）。
 - 畫面轉 90 度畫時（`data-pm-turned`），系統邊緣手勢仍從網頁左右緣開始，也就是畫面上下緣：`input` 的死區跟著換邊。
 - 畫面轉 90 度畫時，`env()` 和 `vw` 仍照直的網頁算，瀏海內距用錯邊：`buttons`、`menu` 改讀帶退路的 `--pm-` 變數。
+- 轉向前掛好的 `resize` 監聽比 `sideways` 早叫，聽到的是還沒轉的大小（`window` 上照掛的先後叫，`capture` 不會插隊）：有轉向變化時零件自己再發一次（`sideways`）。
+- 手指按著時換邊，座標整個翻過去，視角亂跳、搖桿卡住：換之前對按著的手指發 `pointercancel`（`sideways`）。
+- 快滑的慣性還在跑時遊戲改了捲動位置，被慣性蓋回去：位置被別人動過就停（`sideways`）。
+- 兩份 partmoor 各裝一次轉橫，座標換兩次：整頁只認第一個（`sideways`）。
+- 打包時換 `env()` 的工具把零件設變數的那行也換掉，變數指到自己：`sideways` 的 `env()` 字串不寫成整串。
+- `matchMedia` 每叫一次就多記一個監聽，永遠不放：有人聽 `change` 才記（`sideways`）。
 - 鍵盤捲動時，停著不動的滑鼠底下換了一列，選中被搶回去：只認滑鼠真的移動（`pointermove`），不用 `pointerenter`（`modelist`）。
 - 資料一更新就重做按鈕，正在按的那下會不見：按鈕照 `id` 沿用（`modelist`）。
 - 鎖定奔跑聽手指要聽在 `window` 的 capture：`input` 的搖桿區會把第二指攔掉，掛在元素上收不到（`spots`）。
