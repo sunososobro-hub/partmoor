@@ -32,6 +32,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `light` | 戶外打光：時辰（日月星、天空、霧、曝光）、電影色調、分層薄霧、跟著鏡頭的清楚影子、亮度倍率 | 自己寫，給 three.js |
 | `outdoor` | 戶外光照（WebGPU 版的 `light`）：陰影裡有天光和地面反上來的暖光、逆光發亮的霧、遠山一層一層退後、低處的薄霧、月光和星星、陰天、電影色調；可再加接觸陰影、反彈光、光束、光暈 | 自己寫，給 three.js r188 以上的 `WebGPURenderer`；接觸陰影、光暈用 three 的 GTAO、Bloom |
 | `models` | 從 R2 抓 meshmoor 的模型：版本由 meshmoor 決定，換模型不用改遊戲；抓不到就留著原本的方塊 | three.js 的 GLTFLoader 加一層 |
+| `assets` | 代號或路徑回素材網址清單（最好的在前）：設定檔換檔、打包備份、`_mid` `_far`、缺檔只報一次 | 自己寫，從鐵皮末日搬來；不綁 three.js |
 | `batch` | 幾百面牆、幾百張椅子一次畫完；每一個可以有自己的亮度，之後還能單獨晃動或藏起來 | three.js 的 InstancedMesh 加一層 |
 | `crowd` | 很多個會走會跑的人：每人自己的骨架和節奏，換裝或變殭屍不跳動，遠的自動換簡單模型、少算動作 | three.js 的 AnimationMixer 加一層 |
 | `horde` | 幾百到上千個會動的人一起畫：動作先算好存成一張圖，每人不用自己的骨架；近看的那幾個用 `crowd` | 自己寫，給 three.js |

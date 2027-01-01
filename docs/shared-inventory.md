@@ -99,7 +99,7 @@ load.done(); log.reach('遊戲中'); stats.event('start'); stats.playing(true); 
 |---|---|---|---|---|---|
 | 固定幀數 | `src/app/framePace.ts` | 手機不燙；`quality` 不會把鎖 30 當成慢 | 低，純計算 | **已抽** `pace` | #66 |
 | 開場失敗紀錄 | `src/app/startRecord.ts` | 手機強制關頁也查得到；連敗自動用輕量畫面 | 低，只寫本機 | **已抽** `startlog` | #66 |
-| 素材讀取 | `src/app/world/ModelLibrary.ts` | 換檔、備援、遠近三級不用每款寫；不用 three.js 也能用 | 中，錯了整個畫面沒東西 | 1 | #69 |
+| 素材讀取 | `src/app/world/ModelLibrary.ts` | 換檔、備援、遠近三級不用每款寫；不用 three.js 也能用 | 中，錯了整個畫面沒東西 | **已抽** `assets` | #69 |
 | 零件要的素材清單 | 只寫在說明裡 | 素材搬家馬上知道 | 低 | 1 | #70 |
 | 線上載入整批驗證 | `src/app/partmoorRelease.ts` | 不會半新半舊；混版看得出來 | 中，影響開場 | 1 | #71 |
 | 檢查與部署流程 | `.github/workflows/`、`tools/perfgate.mjs` | 新遊戲第一天就有檢查 | 中，會影響合併 | 1 | #67 |
@@ -132,5 +132,6 @@ load.done(); log.reach('遊戲中'); stats.event('start'); stats.playing(true); 
 - `pace`（`src/control/pace.js`）：這一格要不要跑、蓋著面板時要不要畫、鎖幀時怎麼餵 `quality`。
 - `device`（`src/data/device.js`）：弱手機、中手機、電腦；門檻和每級的起始畫質可改。
 - `startlog`（`src/data/startlog.js`）：上次走到哪、是不是突然斷掉、連敗幾次、要不要用輕量畫面。
+- `assets`（`src/perf/load/assets.js`）：代號或路徑回網址清單，換檔、打包備份、遠近三級；不綁 three.js。測試 `test/assets.test.js`、`test/assets.mjs`；遊戲換用另開單。
 
 試玩：`demo/starts.html`。測試：`test/device.test.js`、`test/pace.test.js`、`test/startlog.test.js`、`test/starts.mjs`（電腦、直拿、橫拿，真的把頁面弄掉再開）。主遊戲還沒換用，另開 tin-apocalypse #885。
