@@ -1,6 +1,6 @@
 # 操作、版面、主迴圈（`src/control/`）
 
-零件：`screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist` `spots` `sideways` `homepage`
+零件：`screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist` `spots` `sideways` `homepage` `interact`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -232,6 +232,20 @@ const { x, y, amount } = run.move;                // 每格讀它，取代 input
 - **按鈕版面表、鎖定奔跑：自己寫。** 現成的虛擬手把套件（nipplejs 之類）只管搖桿，固定版型的套件綁框架或自帶外觀；這裡只是幾個算式和幾個指標事件，從鐵皮末日搬來（MIT）。
 - **首頁模式清單：自己寫。** 現成的多綁框架或整套主題；要的只是一排按鈕、上下鍵和捲動。不併進 `menu`：那是蓋在遊戲上的暫停選單，版面和開關行為都不同。
 - **選單：自己寫。** 現成的多是某個框架的元件，或只管彈窗；分段切換、鍵帽、手機橫拿的兩欄、接暫停和操作都還是要自己做。版型參考 abyssal-garden（MIT，見 NOTICE）。
+
+## 附近能做什麼（`interact`）
+
+```js
+// offers：現在伸手範圍內的事，每個至少有 x、z；其他欄位（提示字、要做什麼）是遊戲的
+const offer = Partmoor.pickInteraction(offers, { x, z, yaw });   // 沒有就是 null
+prompt.textContent = offer ? offer.label : '';
+// 按動作鍵：offer?.run()
+```
+
+`yaw` 是 0 朝 +x、往 +z 變大；遊戲的角度不是這樣，就傳 `Math.atan2(前方z, 前方x)`。
+只算數字，電腦、手機直拿橫拿都一樣；提示畫在哪、用哪顆按鈕由遊戲做。
+
+用現成還是自己寫：自己寫。只是比角度的十幾行，沒有值得引入的函式庫。
 
 ## 已經踩過的坑
 

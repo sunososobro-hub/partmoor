@@ -80,3 +80,4 @@ export * from './control/view/homepage.js';
 export * from './world/sea/seawaves.js';
 export * from './world/land/mark/imprint.js';
 export * from './world/sky/weatherstate.js';
+export * from './control/play/interact.js';

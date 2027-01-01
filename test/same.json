@@ -23,6 +23,7 @@
     "grass": "GRASS_DEFAULTS createGrass placeRandom shareAt sowChunk tuftGeometry",
     "grime": "GRIME grimeNodes",
     "ground": "GROUND_GLSL SNOW_LOOK addSnowLight groundAlpine groundAlpineShare groundNodes groundRelief groundSoil layerGround mixGround snowNodes",
+    "interact": "pickInteraction",
     "homepage": "HOME_PAGE_DEFAULTS createHomePage homeModes",
     "horde": "createHorde rowsAt",
     "imprint": "IMPRINT_QUALITY IMPRINT_SURFACES createImprint",
