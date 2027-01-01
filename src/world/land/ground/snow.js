@@ -140,15 +140,19 @@ export function snowNodes(TSL, look = {}, { groundHash, groundNoise } = groundNo
 export function addSnowLight(THREE, TSL, material, { amount = 1, at, pixel = 0, noises, ...look } = {}) {
   const make = material.setupLightingModel;
   if (typeof THREE.PhysicalLightingModel !== 'function' || typeof make !== 'function') { console.warn('snow: not for this three.js or material, its light was left as it was'); return material; }
-  const { float, vec3, vec4, smoothstep, normalView, positionViewDirection, positionWorld, diffuseColor, cameraViewMatrix } = TSL, o = { ...SNOW_LOOK, ...look };
+  const { float, vec3, vec4, If, smoothstep, normalView, positionViewDirection, positionWorld, diffuseColor, cameraViewMatrix } = TSL, o = { ...SNOW_LOOK, ...look };
   material.setupLightingModel = function (builder) {
     const model = make.call(this, builder), { direct, indirectDiffuse } = model, { shine } = snowNodes(TSL, look, noises), much = float(amount);
     model.direct = function (light, b) {
       direct.call(this, light, b);
       const { lightDirection, lightColor, reflectedLight } = light, axis = cameraViewMatrix.mul(vec4(1, 0, 0, 0)).xyz;
-      const { body, spark } = shine({ at: at ?? positionWorld.xz, pixel, normal: normalView, toSun: lightDirection, toEye: positionViewDirection, axis });
-      reflectedLight.directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb).mul(body).mul(much));
-      if (o.quality !== 'low') reflectedLight.directSpecular.addAssign(lightColor.mul(spark).mul(smoothstep(.5, .9, much)));
+      const shineOn = () => {
+        const { body, spark } = shine({ at: at ?? positionWorld.xz, pixel, normal: normalView, toSun: lightDirection, toEye: positionViewDirection, axis });
+        reflectedLight.directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb).mul(body).mul(much));
+        if (o.quality !== 'low') reflectedLight.directSpecular.addAssign(lightColor.mul(spark).mul(smoothstep(.5, .9, much)));
+      };
+      // ground that may have snow mostly has none, and there are many lights
+      if (typeof amount === 'number') shineOn(); else If(much.greaterThan(0), shineOn);
     };
     model.indirectDiffuse = function (b) {
       indirectDiffuse.call(this, b);
