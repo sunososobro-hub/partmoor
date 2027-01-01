@@ -1,19 +1,5 @@
-/* partmoor 0.61.0 homepage | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
-(() => {
-'use strict';
-/* The home page of a game as a template: one layout (plain data, it can lie in a JSON file) says what is on it, in what order and in
- * which words; what is not in the layout is not on the page. The picture behind, the title at the top left, a line under it, the list of the
- * modes (createModeList, handed in), what lies under the list, and the corners. A mode names what it does by a code name, and the game hands
- * in what each code name does: adding, moving, renaming and hiding a mode changes the layout alone.
- * DOM only. It fills the box the game puts it in, on a computer and on a phone held either way. */
-
-const HOME_PAGE_DEFAULTS = {
-  colors: { accent: '#c8372d', accentText: '#fff', text: '#fff', tag: '#ffd27a', shade: 'rgba(0,0,0,.68)', panel: 'rgba(30,32,36,.86)', edge: '#888', badge: '#d9621e' },
-  titleShape: .667,        // height of the title's box as a share of its width
-  keyboard: true,          // false when the game hands its keys to key(e)
-};
-
-const CSS = `
+/* partmoor 0.62.0 homepage | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+(()=>{'use strict';const HOME_PAGE_DEFAULTS={colors:{accent:'#c8372d',accentText:'#fff',text:'#fff',tag:'#ffd27a',shade:'rgba(0,0,0,.68)',panel:'rgba(30,32,36,.86)',edge:'#888',badge:'#d9621e'},titleShape:.667,keyboard:true,};const CSS=`
 .pm-home{--pm-w:var(--pm-vw,1vw);--pm-h:var(--pm-vh,1vh);--pm-in-t:var(--pm-safe-top,env(safe-area-inset-top,0px));--pm-in-r:var(--pm-safe-right,env(safe-area-inset-right,0px));
 --pm-in-b:var(--pm-safe-bottom,env(safe-area-inset-bottom,0px));--pm-in-l:var(--pm-safe-left,env(safe-area-inset-left,0px));
 --pm-sign:min(calc(32*var(--pm-w)),calc(52*var(--pm-h)));
@@ -67,116 +53,14 @@ background:var(--pm-badge);color:#fff;font-size:12px;font-weight:900;line-height
 .pm-home-line[hidden]{display:none}
 .pm-home-line:not([hidden])+.pm-home-modes{margin-top:0}
 }
-`;
-const CORNERS = ['top-right', 'bottom-right', 'bottom'];
-
-/**
- * The modes of a layout with what they do put in, for createModeList.
- * @param {object[]} modes   [{id, label, sub, color, stat, hidden, action}] in the order shown, or groups {id, label, items: [the same]}
- * @param {object} actions   code name -> what it does, or {onPick, hidden, sub}: what only the running game knows. `hidden` of either side hides;
- *                           `sub` of the game replaces that of the layout unless it is left out. The code name is `action`, or else `id`
- * A mode with a code name the game does not know is left out, and the console says so.
- */
-function homeModes(modes, actions = {}) {
-  return (modes || []).filter(Boolean).flatMap(mode => {
-    if (Array.isArray(mode.items)) return [{ ...mode, items: homeModes(mode.items, actions) }];
-    const name = mode.action ?? mode.id, known = Object.prototype.hasOwnProperty.call(actions, name) ? actions[name] : null;
-    if (!known) { if (!mode.hidden) console.warn(`home page: nothing is called "${name}", so it is not shown`); return []; }
-    const does = typeof known === 'function' ? { onPick: known } : known;
-    return [{ ...mode, sub: does.sub ?? mode.sub, hidden: !!(mode.hidden || does.hidden), onPick: does.onPick }];
-  });
-}
-
-/**
- * @param {object} opts  HOME_PAGE_DEFAULTS plus:
- *   parent    where it goes (document.body); it fills that box, which has a position
- *   list      Partmoor.createModeList, when the layout has modes
- *   layout    {background: {image (an address), at, upright (object-position, held either way)}, title, tagline: text or {text, only: 'upright'},
- *             modes (see homeModes), selected, open, hints (see createModeList), foot: [piece], corners: {'top-right' | 'bottom-right' | 'bottom': [piece]},
- *             colors, titleShape}
- *             title: text, or a piece. piece: {text} small words; {text, href, stat} a button that leads there; {badge: ['12', '+'], label} a small
- *             sign, big from its second part on; {node: name} a box the game fills (see slot)
- *   actions   what the modes do, see homeModes
- * @returns {{element, modes, slot(name), key(event), update({layout, actions}), destroy()}}   modes: what createModeList gave, null without modes
- */
-function createHomePage(opts = {}) {
-  let o = { ...HOME_PAGE_DEFAULTS, ...opts };
-  const doc = o.document || document;
-  const make = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const style = make('style', '', CSS), root = make('div', 'pm-home'), art = make('div', 'pm-home-art'), image = make('img'), shade = make('div', 'pm-home-shade');
-  const title = make('div', 'pm-home-title'), column = make('div', 'pm-home-column'), line = make('p', 'pm-home-line'), box = make('div', 'pm-home-modes'), foot = make('div', 'pm-home-foot');
-  const corners = Object.fromEntries(CORNERS.map(at => [at, make('div', `pm-home-corner pm-home-${at}`)]));
-  image.alt = ''; image.draggable = false; art.append(image); column.append(line, box);
-  root.append(art, shade, title, column, ...Object.values(corners));
-  doc.head.append(style); (o.parent || doc.body).append(root);
-
-  const slots = new Map(), drawn = new Map();   // name -> the game's box; box -> what lies in it, as text
-  let modes = null;
-  /** The box of {node: name}: the same one for as long as the page is there, so what the game put in stays */
-  function slot(name) {
-    if (!slots.has(name)) slots.set(name, make('div', 'pm-home-slot'));
-    return slots.get(name);
-  }
-  function piece(p) {
-    if (p.node) return slot(p.node);
-    if (p.badge) {
-      const [first, ...rest] = [].concat(p.badge), e = make('span', 'pm-home-badge', first);
-      if (rest.length) e.append(make('b', '', rest.join('')));
-      if (p.label) { e.setAttribute('role', 'img'); e.setAttribute('aria-label', p.label); }
-      return e;
-    }
-    const e = make(p.href ? 'a' : 'span', p.href ? 'pm-home-link' : 'pm-home-note', p.text);
-    if (p.href) e.href = p.href;
-    if (p.stat) e.dataset.stat = p.stat;
-    return e;
-  }
-  // drawn again only when it changed: a link being pressed is not swapped away under the finger
-  function fill(into, pieces) {
-    const list = (pieces || []).filter(Boolean), now = JSON.stringify(list);
-    into.hidden = !list.length;
-    if (drawn.get(into) === now) return;
-    drawn.set(into, now); into.replaceChildren(...list.map(piece));
-  }
-
-  function draw() {
-    const l = o.layout || {}, colors = { ...HOME_PAGE_DEFAULTS.colors, ...o.colors, ...l.colors }, back = l.background;
-    for (const name of ['text', 'shade', 'panel', 'edge', 'badge']) root.style.setProperty('--pm-' + name, colors[name]);
-    root.style.setProperty('--pm-title-shape', l.titleShape ?? o.titleShape);
-    for (const [name, at] of [['--pm-art-at', back?.at], ['--pm-art-upright', back?.upright]]) if (at) root.style.setProperty(name, at); else root.style.removeProperty(name);
-    image.hidden = !back?.image;
-    if (back?.image && image.getAttribute('src') !== back.image) image.src = back.image;
-    title.hidden = !l.title;
-    if (typeof l.title === 'string') { if (drawn.get(title) !== l.title) { drawn.set(title, l.title); title.replaceChildren(make('h1', '', l.title)); } } else if (l.title) fill(title, [l.title]);
-    const words = typeof l.tagline === 'string' ? { text: l.tagline } : l.tagline;
-    line.hidden = !words?.text; line.textContent = words?.text ?? ''; line.classList.toggle('pm-home-upright', words?.only === 'upright');
-    column.hidden = !l.modes && !words?.text && !l.foot?.length; shade.hidden = column.hidden; box.hidden = !l.modes;
-    if (l.modes) {
-      const now = { items: homeModes(l.modes, o.actions), selected: l.selected ?? null, colors: { accent: colors.accent, accentText: colors.accentText, text: colors.text, tag: colors.tag }, ...(l.hints && { hints: l.hints }) };
-      if (modes) modes.update(now); else {
-        if (typeof o.list !== 'function') throw new Error('createHomePage: hand in list (Partmoor.createModeList of `modelist`)');
-        modes = o.list({ ...now, document: doc, parent: box, open: l.open ?? null, keyboard: o.keyboard });
-      }
-    }
-    fill(foot, l.foot);
-    const under = modes && l.modes ? modes.footer : column;
-    if (foot.parentNode !== under) under.append(foot);
-    for (const at of CORNERS) fill(corners[at], l.corners?.[at]);
-  }
-  draw();
-
-  return {
-    element: root,
-    get modes() { return modes; },
-    slot,
-    /** Up, down and Enter, when the game holds the keys itself (keyboard: false). True when the key was the list's. */
-    key: e => !!modes && !box.hidden && modes.key(e),
-    /** Change the layout or the actions; drawn again at once. */
-    update(next) { o = { ...o, ...next }; draw(); },
-    destroy() { modes?.destroy(); root.remove(); style.remove(); },
-  };
-}
-
-const P = globalThis.Partmoor ??= { parts: {} };
-Object.assign(P, { HOME_PAGE_DEFAULTS, homeModes, createHomePage });
-P.parts.homepage = '0.61.0';
-})();
+`;const CORNERS=['top-right','bottom-right','bottom'];function homeModes(modes,actions={}){return(modes||[]).filter(Boolean).flatMap(mode=>{if(Array.isArray(mode.items))return[{...mode,items:homeModes(mode.items,actions)}];const name=mode.action??mode.id,known=Object.prototype.hasOwnProperty.call(actions,name)?actions[name]:null;if(!known){if(!mode.hidden)console.warn(`home page: nothing is called "${name}", so it is not shown`);return[];}
+const does=typeof known==='function'?{onPick:known}:known;return[{...mode,sub:does.sub??mode.sub,hidden:!!(mode.hidden||does.hidden),onPick:does.onPick}];});}
+function createHomePage(opts={}){let o={...HOME_PAGE_DEFAULTS,...opts};const doc=o.document||document;const make=(tag,cls,text)=>{const e=doc.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};const style=make('style','',CSS),root=make('div','pm-home'),art=make('div','pm-home-art'),image=make('img'),shade=make('div','pm-home-shade');const title=make('div','pm-home-title'),column=make('div','pm-home-column'),line=make('p','pm-home-line'),box=make('div','pm-home-modes'),foot=make('div','pm-home-foot');const corners=Object.fromEntries(CORNERS.map(at=>[at,make('div',`pm-home-corner pm-home-${at}`)]));image.alt='';image.draggable=false;art.append(image);column.append(line,box);root.append(art,shade,title,column,...Object.values(corners));doc.head.append(style);(o.parent||doc.body).append(root);const slots=new Map(),drawn=new Map();let modes=null;function slot(name){if(!slots.has(name))slots.set(name,make('div','pm-home-slot'));return slots.get(name);}
+function piece(p){if(p.node)return slot(p.node);if(p.badge){const[first,...rest]=[].concat(p.badge),e=make('span','pm-home-badge',first);if(rest.length)e.append(make('b','',rest.join('')));if(p.label){e.setAttribute('role','img');e.setAttribute('aria-label',p.label);}
+return e;}
+const e=make(p.href?'a':'span',p.href?'pm-home-link':'pm-home-note',p.text);if(p.href)e.href=p.href;if(p.stat)e.dataset.stat=p.stat;return e;}
+function fill(into,pieces){const list=(pieces||[]).filter(Boolean),now=JSON.stringify(list);into.hidden=!list.length;if(drawn.get(into)===now)return;drawn.set(into,now);into.replaceChildren(...list.map(piece));}
+function draw(){const l=o.layout||{},colors={...HOME_PAGE_DEFAULTS.colors,...o.colors,...l.colors},back=l.background;for(const name of['text','shade','panel','edge','badge'])root.style.setProperty('--pm-'+name,colors[name]);root.style.setProperty('--pm-title-shape',l.titleShape??o.titleShape);for(const[name,at]of[['--pm-art-at',back?.at],['--pm-art-upright',back?.upright]])if(at)root.style.setProperty(name,at);else root.style.removeProperty(name);image.hidden=!back?.image;if(back?.image&&image.getAttribute('src')!==back.image)image.src=back.image;title.hidden=!l.title;if(typeof l.title==='string'){if(drawn.get(title)!==l.title){drawn.set(title,l.title);title.replaceChildren(make('h1','',l.title));}}else if(l.title)fill(title,[l.title]);const words=typeof l.tagline==='string'?{text:l.tagline}:l.tagline;line.hidden=!words?.text;line.textContent=words?.text??'';line.classList.toggle('pm-home-upright',words?.only==='upright');column.hidden=!l.modes&&!words?.text&&!l.foot?.length;shade.hidden=column.hidden;box.hidden=!l.modes;if(l.modes){const now={items:homeModes(l.modes,o.actions),selected:l.selected??null,colors:{accent:colors.accent,accentText:colors.accentText,text:colors.text,tag:colors.tag},...(l.hints&&{hints:l.hints})};if(modes)modes.update(now);else{if(typeof o.list!=='function')throw new Error('createHomePage: hand in list (Partmoor.createModeList of `modelist`)');modes=o.list({...now,document:doc,parent:box,open:l.open??null,keyboard:o.keyboard});}}
+fill(foot,l.foot);const under=modes&&l.modes?modes.footer:column;if(foot.parentNode!==under)under.append(foot);for(const at of CORNERS)fill(corners[at],l.corners?.[at]);}
+draw();return{element:root,get modes(){return modes;},slot,key:e=>!!modes&&!box.hidden&&modes.key(e),update(next){o={...o,...next};draw();},destroy(){modes?.destroy();root.remove();style.remove();},};}
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{HOME_PAGE_DEFAULTS,homeModes,createHomePage});P.parts.homepage='0.62.0';})();
