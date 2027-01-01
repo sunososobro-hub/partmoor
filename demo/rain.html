@@ -1,0 +1,27 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>partmoor 雨（WebGPU）</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#8ea3b0;color:#fff;font:15px/1.45 system-ui,sans-serif}canvas{display:block}#bar{position:fixed;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;align-items:center;text-shadow:0 1px 3px #000}button{font:inherit;min-height:44px;padding:8px 16px;border:0;border-radius:8px;background:#f0e2bd;color:#2a2010}button[aria-pressed=true]{background:#1d4f66;color:#fff}</style>
+<div id="bar"><button id="rain" aria-pressed="false">下雨</button><button id="night" aria-pressed="false">夜裡</button><button id="in" aria-pressed="false">走進屋裡</button><span id="n"></span></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js"}}</script>
+<script type="module">
+// Rain on WebGPURenderer, moved by one weather state together with the clouds, the mist and the wet ground.  ?gl=1 uses WebGL 2  ?still=1 no clock of its own (for tests)
+import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';
+import { createRain } from '../src/world/sky/rain.js'; import { createWeatherState } from '../src/world/sky/weatherstate.js'; import { createOutdoorLight } from '../src/world/sky/outdoor.js';
+const q = new URLSearchParams(location.search), $ = id => document.getElementById(id), R = new THREE.WebGPURenderer({ antialias: true, forceWebGL: q.has('gl') }); await R.init(); document.body.appendChild(R.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .1, 3000), sun = new THREE.DirectionalLight(), light = createOutdoorLight(THREE, TSL, { sun, cloudLayer: true }); scene.add(sun, sun.target, light.fill); scene.backgroundNode = light.skyNode; scene.fogNode = light.airNode; light.filmColor(R);
+const weather = createWeatherState({ weather: 'fair', seed: 3, windFrom: 285, easeSeconds: 2, surfaces: { ground: { wets: 6, dries: 20 } } }), s = weather.state, rain = createRain(THREE, { TSL, drops: 2400 }); scene.add(rain.object);
+const wet = TSL.uniform(0).setGroup(TSL.renderGroup), stone = (color, flat) => { const m = new THREE.MeshStandardNodeMaterial({ roughness: 1 }), c = TSL.color(color).mul(TSL.mx_noise_float(TSL.positionWorld.mul(1.7)).mul(.12).add(1)); m.colorNode = c.mul(wet.mul(flat ? -.6 : -.3).add(1)); m.roughnessNode = TSL.float(.95).sub(wet.mul(flat ? .55 : .1)); return m; };
+const wall = stone('#a79a86'), dark = stone('#5d5148'), box = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); scene.add(o); };
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000).rotateX(-Math.PI / 2), stone('#77705f', true)); scene.add(ground);
+box(7, 4, 6, wall, -7, 2, -14); box(7.8, .5, 6.8, dark, -7, 4.2, -14); box(6, 3, 5, wall, 9, 1.5, -20); box(6.8, .5, 5.8, dark, 9, 3.2, -20); for (let i = 0; i < 7; i++) box(.16, 1.1, .16, dark, -4.5 + i * 1.7, .55, -8.5); box(10.4, .1, .07, dark, .6, .95, -8.5); for (let i = 0; i < 9; i++) box(8 + i * 3 % 7, 9 + i * 5 % 11, 8, wall, -70 + i * 18, 5, -90 - i * 7 % 30);
+function size() { R.setPixelRatio(Math.min(devicePixelRatio, 1.5)); R.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 1 ? 74 : 54; camera.position.set(0, 1.7, 3); camera.rotation.set(.02, 0, 0); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); } size(); addEventListener('resize', size);
+const on = { rain: false, night: false, in: false }; for (const k in on) $(k).onclick = () => { on[k] = !on[k]; $(k).setAttribute('aria-pressed', String(on[k])); if (k === 'rain') weather.set(on.rain ? 'rain' : 'fair'); };
+const toSun = new THREE.Vector3(), toMoon = new THREE.Vector3(.3, .6, -.5).normalize();
+function step(dt) {
+  weather.update(dt, camera.position); wet.value = s.wetness; toSun.set(.45, on.night ? -.5 : .5, -.6).normalize(); light.apply({ toSun, toMoon, ground: 0, clouds: s.clouds, mist: s.mist, nightFill: 3 }); sun.position.copy(light.toLight).multiplyScalar(500);
+  rain.update(dt, camera, { amount: s.rain, wind: s.wind, inside: on.in });
+  rain.uniforms.uColor.value.setRGB(...light.moment.horizon).multiplyScalar(on.night ? 14 : 1.7);   // as bright as the sky it falls from, a little more
+}
+function draw() { R.info.reset(); R.render(scene, camera); $('n').textContent = `雨 ${s.rain.toFixed(2)}　地濕 ${s.wetness.toFixed(2)}　${R.info.render.drawCalls} 次繪製・${R.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'}`; return R.info.render.drawCalls; }
+window.demo = { THREE, R, scene, camera, rain, s, step, draw, run(seconds) { for (let t = 0; t < seconds; t += 1 / 30) step(1 / 30); return draw(); } };
+if (!q.has('still')) { let last = performance.now(); R.setAnimationLoop(now => { step(Math.min(.1, (now - last) / 1000)); last = now; draw(); }); }
+</script>

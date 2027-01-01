@@ -79,7 +79,8 @@
     "warmup": "createWarmup",
     "water": "CLEAR_WATER FLOW_WATER WATER_DEFAULTS clearWaterNodes createWater flowWaterNodes rippleNoise waveNoise",
     "wear": "wearOn",
-    "weather": "WEATHER_DEFAULTS createWeather fetchFor temperatureAt"
+    "weather": "WEATHER_DEFAULTS createWeather fetchFor temperatureAt",
+    "weatherstate": "WEATHERS WEATHER_STATE_DEFAULTS createWeatherState stepSnowCover stepWetness windVector"
   },
   "numbers": {
     "light": "3dcd5bec276a3103edaedd0d",
