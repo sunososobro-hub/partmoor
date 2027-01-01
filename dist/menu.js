@@ -1,4 +1,4 @@
-/* partmoor 0.48.0 menu | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.49.0 menu | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* The menu over a game: the picture behind goes dark and soft, a big title, one big button to go on, smaller ones under it, the picture
@@ -341,5 +341,5 @@ function createMenu(opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { MENU_DEFAULTS, createMenu });
-P.parts.menu = '0.48.0';
+P.parts.menu = '0.49.0';
 })();
