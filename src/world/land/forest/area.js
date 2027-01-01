@@ -15,6 +15,7 @@ import { forestMaterial } from './plants.js';
  *   plants(x, z)   the same for the undergrowth (default: like trees)
  *   edge(x, z)     0..1, open places in the sun such as a roadside: silvergrass, shrubs and flowers there, ferns and taro in the shade
  *   cedar(x, z, h), bamboo(x, z, h)   0..1; by default cedars come in from 500 m up and bamboo stays below 1,100 m
+ *   mix(x, z, h), mixEdge             which big trees grow where, for somebody who knows: see forestRules. null there = cedar and bamboo as above
  *   sun            a DirectionalLight, followed every frame
  * @returns {{object, update(dt, camera), setAmount(0..1), uniforms, rules, coverMap(size), stats(), dispose()}}
  */

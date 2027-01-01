@@ -1,4 +1,4 @@
-/* partmoor 0.68.0 motion | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.69.0 motion | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';const{clamp,smooth01:smooth}=(()=>{const clamp=(x,a,b)=>x<a?a:x>b?b:x;const clamp01=x=>Math.max(0,Math.min(1,x));const smoothCurve=t=>t*t*(3-2*t);const smooth01=x=>{const t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);};const smoothBetween=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};return{clamp,smooth01};})();const LEGS=[['Thigh.L','Shin.L','Foot.L'],['Thigh.R','Shin.R','Foot.R']];const LEG_BONES=new Set(['Root',...LEGS.flat()]);const TAU=Math.PI*2,near=a=>a-TAU*Math.round(a/TAU);function mul(o,i,a,j,b,k){const ax=a[j],ay=a[j+1],az=a[j+2],aw=a[j+3],bx=b[k],by=b[k+1],bz=b[k+2],bw=b[k+3];o[i]=aw*bx+ax*bw+ay*bz-az*by;o[i+1]=aw*by-ax*bz+ay*bw+az*bx;o[i+2]=aw*bz+ax*by-ay*bx+az*bw;o[i+3]=aw*bw-ax*bx-ay*by-az*bz;}
 function rotate(o,i,q,j,x,y,z){const a=q[j],b=q[j+1],c=q[j+2],w=q[j+3],tx=2*(b*z-c*y),ty=2*(c*x-a*z),tz=2*(a*y-b*x);o[i]=x+w*tx+b*tz-c*ty;o[i+1]=y+w*ty+c*tx-a*tz;o[i+2]=z+w*tz+a*ty-b*tx;}
 function unit(q,i){const l=1/(Math.hypot(q[i],q[i+1],q[i+2],q[i+3])||1);q[i]*=l;q[i+1]*=l;q[i+2]*=l;q[i+3]*=l;}
@@ -44,4 +44,4 @@ for(const k of[0,1]){const[h,n,a]=b.legs[k],[tx,ty,tz,ot]=goal[k],hx=P[h*3],hy=P
 m.short+=(Math.min(.12,m.short+lacking)-m.short)*(1-Math.exp(-dt*14))-m.short*dt*2.5;m.drop+=(low-m.short-m.drop)*(1-Math.exp(-dt*12));}
 const order=[];return{near:most,body,person,update(people,dt,eye){order.length=0;for(const m of people){m.away=Math.hypot(m.x-eye.x,(m.y-eye.y)||0,m.z-eye.z)/m.scale;order.push(m);}
 order.sort((a,b)=>a.away-b.away);for(let i=0;i<order.length;i++){const m=order[i],full=i<this.near&&m.away<reach*(m.detail?1.15:1);m.detail=full?1:0;m.owed+=dt;const every=full||!m.ready||m.once?1:m.away<middle?2:3;if(m.wait++%every)continue;step(m,m.owed);m.owed=0;}},};}
-const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{readMotions,createMotion});P.parts.motion='0.68.0';})();
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{readMotions,createMotion});P.parts.motion='0.69.0';})();
