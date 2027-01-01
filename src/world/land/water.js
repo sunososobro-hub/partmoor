@@ -454,10 +454,12 @@ export function clearWaterNodes(TSL) {
       const bankside = mirrored(drawn, behind, way, vec3(flat.x, flat.y.abs(), flat.z), mirror.greaterThan(.025), o);
       light = mix(light, bankside.rgb.mul(mirror), bankside.a);
     }
+    // waves only add to it: where they die out the water goes on into water without them, and no edge may be seen there
+    const plain = float(o.roughness).add(smoothstep(.03, .8, pixel).mul(.2));
     return {
       color: mix(water.mul(mirror.oneMinus()), tint(o.foam), foam), light, normal, foam,
       // ripples that a pixel swallows would leave a glaring sheet under the sun
-      roughness: mix(waves ? float(o.roughness).max(waves.roughness) : float(o.roughness).add(smoothstep(.03, .8, pixel).mul(.2)), o.foamRoughness, foam),
+      roughness: mix(waves ? plain.max(waves.roughness) : plain, o.foamRoughness, foam),
     };
   };
   // The kind of depth must be the very one that is drawn into, or the graphics card refuses to copy it and nothing is seen: three.js r188 always makes the plain one
