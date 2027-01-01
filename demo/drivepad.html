@@ -1,0 +1,28 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>partmoor 開車面板範例</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:linear-gradient(#5b8bb0,#c9a46a 55%,#4a4a4e 56%,#26262a);color:#fff;font:16px/1.45 system-ui,sans-serif}
+#info{position:fixed;left:12px;top:12px;white-space:pre;font:13px/1.5 monospace;pointer-events:none}
+.my-wheel,.my-gas,.my-brake{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+.my-wheel{left:calc(12px + env(safe-area-inset-left,0px));width:min(46vw,240px)}
+.my-gas{right:calc(12px + env(safe-area-inset-right,0px))}
+.my-brake{right:calc(104px + env(safe-area-inset-right,0px))}
+@media (max-width:360px){.my-wheel{width:130px}.my-gas,.my-brake{width:68px}.my-brake{right:calc(88px + env(safe-area-inset-right,0px))}}
+.lit{outline:2px solid #fc0}</style>
+<div id="info"></div>
+<script src="../dist/buttons.js"></script>
+<script src="../dist/drive.js"></script>
+<script src="../dist/drivepad.js"></script>
+<script>
+const P = Partmoor, spec = { length: 4.6, width: 1.8, maxSpeed: 16, reverseSpeed: 4, acceleration: 4, braking: 10, drag: 1.5, turnRadius: 5, grip: 6, lean: 0 };
+const car = P.createDriveState({ x: 0, z: 0, heading: 0 });
+const pad = P.createDrivePad({ press: P.press, speed: () => car.speed, classes: { wheel: 'my-wheel', gas: 'my-gas', brake: 'my-brake', pressed: 'lit' } });
+P.guardTouch([pad.wheel, pad.gas, pad.brake]);
+const seen = { input: pad.step(0) }, info = document.getElementById('info');
+let last = performance.now();
+requestAnimationFrame(function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  seen.input = pad.step(car.speed); P.stepDrive(car, seen.input, spec, dt, 1, () => 0);
+  info.textContent = `速度 ${car.speed.toFixed(1)} m/s\n油門 ${seen.input.throttle}  方向 ${seen.input.steer.toFixed(2)}  手煞車 ${seen.input.handbrake ? '開' : '關'}`;
+  requestAnimationFrame(frame);
+});
+window.demo = { pad, car, seen };
+</script></html>

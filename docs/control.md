@@ -1,6 +1,6 @@
 # 操作、版面、主迴圈（`src/control/`）
 
-零件：`screen` `input` `buttons` `pause` `loop` `pace` `menu`
+零件：`screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -66,15 +66,38 @@ gear.onclick = () => menu.toggle();
 
 按一顆按鈕選單就關上（`keep: true` 的留著）。`node` 放遊戲自己的東西（搜尋框之類）。字和狀態變了叫 `refresh()`。範例 `demo/menu.html`。
 
+## 手機開車面板
+
+```js
+const pad = Partmoor.createDrivePad({
+  press: Partmoor.press, speed: () => car.speed,           // 公尺／秒，倒車是負的
+  labels: { wheel: '方向', gas: '油門', brake: '煞車' },
+  deadZone: 0.08, classes: { wheel: 'my-wheel', gas: 'my-gas', brake: 'my-brake', pressed: 'on' },
+});
+pad.hidden = !screen.touch || !inCar;                       // 下車、開選單：藏起來並放開
+Partmoor.stepDrive(state, pad.step(state.speed), spec, dt); // 每格：{ throttle, steer, handbrake }
+```
+
+- `wheel`、`gas`、`brake` 放哪裡、多大由遊戲的 CSS 決定（預設 `position:relative`，要自己改成 `fixed`／`absolute`）；一個 class 的規則就蓋得掉內建樣子。顏色：`--pad-glass`、`--pad-line`、`--pad-ink`、`--pad-lit`。
+- `css: false` 不放內建樣子：遊戲的 CSS 要自己寫 `touch-action:none`、`[hidden]`、旋鈕照 `--steer` 的位置。
+- 長按會跳選字的手機：`Partmoor.guardTouch([pad.wheel, pad.gas, pad.brake])`。
+- 切到背景、視窗失焦、設 `hidden` 都會放開；遊戲開自己的選單時叫 `pad.release()`。
+- 踏板左右都可以；上下疊著放時不能滑著換。鍵盤照舊用 `drive` 的 `getDriveInput`。
+- 範例 `demo/drivepad.html`。
+
 ## 用現成還是自己寫（2026-12）
 
 - **搖桿：用 nipplejs。** MIT、還在維護、不綁框架。它不管手機邊緣返回、切背景放開、滑鼠穿透，由 `input` 補。
 - **點一下、直拿橫拿：自己寫。** 手勢套件會跟 nipplejs 搶同一隻手指，這裡只要分出點和滑，十幾行就夠。直橫用瀏覽器內建的 `matchMedia` 和 `resize`。
 - **固定幀數、開場紀錄：自己寫。** 各幾十行。three.js 和瀏覽器都沒有鎖幀的開關；線上錯誤服務（Sentry 之類）收不到「頁面被手機強制關掉」，因為那一刻沒有任何程式在跑。
 
+- **開車面板：自己寫。** 搖桿套件（nipplejs）只管一支搖桿，沒有踏板、滑著換踏板和煞停後倒車；從鐵皮末日搬來（MIT）。
 - **選單：自己寫。** 現成的多是某個框架的元件，或只管彈窗；分段切換、鍵帽、手機橫拿的兩欄、接暫停和操作都還是要自己做。版型參考 abyssal-garden（MIT，見 NOTICE）。
 
 ## 已經踩過的坑
+
+- 踏板滑著換只比左右：煞車放右邊或兩塊上下疊，一動手指就變煞車（`drivepad` 照兩塊的位置判斷）。
+- 面板放開後手指還按著，一動方向又回來：放開時連手指一起忘掉，要重新按（`drivepad`）。
 
 - 有的遊戲在直拿的手機上把整頁轉成橫的，照視窗寬高排的版面（media query）會排錯：選單照自己的大小排（`menu`）。
 - 選單開著時按鍵還傳到遊戲：在最外面攔下來，但選單裡的輸入框要照常打字（`menu`）。

@@ -16,7 +16,7 @@
 
 | 資料夾 | 放什麼 | 零件 |
 |---|---|---|
-| `src/control/` | 輸入、按鈕、版面、主迴圈 | `screen` `input` `buttons` `pause` `loop` `pace` `menu` |
+| `src/control/` | 輸入、按鈕、版面、主迴圈 | `screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` |
 | `src/data/` | 存檔、亂數、線上數字、裝置 | `save` `random` `config` `startlog` `device` |
 | `src/people/` | 人、動作、布娃娃、載具、人群 | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` |
 | `src/people/move/` | 人在特別的地方怎麼動：游泳、卡住脫困 | `swim` `unstuck` |
@@ -56,6 +56,7 @@
 | 貼在人身上、跟著彎的東西：繃帶、傷口、臂章、錶帶（不用 three.js） | `wear`（傷口貼圖在 meshmoor `base/textures/skin/wounds.webp`） |
 | 人不像塑膠：皮膚的明暗交界柔和偏紅、布邊有細毛亮邊、頭髮有光帶，一個材質一次畫完 | `bodylight`（three.js r180 以上、`WebGPURenderer`） |
 | 遊戲中的選單：後面變暗變糊、大標題、「繼續」大按鈕、畫質分段切換、電腦的鍵帽說明、其他收進「更多」、最下面 GitHub／Support；直拿橫拿都排得下 | `menu`（字、按鈕、顏色、連結由遊戲給；接 `pause`、`input`、`quality`） |
+| 手機開車：左手拖的方向滑桿、右手油門和煞車踏板（滑著換、煞停後再按才倒車） | `drivepad`（接 `buttons` 的 `press`、`drive` 的 `stepDrive`；字、樣子、死區由遊戲給） |
 | 主迴圈，60 和 120 Hz 手機跑一樣快 | `loop` |
 | 手機鎖 30 格不發燙；選單、暫停、面板底下少畫 | `pace`（鎖幀時用它的 `ticks` 餵 `quality`） |
 | 開場前分出弱手機、中手機、電腦（載多遠、貼圖多大、畫質從哪一級開始） | `device`（每級給什麼由遊戲決定） |
