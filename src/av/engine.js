@@ -7,6 +7,8 @@
  *   shift       seconds without power at a gear change (0.15), drop: share of the revs kept going up (0.7)
  *   rise, fall  seconds the revs take to follow, up and down
  *   idleRate, driveRate  [playback rate at rest, added at full revs]
+ * mixEngineLoops(rpm, loops, [from, to]) for an engine with more recordings than two: `loops` are the real revs per minute each was made at, rising;
+ *   `from` and `to` are the revs at rpm 0 and 1. Out: {revs, loops: [{gain, rate}]}, two neighbours heard at a time, as loud together as one alone.
  * Out: {rpm 0..1, idleGain, driveGain, idleRate, driveRate}, geared also {gear (from 0), shift (seconds left)} */
 import { clamp01 as unit } from '../base/math.js';
 
@@ -62,4 +64,15 @@ export function stepCvtEngine(rpm, frame, maxSpeed, seconds, spec = {}) {
   const target = unit(Math.max(speed * 0.78, gas * 0.68 + speed * 0.32));
   const next = unit(rpm + (target - rpm) * (1 - Math.exp(-Math.max(0, seconds) / (target > rpm ? rise : fall))));
   return { rpm: next, ...layers(next, unit((next - 0.12) / 0.76), 0.72 + next * 0.28, idleRate, driveRate) };
+}
+
+/** One engine out of several loops, each recorded at its own revs. `rpm` 0..1 as the two above give it */
+export function mixEngineLoops(rpm, loops, [from, to]) {
+  const revs = from + unit(rpm) * (to - from), last = loops.length - 1;
+  const over = loops.findIndex(made => made > revs);
+  const low = over < 0 ? last : Math.max(0, over - 1), high = Math.min(last, low + 1);
+  const share = high === low ? 0 : unit(Math.log(revs / loops[low]) / Math.log(loops[high] / loops[low]));
+  return { revs, loops: loops.map((made, i) => ({
+    gain: i === low ? Math.cos(share * Math.PI / 2) : i === high ? Math.sin(share * Math.PI / 2) : 0, rate: revs / made,
+  })) };
 }

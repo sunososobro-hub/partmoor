@@ -194,6 +194,12 @@ const free = createSwim({ float: .6, hold: true, dive: 30 });            // 自�
 const f = free.step({ depth, pitch, dive, up, forward }, seconds);       // forward：沿視線的 m/s，倒退是負的
 ```
 
+## 騎士往彎內移（`sit`）
+`sitPose(person, seat, how)` 的 `how` 除了坐姿，還能讓騎士在過彎時移到內側；手和腳留在原處，不給就跟以前一樣。
+- `side`（屁股往 +x 移幾公尺）、`roll`（背往 +x 倒幾弧度）、`headRoll`、`headYaw`（頭）、`knees: [+x 那腳, -x 那腳]`（膝蓋往外張多少，預設 .12）、`footPitch`（腳尖朝下）。
+- 遊戲可以先算直坐、最左、最右三個姿勢，畫的時候照傾角在中間混，不用每格重算骨架。
+- 移太多手會搆不到把手：把 `hipFront` 放寬，讓屁股能往前坐。
+
 ## 已經踩過的坑
 
 - 加長袖時手臂的布直接沿用皮膚的 UV 會染上膚色；袖子和手要切成兩片，各用各的圖。

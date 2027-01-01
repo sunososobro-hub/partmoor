@@ -2,6 +2,8 @@
  * skinning that takes '<bone>.rotation'. No three.js. Bones as `people` names them.
  *   seat = { seatTop, grip: [x, y, z] (right one; the left is mirrored), gripRadius, floor, ankle: [x, z] }   metres, +z forward
  *   sitPose(person, seat) -> { tracks, head(point), headTurn(direction), wrists, ankles }
+ *   sitPose(person, seat, how): `how` also leans a rider into a bend: side (metres the hips go towards +x), roll (radians the back tips that way),
+ *     headRoll and headYaw (radians, towards +x), knees ([of the leg at +x, at -x] how far each points outwards, .12), footPitch (toes down, radians)
  *   closeHands(person, seat) -> mesh positions with the fingers wound round the grip */
 /** How one sits; a game may give its own numbers. seatToHip: under the hip joint, half a thigh pressed into the seat. hipBack/hipFront: sat as far back as the
  * arms allow, but not off these. reach: part of the arm's length in use with the hands on the grips. palm: from the wrist to the middle of the palm */
@@ -18,6 +20,9 @@ const multiply = (a, b) => b.map(column => apply(a, column));
 const pitch = (angle) => [
   [1, 0, 0], [0, Math.cos(angle), Math.sin(angle)], [0, -Math.sin(angle), Math.cos(angle)]
 ];
+/** Tipped towards +x, and turned towards +x: on top of what it was */
+const tip = (angle, turn) => angle ? multiply([[Math.cos(angle), -Math.sin(angle), 0], [Math.sin(angle), Math.cos(angle), 0], [0, 0, 1]], turn) : turn;
+const look = (angle, turn) => angle ? multiply([[Math.cos(angle), 0, -Math.sin(angle)], [0, 1, 0], [Math.sin(angle), 0, Math.cos(angle)]], turn) : turn;
 /** The axes of a limb: along it, and which way its front looks */
 function frame(along, front) {
   const a = unit(along);
@@ -53,14 +58,15 @@ function middle(from, to, upper, lower, pole) {
 }
 export function sitPose({ bones, tall }, seat, how = {}) {
   const { seatToHip: SeatToHip, hipBack: HipBack, hipFront: HipFront, reach: Reach, lean: Lean, palm: Palm } = { ...SIT, ...how, lean: { ...SIT.lean, ...how.lean } };
+  const { side: aside = 0, roll = 0, headRoll = 0, headYaw = 0, knees = [.12, .12], footPitch = 0 } = how;
   const rest = new Map(bones.map(bone => [bone.name, bone.at]));
   const at = (name) => rest.get(name);
   const metres = (v) => v.map(x => x / tall);
   const world = new Map();
   const tracks = new Map();
-  const rootTurn = pitch(Lean.root);
-  const chestTurn = pitch(Lean.root + Lean.chest);
-  const headTurn = pitch(Lean.head);
+  const rootTurn = tip(roll, pitch(Lean.root));
+  const chestTurn = tip(roll, pitch(Lean.root + Lean.chest));
+  const headTurn = tip(headRoll, look(headYaw, pitch(Lean.head)));
   const arm = size(sub(at('Forearm.R'), at('UpperArm.R'))) + size(sub(at('Grip.R'), at('Forearm.R')));
   const hipRest = [0, at('Thigh.R')[1], at('Thigh.R')[2]];
   // the hand comes to the grip from behind and above, the palm on top of it
@@ -72,10 +78,11 @@ export function sitPose({ bones, tall }, seat, how = {}) {
   let chest;
   const place = (name) => add(chest, apply(chestTurn, sub(at(name), at('Chest'))));
   for (let z = HipBack; z <= HipFront; z += 0.01) {
-    const hip = metres([0, seat.seatTop + SeatToHip, z]);
+    const hip = metres([aside, seat.seatTop + SeatToHip, z]);
     root = sub(hip, apply(rootTurn, sub(hipRest, at('Root'))));
     chest = add(root, apply(rootTurn, sub(at('Chest'), at('Root'))));
-    if (size(sub(wristAt(1), place('UpperArm.R'))) < arm * Reach) {
+    // moved to one side, the other arm is the one that has to reach
+    if (Math.max(size(sub(wristAt(1), place('UpperArm.R'))), aside || roll ? size(sub(wristAt(-1), place('UpperArm.L'))) : 0) < arm * Reach) {
       break;
     }
   }
@@ -94,8 +101,8 @@ export function sitPose({ bones, tall }, seat, how = {}) {
     const ankle = [
       seat.ankle[0] * side / tall, seat.floor / tall + at(`Foot.${name}`)[1], seat.ankle[1] / tall
     ];
-    limb(`Thigh.${name}`, `Shin.${name}`, `Foot.${name}`, thigh, ankle, [side * 0.12, 0.6, 1], 1);
-    world.set(`Foot.${name}`, [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+    limb(`Thigh.${name}`, `Shin.${name}`, `Foot.${name}`, thigh, ankle, [side * knees[side > 0 ? 0 : 1], 0.6, 1], 1);
+    world.set(`Foot.${name}`, footPitch ? pitch(footPitch) : [[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
     limb(`UpperArm.${name}`, `Forearm.${name}`, `Grip.${name}`, place(`UpperArm.${name}`), wristAt(side), [side * 0.7, -1, -0.3], -1);
     // a resting palm looks at the thigh
     const hand = between(frame([0, -1, 0], [-side, 0, 0]), frame(handAlong, palmDown));

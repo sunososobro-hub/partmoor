@@ -74,6 +74,9 @@ water.destroy();
 
 不另開 AudioContext：`sound.start()` 之前叫 `update` 沒事，之後自己接上；`createPause({ audio: () => sound.context })` 一起暫停。其他參數和預設值在 `src/av/underwater.js` 最上面（`UNDERWATER_DEFAULTS`）。展示頁 `demo/underwater.html`。離線算出的峰值（`sound` 音量 1）：預設 -7.4 dBFS、三個全開 -4.9 dBFS（`test/underwater.mjs`）。真機試聽：未實測。
 
+## 引擎聲錄了好幾段轉速（`engine`）
+`mixEngineLoops(rpm, loops, [from, to])`：`rpm` 用 `stepGearedEngine` 或 `stepCvtEngine` 給的 0～1；`loops` 是每段循環錄的時候每分鐘幾轉（由小到大），`from`、`to` 是 0 和 1 各代表幾轉。回傳 `{ revs, loops: [{ gain, rate }] }`：同時只有相鄰兩段有聲音，合起來跟一段一樣大聲。
+
 ## 鏡頭（WebGPU）
 
 ```js
