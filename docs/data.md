@@ -22,6 +22,7 @@ const log = Partmoor.createStartLog('my-game', { mayBeSafe: screen.touch });   /
 if (log.safe) useLightPicture();                         // 連續兩次沒撐住；玩家要改回來：log.forget() 再重新整理
 log.reach('進城', 'WebGPU'); log.play(dt);               // 走到哪、每格玩了多久；玩滿兩分鐘就算成功
 log.fail(error);                                         // 頁面自己知道壞了（顯示卡斷線）
+log.fail(error, { safe: true });                         // 同上，而且還沒玩滿兩分鐘的話，下一次直接 log.safe
 ```
 
 紀錄只留在這台裝置，不會送出去。範例：`demo/starts.html`。
