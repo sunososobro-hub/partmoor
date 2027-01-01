@@ -101,7 +101,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `stream` | 先進場、再變漂亮：開場只等小圖，大圖和模型照重要順序在背景換上，抓不到就留著小的 | 自己寫，給 three.js |
 | `warmup` | 開場先把貼圖和材質準備好，中途出現新東西不會頓 | 自己寫，給 three.js（`WebGPURenderer` 用它的 `compileAsync`） |
 | `sendless` | 沒變的資料不重送顯示卡 | 自己寫，給 three.js 的 `WebGPURenderer`（改它內部的函式，對不上就不動） |
-| `keepshaders` | 編過的著色器留著；沒編好的晚幾格出現，不卡住整個畫面 | 自己寫，同上 |
+| `keepshaders` | 編過的著色器留著；沒編好的晚幾格出現，不卡住整個畫面；好幾種新東西分幾格出現 | 自己寫，同上 |
 | `pictures` | 圖片在旁邊的執行緒開、縮、讀像素；做不到就在頁面做或回 `null` | 自己寫 |
 | `timing` | 效能紀錄：最慢的幾格在做什麼，玩家一鍵複製 | 自己寫 |
 

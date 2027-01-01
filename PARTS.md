@@ -83,7 +83,7 @@
 | 開場先熱身，中途出現新東西不會頓 | `warmup`（`WebGLRenderer`、`WebGPURenderer` 都行） |
 | 邊走邊載：大塊的工作切成小步，每格只花幾毫秒 | `budget` |
 | 站著不動也一直重送資料給顯示卡（`WebGPURenderer`） | `sendless` |
-| 走到新地方、開門才現編著色器而頓一下（`WebGPURenderer`） | `keepshaders` |
+| 走到新地方、開門才現編著色器而頓一下；好幾種新東西同一格出現卡一秒（`WebGPURenderer`） | `keepshaders` |
 | 圖片在旁邊的執行緒開和縮，不卡主畫面 | `pictures` |
 | 抓哪裡在卡，讓玩家一鍵複製效能紀錄 | `timing` |
 | 太陽、天空、時辰、霧、影子、電影色調 | `light`（`WebGPURenderer` 用 `outdoor`） |
