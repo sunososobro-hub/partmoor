@@ -26,6 +26,7 @@
 | `src/world/sky/` | 天光、室內燈、雨、煙塵 | `light` `outdoor` `indoor` `rain` `particles` |
 | `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
+| `src/perf/load/` | 素材在哪、抓不到怎麼辦 | `assets` |
 | `src/net/` | 房間、排行、統計、分享、斷線退單機 | `room` `follow` `board` `stats` `share` `report` `online` |
 
 `src/base/` 不是零件，是零件之間唯一可以共用的小函式（沒有狀態、不碰 three.js 和 DOM；現在有 `math.js`）。零件寫 `import { smoothBetween } from '<相對路徑>/base/math.js'`（可以用 `as` 改名），`npm run build` 把用到的那幾個內嵌進 `dist/<零件>.js`。只有算出來逐位元相同的才合併；著色器字串不合併。零件裡另外從 `TSL` 取同名節點時，引入要改名。
@@ -81,6 +82,7 @@
 | 陰影不灰不黑、遠山退後、逆光的霧、月光、陰天、牆腳和車底的接觸陰影 | `outdoor`（three.js r188 以上、`WebGPURenderer`） |
 | 室內燈光、金屬反光 | `indoor` |
 | 從 R2 載模型、貼圖、音效檔 | `models` |
+| 不用 three.js 拿素材：代號對檔案、設定檔換檔、抓不到用打包的備份、遠近三級（只給網址和位元組） | `assets` |
 | 很多一樣的東西（牆、椅子、燈） | `batch` |
 | 幾十個走近看得清楚的人 | `crowd` |
 | 幾百到上千人的軍隊、群眾 | `horde` |

@@ -1,6 +1,6 @@
 # 畫質、預熱、載入（`src/perf/`）
 
-零件：`quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models`
+零件：`quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` `assets`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -98,3 +98,38 @@ batch.set(id, { tilt: .03 });                                            // 晃�
 - **介面的值沒變就不要寫。** 每格寫 DOM、每格讀 `innerWidth`，都會逼瀏覽器重新排版。視窗大小等 `resize` 時再讀。
 - **先量再改。** 每格分段計時（模擬、擺放、繪圖），記下最慢的幾格和當時新編譯的材質數，讓玩家能一鍵複製出來。電腦上常常看不出手機的頓。
 - `scene.backgroundNode` 常駐會讓水上多一次繪製（測試抓到的）：`underwaterview` 只在眼睛在水下時掛上去。
+
+## 素材讀取（`assets`，不綁 three.js）
+
+只管「去哪拿」：回網址清單（最好的在前），或抓回位元組。畫圖引擎、音效、JSON 都能用。要現成的 three.js 模型庫用 `models`。
+
+```js
+const assets = Partmoor.createAssets({
+  game: 'my-game',                       // games/<遊戲>/version.json 決定版本；測試站加 newest: true
+  slots: { lamp: 'styles/…/lamp.glb' },  // 代號 → 素材庫路徑
+  copies: { 'styles/…/lamp.glb': './models/lamp.glb' },   // 打包的備份
+  shapes: { lamp: { min: [-1, 0, -1], max: [1, 3, 1] } },
+  async setup(a) { const c = await (await fetch('config.json')).json(); a.swap(c.models); a.swap(c.sounds, usualSounds); },
+});
+assets.open();                                          // 早點開始；不叫也行，第一次要檔時會叫
+const urls = await assets.urls('lamp', { level: 'far' }); // 遠的簡單版，後面接本體和備份
+const data = await assets.load('lamp');                 // ArrayBuffer；read: 解析函式，解析失敗換下一個網址
+const { min, max, sockets } = assets.shape('lamp');     // 先等過 open() 再拿
+```
+
+- 名字可以是代號，也可以是素材庫路徑（不在 `slots` 裡的都當路徑）。
+- 設定檔一行是 `"路徑"` 或 `{ path 或 file, min, max, sockets }`；尺寸和掛點跟著換進來的檔走，素材庫沒有那個檔就退回原本的尺寸。寫回原本路徑是取消換檔。
+- `swap(表, 別的代號表)`：音效、貼圖另有代號表時用，之後**用原本的路徑**拿檔，不是用代號。
+- `_mid`、`_far`：本體換了就找新模型的同一級，沒有就用新本體；沒有這一級不算缺檔。
+- `first: true`：開場第一畫面要的，素材庫超過 `firstMs`（4 秒）沒回就先給備份；沒有備份的照樣等。
+- 缺檔每個路徑只報一次（`assets.missing`）；整份清單抓不到只說一次，之後全走備份。`onError(訊息, 錯誤)` 可以接走。
+- `assets.loaded` 是用中的版本，`await assets.latest()` 是現在開新局會拿到的版本。
+- 回的是 `o/<雜湊>` 網址：模型裡用相對路徑抓貼圖的（`../tex/`）不能直接丟給載入器，改用 `models`。
+
+### 用現成還是自己寫
+
+清單格式（`v/`、`r/`、`o/`）是自己的素材庫，沒有現成套件會讀；從 tin-apocalypse `ModelLibrary.ts` 搬來。`models` 綁 three.js、抓不到就丟錯，公開行為不能改，所以另做一個。
+
+### 已經踩過的坑
+
+- `assets`：換了模型，遠處還拿舊模型的 `_far`；簡單版要跟著本體走。

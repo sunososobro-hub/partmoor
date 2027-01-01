@@ -1,4 +1,4 @@
-/* partmoor 0.40.0 cables | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.41.0 cables | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* What hangs between two places: the main cables of a suspension bridge, a rope bridge, a power line, a cable car. Only sums, metres
@@ -62,5 +62,5 @@ function rodMatrix(from, to, radius, out = [], at = 0) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { CABLE_DEFAULTS, cableHeight, sagTo, hangCable, findAnchor, hangerPlaces, rodMatrix });
-P.parts.cables = '0.40.0';
+P.parts.cables = '0.41.0';
 })();
