@@ -28,7 +28,8 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `input` | 手機搖桿和拖曳轉頭、滑鼠鎖定、鍵盤，合成一個 `move`；分得出點一下和滑動，點在搖桿區也算 | [nipplejs](https://github.com/yoannmoinet/nipplejs) 加一層 |
 | `buttons` | 長按不會變成選字、按住／拖曳／放開、按鈕位置大小透明度；動作按鈕放在右手拇指的位置，避開瀏海、字幕和儀表 | 自己寫 |
 | `loading` | 載入畫面：照真的進度走，載不到就出現重新整理 | 自己寫 |
-| `config` | 讀線上設定檔，只收列出來的數字，超出範圍夾回 | 自己寫 |
+| `config` | 讀線上設定檔，只收列出來的數字（可分組、清單），超出範圍夾回；成套風格疊上去 | 自己寫 |
+| `settings` | 玩家設定：照一張表檢查存過的值，不合回預設，改了通知 | 自己寫 |
 | `light` | 戶外打光：時辰（日月星、天空、霧、曝光）、電影色調、分層薄霧、跟著鏡頭的清楚影子、亮度倍率 | 自己寫，給 three.js |
 | `outdoor` | 戶外光照（WebGPU 版的 `light`）：陰影裡有天光和地面反上來的暖光、逆光發亮的霧、遠山一層一層退後、低處的薄霧、月光和星星、陰天、電影色調；可再加接觸陰影、反彈光、光束、光暈 | 自己寫，給 three.js r188 以上的 `WebGPURenderer`；接觸陰影、光暈用 three 的 GTAO、Bloom |
 | `models` | 從 R2 抓 meshmoor 的模型：版本由 meshmoor 決定，換模型不用改遊戲；抓不到就留著原本的方塊 | three.js 的 GLTFLoader 加一層 |
@@ -105,7 +106,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | 分冊 | 零件 |
 |---|---|
 | [操作、版面、主迴圈](docs/control.md) | `screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist` |
-| [存檔、亂數、線上數字、裝置](docs/data.md) | `save` `random` `config` `startlog` `device` |
+| [存檔、亂數、線上數字、裝置](docs/data.md) | `save` `random` `config` `settings` `startlog` `device` |
 | [人、動作、載具、人群](docs/people.md) | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `unstuck` `rail` `bodylight` |
 | [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `water` `batch` `shoal` `underwaterview` `cables` |
 | [天光、室內燈、雨、煙塵](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` |

@@ -68,3 +68,4 @@ export * from './perf/load/assets.js';
 export * from './control/drivepad.js';
 export * from './av/soundlist.js';
 export * from './control/modelist.js';
+export * from './data/settings.js';
