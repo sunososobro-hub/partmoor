@@ -8,7 +8,7 @@ const LIVE = ['windSpeed', 'windFrom', 'fetch', 'swellHeight', 'swellPeriod', 's
 /**
  * Waves that really rise, for WebGPURenderer (TSL). Only their shape: colour, mirrored sky and foam at the shore stay with `clearWaterNodes` (water), which takes
  * what comes out of here as `waves`.
- * @param {object} THREE three/webgpu, r180 or newer
+ * @param {object} THREE three/webgpu, r180 or newer; r183 or newer for the whole sea
  * @param {object} TSL   three/tsl
  * @param {object} options  any of SEA_WAVES, and
  *   renderer   the renderer, initialised; needed for the whole sea
@@ -16,7 +16,7 @@ const LIVE = ['windSpeed', 'windFrom', 'fetch', 'swellHeight', 'swellPeriod', 's
  */
 export function createSeaWaves(THREE, TSL, { renderer = null, tier = 'auto', ...options } = {}) {
   const o = { ...SEA_WAVES, ...options }, can = canRunFull(THREE, TSL, renderer), full = tier !== 'light' && can;
-  if (tier === 'full' && !can) console.warn('partmoor seawaves: no compute shaders here (WebGPU and three.js r180 or newer are needed), the light sea is used');
+  if (tier === 'full' && !can) console.warn('partmoor seawaves: no compute shaders here (WebGPU and three.js r183 or newer are needed), the light sea is used');
   const { Fn, float, vec2, vec3, varyingProperty, uniform, uniformArray, fwidth, smoothstep, mix, int } = TSL;
   const engine = full ? fullWaves(THREE, TSL, o) : lightWaves(THREE, TSL, o), height = uniform(1), steepList = Array(14).fill(0), steep = uniformArray(steepList, 'float');
   let state, rows, seconds = 0, left = 0, ox = 0, oz = 0, px = 0, pz = 0;
@@ -28,7 +28,7 @@ export function createSeaWaves(THREE, TSL, { renderer = null, tier = 'auto', ...
   change();
   // the same rule as calmShare()
   const calm = (depth, shore) => {
-    let share = float(1); if (depth !== undefined && depth !== Infinity) share = float(depth).max(0).mul(o.shallowShare).div(height).tanh();
+    let share = float(1); if (depth !== undefined && depth !== Infinity) share = float(1).sub(float(2).div(float(depth).max(0).mul(o.shallowShare * 2).div(height).min(40).exp().add(1)));   // tanh, which r170 has not
     return shore === undefined ? share : share.mul(smoothstep(0, o.shoreWidth, float(shore)));
   };
   const sea = {

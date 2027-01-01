@@ -4,7 +4,7 @@
 <label>風 <input id="wind" type="range" min="0" max="20" step=".5"><b></b></label><label>湧浪 <input id="swell" type="range" min="0" max="5" step=".1"><b></b></label><span id="n"></span></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js"}}</script>
 <script type="module">
-// 網址參數：?gl=1 走 WebGL 2、?tier=light|full、?sea=0|1|2、?view=0|1|2、?still=秒 停在那一刻、?dpr=1、?target=1 畫進 RenderTarget 再貼出來（沒有螢幕的 WebGPU 拍照用）
+// 網址參數：?gl=1 走 WebGL 2、?tier=light|full、?sea=0|1|2、?view=0|1|2、?still=秒 停在那一刻、?dpr=1、?flat=1 平的水面（比效能用）、?target=1 畫進 RenderTarget 再貼出來（沒有螢幕的 WebGPU 拍照用）
 import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';
 import { clearWaterNodes, rippleNoise, createSeaWaves, seaSheet } from '../src/index.js';
 const q = new URLSearchParams(location.search), phone = matchMedia('(pointer: coarse)').matches;
@@ -31,9 +31,9 @@ const picture = new THREE.DataTexture(rippleNoise(256), 256, 256, THREE.RGBAForm
 const sheet = seaSheet({ around: phone ? 96 : 200, far: 7000, near: phone ? .6 : .35 }), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(sheet.position, 3)); g.setAttribute('spacing', new THREE.BufferAttribute(sheet.spacing, 1)); g.setIndex(new THREE.BufferAttribute(sheet.index, 1));
 const center = uniform(new THREE.Vector2()), time = uniform(0), water = clearWaterNodes(TSL), m = new THREE.MeshStandardNodeMaterial();
 {
-  const at = positionGeometry.xz.add(center), waves = sea.waves({ at, waterDepth: depthNode(at), shore: wallNode(at), spacing: attribute('spacing', 'float') });
+  const at = positionGeometry.xz.add(center), waves = q.has('flat') ? undefined : sea.waves({ at, waterDepth: depthNode(at), shore: wallNode(at), spacing: attribute('spacing', 'float') });
   const light = property('vec3', 'waterLight'), rough = property('float', 'waterRough'), normal = property('vec3', 'waterNormal');
-  m.positionNode = vec3(at.x, 0, at.y).add(waves.offset);
+  m.positionNode = waves ? vec3(at.x, 0, at.y).add(waves.offset) : vec3(at.x, 0, at.y);
   m.colorNode = Fn(() => {
     const p = positionWorld.xz.toVar(), s = water.surface({ picture, at: p, time, toEye: cameraPosition.sub(positionWorld), sky, shore: depthNode(p).mul(6), waves, clip: false, strength: sea.tier === 'full' ? .5 : 1 }, { bank: 0, strands: 0, drift: [.35, .5] });
     light.assign(s.light); rough.assign(s.roughness); normal.assign(s.normal); return vec4(s.color.pow(2.2), 1);
@@ -47,7 +47,7 @@ const show = () => { const s = sea.settings; wind.value = s.windSpeed; swell.val
 wind.oninput = () => { sea.set({ windSpeed: +wind.value }); show(); }; swell.oninput = () => { sea.set({ swellHeight: +swell.value }); show(); };
 for (const b of document.querySelectorAll('button[data-p]')) b.onclick = () => { sea.set(SEAS[b.dataset.p]); show(); }; show();
 // 外海、沙灘、碼頭
-const VIEWS = [[-420, 5, 0, -.06, 0, -424, -22], [46, 3, 8, -.16, -.12, 30, -10], [22, 4.6, -12, -.2, .1, 14, -24]];
+const VIEWS = [[-420, 5, 0, -.1, -.45, -415, -24], [46, 3, 8, -.16, -.12, 30, -10], [22, 4.6, -12, -.2, .1, 14, -24]];
 let view = +(q.get('view') || 0), pitch, yaw, drag = null; const go = () => { const [x, y, z, p, w, bx, bz] = VIEWS[view]; camera.position.set(x, y, z); pitch = p; yaw = q.has("yaw") ? +q.get("yaw") : w; buoy.position.set(bx, 0, bz); }; go();
 document.getElementById('view').onclick = () => { view = (view + 1) % VIEWS.length; go(); };
 renderer.domElement.onpointerdown = e => { drag = [e.clientX, e.clientY]; renderer.domElement.setPointerCapture(e.pointerId); };
@@ -57,7 +57,7 @@ const resize = () => { renderer.setPixelRatio(+(q.get('dpr') || Math.min(2, devi
 addEventListener('resize', resize); resize();
 const up = new THREE.Vector3(0, 1, 0), lean = new THREE.Vector3();
 function step(dt) {
-  time.value += dt; center.value.set(camera.position.x, camera.position.z); sea.update(dt, camera.position.x, camera.position.z);
+  time.value += dt; center.value.set(camera.position.x, camera.position.z); if (!q.has('flat')) sea.update(dt, camera.position.x, camera.position.z);
   const { x, z } = buoy.position, w = sea.surfaceAt(x, z, { waterDepth: depthAt(x), shore: wallAt(x, z) }); buoy.position.y = w.height; buoy.quaternion.setFromUnitVectors(up, lean.fromArray(w.normal)); camera.rotation.set(pitch, yaw, 0, 'YXZ');
 }
 const frame = dt => { step(dt); renderer.render(scene, camera); };

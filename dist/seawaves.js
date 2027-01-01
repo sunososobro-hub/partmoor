@@ -209,8 +209,8 @@ function addUp(rows, x, z, time, chop, share, most = Infinity, few = 200) {
  * Ported to TSL from web-ocean (https://github.com/Noniv/web-ocean, js/wgsl/sim.js: SIM_EVOLVE, FFT_ROWS, FFT_COLS, FOAM_UPDATE; js/wgsl/ocean.js: how the patches
  * are read by vertices and pixels): MIT License, Copyright (c) 2026 Maksymilian Dendura, full text in NOTICE and, in short, at the top of spectrum.js. */
 
-/** Has this three.js and this renderer what fullWaves() needs? */
-const canRunFull = (THREE, TSL, renderer) => !!(renderer?.backend?.isWebGPUBackend && THREE.StorageArrayTexture && TSL.workgroupArray && TSL.workgroupBarrier && TSL.computeKernel);
+/** Has this three.js and this renderer what fullWaves() needs? Before r183 a level of an array of textures cannot be read (textureSampleLevel is written without the layer) */
+const canRunFull = (THREE, TSL, renderer) => !!(renderer?.backend?.isWebGPUBackend && parseInt(THREE.REVISION) >= 183 && THREE.StorageArrayTexture && TSL.workgroupArray && TSL.workgroupBarrier && TSL.computeKernel);
 
 function fullWaves(THREE, TSL, o) {
   const { Fn, If, attributeArray, instancedArray, instanceIndex, invocationLocalIndex, workgroupId, workgroupArray, workgroupBarrier, textureStore, texture, uniform, uvec2, int, uint, float, vec2, vec4, cos, sin, exp, mix, smoothstep } = TSL;
@@ -263,7 +263,7 @@ function fullWaves(THREE, TSL, o) {
   const foamKernel = Fn(() => {
     const cell = vec2(float(instanceIndex.mod(F)), float(instanceIndex.div(F))), from = cell.sub(corner).add(F).mod(F).toVar(), at = from.add(.5).mul(fine).toVar();
     const jxx = float(1).toVar(), jzz = float(1).toVar(), jxz = float(0).toVar();
-    for (let c = 0; c < C; c++) { const level = Math.max(0, Math.log2(fine * N / PATCHES[c])), uv = at.div(PATCHES[c]).add(cornerIn[c]).toVar(), s = texture(sloped, uv).depth(c).level(level); jxx.addAssign(s.z); jzz.addAssign(s.w); jxz.addAssign(texture(moved, uv).depth(c).level(level).w); }
+    for (let c = 0; c < C; c++) { const level = Math.max(0, Math.log2(fine * N / PATCHES[c])), uv = at.div(PATCHES[c]).add(cornerIn[c]).toVar(), s = texture(sloped, uv).level(level).depth(c); jxx.addAssign(s.z); jzz.addAssign(s.w); jxz.addAssign(texture(moved, uv).level(level).depth(c).w); }
     const now = folding(jxx.mul(jzz).sub(jxz.mul(jxz))).toVar(), left = foamLeft.element(instanceIndex).toVar(), was = from.add(gone).toVar();
     // the square has moved on: what was not in it before starts clean
     If(was.x.lessThan(0).or(was.y.lessThan(0)).or(was.x.greaterThanEqual(F)).or(was.y.greaterThanEqual(F)), () => { left.assign(vec2(0)); });
@@ -276,7 +276,7 @@ function fullWaves(THREE, TSL, o) {
   /** In a vertex: how far the water has moved from its place of rest. `spacing`: metres between the points of the mesh; waves too short for it are left out */
   const offset = (at, spacing) => {
     const sum = vec4(0).toVar(), wide = float(spacing).max(.01).toVar();
-    for (let c = 0; c < C; c++) { const level = wide.mul(N / PATCHES[c]).log2().add(.5).max(0).toVar(); sum.addAssign(texture(moved, uvOf(at, c)).depth(c).level(level).mul(level.lessThan(BITS).select(1, 0))); }
+    for (let c = 0; c < C; c++) { const level = wide.mul(N / PATCHES[c]).log2().add(.5).max(0).toVar(); sum.addAssign(texture(moved, uvOf(at, c)).level(level).depth(c).mul(level.lessThan(BITS).select(1, 0))); }
     return sum.xyz;
   };
   /** In a pixel: slopes, and how much white water there is */
@@ -360,7 +360,7 @@ const LIVE = ['windSpeed', 'windFrom', 'fetch', 'swellHeight', 'swellPeriod', 's
 /**
  * Waves that really rise, for WebGPURenderer (TSL). Only their shape: colour, mirrored sky and foam at the shore stay with `clearWaterNodes` (water), which takes
  * what comes out of here as `waves`.
- * @param {object} THREE three/webgpu, r180 or newer
+ * @param {object} THREE three/webgpu, r180 or newer; r183 or newer for the whole sea
  * @param {object} TSL   three/tsl
  * @param {object} options  any of SEA_WAVES, and
  *   renderer   the renderer, initialised; needed for the whole sea
@@ -368,7 +368,7 @@ const LIVE = ['windSpeed', 'windFrom', 'fetch', 'swellHeight', 'swellPeriod', 's
  */
 function createSeaWaves(THREE, TSL, { renderer = null, tier = 'auto', ...options } = {}) {
   const o = { ...SEA_WAVES, ...options }, can = canRunFull(THREE, TSL, renderer), full = tier !== 'light' && can;
-  if (tier === 'full' && !can) console.warn('partmoor seawaves: no compute shaders here (WebGPU and three.js r180 or newer are needed), the light sea is used');
+  if (tier === 'full' && !can) console.warn('partmoor seawaves: no compute shaders here (WebGPU and three.js r183 or newer are needed), the light sea is used');
   const { Fn, float, vec2, vec3, varyingProperty, uniform, uniformArray, fwidth, smoothstep, mix, int } = TSL;
   const engine = full ? fullWaves(THREE, TSL, o) : lightWaves(THREE, TSL, o), height = uniform(1), steepList = Array(14).fill(0), steep = uniformArray(steepList, 'float');
   let state, rows, seconds = 0, left = 0, ox = 0, oz = 0, px = 0, pz = 0;
@@ -380,7 +380,7 @@ function createSeaWaves(THREE, TSL, { renderer = null, tier = 'auto', ...options
   change();
   // the same rule as calmShare()
   const calm = (depth, shore) => {
-    let share = float(1); if (depth !== undefined && depth !== Infinity) share = float(depth).max(0).mul(o.shallowShare).div(height).tanh();
+    let share = float(1); if (depth !== undefined && depth !== Infinity) share = float(1).sub(float(2).div(float(depth).max(0).mul(o.shallowShare * 2).div(height).min(40).exp().add(1)));   // tanh, which r170 has not
     return shore === undefined ? share : share.mul(smoothstep(0, o.shoreWidth, float(shore)));
   };
   const sea = {

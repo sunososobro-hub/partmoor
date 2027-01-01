@@ -5,8 +5,8 @@
  * are read by vertices and pixels): MIT License, Copyright (c) 2026 Maksymilian Dendura, full text in NOTICE and, in short, at the top of spectrum.js. */
 import { CELLS, LOOP, PATCHES, breaking, patchPlaces, steepnessOf } from './spectrum.js';
 
-/** Has this three.js and this renderer what fullWaves() needs? */
-export const canRunFull = (THREE, TSL, renderer) => !!(renderer?.backend?.isWebGPUBackend && THREE.StorageArrayTexture && TSL.workgroupArray && TSL.workgroupBarrier && TSL.computeKernel);
+/** Has this three.js and this renderer what fullWaves() needs? Before r183 a level of an array of textures cannot be read (textureSampleLevel is written without the layer) */
+export const canRunFull = (THREE, TSL, renderer) => !!(renderer?.backend?.isWebGPUBackend && parseInt(THREE.REVISION) >= 183 && THREE.StorageArrayTexture && TSL.workgroupArray && TSL.workgroupBarrier && TSL.computeKernel);
 
 export function fullWaves(THREE, TSL, o) {
   const { Fn, If, attributeArray, instancedArray, instanceIndex, invocationLocalIndex, workgroupId, workgroupArray, workgroupBarrier, textureStore, texture, uniform, uvec2, int, uint, float, vec2, vec4, cos, sin, exp, mix, smoothstep } = TSL;
@@ -59,7 +59,7 @@ export function fullWaves(THREE, TSL, o) {
   const foamKernel = Fn(() => {
     const cell = vec2(float(instanceIndex.mod(F)), float(instanceIndex.div(F))), from = cell.sub(corner).add(F).mod(F).toVar(), at = from.add(.5).mul(fine).toVar();
     const jxx = float(1).toVar(), jzz = float(1).toVar(), jxz = float(0).toVar();
-    for (let c = 0; c < C; c++) { const level = Math.max(0, Math.log2(fine * N / PATCHES[c])), uv = at.div(PATCHES[c]).add(cornerIn[c]).toVar(), s = texture(sloped, uv).depth(c).level(level); jxx.addAssign(s.z); jzz.addAssign(s.w); jxz.addAssign(texture(moved, uv).depth(c).level(level).w); }
+    for (let c = 0; c < C; c++) { const level = Math.max(0, Math.log2(fine * N / PATCHES[c])), uv = at.div(PATCHES[c]).add(cornerIn[c]).toVar(), s = texture(sloped, uv).level(level).depth(c); jxx.addAssign(s.z); jzz.addAssign(s.w); jxz.addAssign(texture(moved, uv).level(level).depth(c).w); }
     const now = folding(jxx.mul(jzz).sub(jxz.mul(jxz))).toVar(), left = foamLeft.element(instanceIndex).toVar(), was = from.add(gone).toVar();
     // the square has moved on: what was not in it before starts clean
     If(was.x.lessThan(0).or(was.y.lessThan(0)).or(was.x.greaterThanEqual(F)).or(was.y.greaterThanEqual(F)), () => { left.assign(vec2(0)); });
@@ -72,7 +72,7 @@ export function fullWaves(THREE, TSL, o) {
   /** In a vertex: how far the water has moved from its place of rest. `spacing`: metres between the points of the mesh; waves too short for it are left out */
   const offset = (at, spacing) => {
     const sum = vec4(0).toVar(), wide = float(spacing).max(.01).toVar();
-    for (let c = 0; c < C; c++) { const level = wide.mul(N / PATCHES[c]).log2().add(.5).max(0).toVar(); sum.addAssign(texture(moved, uvOf(at, c)).depth(c).level(level).mul(level.lessThan(BITS).select(1, 0))); }
+    for (let c = 0; c < C; c++) { const level = wide.mul(N / PATCHES[c]).log2().add(.5).max(0).toVar(); sum.addAssign(texture(moved, uvOf(at, c)).level(level).depth(c).mul(level.lessThan(BITS).select(1, 0))); }
     return sum.xyz;
   };
   /** In a pixel: slopes, and how much white water there is */

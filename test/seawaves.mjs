@@ -21,7 +21,7 @@ const spot = i => [(i % N + .5) / N * SIZE - SIZE / 2, (Math.floor(i / N) + .5) 
 const differ = (d, place = () => undefined, skip = () => false) => { let sum = 0, most = 0, n = 0; for (let i = 0; i < N * N; i += 7) { const [x, z] = spot(i); if (skip(x, z)) continue; const e = Math.abs(d[i * 4] - sea.surfaceAt(x, z, place(x, z)).height); sum += e * e; most = Math.max(most, e); n++; } return { rms: Math.sqrt(sum / n), most }; };
 const spread = d => { let s = 0, t = 0; for (let i = 0; i < N * N; i++) { s += d[i * 4]; t += d[i * 4] ** 2; } return Math.sqrt(t / N / N - (s / N / N) ** 2); }, mean = (d, c) => { let s = 0; for (let i = c; i < d.length; i += 4) s += d[i]; return s / N / N; };
 const go = (seconds, n = 12) => { sea.seconds = seconds - n * .1; for (let i = 0; i < n; i++) sea.update(.1, 0, 0); };
-const out = { webgpu: !!R.backend.isWebGPUBackend, tier: sea.tier, left: sea.heightError, height: sea.height };
+const out = { revision: parseInt(THREE.REVISION), webgpu: !!R.backend.isWebGPUBackend, tier: sea.tier, left: sea.heightError, height: sea.height };
 go(40); const open = await draw('open'); out.finite = open.every(Number.isFinite); out.open = differ(open); out.spread = spread(open); out.foam = mean(open, 1); out.rough = mean(open, 2);
 go(631.5); out.late = differ(await draw('open'));   // past the 600 seconds after which the whole sea starts again
 const beach = await draw('beach'), depth = x => -x * .1; out.beach = differ(beach, x => ({ waterDepth: depth(x) })); out.land = 0; out.through = -9;
@@ -44,7 +44,7 @@ try {
   for (const [name, how] of [['whole', '?'], ['light on WebGPU', '?tier=light'], ['light', '?gl']]) {
     const { p, bad } = await open(wide, how, 'window.out'), o = await p.evaluate('window.out'); await p.close(); if (process.env.SHOW) console.log(name, JSON.stringify(o));
     assert.ok(!o.error && !bad.length, name + ': ' + (o.error || '') + bad.join('\n')); if (!o.webgpu && !how.includes('gl')) console.log('seawaves: no WebGPU here, WebGL 2 instead');
-    assert.equal(o.tier, how === '?' && o.webgpu ? 'full' : 'light'); assert.ok(o.finite);
+    assert.equal(o.tier, how === '?' && o.webgpu && o.revision >= 183 ? 'full' : 'light'); assert.ok(o.finite);
     // what surfaceAt leaves out, and what a sheet with a point every half metre cannot show
     const room = o.left * 1.3 + .05; for (const k of ['open', 'late', 'moved', 'beach']) assert.ok(o[k].rms < room, `${k}: drawn and asked heights differ: ${JSON.stringify(o[k])}, room ${room}`);
     assert.ok(o.spread > o.height / 4 * .5 && o.spread < o.height / 4 * 1.6, `a sea ${o.height} m high spreads ${o.spread}`);
