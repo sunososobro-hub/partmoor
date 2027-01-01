@@ -77,7 +77,8 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
     const sum = vec2(0).toVar(), q = p.div(size).toVar(), fine = pixel.div(size).toVar();
     for (let i = 0, big = 1, a = 1; i < sizes; i++, big *= 2.13, a *= keep) {
       const c = Math.cos(i * .9 + .4) * big, s = Math.sin(i * .9 + .4) * big;
-      sum.addAssign(pair(vec2(q.x.mul(c).sub(q.y.mul(s)), q.x.mul(s).add(q.y.mul(c))).add(i * 19.7)).mul(a).mul(fade(.4 / big, 1.05 / big, fine)));
+      // too fine to see here: not worked out at all
+      If(fine.lessThan(1.05 / big), () => { sum.addAssign(pair(vec2(q.x.mul(c).sub(q.y.mul(s)), q.x.mul(s).add(q.y.mul(c))).add(i * 19.7)).mul(a).mul(fade(.4 / big, 1.05 / big, fine))); });
     }
     return sum;
   };

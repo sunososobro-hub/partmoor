@@ -1,6 +1,6 @@
 # 地、草、林、水、成批的東西（`src/world/land/`）
 
-零件：`ground` `grass` `forest` `grime` `water` `batch` `shoal` `underwaterview` `cables` `imprint`
+零件：`ground` `grass` `forest` `grime` `concrete` `water` `batch` `shoal` `underwaterview` `cables` `imprint`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -133,6 +133,45 @@ material.positionNode = positionLocal.add(vec3(0, marks.height(positionLocal.xz,
 - 不含：滑雪、雪浪、角色動作、雪和沙的材質本身。
 - 看 `demo/imprint.html`（`?ground=snow|sand|mud`、`?way=walk|run|tyre`、`?mesh=coarse`）。走一圈、跑一段、輪胎一道，雪：![雪](../demo/imprint-snow.jpg) 沙：![沙](../demo/imprint-sand.jpg)
 
+## 舊水泥（`concrete`，WebGPU）
+
+哪裡是水泥、用什麼貼圖、多舊、多濕由遊戲決定；這裡只管怎麼畫。不用貼圖、不多一次繪製。
+
+```js
+const kit = Partmoor.groundNodes(TSL), { concreteFloor, concreteWall } = Partmoor.concreteNodes(TSL, kit);   // 在 Fn() 裡、If() 外面用：
+const place = kit.groundPlace(positionWorld.xz.toVar());
+const f = concreteFloor({ at: place.at, pixel: place.pixel, wetness }, { stain: .6, worn: .4, seam: 0, turn: 碼頭的方向 });   // 第二個參數：跟 Partmoor.CONCRETE.floor 不一樣的才寫
+color.mulAssign(f.color); roughness.assign(f.roughness); bump.mulAssign(f.water.oneMinus());                 // 積水的地方，貼圖自己的凹凸要平掉
+const w = concreteWall({ at: vec2(沿牆幾公尺, 高度), pixel, wetness, above: 離水面或牆腳幾公尺, below: 離牆頂幾公尺 }, { mossHeight: 1.1, formHeight: 1.2 });
+```
+
+- **回傳**：`color` 乘在顏色上（可能比 1 大一點；預設色給還是 sRGB 的貼圖乘，跟 `grime` 一樣）、`roughness`（乾的時候是多少用 `roughness` 傳進來）、`slope`（每公尺升多少，`relief` 給了才有：法線的 x、z 各減掉它）、地面的 `water`、牆的 `moss`（都是 0 到 1）。
+- **每一層一個強度，寫死 0 就整段不進著色器**（可以給 uniform，但那樣一定會算）。數字、顏色、公尺全部可改，`Partmoor.CONCRETE` 只是起點：
+
+| 地面 | 是什麼 | 一起調的 |
+|---|---|---|
+| `tone` | 大片深淺和細顆粒 | `toneSize` |
+| `stain` | 水漬，邊緣不規則；另有少數小灘 | `stainColor` `stainSize` `stainShare`（大約占幾成地） |
+| `ring` `salt` | 水漬乾掉的邊線；邊上的白色鹽漬 | `saltColor` |
+| `worn` | 磨白的長痕 | `wornColor` `wornSize` |
+| `patch` | 後來補的水泥塊，有新有舊 | `patchColor` `patchEvery`（幾公尺一格）`patchShare`（幾成的格子有） |
+| `seam` | 填過的縫和裂縫 | `seamColor` `seamWidth` `seamEvery` `seamGaps`（斷掉幾成）`seamCracks`（幾成的板有） |
+| `puddle` | 低處積水 | `puddleColor` `puddleEdge` `standing` `waterRoughness` |
+
+| 牆 | 是什麼 | 一起調的 |
+|---|---|---|
+| `tone` | 深淺 | `toneSize` |
+| `streak` | 由上往下的黑水痕；有給 `below` 才會從牆頂開始、越往下越淡 | `streakColor` `streakWidth` `streakLength` `streakShare` |
+| `moss` | 水線、牆腳的青苔，最靠水的一段接近黑 | `mossColor` `mossDeep` `mossHeight` `mossRagged` |
+| `form` | 模板的水平線、板和板的深淺 | `formColor` `formHeight` `formWidth` `formLine` |
+
+- **積水和濕路面同一條算式、同一個 `wetness`**（0 到 1，`weatherstate` 的那個）：`wetness - (1 - 多低) × .65` 大於 0 就開始積，越低越先。多低：遊戲知道就給 `low`（0 到 1），不給就積在有水漬的地方（水漬就是乾掉的積水）。整片濕了變暗的比例是 `wetDark`。`wetness` 不給或寫死 0，濕的部分不進著色器；晴天也要有幾灘，給 `standing`（例如 .3）。積水要看起來亮，場景要有 `environment` 可以照。
+- **`pixel` 一定要給**（`groundPlace` 有）：比一個像素細的會淡成平均值，不給遠處會閃。
+- **手機**：`quality: 'low'` 每一層少算幾種大小；再省就把 `ring`、`salt`、`seam`、`relief` 給 0。
+- `turn` 是弧度，縫、補塊、磨痕朝哪；弧形碼頭可以改給沿著岸邊的 `at`。
+- COSTLINE
+- 看 `demo/concrete.html`（`?view=near|far|wall|top`、`?look=old|high|low`、`?wet=.6`、`?only=stain,ring`）。左邊是以前的畫法（`groundYard` 加 `groundGrime`，牆只有貼圖）、右邊是這個，上到下：近、遠、牆。![新舊](../demo/concrete-before-after.jpg) 濕了以後：![濕](../demo/concrete-wet.jpg) 手機直拿、橫拿（`low`）：![直拿](../demo/concrete-portrait.jpg) ![橫拿](../demo/concrete-landscape.jpg)
+
 ## 雪的表面（`ground` 的 `snowNodes`、`addSnowLight`，WebGPU）
 
 積多少、積在哪由外面給（0 到 1：`groundSnow`、mapmoor 的積雪量、遊戲自己算的都行），這裡只管看起來像雪。
@@ -216,6 +255,7 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - 水下畫面（2026-12）：three.js 本身沒有現成的水下零件；Abyssal Garden（MIT）是手寫 WGSL、綁自己的引擎，只能改寫，收水色、霧、水面圓窗。它的光紋函式長得像常見的 Shadertoy 範例、原始授權不明，沒有照抄，光紋自己寫。
 - 踩痕（2026-12）：現成的只有綁 Babylon 的 snowflow_demo（MIT），收它的做法（繞回來的一張圖、一次畫完恢復和蓋印、旁邊隆起的一圈、粗地面的平滑），用 TSL 改寫；它的圖 67 MB，這裡縮到 17 MB 和 4 MB，蓋印從每次累加改成取最深。
 - 雪的表面（2026-12）：three.js 沒有現成的；snowflow_demo（MIT）綁 Babylon 和 WGSL，收它的風吹紋路和受光，用 TSL 改寫。它靠 TAA 壓閃爍，這裡沒有 TAA，改成每一層紋路、每顆閃光小於像素就淡掉。它的雜訊沙丘地形沒搬。
+- 舊水泥（2027-01）：找到的 [tsl-textures](https://github.com/boytchev/tsl-textures)（MIT）的 Concrete 只有表面小坑的法線，沒有水漬、積水、遠處淡出，也不吃濕度；所以自己寫，雜訊用 `ground` 的。不併進 `grime`：那邊座標以窗寬和樓層計、只回傳顏色，併進去用 `grime` 的遊戲都要多下載。
 
 ## 已經踩過的坑
 
@@ -239,5 +279,9 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - `positionNode` 裡對 `toVar()` 出來的法線再 `.assign()`，那行沒進著色器，翅膀彎了光卻不變：直接換成新的節點值，不要回頭寫同一個變數；用打光的亮度檢查法線（`shoal`）。
 - 半精度的圖每格恢復一點點，會被捨入吃掉或放大，幾分鐘的恢復變成幾秒或永遠不動：時間先攢著，攢到一步有 1.5% 才畫（`imprint`）。
 - 一格一段的輪胎痕，每一段頭尾的隆起疊在溝裡，變成一顆一顆：接著上一段的那一頭不隆起，已經壓下去的地方也不隆起（`imprint`）。
+- 水漬用一層柔邊雜訊，近看是一坨坨一樣大的圓斑，像迷彩：六種大小疊起來再切一刀，邊緣才會碎；每種大小各轉一個角度，不然看得出格子（`concrete`）。
+- 水漬的座標扭太多、邊線畫太多圈，變成大理石紋：扭動不超過半個斑，邊線兩圈就好（`concrete`）。
+- 青苔照高度加大塊雜訊，長成一叢叢灌木：上緣跟著水線走，越靠近水雜訊越小，只留細碎的邊（`concrete`）。
+- 細節淡掉之後，遠處比近處亮一階：淡到的是那一層的平均占比，不是 0；測試比遠近的平均亮度（`concrete`）。
 - 雪的閃光照原作的做法，遠一點就一閃一閃：原作靠 TAA 壓。閃光點不可以畫得比一個像素小，變大就照面積變暗，再遠就沒有（`ground` 的 `snowNodes`）。
 - 測試用幾公里的大平面只切兩個三角形，WebGPU 上連純白地面都會微微變動，像是閃爍：地面切細再比，並且拿純白的當對照。
