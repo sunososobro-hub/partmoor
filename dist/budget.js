@@ -1,4 +1,4 @@
-/* partmoor 0.60.0 budget | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.61.0 budget | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Work that may take a few frames, a few milliseconds in each: new pieces of a map, pictures that arrive while the player walks. Done all at
@@ -51,5 +51,5 @@ function createBudget(opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { BUDGET_DEFAULTS, createBudget });
-P.parts.budget = '0.60.0';
+P.parts.budget = '0.61.0';
 })();

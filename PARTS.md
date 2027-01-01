@@ -25,6 +25,7 @@
 | `src/people/ride/` | 沿固定路線走的載具 | `rail` |
 | `src/world/land/` | 地、草、林、水、成批的東西 | `ground` `grass` `forest` `grime` `water` `underwaterview` `batch` `shoal` `cables` |
 | `src/world/sea/` | 會起伏的海 | `seawaves` |
+| `src/world/land/mark/` | 地上留下的痕跡 | `imprint` |
 | `src/world/sky/` | 天光、室內燈、雨、煙塵、天氣狀態 | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
 | `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
@@ -35,7 +36,7 @@
 
 `src/<零件>.js` 是舊路徑的轉接檔，只有一行 `export *`；改東西改資料夾裡那份。`dist/<零件>.js` 沒有分資料夾。
 
-太大的零件把程式放在零件檔旁的同名資料夾（現在是 `src/world/land/forest/`、`src/world/land/ground/`）：零件檔只轉出公開名字，資料夾裡的檔不算零件，打包時併回一個 `dist/<零件>.js`。
+太大的零件把程式放在零件檔旁的同名資料夾（現在是 `src/world/land/forest/`、`src/world/land/ground/`、`src/world/land/mark/imprint/`）：零件檔只轉出公開名字，資料夾裡的檔不算零件，打包時併回一個 `dist/<零件>.js`。
 
 ## 我要做…… → 用這個（程式）
 
@@ -110,6 +111,7 @@
 | 路邊的土坡：長草壓過路緣、灌木、半埋的石頭 | `forest` 的 `bankRules` 加 `createForestAround`（植物和石頭在 meshmoor `nature/bank/`） |
 | 地面：水泥、土、雜草混在一起，不重複、不用畫遮罩 | `ground`（GLSL，不用 three.js 也行；好幾層一起用 `layerGround`；`WebGPURenderer` 用 `groundNodes`，另有畫線 `paintLine`）；高山植被、岩石過渡用 `groundAlpine` / `groundAlpineShare`，數值由遊戲提供；山脊與山谷坡面明暗用 `groundRelief`（可在頂點算） |
 | 牆腳濺泥、雨水流痕、污漬、鋪面的髒斑：顏色、大小、高度、強度都能調，不用貼圖 | `grime`（`WebGPURenderer`，搭 `groundNodes`） |
+| 踩過、壓過會留下痕跡再慢慢恢復的地面：雪、沙、泥；腳印、輪胎、滑雪板、拖行都用同一個函式寫進去 | `imprint`（`WebGPURenderer`；回傳高度差、法線、壓實程度給遊戲的材質；什麼時候踩、什麼顏色由遊戲給） |
 | 密錄器、監視器那種鏡頭：魚眼、色差、暗角、顆粒、銳化、轉頭的動態模糊；走路和開槍的鏡頭晃動；進出室內的曝光適應 | `lens`（畫面那半要 `WebGPURenderer`；晃動 `createShake`、曝光 `stepExposure` 不用 three.js） |
 | 音效、背景聲、遠近左右、爆炸聲、腳步聲 | `sound` |
 | 音效清單：代號對到哪幾個素材檔、幾個版本輪流、各自多大聲傳多遠、設定檔換檔、抓不到用備份 | `soundlist`（接 `sound` 和 `assets`；清單和數字由遊戲給） |
@@ -129,7 +131,7 @@
 | 真實天氣：某片海現在的風和浪、山上的氣溫和積雪；抓不到就用遊戲的預設值並標明不是即時（非商用，畫面要標來源） | `weather` 加 `server/weather.js`（接在 `guard` 後面；地點和預設值由遊戲給） |
 | 回報送出前清掉網址參數、座標、信箱、長數字，只留列出的欄位（頁面和伺服器同一份） | `scrub` |
 
-除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`underwaterview`、`grass`、`grime`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders`、`bodylight`、`shoal`、`rail`、`seawaves` 要 three.js，其他任何網頁遊戲都能用。
+除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`underwaterview`、`grass`、`grime`、`imprint`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders`、`bodylight`、`shoal`、`rail`、`seawaves` 要 three.js，其他任何網頁遊戲都能用。
 
 ## 會連到伺服器的，先看這頁
 

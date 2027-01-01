@@ -1,0 +1,78 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>partmoor 踩痕</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:16px system-ui,sans-serif}canvas{display:block;touch-action:none}#bar{position:fixed;left:8px;right:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;text-shadow:0 1px 3px #000}button{font:inherit;min-height:44px;padding:0 14px;border:0;border-radius:8px;background:#f0e2bd;color:#2a2010}button.on{background:#ffb83d}#n{font-size:13px}</style>
+<div id="bar"><button data-ground="snow">雪</button><button data-ground="sand">沙</button><button data-ground="mud">泥</button><button data-way="walk">走一圈</button><button data-way="run">跑一段</button><button data-way="tyre">輪胎</button><button id="mesh">粗地面</button><button id="off">關掉</button><span id="n"></span></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js"}}</script>
+<script type="module">
+// 網址參數：?gl=1 走 WebGL 2、?quality=high|low|off、?ground=snow|sand|mud、?way=walk|run|tyre|all（all：三種都走過一次）、?mesh=coarse 粗地面（只靠法線）、?still=幾秒 先跑完這麼多秒再停住、?heal=幾倍快
+import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';
+import { createImprint, IMPRINT_SURFACES, groundNodes } from '../src/index.js';
+const q = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches, { Fn, vec2, vec3, vec4, float, mix, uniform, positionWorld, positionLocal, normalLocal, cameraViewMatrix, cameraPosition, smoothstep } = TSL;
+const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: q.has('gl') }); await renderer.init(); document.body.prepend(renderer.domElement); renderer.toneMapping = THREE.ACESFilmicToneMapping;
+let ground = q.get('ground') || 'snow', way = q.get('way') || 'walk', coarse = q.get('mesh') === 'coarse';
+const fast = +q.get('heal') || 1, surfaces = Object.fromEntries(Object.entries(IMPRINT_SURFACES).map(([k, v]) => [k, { ...v, heal: v.heal / fast }]));
+const marks = createImprint(THREE, TSL, { quality: q.get('quality') || (touch ? 'low' : 'high'), surfaces }); marks.warmUp(renderer);
+
+// 地的顏色、光滑程度是遊戲的事，這裡隨便挑：鬆的、壓實的、細粒有多粗
+const LOOK = { snow: ['#eef2f8', '#c3d0e2', .9, .5, .05], sand: ['#d3b283', '#a98557', .95, .9, .03], mud: ['#6b5238', '#46331f', .85, .35, .05] };
+const U = { loose: uniform(new THREE.Color()), firm: uniform(new THREE.Color()), rough: uniform(1), shine: uniform(1), grain: uniform(0) };
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 1, .05, 400), sky = new THREE.Color('#a9c4de'); scene.background = sky; scene.fog = new THREE.Fog(sky, 30, 120);
+const sun = new THREE.DirectionalLight('#ffe2b8', 3.4); sun.position.set(-8, 4.2, -3); scene.add(sun, new THREE.HemisphereLight('#bcd4f2', '#8d8f98', 1.5));
+const land = (x, z) => .5 * Math.sin(x * .13) * Math.cos(z * .11) + .12 * Math.sin(x * .41 + z * .3);
+
+const { groundNoise } = groundNodes(TSL);
+const makeLand = steps => {
+  const geometry = new THREE.PlaneGeometry(80, 80, steps, steps).rotateX(-Math.PI / 2), p = geometry.attributes.position, n = geometry.attributes.normal, e = .05, spacing = 80 / steps;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, land(x, z)); const v = new THREE.Vector3((land(x - e, z) - land(x + e, z)) / (2 * e), 1, (land(x, z - e) - land(x, z + e)) / (2 * e)).normalize(); n.setXYZ(i, v.x, v.y, v.z); }
+  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0 });
+  // 一格比腳印大的地面放不下坑，height 自己會抹平；坑就只剩法線和暗處
+  m.positionNode = positionLocal.add(vec3(0, marks.height(positionLocal.xz, spacing), 0));
+  const far = positionWorld.sub(cameraPosition).length(), pixel = far.mul(.0012), lying = normalLocal.toVarying();
+  const grain = at => groundNoise(at.mul(38).add(500)).add(groundNoise(at.mul(90).add(900)).mul(.5));
+  const seen = Fn(() => marks.read(positionWorld.xz, { pixel, normal: lying }).normal)(), firm = Fn(() => marks.read(positionWorld.xz, { pixel }).packed)().toVar();
+  m.colorNode = Fn(() => { const big = groundNoise(positionWorld.xz.mul(.9).add(300)).mul(.08).add(.94); return mix(U.loose, U.firm, firm.mul(.75)).mul(big).mul(marks.hollow(positionWorld.xz).mul(.5).oneMinus()); })();
+  m.roughnessNode = mix(U.rough, U.shine, firm);
+  m.normalNode = Fn(() => { const at = positionWorld.xz.toVar(), h = .012, a = grain(at), k = U.grain.mul(firm.mul(.6).oneMinus()).mul(smoothstep(4, 14, far).oneMinus()).mul(.25);
+    const rough = vec2(a.sub(grain(at.add(vec2(h, 0)))), a.sub(grain(at.add(vec2(0, h))))).mul(k).div(h).mul(.06); return cameraViewMatrix.mul(vec4(seen.add(vec3(rough.x, 0, rough.y)).normalize(), 0)).xyz.normalize(); })();
+  return new THREE.Mesh(geometry, m);
+};
+const meshes = { fine: makeLand(900), coarse: makeLand(40) }; scene.add(meshes.fine, meshes.coarse);
+
+// 走的人：只有兩隻鞋和一個身體；輪胎：一個輪子。臨時形狀，不是素材
+const dark = new THREE.MeshStandardMaterial({ color: '#39424e', roughness: .8 }), body = new THREE.Mesh(new THREE.CapsuleGeometry(.17, 1.25, 6, 16), new THREE.MeshStandardMaterial({ color: '#b5472f', roughness: .8 })), wheel = new THREE.Mesh(new THREE.TorusGeometry(.26, .09, 12, 32).rotateY(Math.PI / 2), dark);
+const shoes = [0, 1].map(() => new THREE.Mesh(new THREE.BoxGeometry(.1, .09, .28), dark)); scene.add(body, wheel, ...shoes);
+const WAYS = {   // t 秒時在哪、朝哪；一步幾公尺
+  walk: { speed: 1.4, step: .7, press: 1, at: t => { const a = t * 1.4 / 3; return [Math.sin(a) * 3, 3 - Math.cos(a) * 3, a + Math.PI / 2]; } },
+  run: { speed: 4, step: 1.25, press: 1.5, at: t => { const s = (t * 4) % 36 - 18; return [s, 3 + Math.sin(s * .25) * .6, Math.PI / 2 - Math.atan(Math.cos(s * .25) * .15)]; } },
+  tyre: { speed: 7, press: 1, at: t => { const s = (t * 7) % 36 - 18, k = .22; return [s * .8, s * .55 + 3 + Math.sin(s * k) * 1.5, Math.atan2(.8, .55 + Math.cos(s * k) * 1.5 * k)]; } },
+};
+let time = 0, feet = 0, last = null, place = [0, 0, 0], landed = [[0, 0, 0], [0, 0, 0]];
+const go = (name, dt) => {
+  const w = WAYS[name], before = place; time += dt; place = w.at(time); const [x, z, yaw] = place, jumped = Math.hypot(x - before[0], z - before[1]) > 2;
+  if (name === 'tyre') { if (last && !jumped && Math.hypot(x - last[0], z - last[1]) > .02) marks.stamp({ x, z, from: last, width: .19, press: w.press, rough: .25, surface: ground }); last = [x, z]; return; }
+  last = null; const n = Math.floor(time * w.speed / w.step);   // 腳落地的那一刻由遊戲說，零件不猜
+  if (n !== feet) { feet = n; const side = n % 2 ? .1 : -.1, at = [x + Math.cos(yaw) * side, z - Math.sin(yaw) * side, yaw + side * 1.5]; landed[n % 2] = at; marks.stamp({ x: at[0], z: at[1], width: .11, length: .3, yaw: at[2], press: w.press, surface: ground }); }
+};
+const show = () => { const [x, z, yaw] = place, y = land(x, z), tyre = way === 'tyre'; wheel.visible = tyre; body.visible = !tyre; wheel.position.set(x, y + .28, z); wheel.rotation.set(0, yaw, 0); body.position.set(x, y + .9, z); shoes.forEach((s, i) => { s.visible = !tyre; const [a, b, c] = landed[i]; s.position.set(a, land(a, b), b); s.rotation.y = c; }); };
+const choose = () => { const [a, b, r, s, g] = LOOK[ground]; U.loose.value.set(a); U.firm.value.set(b); U.rough.value = r; U.shine.value = s; U.grain.value = g * 9; meshes.fine.visible = !coarse; meshes.coarse.visible = coarse;
+  for (const e of document.querySelectorAll('[data-ground]')) e.classList.toggle('on', e.dataset.ground === ground); for (const e of document.querySelectorAll('[data-way]')) e.classList.toggle('on', e.dataset.way === way); document.getElementById('mesh').classList.toggle('on', coarse); document.getElementById('off').classList.toggle('on', !on); };
+let on = true; choose();
+for (const e of document.querySelectorAll('[data-ground]')) e.onclick = () => { ground = e.dataset.ground; marks.clear(); choose(); };
+for (const e of document.querySelectorAll('[data-way]')) e.onclick = () => { way = e.dataset.way; last = null; choose(); };
+document.getElementById('mesh').onclick = () => { coarse = !coarse; choose(); }; document.getElementById('off').onclick = () => { on = !on; marks.set({ on }); choose(); };
+let yaw = .5, pitch = .42, drag = null; const el = renderer.domElement;
+el.onpointerdown = e => { drag = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); }; el.onpointerup = el.onpointercancel = () => { drag = null; };
+el.onpointermove = e => { if (!drag) return; yaw -= (e.clientX - drag[0]) * .006; pitch = Math.max(.1, Math.min(1.4, pitch + (e.clientY - drag[1]) * .005)); drag = [e.clientX, e.clientY]; };
+const resize = () => { renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 75 : 55; camera.updateProjectionMatrix(); }; addEventListener('resize', resize); resize();
+const look = (x, z, far) => { const y = land(x, z); camera.position.set(x + Math.sin(yaw) * Math.cos(pitch) * far, y + Math.sin(pitch) * far, z + Math.cos(yaw) * Math.cos(pitch) * far); camera.lookAt(x, y + .1, z); };
+const n = document.getElementById('n');
+if (q.has('still')) {
+  const seconds = +q.get('still') || 20, all = way === 'all' ? ['walk', 'run', 'tyre'] : [way];
+  for (const w of all) { way = w; time = 0; last = null; feet = 0; for (let i = 0; i < seconds * 30; i++) { go(w, 1 / 30); marks.update(renderer, 1 / 30, { x: 0, z: 3 }); } }
+  yaw = +(q.get('yaw') ?? .5); pitch = +(q.get('pitch') ?? .42); show(); if (all.length > 1) { body.visible = wheel.visible = false; shoes.forEach(s => s.visible = false); } look(+(q.get('x') ?? 0), +(q.get('z') ?? 3), +(q.get('far') ?? 7)); document.getElementById('bar').hidden = true; document.getElementById('bar').style.display = 'none';
+  renderer.render(scene, camera); window.done = { ...marks.stats(), webgpu: !!renderer.backend.isWebGPUBackend };
+} else {
+  let was = 0, mean = 0; window.demo = { marks, renderer };
+  renderer.setAnimationLoop(t => { const dt = Math.min(.1, (t - was) / 1000 || 0); was = t; mean += (dt * 1000 - mean) * .05; go(way, dt); show(); marks.update(renderer, dt, { x: place[0], z: place[1] }); look(place[0], place[1], 5); renderer.render(scene, camera);
+    const s = marks.stats(); n.textContent = `${renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'}，${(s.bytes / 1e6).toFixed(1)} MB，畫了 ${s.passes} 次，每格 ${mean.toFixed(0)} 毫秒`; });
+}
+</script>

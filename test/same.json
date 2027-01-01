@@ -24,6 +24,7 @@
     "ground": "GROUND_GLSL groundAlpine groundAlpineShare groundNodes groundRelief groundSoil layerGround mixGround",
     "homepage": "HOME_PAGE_DEFAULTS createHomePage homeModes",
     "horde": "createHorde rowsAt",
+    "imprint": "IMPRINT_QUALITY IMPRINT_SURFACES createImprint",
     "indoor": "createLampLight roomReflection",
     "input": "INPUT_DEFAULTS createInput stickVector",
     "keepshaders": "KEEPSHADERS_DEFAULTS SPREADSHADERS_DEFAULTS buildShadersBeside keepShaders spreadShaders",
