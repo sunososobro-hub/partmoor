@@ -27,7 +27,7 @@
 | `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
 | `src/perf/load/` | 素材在哪、抓不到怎麼辦 | `assets` |
-| `src/net/` | 房間、排行、統計、分享、斷線退單機 | `room` `follow` `board` `stats` `share` `report` `online` `scrub` |
+| `src/net/` | 房間、排行、統計、分享、斷線退單機 | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` |
 
 `src/base/` 不是零件，是零件之間唯一可以共用的小函式（沒有狀態、不碰 three.js 和 DOM；現在有 `math.js`）。零件寫 `import { smoothBetween } from '<相對路徑>/base/math.js'`（可以用 `as` 改名），`npm run build` 把用到的那幾個內嵌進 `dist/<零件>.js`。只有算出來逐位元相同的才合併；著色器字串不合併。零件裡另外從 `TSL` 取同名節點時，引入要改名。
 
@@ -114,7 +114,8 @@
 | 多人連線、房號、斷線重連 | `room` 加 `server/room.js` |
 | 連線只用免費額度：每日上限、同時幾間、閒置收房、匿名用量 | `server/gate.js`（接在 `server/room.js` 的 `gate`） |
 | 看得到別的玩家在哪，又少送訊息：只在猜錯時才送，中間自己補 | `follow`（只有數字，不用 three.js） |
-| 排行榜 | `board` 加 `server/board.js` |
+| 排行榜（送收和後端） | `board` 加 `server/board.js` |
+| 排行榜畫面：填名字（記住、可略過、手機鍵盤不擋）、名次、前幾名 | `boardview`（搭 `board` 用；分數怎麼寫由遊戲給） |
 | 公開的後端接口：每人每分鐘、每天總量的上限，擋住被打爆和燒光免費額度 | `guard`（`server/guard.js`，先看 [docs/quota.md](docs/quota.md)） |
 | 伺服器滿了或連不上就自動退成單機，不一直重試 | `online`（搭 `server/guard.js`；排行榜把它傳給 `createBoard({ online })`） |
 | 玩家按一下回報問題（斷線、卡頓），只送白名單欄位 | `report` 加 `server/report.js` |

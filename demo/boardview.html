@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>partmoor boardview</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: linear-gradient(120deg, #1d2430, #8a5a4a 70%, #100c0a); color: #fff; font-family: system-ui, sans-serif }
+  button.go { position: fixed; left: 12px; top: 12px; min-height: 44px }
+</style>
+<button class="go" id="show">一局結束</button>
+<script src="../dist/boardview.js"></script>
+<script>
+  // a board of its own, so the page needs no server: same answers as createBoard() gives
+  const line = (name, score) => ({ name, score, extra: null }), renamed = [], closed = [];
+  const best = [line('<img src=x onerror=alert(1)>', 990), line('阿明', 900), line('', 850), ...Array.from({ length: 12 }, (_, i) => line('玩家 ' + (i + 4), 800 - i * 10))];
+  const fake = { rank: 3, offline: false, refuse: false };
+  const answer = () => ({ rank: fake.rank, me: best[fake.rank - 1] || line(renamed.at(-1) || '', 500), top: best.slice(0, 20), total: 123 });
+  const board = {
+    rename: async name => { if (fake.refuse) return null; renamed.push(name); (best[fake.rank - 1] || {}).name = name; return answer(); },
+    top: async () => fake.offline ? null : { top: best.slice(0, 20), total: 123 },
+  };
+  const view = Partmoor.createBoardView({ board, format: s => s + ' 分', allow: n => n !== '壞' });
+  const show = (score = 850) => view.show(score, Promise.resolve(fake.offline ? null : answer())).then(r => closed.push(r.name));
+  document.getElementById('show').onclick = () => show();
+  window.demo = { view, show, fake, renamed, closed, best };
+</script>
