@@ -26,7 +26,7 @@
     "horde": "createHorde rowsAt",
     "indoor": "createLampLight roomReflection",
     "input": "INPUT_DEFAULTS createInput stickVector",
-    "keepshaders": "KEEPSHADERS_DEFAULTS buildShadersBeside keepShaders",
+    "keepshaders": "KEEPSHADERS_DEFAULTS SPREADSHADERS_DEFAULTS buildShadersBeside keepShaders spreadShaders",
     "lens": "EXPOSURE LENS SHAKE createLens createShake stepExposure",
     "light": "DAYLIGHT_DEFAULTS DAY_KEYS GRADE_DEFAULTS HAZE_DEFAULTS createDaylight filmColor followShadow layeredHaze scaleLight softShadowEdge sunDirection",
     "loading": "createLoading",
