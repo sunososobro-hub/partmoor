@@ -55,6 +55,8 @@ const lying = pixel => lay(at => { const c = concreteFloor({ at, pixel: pixel ??
 
 // beside its neighbours in one shader
 { const { groundGrime, wallGrime } = grimeNodes(TSL, kit); const d = await flat(at => { const p = kit.groundPlace(at), y = kit.groundYard(at, .5, p.pixel, { cracks: .2 }), s = snowNodes(TSL, {}, kit).surface({ at, amount: .5, pixel: p.pixel }); return vec4(concreteFloor({ at, pixel: p.pixel }).color.mul(concreteWall({ at, pixel: p.pixel }).color).mul(groundGrime(at)).mul(wallGrime(at)).mul(y.z).mul(s.color), 1); }); out.together = mean(d, 1); }
+// what the games load gives the same picture
+{ await import('/dist/concrete.js'); const built = globalThis.Partmoor.concreteNodes(TSL, kit), look = { relief: .004 }, f = c => at => { const r = c({ at, pixel: PX, wetness: .5 }, look); return vec4(r.color, r.roughness); }; out.built = Math.max(apart(await flat(f(built.concreteFloor)), await flat(f(concreteFloor))), apart(await flat(f(built.concreteWall)), await flat(f(concreteWall)))); }
 window.out = out;
 } catch (e) { window.out = { error: e.stack || String(e) }; }
 </script>`;
@@ -73,6 +75,6 @@ try { for (const [name, how, shape] of RUNS) {
   const w = o.water; assert.equal(w[0].share, 0, 'dry'); for (let i = 1; i < w.length; i++) assert.ok(w[i].share >= w[i - 1].share, 'more water the wetter: ' + w.map(x => x.share)); assert.ok(w[2].share > .03 && w[3].share > w[2].share * 1.5 && w[4].share < .75, 'the low places, not all of it: ' + w.map(x => x.share)); for (const x of w.slice(2)) { assert.ok(x.rough < .12 && x.dryRough > .5, 'water shines, the rest does not: ' + JSON.stringify(x)); assert.ok(x.color < x.dryColor * .8, 'and is darker'); } assert.ok(w[4].dryColor < w[0].dryColor * .7, 'soaked concrete is darker');
   assert.ok(o.road < 1e-4, 'the sum of the wet road: ' + o.road); assert.ok(o.standing[0] > .03 && o.standing[1] === 0, 'standing: ' + o.standing); assert.ok(o.relief[0] > .05 && o.relief[1] > 0 && o.relief[1] < .1, 'relief at the joints: ' + o.relief);
   assert.ok(o.streak[2] < o.streak[1] - .05 && o.streak[1] < o.streak[0], 'streaks hang from the edge: ' + o.streak); assert.ok(o.moss[0] > .7 && o.moss[1] < o.moss[0] && o.moss[1] > .1 && o.moss[2] < .02, 'moss by the water: ' + o.moss); assert.ok(o.mossUp[0] > .7 && o.mossUp[1] < .1, 'above: ' + o.mossUp); assert.ok(o.form[0] < o.form[1] - .05, 'the line of the formwork: ' + o.form);
-  assert.ok(o.creep.told[2] > 500 && o.creep.told[0] < o.creep.raw[0] / 5 && o.creep.told[0] < .006, 'holds still far away: ' + JSON.stringify(o.creep)); assert.ok(o.together > .01, 'in one shader with its neighbours');
+  assert.ok(o.creep.told[2] > 500 && o.creep.told[0] < o.creep.raw[0] / 5 && o.creep.told[0] < .006, 'holds still far away: ' + JSON.stringify(o.creep)); assert.ok(o.together > .01, 'in one shader with its neighbours'); assert.equal(o.built, 0, 'dist/ gives the same');
   console.log('concrete', name, o.webgpu ? 'WebGPU' : 'WebGL 2', 'ok');
 } } finally { await br.close(); srv.close(); }
