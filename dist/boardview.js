@@ -1,4 +1,4 @@
-/* partmoor 0.66.0 boardview | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.66.1 boardview | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';const BOARD_VIEW_DEFAULTS={maxLength:10,top:10,slot:'partmoor-name',text:{title:'排行榜',sending:'送出中…',loading:'讀取中…',rank:rank=>`你排第 ${rank} 名`,total:n=>`共 ${n} 人`,ask:'要留名字嗎？不留就是匿名',hint:'最多 10 個字',keep:'留名字',skip:'跳過',close:'關閉',anonymous:'匿名',best:'最好成績：',offline:'連不上排行榜',refused:'這個名字不能用，換一個',unsent:'名字沒送到，再按一次或跳過',empty:'還沒有人上榜',},};const CSS=`
 .pm-board{position:fixed;z-index:var(--pm-board-z,60);left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;
 padding:max(8px,var(--pm-safe-top,env(safe-area-inset-top,0px))) max(8px,var(--pm-safe-right,env(safe-area-inset-right,0px))) max(8px,var(--pm-safe-bottom,env(safe-area-inset-bottom,0px))) max(8px,var(--pm-safe-left,env(safe-area-inset-left,0px)));
@@ -34,4 +34,4 @@ return{get name(){return remembered();},get element(){return open?.root??null;},
 place(answer);ui.input.value=remembered()||answer.me?.name||'';ui.ask.hidden=ui.row.hidden=false;});ui.form.addEventListener('submit',e=>{e.preventDefault();if(ui.row.hidden||ui.keep.disabled)return;const name=cut(ui.input.value.trim(),c.maxLength).trim();if(!name)return me.close();if(c.allow&&!c.allow(name))return say(t.refused);ui.keep.disabled=true;Promise.resolve(c.board.rename(name)).catch(()=>null).then(answer=>{if(!answer){ui.keep.disabled=false;if(open===me)say(t.unsent);return;}
 try{store().setItem(c.slot,name);}catch{}
 me.name=name;if(open!==me)return;ui.input.blur();ui.ask.hidden=ui.row.hidden=true;ui.skip.textContent=t.close;me.root.classList.remove('typing');place(answer);});});return me.closed;},};}
-const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{BOARD_VIEW_DEFAULTS,createBoardView});P.parts.boardview='0.66.0';})();
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{BOARD_VIEW_DEFAULTS,createBoardView});P.parts.boardview='0.66.1';})();

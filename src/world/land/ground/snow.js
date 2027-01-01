@@ -71,9 +71,10 @@ export function snowNodes(TSL, look = {}, { groundHash, groundNoise } = groundNo
       // what is finer than a pixel is not worked out at all
       If(covered.greaterThan(0).and(wide.lessThan(size.mul(.35))), () => {
         // the wind veers a little from place to place and carves longer or shorter: one direction everywhere looks like corduroy
-        const veer = groundNoise(at.div(37).add(31)).sub(.5).mul(1.1).toVar(), thin = groundNoise(at.div(26).add(7)).mul(2.2).add(1.7).toVar();
-        const scour = smoothstep(.3, .65, groundNoise(at.div(19).add(53))).mul(.8).add(.2).toVar(), cv = veer.cos().toVar(), sv = veer.sin().toVar();
-        const w = vec2(wind.x.mul(cv).sub(wind.y.mul(sv)), wind.x.mul(sv).add(wind.y.mul(cv))).toVar(), carved = vec2(0).toVar();
+        // the places are pushed aside, never turned or stretched about the origin: a kilometre from it the ridges would be finer than a pixel
+        const aside = groundNoise(at.div(37).add(31)).sub(.5).mul(20).add(groundNoise(at.div(26).add(7)).sub(.5).mul(9)), thin = 2.8;
+        const scour = smoothstep(.3, .65, groundNoise(at.div(19).add(53))).mul(.8).add(.2).toVar();
+        const w = vec2(wind.x.add(aside), wind.y).toVar(), carved = vec2(0).toVar();
         // ridges along the wind, sharp on top: three sizes, each turned against the one before and only where that one stands high
         const held = float(1).toVar();
         for (let i = 0, big = 1, a = .5; i < 3; i++, big *= 2.11, a *= .52) {
@@ -94,9 +95,8 @@ export function snowNodes(TSL, look = {}, { groundHash, groundNoise } = groundNo
           const v = snowWave(w.div(size).add(size * 1e4)).toVar(), seen = fade(size * .15, size * .45, wide); carved.addAssign(v.yz.mul(depth / size).mul(seen)); tone.addAssign(v.x.mul(seen).mul(.12));
         });
         carved.mulAssign(float(o.relief).mul(covered));
-        // back from the veered wind to the map
-        const a = vec2(carved.x.mul(cv).add(carved.y.mul(sv)), carved.y.mul(cv).sub(carved.x.mul(sv))).toVar();
-        slope.assign(vec2(a.x.mul(way[1]).add(a.y.mul(way[0])), a.y.mul(way[1]).sub(a.x.mul(way[0]))));
+        // from the wind to the map
+        slope.assign(vec2(carved.x.mul(way[1]).add(carved.y.mul(way[0])), carved.y.mul(way[1]).sub(carved.x.mul(way[0]))));
       });
     }
     const loose = tone.clamp(0, 1).toVar(), land = vec3(normal).toVar(), up = land.y.max(0);

@@ -25,6 +25,9 @@ mid.value.set(50, 50); wide.value = 40; const ragged = snowNodes(TSL, { ragged: 
 const snow = snowNodes(TSL, {}, kit), lean = (look, o) => flat(at => vec4(look.surface({ at, ...o }).normal, 1)); wide.value = 30;
 let d = await lean(snow, { amount: 1, pixel: .002 }); out.near = [most(d, 0), mean(d, 0), mean(d, 1), mean(d, 2)]; out.along = [0, 1].map(c => { let s = 0; for (let i = c * 2; i < d.length; i += 4) s += d[i] ** 2; return s; });
 d = await lean(snowNodes(TSL, { windFrom: 0 }, kit), { amount: 1, pixel: .002 }); out.across = [0, 1].map(c => { let s = 0; for (let i = c * 2; i < d.length; i += 4) s += d[i] ** 2; return s; });
+// the same ridges kilometres from the origin: from one pixel to the next a small part of what they lean, as near by
+const rough = d => { let step = 0, size = 0; for (let y = 0; y < H; y++) for (let x = 1; x < W; x++) { const i = (y * W + x) * 4; step += Math.abs(d[i + 2] - d[i - 2]); size += Math.abs(d[i + 2]); } return step / size; };
+wide.value = 8; mid.value.set(3, 3); out.rough = [rough(await lean(snow, { amount: 1, pixel: .05 }))]; mid.value.set(12345, -6789); out.rough.push(rough(await lean(snow, { amount: 1, pixel: .05 }))); wide.value = 30; mid.value.set(50, 50);
 d = await lean(snow, { amount: 1, pixel: 2, normal: vec3(.6, .8, 0) }); out.far = [...d.slice(0, 3)]; d = await lean(snow, { amount: 0, pixel: .002 }); out.bare = most(d, 0);
 d = await lean(snowNodes(TSL, { quality: 'low' }, kit), { amount: 1, pixel: .002 }); out.low = most(d, 0);
 // the slope is the slope of a real shape: round a closed way the ups and downs cancel out
@@ -64,6 +67,7 @@ try { for (const [name, how, shape] of RUNS) {
   assert.deepEqual(o.amount.slice(0, 2), [[0, 0], [1, 0]], 'none stays none, all stays all'); near(o.amount[2][0], .5, .04, 'patches keep the average'); assert.ok(o.amount[2][1] > .5, 'patches: ' + o.amount[2]); near(o.amount[3][0], .5, 1e-4, 'far'); near(o.amount[3][1], 0, 1e-4, 'far, no patches');
   assert.ok(o.near[0] > .15 && o.near[0] < .9, 'carved by the wind: ' + o.near); near(o.near[1], 0, .02, 'leans nowhere'); near(o.near[3], 0, .02, 'leans nowhere'); assert.ok(o.near[2] > .95);
   assert.ok(o.along[1] > o.along[0] * 1.2 && o.across[0] > o.across[1] * 1.2, 'ridges run with the wind: ' + o.along + ' / ' + o.across); assert.ok(o.loop < .05, 'a shape, not noise: ' + o.loop);
+  assert.ok(o.rough[1] < o.rough[0] * 1.5, 'a kilometre away the ridges are as wide as near by: ' + o.rough);
   o.far.forEach((v, i) => near(v, [.6, .8, 0][i], 1e-4, 'far away the land keeps its normal')); near(o.bare, 0, 1e-6, 'no snow, no waves'); near(o.low, 0, 1e-6, 'phone: flat');
   for (const k of ['high', 'low']) { const { shade, sun } = o.light[k], plain = o.light.plain; assert.ok(blue(shade) > blue(sun) * 1.08, k + ': shadows are bluer than the sunlit snow: ' + blue(shade) + ' ' + blue(sun)); assert.ok(blue(shade) > blue(plain.shade) * 1.08, k + ': and bluer than a plain white'); assert.ok(shade[1] > plain.shade[1] * .7 && shade[1] < sun[1] * .8, k + ': still a shadow, and not a black one'); }
   assert.ok(o.spark[0][0] >= 5 && o.spark[0][1] > .2, 'sparkles towards the sun: ' + o.spark[0]); assert.ok(o.spark[1][0] < o.spark[0][0] / 4, 'hardly with the sun behind: ' + o.spark[1]); for (const s of o.spark) for (const v of s.slice(2)) near(v, 0, 1e-5, 'never in a shadow');
