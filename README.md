@@ -40,7 +40,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `crowd` | 很多個會走會跑的人：每人自己的骨架和節奏，換裝或變殭屍不跳動，遠的自動換簡單模型、少算動作 | three.js 的 AnimationMixer 加一層 |
 | `horde` | 幾百到上千個會動的人一起畫：動作先算好存成一張圖，每人不用自己的骨架；近看的那幾個用 `crowd` | 自己寫，給 three.js |
 | `particles` | 煙塵、濃煙、水花、火星，幾百顆一次畫完 | 自己寫，給 three.js |
-| `rain` | 跟著鏡頭的雨，一次畫完，不吃主程式時間 | 自己寫，給 three.js |
+| `rain` | 跟著鏡頭的雨，一次畫完，不吃主程式時間；`WebGPURenderer` 也能用（給 `TSL`） | 自己寫，給 three.js |
 | `weatherstate` | 一份天氣狀態：雲、霧、雨、雪、風（有陣風）、地濕、積雪、閃電，名字和範圍跟 `rain`、`particles`、`outdoor` 一樣，不用換算；60、120 格和多人同時間都是同一個結果，能存檔接著跑；只算數字 | 想法和表格改寫自 [AllWeatherJS](https://github.com/maxliebscher/AllWeatherJS)（MIT）；不整包用，它的天空、雲、聲音跟 `outdoor`、`sound` 重複 |
 | `water` | 河、池塘、海：波紋、倒映天色、岸邊變淺、石頭和船旁的水沫 | 自己寫，給 three.js |
 | `underwaterview` | 水下畫面：水色和霧（紅光先消失、越深越遠越藍）、套在遊戲材質上的水底光紋、從水下看的水面（圓窗和晃動）；鏡頭穿過水面平順切換，水上不多畫任何東西；手機有低檔 | TSL，給 three.js r180 以上的 `WebGPURenderer`；水色、霧、圓窗改寫自 Abyssal Garden（MIT），光紋自己寫 |

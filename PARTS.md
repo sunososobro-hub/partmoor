@@ -97,7 +97,7 @@
 | 幾十個走近看得清楚的人 | `crowd` |
 | 幾百到上千人的軍隊、群眾 | `horde` |
 | 煙、塵土、水花、火星、爆炸 | `particles` |
-| 下雨 | `rain` |
+| 下雨 | `rain`（`WebGPURenderer` 給 `TSL`） |
 | 天氣怎麼變：晴、雨、雷雨、雪慢慢換；地慢慢濕、慢慢乾，積雪、陣風、閃電；雨、煙塵、雲、霧吃同一份數字，多人同時間同天氣（只算數字，不用 three.js） | `weatherstate`（什麼天氣、濕多快乾多快由遊戲給；真實的風和雪用 `weather`，直接餵進來） |
 | 河、池塘、海 | `water` |
 | 順著河道流的水面：每處自己的流向、坡度越陡越快越白、貼岸泡沫（`WebGPURenderer`） | `water`（`flowWaterNodes`） |
