@@ -61,6 +61,23 @@ node scripts/needs-check.mjs --library ../meshmoor --meshmoor origin/main      #
 - 新零件用到素材：在 `needs.json` 加一條。原始碼裡寫了檔名卻沒列，`npm test` 會紅。
 - 目前沒有接進 CI；要接另開單。
 
+## 線上載入：`loader.js`
+
+複製到遊戲裡，用法在檔頭。遊戲同時打包了零件的，用 `whole: true`（不給就是原本的行為）：
+
+```js
+const P = await loadPartmoor('my-game', { parts: ['input', 'quality', 'stats'], pin: '<40 字 commit>', whole: true,
+  check: P => typeof P.createInput === 'function' }).catch(() => globalThis.Partmoor);   // 失敗：打包版原封不動
+```
+
+- 上次可用的版本（每台裝置記一個，換 `pin` 就作廢）不等 `versions.json` 就開始抓；清單仍然作主，清單讀不到才直接用它。
+- 所有零件一個請求（jsDelivr 的 `combine`；`cdn` 改成不是 `…/gh/…@` 的網址就一檔一個請求）。
+- 全部到齊、同一個版號、`check(P)`（可不給）說好，才換上 `globalThis.Partmoor`。
+
+## 複製的檔是哪一版
+
+`vendor.mjs` 複製完會列出那個資料夾每個 `.js` 的版號，混版就提醒；只看不複製：`node scripts/vendor.mjs --check ../my-game/partmoor`。版號取自 `dist/` 檔的第一行，沒有那一行的（手抄的 `src/`、`server/`）列 `?`、不算混版。同版號、不同 commit 分不出來。
+
 ## 瀏覽器測試怎麼跑
 
 本機 `npm run test:browser` 照舊跑全部；`node test/run.mjs water grass` 只跑點名的。GitHub 上把同一批測試照秒數分成 7 個平行工作：
@@ -74,11 +91,14 @@ node scripts/needs-check.mjs --library ../meshmoor --meshmoor origin/main      #
 ## 用現成還是自己寫（2026-12）
 
 - **手指測試：用 [Playwright](https://playwright.dev) 送觸控**，這裡只補多指、滑動和按鈕位置的檢查。不包進來，要自己裝。
+- **線上載入自己寫**：要的是「照 `versions.json` 換版、整批一版、失敗退回打包版」，通用的模組載入器不管這些，拼檔交給 jsDelivr 的 `combine`。
 
 ## 已經踩過的坑
 
 - 素材路徑只寫在說明文字裡，素材搬家沒有東西會發現：列進 `needs.json`。
 
+- `loader` 的 `whole: true` 用 `fetch` 加 `blob:` 腳本組裝：網頁有 CSP 的話，`connect-src` 要放 CDN、`script-src` 要放 `blob:`，否則只會退回本地。所有零件合成一個檔，慢網路可把 `timeoutMs` 調大（取檔上限是它的兩倍）。
+- `whole: true` 的本地資料夾走 script 標籤：載入中 `Partmoor` 只有正在到的零件，要等 `loadPartmoor` 完成才用；超時的本地檔晚到仍可能寫進去。
 - `loader` 換版本前會丟掉整個 `globalThis.Partmoor`：遊戲打包在裡面的其他零件跟著不見。這種遊戲給 `keep: true`。
 - 在沒有螢幕的 Chromium 拍 WebGPU 畫布是空白的：畫進 `RenderTarget` 再讀出來；瀏覽器要加 `--use-vulkan=swiftshader --use-angle=vulkan --disable-vulkan-surface`。
 - 按路徑挑測試最怕漏挑：檔名是拼出來的（`'dist/' + 名字`），從文字就找不到。`test/run.mjs` 跑每支測試時會記下它真的讀了哪些檔，有對不上的就紅；在那支測試裡用註解把路徑寫全就好。
