@@ -135,6 +135,8 @@ git -C /tmp/meshmoor grep -n '燈' HEAD -- '*index.json'                        
 
 `scripts/quota-check.mjs` 用同一個方式擋**新增**的燒額度寫法（定時連線、無限重試、關掉快取、每次都寫 KV、沒上限的公開接口、太密的排程）；真的需要就寫一行 `額度 <名稱>：<為什麼>`。已經接了下面 `reuse` 的遊戲會自動一起跑。
 
+`scripts/needs-check.mjs` 檢查零件要的素材在不在某一版 meshmoor（清單 `needs.json`，用法見 [docs/tools.md](docs/tools.md#素材清單和檢查)）；要自己跑，還沒接進 CI。
+
 ```sh
 node reuse-check.mjs --base origin/dev --body "PR 內文"     # 在遊戲的資料夾裡跑
 ```
