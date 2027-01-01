@@ -24,6 +24,7 @@ export * from './world/land/underwaterview.js';
 export * from './world/land/grass.js';
 export * from './world/land/ground.js';
 export * from './world/land/grime.js';
+export * from './world/land/concrete.js';
 export * from './av/lens.js';
 export * from './world/land/forest.js';
 export * from './av/sound.js';
