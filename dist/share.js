@@ -1,4 +1,4 @@
-/* partmoor 0.59.0 share | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.60.0 share | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* "Send this to a friend" and "copy this", in every browser. A phone opens its own share sheet, a computer copies.
@@ -32,5 +32,5 @@ async function shareIt({ title, text, url, files } = {}, { sheet } = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { copyText, shareIt });
-P.parts.share = '0.59.0';
+P.parts.share = '0.60.0';
 })();

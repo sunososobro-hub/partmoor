@@ -54,6 +54,7 @@
     "save": "createSave",
     "screen": "createScreen fitFov",
     "scrub": "SCRUB_DEFAULTS scrubFields scrubList scrubNumber scrubText",
+    "seawaves": "SEA_WAVES createSeaWaves seaSheet swellWavelength travelWay",
     "sendless": "sendChangedAttributes sendChangedNumbers",
     "settings": "createSettings",
     "share": "copyText shareIt",
