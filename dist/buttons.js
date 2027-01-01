@@ -1,4 +1,4 @@
-/* partmoor 0.52.0 buttons | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.53.0 buttons | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* On-screen buttons for phones: stop the browser from treating a long press as text selection, handle press-hold-release,
@@ -58,8 +58,8 @@ function placeAction(el, { side = 'right', right = 28, bottom = 92, avoid = [], 
   let at = side, lift = 0;
   const css = () => Object.assign(el.style, {
     position: 'fixed', top: 'auto', left: at === 'center' ? '50%' : 'auto', transform: at === 'center' ? 'translateX(-50%)' : 'none',
-    right: at === 'center' ? 'auto' : `calc(${right}px + env(safe-area-inset-right, 0px) + var(--pm-right, 0px))`,
-    bottom: `calc(${bottom + lift}px + env(safe-area-inset-bottom, 0px) + var(--pm-up, 0px))` });
+    right: at === 'center' ? 'auto' : `calc(${right}px + var(--pm-safe-right, env(safe-area-inset-right, 0px)) + var(--pm-right, 0px))`,
+    bottom: `calc(${bottom + lift}px + var(--pm-safe-bottom, env(safe-area-inset-bottom, 0px)) + var(--pm-up, 0px))` });
   function update() {
     const b = el.getBoundingClientRect(); if (!b.width) return;   // hidden: looked at again when it shows
     const low = b.bottom + lift, boxes = avoid.map(e => e.getBoundingClientRect()).filter(r => r.width && r.height && r.left < b.right && r.right > b.left);
@@ -84,5 +84,5 @@ function placeAction(el, { side = 'right', right = 28, bottom = 92, avoid = [], 
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { guardTouch, press, placeButtons, placeAction });
-P.parts.buttons = '0.52.0';
+P.parts.buttons = '0.53.0';
 })();

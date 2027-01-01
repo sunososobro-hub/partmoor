@@ -5,6 +5,8 @@ const { chromium } = createRequire(process.env.PLAYWRIGHT_FROM || import.meta.ur
 const root = new URL('../', import.meta.url).pathname, out = process.env.SHOTS;
 // whether all of it is on the screen and nothing lies on top
 const reach = sel => { const e = document.querySelector(sel), r = e.getBoundingClientRect(), v = visualViewport; return r.height >= 43 && r.top >= v.offsetTop && r.bottom <= v.offsetTop + v.height + 1 && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); };
+// the box follows the keyboard with the browser's next picture, late on a slow machine: a finger put down before that lands where things were
+const settled = f => f.page.waitForFunction(() => Math.abs(document.querySelector('.pm-board').getBoundingClientRect().height - visualViewport.height) < 1);
 const bad = await fingers({ root, page: 'demo/boardview.html', ready: '#show', exit: false, out, phones: { up: [390, 760], side: [844, 390], 'small up': [320, 480], 'small side': [667, 320] }, async play(f) {
   const closed = () => f.get(() => JSON.stringify(demo.closed));
   await f.tapOn('#show'); await f.page.waitForSelector('.pm-board input:visible');
@@ -14,16 +16,16 @@ const bad = await fingers({ root, page: 'demo/boardview.html', ready: '#show', e
   f.check(await f.get(() => document.querySelectorAll('.pm-board li').length === 10 && document.querySelector('.pm-board li.me b').textContent === '850 分'), 'ten lines, mine marked, written the game\'s way');
   f.check(await f.get(reach, '.pm-board input') && await f.get(reach, '[data-stat=board-name]'), 'name and button are in reach'); await f.shot('1');
   await f.tapOn('.pm-board input'); await f.page.keyboard.type('一二三四五六七八九十多的');
-  await f.page.setViewportSize({ width: f.W, height: f.H > f.W ? Math.round(f.H * .55) : 170 }); await f.page.waitForTimeout(150);   // the keyboard comes out
+  await f.page.setViewportSize({ width: f.W, height: f.H > f.W ? Math.round(f.H * .55) : 170 }); await settled(f);   // the keyboard comes out
   f.check(await f.get(reach, '.pm-board input') && await f.get(reach, '[data-stat=board-name]'), 'and stay in reach above the keyboard'); await f.shot('2');
   await f.tapOn('[data-stat=board-name]'); await f.page.waitForSelector('.pm-board input', { state: 'hidden' });
   f.check(await f.get(() => demo.renamed.join()) === '一二三四五六七八九十', 'ten letters are sent');
-  await f.page.setViewportSize({ width: f.W, height: f.H }); await f.page.waitForTimeout(400);
+  await f.page.setViewportSize({ width: f.W, height: f.H }); await settled(f);
   f.check(await f.get(() => document.querySelector('.pm-board li.me span').textContent) === '一二三四五六七八九十', 'the list shows the new name');
   f.check(await f.get(reach, '[data-stat=board-skip]'), 'close is in reach');
   await f.tapOn('[data-stat=board-skip]'); f.check(await closed() === '["一二三四五六七八九十"]', 'closed with the name kept');
   await f.tapOn('#show'); await f.page.waitForSelector('.pm-board input:visible'); f.check(await f.get(() => document.querySelector('.pm-board input').value) === '一二三四五六七八九十', 'the last name is filled in');
-  await f.turn(); await f.page.waitForTimeout(200); f.check(await f.get(reach, '.pm-board input') && await f.get(reach, '[data-stat=board-skip]'), 'still in reach after a turn'); await f.shot('3');
+  await f.turn(); await settled(f); f.check(await f.get(reach, '.pm-board input') && await f.get(reach, '[data-stat=board-skip]'), 'still in reach after a turn'); await f.shot('3');
   await f.tapOn('[data-stat=board-skip]'); f.check(await closed() === '["一二三四五六七八九十",null]' && await f.get(() => demo.renamed.length) === 1, 'skipping sends nothing');
 } });
 assert.equal(bad, 0);

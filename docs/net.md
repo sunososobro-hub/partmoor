@@ -58,6 +58,7 @@ view.list();                                               // 首頁只看前幾
 - 名字記在 `partmoor-name`（`slot` 可換），`view.name` 讀得到。遊戲自己要擋的字給 `allow(name)`；字串都在 `text` 可換；`top` 列幾名（後端給多少才有多少）、`maxLength` 要跟後端的 `nameLength` 一樣。
 - 顏色在 `:root` 或任何外層設：`--pm-board-bg` `--pm-board-text` `--pm-board-line` `--pm-board-accent` `--pm-board-accent-text` `--pm-board-shade` `--pm-board-mine` `--pm-board-field` `--pm-board-field-text` `--pm-board-z`。
 - 手機鍵盤出來時視窗縮到看得到的範圍（`visualViewport`）；太矮就只留名字欄和按鈕。不自動對焦，鍵盤不會自己跳出來。
+- 畫面轉 90 度畫時（`docs/control.md` 的「轉橫時的約定」），鍵盤在畫面的一側：視窗讓開那一側，高度不縮。
 - 遊戲要加自己的按鈕（例如複製成績）：`show()` 之後加進 `view.element.querySelector('form')`。
 
 不用 `boardview`、自己畫的話：名字是陌生人打的，放上網頁要用 `textContent`。成績由玩家的瀏覽器回報，認真改程式的人擋不掉，不要拿來發獎。
@@ -197,3 +198,4 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 - 同一局成績同時送兩次都算數：`board` 讀出和刪掉那一局是同一個動作。
 - 關掉分享視窗跳出「分享失敗」：那是玩家自己關的，`shareIt` 回 `closed`。
 - 手機鍵盤蓋住下半頁，置中的小視窗連按鈕一起被蓋掉；中文選字時按 Enter 就把半個名字送出：`boardview` 照 `visualViewport` 擺、名字欄放在清單上面，選字中的 Enter 和 Esc 不算。
+- 畫面轉 90 度畫時 `visualViewport` 講的仍是直的網頁，照它定框表單會跑出畫面：`boardview` 轉過時換算成畫面座標。

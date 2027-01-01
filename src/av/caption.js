@@ -39,7 +39,7 @@ export function createCaption(opts = {}) {
   const el = doc.createElement('div'), who = doc.createElement('b'), words = doc.createElement('span'); el.className = 'pm-cap'; el.append(who, words);
   if (o.className) el.classList.add(...o.className.split(/\s+/).filter(Boolean));
   el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
-  el.style.bottom = `calc(${o.bottom}px + env(safe-area-inset-bottom, 0px))`; el.style.maxWidth = `min(${o.width}px, calc(100% - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)))`;
+  el.style.bottom = `calc(${o.bottom}px + var(--pm-safe-bottom, env(safe-area-inset-bottom, 0px)))`; el.style.maxWidth = `min(${o.width}px, calc(100% - 32px - var(--pm-safe-left, env(safe-area-inset-left, 0px)) - var(--pm-safe-right, env(safe-area-inset-right, 0px))))`;
   (o.parent || doc.body).append(el);
   let now = null, left = 0, timer = 0, before = 0;
   function show(c) {
