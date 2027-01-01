@@ -106,3 +106,4 @@ const P = await loadPartmoor('my-game', { parts: ['input', 'quality', 'stats'], 
 - 按路徑挑測試最怕漏挑：檔名是拼出來的（`'dist/' + 名字`），從文字就找不到。`test/run.mjs` 跑每支測試時會記下它真的讀了哪些檔，有對不上的就紅；在那支測試裡用註解把路徑寫全就好。
 - Playwright 的 Chromium 只快取瀏覽器不夠：中文字型是 `--with-deps` 用 apt 裝的，比下載瀏覽器還久，少了它中文寬度會變。字型和瀏覽器一起放進快取。
 - 畫面轉 90 度畫時 `getBoundingClientRect` 講畫面座標，手指卻按在網頁座標上：`fingers` 看到 `data-pm-turned` 就換算。
+- 改了視窗大小後固定等幾百毫秒就按下去：慢的機器上版面還沒跟上，手指按到舊位置（`test/boardview.mjs` 在 CI 紅過）。等到版面真的跟上（`waitForFunction`）再按。
