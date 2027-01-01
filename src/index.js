@@ -72,3 +72,4 @@ export * from './data/settings.js';
 export * from './net/scrub.js';
 export * from './data/lossrecord.js';
 export * from './net/boardview.js';
+export * from './control/spots.js';

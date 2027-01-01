@@ -1,6 +1,6 @@
 # 操作、版面、主迴圈（`src/control/`）
 
-零件：`screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist`
+零件：`screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist` `spots`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -118,6 +118,29 @@ Partmoor.stepDrive(state, pad.step(state.speed), spec, dt); // 每格：{ thrott
 - 踏板左右都可以；上下疊著放時不能滑著換。鍵盤照舊用 `drive` 的 `getDriveInput`。
 - 範例 `demo/drivepad.html`。
 
+## 按鈕版面表和鎖定奔跑
+
+```js
+const table = {                                   // 按鈕有哪些、擺哪裡由遊戲給
+  fire: { x: .885, y: .74, size: .2, min: 64, max: 104 },                       // 中心（寬高的幾分之幾）、高（畫面高的幾分之幾）和上下限 px
+  near: { x: .815, y: .74, size: .16, min: 56, max: 72, wide: .15, anchor: 'right' },   // 長條字：x 是右緣，往左長
+};
+const boxes = Partmoor.layoutBoxes(table, safeWidth, safeHeight, { left: safeLeft, top: safeTop });   // 安全區（瀏海、橫條以內）由遊戲量
+for (const [name, b] of Object.entries(boxes)) Object.assign(els[name].style, { position: 'fixed', left: b.left + 'px', top: b.top + 'px', width: b.width + 'px', height: b.height + 'px' });
+Partmoor.findOverlaps(boxes, { gap: 4, groups: [['fire', 'near']] });   // [[名字, 名字]]；groups：會同時出現的幾顆
+Partmoor.findOutside(boxes, innerWidth, innerHeight);                   // 超出畫面的名字
+const near = Partmoor.pickBeside(canDoNow, ['開門', '撿', '上車']);       // 射擊鍵旁放哪個；其餘由遊戲收起來
+
+const run = Partmoor.createRunLock(input, { radius: 50, onChange(locked, armed) { hint.hidden = !armed; } });
+const { x, y, amount } = run.move;                // 每格讀它，取代 input.move
+```
+
+- 版面由遊戲決定直拿、橫拿各用哪張表；換版面就重算一次。`spots` 不畫、不接手指（用 `press`）。
+- 鎖定奔跑：拇指從落點往前推超過 `radius × far`（預設 2.1）、左右偏不超過往前量的 `aside`（0.5）時放開就鎖住，直直往前；轉向照舊拖另一邊。這三個數字由遊戲給。
+- 解除：搖桿上再放一指、按走路鍵、`input.enabled = false`（開選單）、切到背景或視窗失焦、`run.release()`（上車、倒地時遊戲自己叫）。滑鼠不會鎖。
+- `radius` 要跟 `createInput` 的 `radiusPx` 一樣；`zone` 預設是 `input` 自己的 `.pm-stick`，自己做搖桿的傳那個元素。
+- 範例 `demo/spots.html`。
+
 ## 用現成還是自己寫（2026-12）
 
 - **搖桿：用 nipplejs。** MIT、還在維護、不綁框架。它不管手機邊緣返回、切背景放開、滑鼠穿透，由 `input` 補。
@@ -125,6 +148,7 @@ Partmoor.stepDrive(state, pad.step(state.speed), spec, dt); // 每格：{ thrott
 - **固定幀數、開場紀錄：自己寫。** 各幾十行。three.js 和瀏覽器都沒有鎖幀的開關；線上錯誤服務（Sentry 之類）收不到「頁面被手機強制關掉」，因為那一刻沒有任何程式在跑。
 
 - **開車面板：自己寫。** 搖桿套件（nipplejs）只管一支搖桿，沒有踏板、滑著換踏板和煞停後倒車；從鐵皮末日搬來（MIT）。
+- **按鈕版面表、鎖定奔跑：自己寫。** 現成的虛擬手把套件（nipplejs 之類）只管搖桿，固定版型的套件綁框架或自帶外觀；這裡只是幾個算式和幾個指標事件，從鐵皮末日搬來（MIT）。
 - **首頁模式清單：自己寫。** 現成的多綁框架或整套主題；要的只是一排按鈕、上下鍵和捲動。不併進 `menu`：那是蓋在遊戲上的暫停選單，版面和開關行為都不同。
 - **選單：自己寫。** 現成的多是某個框架的元件，或只管彈窗；分段切換、鍵帽、手機橫拿的兩欄、接暫停和操作都還是要自己做。版型參考 abyssal-garden（MIT，見 NOTICE）。
 
@@ -156,3 +180,4 @@ Partmoor.stepDrive(state, pad.step(state.speed), spec, dt); // 每格：{ thrott
 - 清單換列時用 `scrollIntoView` 會連遊戲的整頁一起捲：只改清單自己的 `scrollTop`（`modelist`）。
 - 鍵盤捲動時，停著不動的滑鼠底下換了一列，選中被搶回去：只認滑鼠真的移動（`pointermove`），不用 `pointerenter`（`modelist`）。
 - 資料一更新就重做按鈕，正在按的那下會不見：按鈕照 `id` 沿用（`modelist`）。
+- 鎖定奔跑聽手指要聽在 `window` 的 capture：`input` 的搖桿區會把第二指攔掉，掛在元素上收不到（`spots`）。
