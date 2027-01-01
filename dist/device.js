@@ -1,4 +1,4 @@
-/* partmoor 0.42.0 device | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.44.0 device | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* How much this device can take, asked before anything is loaded: 'weak' phone, 'medium' phone or 'computer'. It only says which and what it
@@ -48,5 +48,5 @@ function createDevice(opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { DEVICE_DEFAULTS, classifyDevice, readDevice, createDevice });
-P.parts.device = '0.42.0';
+P.parts.device = '0.44.0';
 })();

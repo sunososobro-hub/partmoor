@@ -66,3 +66,4 @@ export * from './control/menu.js';
 export * from './world/land/cables.js';
 export * from './perf/load/assets.js';
 export * from './control/drivepad.js';
+export * from './av/soundlist.js';

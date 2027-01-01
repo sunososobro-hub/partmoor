@@ -24,7 +24,7 @@
 | `src/people/ride/` | 沿固定路線走的載具 | `rail` |
 | `src/world/land/` | 地、草、林、水、成批的東西 | `ground` `grass` `forest` `grime` `water` `underwaterview` `batch` `shoal` `cables` |
 | `src/world/sky/` | 天光、室內燈、雨、煙塵 | `light` `outdoor` `indoor` `rain` `particles` |
-| `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
+| `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
 | `src/perf/load/` | 素材在哪、抓不到怎麼辦 | `assets` |
 | `src/net/` | 房間、排行、統計、分享、斷線退單機 | `room` `follow` `board` `stats` `share` `report` `online` |
@@ -102,6 +102,7 @@
 | 牆腳濺泥、雨水流痕、污漬、鋪面的髒斑：顏色、大小、高度、強度都能調，不用貼圖 | `grime`（`WebGPURenderer`，搭 `groundNodes`） |
 | 密錄器、監視器那種鏡頭：魚眼、色差、暗角、顆粒、銳化、轉頭的動態模糊；走路和開槍的鏡頭晃動；進出室內的曝光適應 | `lens`（畫面那半要 `WebGPURenderer`；晃動 `createShake`、曝光 `stepExposure` 不用 three.js） |
 | 音效、背景聲、遠近左右、爆炸聲、腳步聲 | `sound` |
+| 音效清單：代號對到哪幾個素材檔、幾個版本輪流、各自多大聲傳多遠、設定檔換檔、抓不到用備份 | `soundlist`（接 `sound` 和 `assets`；清單和數字由遊戲給） |
 | 水下的聲音：悶響、水面聲、划水、氣泡，可加鐘聲、長音、鯨魚；不用音檔 | `underwater`（搭 `sound`） |
 | 暫停、切到背景、每格時間 | `pause` |
 | 手機太卡自動降畫質（分得出程式慢還是顯卡慢） | `quality` |

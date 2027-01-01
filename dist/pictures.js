@@ -1,4 +1,4 @@
-/* partmoor 0.42.0 pictures | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.44.0 pictures | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Pictures opened and made smaller beside the game. In the page itself, decoding, shrinking and reading one back took the main thread of a
@@ -70,5 +70,5 @@ function createPictures() {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { fitPicture, shrinkPicture, createPictures });
-P.parts.pictures = '0.42.0';
+P.parts.pictures = '0.44.0';
 })();

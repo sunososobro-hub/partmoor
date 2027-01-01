@@ -1,6 +1,6 @@
 # 聲音、鏡頭、字幕、儀表（`src/av/`）
 
-零件：`sound` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater`
+零件：`sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -39,6 +39,29 @@ sound.noise({ at, from: 1800, to: 60, seconds: 1.4, volume: 1 });      // 不用
 sound.tone({ from: 90, to: 26, seconds: .8 });                         // 鼓、嗶聲
 ```
 
+### 音效清單（`soundlist`）
+
+一個代號有哪幾個檔、多大聲、傳多遠，寫成一張表；抓檔和備份交給 `assets`，放的還是 `sound`。兩個都由遊戲傳進來。
+
+```js
+const sound = Partmoor.createSound(), assets = Partmoor.createAssets({ game: 'my-game', copies });
+const list = Partmoor.createSoundList({ sound, assets, sounds: {
+  step_road: { files: [1, 2, 3, 4].map(i => `base/sfx/steps/step_road_${i}.wav`), volume: .14 },
+  groan: { files: ['base/sfx/zombie/groan_1.wav', 'base/sfx/zombie/groan_1_low.wav'], volume: .8, near: 9, range: 45, group: 'zombie' },
+  door_slam: 'base/sfx/doors/door_slam.wav' } });            // 只有一個檔、什麼都照預設：直接寫路徑
+list.swap(config.sounds);                                    // 設定檔換檔或改數字；要在 load 之前
+start.onclick = () => { sound.start(); list.load(); };       // 分批：load(['step_road']) 先，其他晚點
+sound.play('groan', { at: zombie.position, pitch: .08 });    // 距離照清單；同一版本不連放兩次
+```
+
+- 檔案名字是素材庫路徑，或 `assets` 認得的代號（那就能用 `assets.swap` 一次換一個版本）。
+- 沒有 `assets` 就給 `urlOf(檔案)`，回一個網址，或好幾個（最好的在前）。都沒給就把名字當網址。
+- `swap` 一行可以是 `'路徑'`、`[路徑…]` 或 `{ file 或 files, volume, near, range }`。清單沒有的代號略過；`group` 不從設定檔拿（常是型錄分類，不是音量分組）。
+- 抓不到的檔只少那一個版本，記在 `list.missing`、報給 `onError`；整個代號一個都沒到，下次 `load` 會再試。
+- `load` 回到齊的代號，要等第一次點擊之後（`sound` 那時才解碼）。代號抓過就不重抓，之後的 `swap` 對它沒有作用。
+- `list.names` 是清單的代號，`list.get(代號)` 是它現在的內容（複製一份）。
+- 範例：`demo/soundlist.html`。
+
 ### 水下的聲音
 
 ```js
@@ -66,9 +89,12 @@ renderer.autoClear = false; quad.render(renderer);                              
 ## 用現成還是自己寫（2026-12）
 
 - **聲音：自己寫。** howler.js 還堪用，但要的「音速延遲、遠的變悶、每秒上限、現場合成」都得自己加，包起來比直接寫還長。
+- **音效清單：自己寫。** 現成的聲音函式庫有多版本寫法的都綁自己的播放器；這裡只要一張表接 `sound` 和 `assets`，寫法從鐵皮末日的音效表搬來。
 - **水下聲音：移植 [abyssal-garden](https://github.com/Noniv/abyssal-garden)（MIT）的 `audio.js` 改寫。** 音層和數值沿用；原版自己開 AudioContext、綁它的鏡頭、聲音一直開著，這裡改接 `sound`、由遊戲傳深度和游速、離水就拆掉。
 
 ## 已經踩過的坑
+
+- `sound` 的循環聲移動時用整體的距離法則，漏掉那個聲音自己的 `near`、`range`：`move` 要帶同一套（`sound`）。
 
 - iPhone 回到前景後，聲音只能在點擊當下恢復；來電時狀態是 `interrupted`，不是 `suspended`。
 - 上千支箭同時響會爆音又卡：`sound` 每秒有上限，總輸出有壓縮。

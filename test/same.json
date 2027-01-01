@@ -55,6 +55,7 @@
     "sight": "createSight easeSight findSightLift getSightShare stepSight",
     "sit": "closeHands sitPose",
     "sound": "SOUND_DEFAULTS createLimiter createSound hear",
+    "soundlist": "createSoundList",
     "startlog": "STARTLOG_DEFAULTS countFails createStartLog",
     "stats": "STATS_DEFAULTS createStats returnBucket",
     "stills": "bakePose readStills shambleTracks",

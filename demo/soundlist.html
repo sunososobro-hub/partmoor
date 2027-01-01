@@ -1,0 +1,31 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>partmoor 音效清單範例</title>
+<style>body{margin:0;min-height:100vh;background:#222;color:#fff;font:16px/1.45 system-ui,sans-serif;padding:12px;box-sizing:border-box}
+button{font:inherit;min-width:96px;min-height:48px;margin:0 8px 8px 0;border:0;border-radius:10px;background:#c9a46a;color:#111;touch-action:manipulation}
+#far{width:min(100%,320px)}#info{white-space:pre-wrap;font:13px/1.5 monospace}</style>
+<p>點一下按鈕就會出聲。滑桿是聲音離你多遠。</p>
+<div id="buttons"></div>
+<p><label>距離 <span id="metres">2</span> m<br><input id="far" type="range" min="0" max="80" value="2"></label></p>
+<div id="info">載入中…</div>
+<script src="../dist/sound.js"></script>
+<script src="../dist/assets.js"></script>
+<script src="../dist/soundlist.js"></script>
+<script>
+const P = Partmoor, takes = (folder, ...names) => names.map(n => `base/sfx/${folder}/${n}.wav`);
+const sound = P.createSound(), assets = P.createAssets({ newest: true });
+const list = P.createSoundList({ sound, assets, sounds: {
+  step_road: { files: takes('steps', 'step_road_1', 'step_road_2', 'step_road_3', 'step_road_4'), volume: .14 },
+  groan: { files: takes('zombie', 'groan_1', 'groan_1_low', 'groan_1_high'), volume: .8, near: 9, range: 45 },
+  door_slam: takes('doors', 'door_slam')[0],
+} });
+const $ = id => document.getElementById(id), seen = { ready: [], played: [] };
+const show = text => { $('info').textContent = text; };
+list.load().then(names => { seen.ready = names; show(`到齊：${names.join('、') || '沒有'}`); });
+for (const name of list.names) {
+  const b = document.createElement('button'); b.id = name; b.textContent = name;
+  b.onclick = () => { sound.start(); const heard = sound.play(name, { at: { x: 0, y: 0, z: -Number($('far').value) } }); seen.played.push([name, heard]); };
+  $('buttons').append(b);
+}
+sound.setEar({ x: 0, y: 0, z: 0, fx: 0, fz: -1 });
+$('far').oninput = () => { $('metres').textContent = $('far').value; };
+window.demo = { sound, list, seen };
+</script></html>

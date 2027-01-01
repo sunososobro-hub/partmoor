@@ -1,4 +1,4 @@
-/* partmoor 0.42.0 titlesign | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.44.0 titlesign | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 // A title drawn as a brush sign: characters with a thick coloured side down and to the right, a dark outline and two slashes. An SVG, sharp at any size.
@@ -48,5 +48,5 @@ function createTitleSign({ text, glyphs = {}, font = 'serif', fill = '#efe6cc', 
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { titleLines, createTitleSign });
-P.parts.titlesign = '0.42.0';
+P.parts.titlesign = '0.44.0';
 })();

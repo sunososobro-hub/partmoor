@@ -1,4 +1,4 @@
-/* partmoor 0.42.0 engine | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.44.0 engine | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* How an engine is heard, frame by frame: revs, gear and how loud and fast the two loops (idle, driving) play.
@@ -85,5 +85,5 @@ function stepCvtEngine(rpm, frame, maxSpeed, seconds, spec = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { stepGearedEngine, stepCvtEngine });
-P.parts.engine = '0.42.0';
+P.parts.engine = '0.44.0';
 })();
