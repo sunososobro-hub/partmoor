@@ -1,4 +1,4 @@
-/* partmoor 0.57.0 homepage | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.59.0 homepage | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* The home page of a game as a template: one layout (plain data, it can lie in a JSON file) says what is on it, in what order and in
@@ -178,5 +178,5 @@ function createHomePage(opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { HOME_PAGE_DEFAULTS, homeModes, createHomePage });
-P.parts.homepage = '0.57.0';
+P.parts.homepage = '0.59.0';
 })();

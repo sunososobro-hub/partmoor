@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { sendChangedAttributes, sendChangedNumbers } from '../src/sendless.js';
-import { keepShaders, buildShadersBeside } from '../src/keepshaders.js';
+import { keepShaders, buildShadersBeside, spreadShaders } from '../src/keepshaders.js';
 
 test('sendless: a buffer is sent again only after needsUpdate', () => {
   let n = 0; const b = { updateAttribute: () => n++, getBufferAttribute: a => a.data ?? a }, buf = { version: 1 };
@@ -34,4 +34,21 @@ test('keepshaders: the last user never goes; a changed three.js is left alone', 
   assert.equal(keepShaders({}), null); assert.equal(buildShadersBeside({ backend: {} }), false);
   const seen = [], r = { _pipelines: { isReady: create }, backend: { isWebGPUBackend: true, createRenderPipeline: (o, p) => seen.push(p) } };
   assert.equal(buildShadersBeside(r), true); r.backend.createRenderPipeline({ object: {} }, null); r.backend.createRenderPipeline({ object: { isQuadMesh: true } }, null); assert.deepEqual(seen, [[], null]);
+});
+function drawing() {
+  const states = new Map(), drawn = [], nodes = { nodeBuilderCache: new Map(), get: o => { if (!states.has(o)) states.set(o, {}); return states.get(o); }, getForRenderCacheKey: o => o.key,
+    getForRender(o) { const s = this.get(o); if (!s.nodeBuilderState) { s.nodeBuilderState = this.nodeBuilderCache.get(o.key) ?? {}; this.nodeBuilderCache.set(o.key, s.nodeBuilderState); } return s.nodeBuilderState; } };
+  const r = { _nodes: nodes, _objects: { get: object => object }, _currentRenderBundle: null, _renderObjectDirect(object) { nodes.getForRender(object); drawn.push(object.key); } }; r._handleObjectFunction = r._renderObjectDirect;
+  return { r, nodes, draw: list => { drawn.length = 0; for (const o of list) r._handleObjectFunction(o, o.material ?? {}); return drawn.join(''); } };
+}
+test('spreadshaders: one new kind a frame when it takes long, those known already always', () => {
+  const { r, nodes, draw } = drawing(); let frame = 1; const left = spreadShaders(r, { ms: 0, frame: () => frame }), all = ['a', 'b', 'b', 'c'].map(key => ({ key }));
+  assert.equal(r._handleObjectFunction, r._renderObjectDirect); assert.equal(draw(all), 'a'); assert.equal(draw(all), 'a', 'the same frame'); frame++; assert.equal(draw(all), 'abb'); frame++; assert.equal(draw(all), 'abbc'); assert.equal(left(), 7);
+  // not held back: what covers the picture, shadow maps, bundles, and what was written beside the game
+  frame++; assert.equal(draw([{ key: 'd' }, { key: 'e', isQuadMesh: true }, { key: 'f', material: { isShadowPassMaterial: true } }, { key: 'g' }]), 'def');
+  nodes.getForRender({ key: 'h' }); assert.equal(draw([{ key: 'h' }]), 'h'); r._currentRenderBundle = {}; assert.equal(draw([{ key: 'i' }]), 'i');
+});
+test('spreadshaders: quick ones all come at once, and a changed three.js is left alone', () => {
+  const { r, draw } = drawing(); const left = spreadShaders(r, { ms: 1000 }); assert.equal(draw(['a', 'b', 'c'].map(key => ({ key }))), 'abc'); assert.equal(left(), 0);
+  const other = { _renderObjectDirect() {}, _nodes: {} }, was = other._renderObjectDirect; assert.equal(spreadShaders(other), null); assert.equal(other._renderObjectDirect, was); assert.equal(spreadShaders(undefined), null);
 });
