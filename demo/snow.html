@@ -1,0 +1,60 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>partmoor 雪</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:16px system-ui,sans-serif}canvas{display:block;touch-action:none}#bar{position:fixed;left:8px;right:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;text-shadow:0 1px 3px #000}button{font:inherit;min-height:44px;padding:0 14px;border:0;border-radius:8px;background:#dfe9f6;color:#17263a}button.on{background:#ffb83d}#n{font-size:13px}</style>
+<div id="bar"><button data-view="front">順光</button><button data-view="back">逆光</button><button data-view="shade">陰影</button><button data-view="far">遠處</button><button data-look="high">電腦</button><button data-look="low">手機</button><button data-look="plain">純白</button><button id="walk">走動</button><span id="n"></span></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js"}}</script>
+<script type="module">
+// 網址參數：?gl=1 走 WebGL 2、?view=front|back|shade|far、?look=high|low|plain（plain：一個顏色的雪，比較用）、?amount=0..1 整面一樣多的雪、?ragged=0..1、?still 只畫一張、?walk=幾公尺 先往前走這麼遠
+import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';
+import { groundNodes, snowNodes, addSnowLight } from '../src/index.js';
+const q = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches, { Fn, vec3, vec4, float, mix, uniform, property, positionWorld, normalLocal, cameraViewMatrix, fwidth } = TSL;
+const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: q.has('gl') }); await renderer.init(); document.body.prepend(renderer.domElement); renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.15; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, .05, 3000), haze = new THREE.Color('#b9cde4'); scene.background = new THREE.Color('#7fa6d6'); scene.fog = new THREE.Fog(haze, 150, 1600);
+const sun = new THREE.DirectionalLight('#ffe3bd', 4.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; sun.shadow.normalBias = .12; Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 400 });
+scene.add(sun, sun.target, new THREE.HemisphereLight('#a9c8f5', '#b9c3d2', 1.5));
+
+// 坡：往 -z 升高，有一道山脊和幾個鼓起。公尺
+const hump = (x, z, a, b, r, h) => h * Math.exp(-((x - a) ** 2 + (z - b) ** 2) / (r * r));
+const land = (x, z) => -z * .22 + 2.2 * Math.sin(x * .045 + 1) + 1.3 * Math.sin(x * .11 - z * .07) + .35 * Math.sin(x * .33 + z * .21) + hump(x, z, -14, -14, 7, 4.2) + hump(x, z, 15, -24, 9, 5) + 70 * Math.max(0, Math.min(1, (-z - 90) / 500)) ** 1.3 * (1 + .6 * Math.sin(x * .012 + 2)) + 9 * Math.sin(x * .03) * Math.sin(z * .025) * Math.min(1, Math.max(0, (-z - 60) / 120));
+const steps = 420, geometry = new THREE.PlaneGeometry(1, 1, steps, steps).rotateX(-Math.PI / 2), p = geometry.attributes.position, normals = geometry.attributes.normal, bend = v => Math.sign(v) * (Math.abs(v) * 90 + Math.abs(v) ** 3 * 5200);   // 近處格子密、遠處疏
+for (let i = 0; i < p.count; i++) { const x = bend(p.getX(i)), z = bend(p.getZ(i)) - 20, e = .15, n = new THREE.Vector3((land(x - e, z) - land(x + e, z)) / (2 * e), 1, (land(x, z - e) - land(x, z + e)) / (2 * e)).normalize(); p.setXYZ(i, x, land(x, z), z); normals.setXYZ(i, n.x, n.y, n.z); }
+const cover = uniform(+(q.get('amount') ?? -1)), ragged = +(q.get('ragged') ?? 0);
+const makeLand = look => {
+  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0 }), kit = groundNodes(TSL), how = { quality: look === 'low' ? 'low' : 'high', ragged, windFrom: 250 }, lying = normalLocal.toVarying();
+  // 算一次，顏色、法線、粗糙度、受光都用這一份
+  const amount = property('float'), pixel = property('float'), rough = property('float'), facing = property('vec3');
+  m.colorNode = Fn(() => {
+    const at = positionWorld.xz.toVar(), up = lying.normalize().toVar(), slope = up.xz.length().div(up.y.max(.05)); pixel.assign(fwidth(at).length());
+    const { groundNoise, groundSnow } = kit, rock = mix(vec3(.05, .052, .058), vec3(.16, .155, .15), groundNoise(at.div(.9)).mul(.6).add(groundNoise(at.div(.21)).mul(.4)));
+    // 積多少雪由遊戲說：這裡拿現成的 groundSnow，陡的地方露岩
+    const much = cover.lessThan(0).select(groundSnow(at, positionWorld.y, slope, pixel, -6, 3, 9, 1.4, .62, .95, 1), cover);
+    if (look === 'plain') { amount.assign(much); rough.assign(.9); facing.assign(up); return vec4(mix(rock, vec3(.72, .77, .84), much), 1); }
+    const s = snowNodes(TSL, how, kit).surface({ at, amount: much, pixel, normal: up });
+    amount.assign(s.amount); rough.assign(mix(.9, s.roughness, s.amount)); facing.assign(mix(up, s.normal, s.amount).normalize());
+    return vec4(mix(rock, s.color, s.amount), 1);
+  })();
+  m.roughnessNode = rough; m.normalNode = cameraViewMatrix.mul(vec4(facing, 0)).xyz.normalize();
+  if (look !== 'plain') addSnowLight(THREE, TSL, m, { amount, pixel, ...how });
+  const mesh = new THREE.Mesh(geometry, m); mesh.castShadow = mesh.receiveShadow = true; return mesh;
+};
+const lands = { high: makeLand('high'), low: makeLand('low'), plain: makeLand('plain') }; for (const l of Object.values(lands)) scene.add(l);
+// 幾根桿子和一塊石頭投影子。臨時形狀，不是素材
+const wood = new THREE.MeshStandardMaterial({ color: '#4a3a30', roughness: .9 }), stone = new THREE.MeshStandardMaterial({ color: '#4c4d52', roughness: .95, flatShading: true }), put = (g, x, z, y = 0, of = wood) => { const m = new THREE.Mesh(g, of); m.position.set(x, land(x, z) + y, z); m.castShadow = m.receiveShadow = true; scene.add(m); };
+for (const [x, z] of [[-3.2, -6], [-1.4, -8.5], [2.6, -7.2], [5.4, -11], [-6.2, -12], [8, -17]]) put(new THREE.CylinderGeometry(.07, .11, 3.6, 10), x, z, 1.7); put(new THREE.DodecahedronGeometry(1.1, 0).scale(1.3, .8, 1), 4.4, -4.6, .2, stone);
+
+// 太陽在哪、眼睛在哪、看哪裡
+const VIEWS = { front: { sun: [150, 24], eye: [0, 1.7, 4], to: [0, .2, -9] }, back: { sun: [14, 27], eye: [0, 1.6, 4], to: [.8, .6, -9] }, shade: { sun: [62, 21], eye: [-.5, 1.6, .5], to: [3, -.1, -8] }, far: { sun: [60, 18], eye: [0, 14, 20], to: [0, 20, -200] } };
+let view = q.get('view') || 'front', look = q.get('look') || (touch ? 'low' : 'high'), walking = false, walked = +(q.get('walk') || 0), yaw = 0, pitch = 0;
+const choose = () => { for (const [k, l] of Object.entries(lands)) l.visible = k === look; const [a, h] = VIEWS[view].sun.map(v => v * Math.PI / 180), d = new THREE.Vector3(Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h)); sun.target.position.set(0, land(0, -12), -12); sun.position.copy(sun.target.position).addScaledVector(d, 160);
+  for (const e of document.querySelectorAll('[data-view]')) e.classList.toggle('on', e.dataset.view === view); for (const e of document.querySelectorAll('[data-look]')) e.classList.toggle('on', e.dataset.look === look); document.getElementById('walk').classList.toggle('on', walking); };
+const aim = () => { const { eye, to } = VIEWS[view], z = eye[2] - walked, y = land(eye[0], z) + eye[1]; camera.position.set(eye[0], y, z); const v = new THREE.Vector3(to[0], land(to[0], to[2]) + to[1], to[2]).sub(new THREE.Vector3(eye[0], land(eye[0], eye[2]) + eye[1], eye[2])), turn = new THREE.Spherical().setFromVector3(v); turn.theta += yaw; turn.phi = Math.max(.3, Math.min(2.6, turn.phi + pitch)); camera.lookAt(camera.position.clone().add(v.setFromSpherical(turn))); };
+for (const e of document.querySelectorAll('[data-view]')) e.onclick = () => { view = e.dataset.view; yaw = pitch = walked = 0; choose(); }; for (const e of document.querySelectorAll('[data-look]')) e.onclick = () => { look = e.dataset.look; choose(); }; document.getElementById('walk').onclick = () => { walking = !walking; choose(); };
+let drag = null; const el = renderer.domElement; el.onpointerdown = e => { drag = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); }; el.onpointerup = el.onpointercancel = () => { drag = null; };
+el.onpointermove = e => { if (!drag) return; yaw += (e.clientX - drag[0]) * .004; pitch -= (e.clientY - drag[1]) * .004; drag = [e.clientX, e.clientY]; };
+const resize = () => { renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 68 : 50; camera.updateProjectionMatrix(); }; addEventListener('resize', resize); resize(); choose();
+if (q.has('still')) {
+  document.getElementById('bar').style.display = 'none'; aim(); renderer.render(scene, camera); window.demo = { renderer, scene, camera, draw: (d, l = look) => { look = l; choose(); walked = d; aim(); renderer.render(scene, camera); } }; window.done = { webgpu: !!renderer.backend.isWebGPUBackend };
+} else {
+  let was = 0, mean = 0; const n = document.getElementById('n');
+  renderer.setAnimationLoop(t => { const dt = Math.min(.1, (t - was) / 1000 || 0); was = t; mean += (dt * 1000 - mean) * .05; if (walking) walked = (walked + dt * 1.4) % 14; aim(); renderer.render(scene, camera); n.textContent = `${renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'}，每格 ${mean.toFixed(0)} 毫秒`; });
+}
+</script>

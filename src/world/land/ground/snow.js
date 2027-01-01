@@ -70,8 +70,8 @@ export function snowNodes(TSL, look = {}, { groundHash, groundNoise } = groundNo
       // what is finer than a pixel is not worked out at all
       If(covered.greaterThan(0).and(wide.lessThan(size.mul(.35))), () => {
         // the wind veers a little from place to place and carves longer or shorter: one direction everywhere looks like corduroy
-        const veer = groundNoise(at.div(120).add(31)).sub(.5).mul(.8).toVar(), thin = groundNoise(at.div(80).add(7)).mul(2.4).add(2.3).toVar();
-        const scour = smoothstep(.3, .65, groundNoise(at.div(48).add(53))).mul(.55).add(.45).toVar(), cv = veer.cos().toVar(), sv = veer.sin().toVar();
+        const veer = groundNoise(at.div(37).add(31)).sub(.5).mul(1.1).toVar(), thin = groundNoise(at.div(26).add(7)).mul(2.2).add(1.7).toVar();
+        const scour = smoothstep(.3, .65, groundNoise(at.div(19).add(53))).mul(.8).add(.2).toVar(), cv = veer.cos().toVar(), sv = veer.sin().toVar();
         const w = vec2(wind.x.mul(cv).sub(wind.y.mul(sv)), wind.x.mul(sv).add(wind.y.mul(cv))).toVar(), carved = vec2(0).toVar();
         // ridges along the wind, sharp on top: three sizes, each turned against the one before and only where that one stands high
         const held = float(1).toVar();
@@ -115,11 +115,11 @@ export function snowNodes(TSL, look = {}, { groundHash, groundNoise } = groundNo
     const across = normal.dot(toEye).clamp(0, 1).oneMinus().pow(3), lit = smoothstep(.02, .35, facing).mul(smoothstep(.55, .95, facing).mul(-.55).add(1)), open = across.mul(lit).mul(o.sparkle).toVar();
     If(open.greaterThan(.002).and(float(pixel).lessThan(.0925)), () => {
       const half = toEye.add(toSun).normalize().toVar(), side = axis.cross(normal).normalize().toVar(), ahead = side.cross(normal);
-      for (const [cell, edge, much, move] of [[.052, 500, 1, 0], [.185, 900, 1.35, 53]]) {
+      for (const [cell, edge, much, move] of [[.052, 400, 6, 0], [.185, 700, 8, 53]]) {
         const p = at.add(move).div(cell).toVar(), id = floor(p).toVar(), h = groundHash(id).toVar(), r = h2 => fract(h.mul(h2));
         // never drawn smaller than a pixel: wider and fainter instead, then gone
         const wide = float(pixel).div(cell).mul(.6).max(.17).toVar(), off = p.sub(id).sub(.5).sub(vec2(h, r(61.7)).sub(.5).mul(.6)).length().div(wide);
-        const turn = r(977.3).mul(Math.PI * 2).toVar(), lean = r(4099.1).mul(.26).add(.1);
+        const turn = r(977.3).mul(Math.PI * 2).toVar(), lean = r(4099.1).mul(.26).add(.04);
         const face = normal.add(side.mul(turn.cos()).add(ahead.mul(turn.sin())).mul(lean)).normalize();
         spark.addAssign(off.mul(off).oneMinus().clamp(0, 1).mul(face.dot(half).clamp(0, 1).pow(edge)).mul(float(.17).div(wide).pow(2)).mul(fade(cell * .25, cell * .5, float(pixel))).mul(much));
       }
