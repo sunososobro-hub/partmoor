@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>partmoor 會起伏的海</title>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:15px system-ui,sans-serif}canvas{display:block;touch-action:none}#bar{position:fixed;left:8px;right:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;text-shadow:0 1px 3px #000;max-width:760px}button{font:inherit;padding:10px 12px;border:0;border-radius:8px;background:#f0e2bd;color:#2a2010}label{display:flex;align-items:center;gap:6px}input{width:110px;height:32px}b{min-width:3.4em;font-weight:500}#n{font-size:13px}@media(max-height:480px){#bar{max-width:none}input{width:84px}button{padding:8px 10px}}</style>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:15px system-ui,sans-serif}canvas{display:block;touch-action:none}#bar{position:fixed;z-index:1;left:8px;right:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;text-shadow:0 1px 3px #000;max-width:760px}button{font:inherit;padding:10px 12px;border:0;border-radius:8px;background:#f0e2bd;color:#2a2010}label{display:flex;align-items:center;gap:6px}input{width:110px;height:32px}b{min-width:3.4em;font-weight:500}#n{font-size:13px}@media(max-height:480px){#bar{max-width:none}input{width:84px}button{padding:8px 10px}}</style>
 <div id="bar"><button data-p="0">平靜</button><button data-p="1">普通</button><button data-p="2">大浪</button><button id="view">換位置</button>
 <label>風 <input id="wind" type="range" min="0" max="20" step=".5"><b></b></label><label>湧浪 <input id="swell" type="range" min="0" max="5" step=".1"><b></b></label><span id="n"></span></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js"}}</script>
@@ -47,8 +47,8 @@ const show = () => { const s = sea.settings; wind.value = s.windSpeed; swell.val
 wind.oninput = () => { sea.set({ windSpeed: +wind.value }); show(); }; swell.oninput = () => { sea.set({ swellHeight: +swell.value }); show(); };
 for (const b of document.querySelectorAll('button[data-p]')) b.onclick = () => { sea.set(SEAS[b.dataset.p]); show(); }; show();
 // 外海、沙灘、碼頭
-const VIEWS = [[-420, 5, 0, -.06, 0, -424, -22], [40, 3.2, 6, -.13, .55, 14, -12], [22, 4.6, -12, -.2, .1, 14, -24]];
-let view = +(q.get('view') || 0), pitch, yaw, drag = null; const go = () => { const [x, y, z, p, w, bx, bz] = VIEWS[view]; camera.position.set(x, y, z); pitch = p; yaw = w; buoy.position.set(bx, 0, bz); }; go();
+const VIEWS = [[-420, 5, 0, -.06, 0, -424, -22], [46, 3, 8, -.16, -.12, 30, -10], [22, 4.6, -12, -.2, .1, 14, -24]];
+let view = +(q.get('view') || 0), pitch, yaw, drag = null; const go = () => { const [x, y, z, p, w, bx, bz] = VIEWS[view]; camera.position.set(x, y, z); pitch = p; yaw = q.has("yaw") ? +q.get("yaw") : w; buoy.position.set(bx, 0, bz); }; go();
 document.getElementById('view').onclick = () => { view = (view + 1) % VIEWS.length; go(); };
 renderer.domElement.onpointerdown = e => { drag = [e.clientX, e.clientY]; renderer.domElement.setPointerCapture(e.pointerId); };
 renderer.domElement.onpointermove = e => { if (!drag) return; yaw += (e.clientX - drag[0]) * .005; pitch = Math.max(-1.4, Math.min(1.4, pitch + (e.clientY - drag[1]) * .005)); drag = [e.clientX, e.clientY]; };
@@ -67,8 +67,8 @@ if (q.has('still')) {
   const until = +q.get('still') || 20; sea.seconds = until - 6; time.value = until - 6; for (let i = 0; i < 60; i++) step(.1);
   if (q.has('target')) {
     // 沒有螢幕時 WebGPU 的畫布是空的：畫進自己的圖，讀回來貼到 2D 畫布
-    const W = renderer.domElement.width, H = renderer.domElement.height, rt = new THREE.RenderTarget(W, H, { samples: 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace; renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null);
-    const d = await renderer.readRenderTargetPixelsAsync(rt, 0, 0, W, H), row = d.length / H, c = document.createElement('canvas'); c.width = W; c.height = H; c.style.cssText = `position:fixed;inset:0;width:${innerWidth}px;height:${innerHeight}px;z-index:-1`; const k = c.getContext('2d'), i = k.createImageData(W, H);
+    const W = renderer.domElement.width, H = renderer.domElement.height, rt = new THREE.RenderTarget(W, H, { type: THREE.UnsignedByteType }); renderer.setOutputRenderTarget(rt); renderer.render(scene, camera); renderer.setOutputRenderTarget(null);
+    const d = await renderer.readRenderTargetPixelsAsync(rt, 0, 0, W, H), row = d.length / H, c = document.createElement('canvas'); c.width = W; c.height = H; c.style.cssText = `position:fixed;inset:0;width:${innerWidth}px;height:${innerHeight}px;z-index:0`; const k = c.getContext('2d'), i = k.createImageData(W, H);
     for (let y = 0; y < H; y++) i.data.set(d.subarray(y * row, y * row + W * 4), (renderer.backend.isWebGPUBackend ? y : H - 1 - y) * W * 4); for (let j = 3; j < i.data.length; j += 4) i.data[j] = 255; k.putImageData(i, 0, 0); renderer.domElement.style.display = 'none'; document.body.prepend(c);
   } else { renderer.render(scene, camera); await new Promise(f => setTimeout(f, 100)); renderer.render(scene, camera); }
   n.textContent = `${renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'}，${sea.tier}`; document.title = 'ready';

@@ -453,8 +453,8 @@ function clearWaterNodes(TSL) {
     }
     if (waves) {
       // thick where a crest has just broken, torn into lace as it fades
-      const cover = float(waves.foam).clamp(0, 1).toVar(), lace = texture(picture, p.add(small).div(vec2(7.3, 5.1))).w.mul(.55).add(texture(picture, p.add(fine.mul(.2)).div(1.9)).z.mul(.45)), soft = pixel.mul(.3).add(.06).min(.3);
-      white = white.max(smoothstep(soft.negate(), soft.add(.05), cover.sub(lace.sub(.5).mul(2.2).add(.5).clamp(.02, .98))).mul(smoothstep(0, .25, cover)).mul(.92));
+      const cover = float(waves.foam).clamp(0, 1).toVar(), lace = texture(picture, p.add(small).div(vec2(7.3, 5.1))).w.mul(.55).add(texture(picture, p.add(fine.mul(.2)).div(1.9)).z.mul(.45)), soft = pixel.mul(.3).add(.14).min(.35);
+      white = white.max(smoothstep(soft.negate(), soft.mul(1.8), cover.sub(lace.sub(.5).mul(2.2).add(.5).clamp(.02, .98))).mul(smoothstep(0, .25, cover)).mul(.92));
     }
     const foam = white.clamp(0, 1).toVar();
 

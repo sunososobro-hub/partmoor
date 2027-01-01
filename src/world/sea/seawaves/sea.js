@@ -3,6 +3,8 @@ import { LOOP, PATCHES, SEA_WAVES, addUp, calmShare, energyFrom, fewWaves, patch
 import { canRunFull, fullWaves } from './full.js';
 import { lightWaves } from './light.js';
 
+const LIVE = ['windSpeed', 'windFrom', 'fetch', 'swellHeight', 'swellPeriod', 'swellFrom', 'choppiness', 'foam', 'most'];
+
 /**
  * Waves that really rise, for WebGPURenderer (TSL). Only their shape: colour, mirrored sky and foam at the shore stay with `clearWaterNodes` (water), which takes
  * what comes out of here as `waves`.
@@ -31,8 +33,8 @@ export function createSeaWaves(THREE, TSL, { renderer = null, tier = 'auto', ...
   };
   const sea = {
     tier: full ? 'full' : 'light',
-    /** Change the weather while it goes on: any of windSpeed, windFrom, fetch, swellHeight, swellPeriod, swellFrom, choppiness, foam, most */
-    set(next) { let is = false; for (const [k, v] of Object.entries(next)) if (k in o && v !== undefined && o[k] !== v) { o[k] = v; is = true; } if (is) change(); return sea; },
+    /** Change the weather while it goes on: any of LIVE. What is not a number is left out, so a report with holes does no harm */
+    set(next) { let is = false; for (const k of LIVE) if (Number.isFinite(next[k]) && o[k] !== next[k]) { o[k] = next[k]; is = true; } if (is) change(); return sea; },
     get settings() { return { ...o }; },
     /** Significant height of the whole sea, metres: about the mean of the highest third of the waves, from trough to crest */
     get height() { return state.height; },

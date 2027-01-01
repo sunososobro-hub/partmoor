@@ -161,6 +161,17 @@ export function fewWaves(state, count = 16, seed = 1) {
   return waveRows(few);
 }
 
+/** Where crests turn white: below this much of the fold (1 = level water, 0 = folded over), and how quickly. Chosen so that about as much of the sea is white as is
+ *  seen from ships in that wind (Monahan and O'Muircheartaigh 1980: 3.84e-6 U^3.41, a hundredth at 10 m/s). steepness: mean square slope of the waves that are drawn */
+export function breaking(o, steepness, more = 1) {
+  const white = Math.min(.3, 3.84e-6 * Math.max(0, o.windSpeed) ** 3.41 * o.foam * more), spread = o.choppiness * Math.sqrt(steepness);
+  if (!(white > 1e-7) || !(spread > 1e-4)) return [-9, 1];
+  const t = Math.sqrt(-2 * Math.log(white)), z = t - (2.30753 + .27061 * t) / (1 + .99229 * t + .04481 * t * t);   // the share of a bell curve beyond z
+  return [1 - z * spread, 1 / (.7 * spread)];
+}
+/** Mean square slope of rows of waves that are at least `shortest` metres long */
+export const steepnessOf = (rows, shortest = 0) => { let e = 0; for (let j = 0; j < rows.length; j += WAVE) if (Math.PI * 2 * rows[j + 5] >= shortest) e += 2 * (rows[j + 3] ** 2 + rows[j + 4] ** 2) / rows[j + 5] ** 2; return e; };
+
 /** How much of the waves is left: 1 at sea, 0 where the water is 0 deep, at a bank and on land */
 export function calmShare(depth, shore, height, o) {
   const deep = depth === Infinity || depth === undefined ? 1 : Math.tanh(o.shallowShare * Math.max(0, depth) / Math.max(.05, height)), t = shore === undefined ? 1 : Math.min(1, Math.max(0, shore / o.shoreWidth));

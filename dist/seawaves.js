@@ -169,6 +169,17 @@ function fewWaves(state, count = 16, seed = 1) {
   return waveRows(few);
 }
 
+/** Where crests turn white: below this much of the fold (1 = level water, 0 = folded over), and how quickly. Chosen so that about as much of the sea is white as is
+ *  seen from ships in that wind (Monahan and O'Muircheartaigh 1980: 3.84e-6 U^3.41, a hundredth at 10 m/s). steepness: mean square slope of the waves that are drawn */
+function breaking(o, steepness, more = 1) {
+  const white = Math.min(.3, 3.84e-6 * Math.max(0, o.windSpeed) ** 3.41 * o.foam * more), spread = o.choppiness * Math.sqrt(steepness);
+  if (!(white > 1e-7) || !(spread > 1e-4)) return [-9, 1];
+  const t = Math.sqrt(-2 * Math.log(white)), z = t - (2.30753 + .27061 * t) / (1 + .99229 * t + .04481 * t * t);   // the share of a bell curve beyond z
+  return [1 - z * spread, 1 / (.7 * spread)];
+}
+/** Mean square slope of rows of waves that are at least `shortest` metres long */
+const steepnessOf = (rows, shortest = 0) => { let e = 0; for (let j = 0; j < rows.length; j += WAVE) if (Math.PI * 2 * rows[j + 5] >= shortest) e += 2 * (rows[j + 3] ** 2 + rows[j + 4] ** 2) / rows[j + 5] ** 2; return e; };
+
 /** How much of the waves is left: 1 at sea, 0 where the water is 0 deep, at a bank and on land */
 function calmShare(depth, shore, height, o) {
   const deep = depth === Infinity || depth === undefined ? 1 : Math.tanh(o.shallowShare * Math.max(0, depth) / Math.max(.05, height)), t = shore === undefined ? 1 : Math.min(1, Math.max(0, shore / o.shoreWidth));
@@ -247,8 +258,8 @@ function fullWaves(THREE, TSL, o) {
   // Foam lies on the water of a square round the player, made where the crests of all patches together fold over, and fades in seconds
   const F = o.foamCells, fine = o.foamArea / F, foamPicture = made('seaFoam', F), foamLeft = instancedArray(F * F, 'vec2');
   // cells are counted over the whole sea and laid into the picture going round and round; only differences go to the card, so a place far from [0, 0] is as exact as any
-  const corner = uniform(new THREE.Vector2()), gone = uniform(new THREE.Vector2(F, F)), step = uniform(0), fold = uniform(.6), cornerIn = PATCHES.map(() => uniform(new THREE.Vector2()));
-  const folding = J => fold.sub(J).mul(2).clamp(0, 1);
+  const corner = uniform(new THREE.Vector2()), gone = uniform(new THREE.Vector2(F, F)), step = uniform(0), fold = uniform(new THREE.Vector2(.6, 2)), cornerIn = PATCHES.map(() => uniform(new THREE.Vector2()));
+  const folding = J => fold.x.sub(J).mul(fold.y).clamp(0, 1);
   const foamKernel = Fn(() => {
     const cell = vec2(float(instanceIndex.mod(F)), float(instanceIndex.div(F))), from = cell.sub(corner).add(F).mod(F).toVar(), at = from.add(.5).mul(fine).toVar();
     const jxx = float(1).toVar(), jzz = float(1).toVar(), jxz = float(0).toVar();
@@ -265,7 +276,7 @@ function fullWaves(THREE, TSL, o) {
   /** In a vertex: how far the water has moved from its place of rest. `spacing`: metres between the points of the mesh; waves too short for it are left out */
   const offset = (at, spacing) => {
     const sum = vec4(0).toVar(), wide = float(spacing).max(.01).toVar();
-    for (let c = 0; c < C; c++) { const level = wide.mul(N / PATCHES[c]).max(1).log2().add(.5).toVar(); sum.addAssign(texture(moved, uvOf(at, c)).depth(c).level(level).mul(level.lessThan(BITS).select(1, 0))); }
+    for (let c = 0; c < C; c++) { const level = wide.mul(N / PATCHES[c]).log2().add(.5).max(0).toVar(); sum.addAssign(texture(moved, uvOf(at, c)).depth(c).level(level).mul(level.lessThan(BITS).select(1, 0))); }
     return sum.xyz;
   };
   /** In a pixel: slopes, and how much white water there is */
@@ -277,18 +288,19 @@ function fullWaves(THREE, TSL, o) {
     const away = at.sub(foamAt).abs().toVar(), inside = smoothstep(o.foamArea * .36, o.foamArea * .48, away.x.max(away.y)).oneMinus(), left = texture(foamPicture, at.div(o.foamArea).add(foamShift)).toVar();
     return { slope, foam: mix(folding(jx.mul(jz)).mul(.8), left.x.add(left.y.mul(.5)), inside).mul(share) };
   };
-  const rest = v => v - Math.floor(v), mod = (v, n) => v - Math.floor(v / n) * n; let before = null, foamy = true;
+  const rest = v => v - Math.floor(v), mod = (v, n) => v - Math.floor(v / n) * n; // point 0 of a transform lies in the middle of texel 0, half a texel in
+  const middle = .5 / N; let before = null, foamy = true;
   return {
     offset, surface,
-    change(waves, o) { startData.set(waves.start); start.value.needsUpdate = true; chop.value = o.choppiness; fold.value = .4 + .2 * o.foam; foamy = o.foam > 0; },
+    change(waves, o) { startData.set(waves.start); start.value.needsUpdate = true; chop.value = o.choppiness; fold.value.set(...breaking(o, steepnessOf(waves.found, fine * 2))); foamy = o.foam > 0; },
     update(renderer, seconds, dt, x, z, ox, oz) {
       time.value = seconds % LOOP; step.value = Math.min(.1, dt);
-      PATCHES.forEach((size, c) => shift[c].value.set(rest(ox / size), rest(oz / size)));
+      PATCHES.forEach((size, c) => shift[c].value.set(rest(ox / size) + middle, rest(oz / size) + middle));
       renderer.compute([evolve, rows, columns]);
       if (!foamy) return;
       const cx = Math.round((x + ox) / fine) - F / 2, cz = Math.round((z + oz) / fine) - F / 2, far = v => Math.max(-F, Math.min(F, v));
       if (before) gone.value.set(far(cx - before[0]), far(cz - before[1])); before = [cx, cz];
-      corner.value.set(mod(cx, F), mod(cz, F)); PATCHES.forEach((size, c) => cornerIn[c].value.set(rest(cx * fine / size), rest(cz * fine / size)));
+      corner.value.set(mod(cx, F), mod(cz, F)); PATCHES.forEach((size, c) => cornerIn[c].value.set(rest(cx * fine / size) + middle, rest(cz * fine / size) + middle));
       foamAt.value.set(x, z); foamShift.value.set(rest(ox / o.foamArea), rest(oz / o.foamArea));
       renderer.compute(foamKernel);
     },
@@ -301,7 +313,7 @@ function fullWaves(THREE, TSL, o) {
 
 function lightWaves(THREE, TSL, o) {
   const { uniformArray, uniform, Loop, int, float, vec2, vec3, vec4, sin, cos, smoothstep } = TSL;
-  const count = o.waves, rows = new Float64Array(count * WAVE), turns = new Float64Array(count), list = Array.from({ length: count }, () => new THREE.Vector4(1, 0, 0, 0)), waves = uniformArray(list, 'vec4'), chop = uniform(1), fold = uniform(.6);
+  const count = o.waves, rows = new Float64Array(count * WAVE), turns = new Float64Array(count), list = Array.from({ length: count }, () => new THREE.Vector4(1, 0, 0, 0)), waves = uniformArray(list, 'vec4'), chop = uniform(1), fold = uniform(new THREE.Vector2(.6, 2));
   let begun = false;
   return {
     rows,   // as they stand at this moment: addUp(rows, x, z, 0, …)
@@ -318,7 +330,7 @@ function lightWaves(THREE, TSL, o) {
     /** In a pixel, from what the vertex found */
     surface(slope, pull, share) {
       const jx = pull.x.mul(share).add(1).toVar(), jz = pull.y.mul(share).add(1).toVar(), jxz = pull.z.mul(share);
-      return { slope: vec2(slope.x.mul(share).div(jx.max(.25)), slope.y.mul(share).div(jz.max(.25))), foam: fold.sub(jx.mul(jz).sub(jxz.mul(jxz))).mul(2).clamp(0, 1).mul(share) };
+      return { slope: vec2(slope.x.mul(share).div(jx.max(.25)), slope.y.mul(share).div(jz.max(.25))), foam: fold.x.sub(jx.mul(jz).sub(jxz.mul(jxz))).mul(fold.y).clamp(0, 1).mul(share) };
     },
     /** x, z: the place where a change must not be seen */
     change(next, o, x, z) {
@@ -327,7 +339,7 @@ function lightWaves(THREE, TSL, o) {
         turns[j] = begun && Math.hypot(rows[at + 3], rows[at + 4]) > 0 && size > 0 ? turns[j] + (rows[at] - next[at]) * x + (rows[at + 1] - next[at + 1]) * z : turn - next[at + 2] * this.seconds;
         for (let i = 0; i < WAVE; i++) rows[at + i] = next[at + i]; list[j].set(next[at], next[at + 1], size * 2, 0);
       }
-      begun = true; chop.value = o.choppiness; fold.value = .45 + .25 * o.foam; if (!(o.foam > 0)) fold.value = -9;
+      begun = true; chop.value = o.choppiness; fold.value.set(...breaking(o, steepnessOf(rows), 3));   // nothing stays behind here, so more at a time
     },
     seconds: 0,
     update(seconds, ox, oz) {
@@ -342,6 +354,8 @@ function lightWaves(THREE, TSL, o) {
 }
 
 /* createSeaWaves: one sea out of weather numbers, whole or light, and the water's height for who swims or sails in it. */
+
+const LIVE = ['windSpeed', 'windFrom', 'fetch', 'swellHeight', 'swellPeriod', 'swellFrom', 'choppiness', 'foam', 'most'];
 
 /**
  * Waves that really rise, for WebGPURenderer (TSL). Only their shape: colour, mirrored sky and foam at the shore stay with `clearWaterNodes` (water), which takes
@@ -371,8 +385,8 @@ function createSeaWaves(THREE, TSL, { renderer = null, tier = 'auto', ...options
   };
   const sea = {
     tier: full ? 'full' : 'light',
-    /** Change the weather while it goes on: any of windSpeed, windFrom, fetch, swellHeight, swellPeriod, swellFrom, choppiness, foam, most */
-    set(next) { let is = false; for (const [k, v] of Object.entries(next)) if (k in o && v !== undefined && o[k] !== v) { o[k] = v; is = true; } if (is) change(); return sea; },
+    /** Change the weather while it goes on: any of LIVE. What is not a number is left out, so a report with holes does no harm */
+    set(next) { let is = false; for (const k of LIVE) if (Number.isFinite(next[k]) && o[k] !== next[k]) { o[k] = next[k]; is = true; } if (is) change(); return sea; },
     get settings() { return { ...o }; },
     /** Significant height of the whole sea, metres: about the mean of the highest third of the waves, from trough to crest */
     get height() { return state.height; },

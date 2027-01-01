@@ -3,7 +3,7 @@
  *
  * Ported to TSL from web-ocean (https://github.com/Noniv/web-ocean, js/wgsl/sim.js: SIM_EVOLVE, FFT_ROWS, FFT_COLS, FOAM_UPDATE; js/wgsl/ocean.js: how the patches
  * are read by vertices and pixels): MIT License, Copyright (c) 2026 Maksymilian Dendura, full text in NOTICE and, in short, at the top of spectrum.js. */
-import { CELLS, LOOP, PATCHES, patchPlaces } from './spectrum.js';
+import { CELLS, LOOP, PATCHES, breaking, patchPlaces, steepnessOf } from './spectrum.js';
 
 /** Has this three.js and this renderer what fullWaves() needs? */
 export const canRunFull = (THREE, TSL, renderer) => !!(renderer?.backend?.isWebGPUBackend && THREE.StorageArrayTexture && TSL.workgroupArray && TSL.workgroupBarrier && TSL.computeKernel);
@@ -54,8 +54,8 @@ export function fullWaves(THREE, TSL, o) {
   // Foam lies on the water of a square round the player, made where the crests of all patches together fold over, and fades in seconds
   const F = o.foamCells, fine = o.foamArea / F, foamPicture = made('seaFoam', F), foamLeft = instancedArray(F * F, 'vec2');
   // cells are counted over the whole sea and laid into the picture going round and round; only differences go to the card, so a place far from [0, 0] is as exact as any
-  const corner = uniform(new THREE.Vector2()), gone = uniform(new THREE.Vector2(F, F)), step = uniform(0), fold = uniform(.6), cornerIn = PATCHES.map(() => uniform(new THREE.Vector2()));
-  const folding = J => fold.sub(J).mul(2).clamp(0, 1);
+  const corner = uniform(new THREE.Vector2()), gone = uniform(new THREE.Vector2(F, F)), step = uniform(0), fold = uniform(new THREE.Vector2(.6, 2)), cornerIn = PATCHES.map(() => uniform(new THREE.Vector2()));
+  const folding = J => fold.x.sub(J).mul(fold.y).clamp(0, 1);
   const foamKernel = Fn(() => {
     const cell = vec2(float(instanceIndex.mod(F)), float(instanceIndex.div(F))), from = cell.sub(corner).add(F).mod(F).toVar(), at = from.add(.5).mul(fine).toVar();
     const jxx = float(1).toVar(), jzz = float(1).toVar(), jxz = float(0).toVar();
@@ -72,7 +72,7 @@ export function fullWaves(THREE, TSL, o) {
   /** In a vertex: how far the water has moved from its place of rest. `spacing`: metres between the points of the mesh; waves too short for it are left out */
   const offset = (at, spacing) => {
     const sum = vec4(0).toVar(), wide = float(spacing).max(.01).toVar();
-    for (let c = 0; c < C; c++) { const level = wide.mul(N / PATCHES[c]).max(1).log2().add(.5).toVar(); sum.addAssign(texture(moved, uvOf(at, c)).depth(c).level(level).mul(level.lessThan(BITS).select(1, 0))); }
+    for (let c = 0; c < C; c++) { const level = wide.mul(N / PATCHES[c]).log2().add(.5).max(0).toVar(); sum.addAssign(texture(moved, uvOf(at, c)).depth(c).level(level).mul(level.lessThan(BITS).select(1, 0))); }
     return sum.xyz;
   };
   /** In a pixel: slopes, and how much white water there is */
@@ -84,18 +84,19 @@ export function fullWaves(THREE, TSL, o) {
     const away = at.sub(foamAt).abs().toVar(), inside = smoothstep(o.foamArea * .36, o.foamArea * .48, away.x.max(away.y)).oneMinus(), left = texture(foamPicture, at.div(o.foamArea).add(foamShift)).toVar();
     return { slope, foam: mix(folding(jx.mul(jz)).mul(.8), left.x.add(left.y.mul(.5)), inside).mul(share) };
   };
-  const rest = v => v - Math.floor(v), mod = (v, n) => v - Math.floor(v / n) * n; let before = null, foamy = true;
+  const rest = v => v - Math.floor(v), mod = (v, n) => v - Math.floor(v / n) * n; // point 0 of a transform lies in the middle of texel 0, half a texel in
+  const middle = .5 / N; let before = null, foamy = true;
   return {
     offset, surface,
-    change(waves, o) { startData.set(waves.start); start.value.needsUpdate = true; chop.value = o.choppiness; fold.value = .4 + .2 * o.foam; foamy = o.foam > 0; },
+    change(waves, o) { startData.set(waves.start); start.value.needsUpdate = true; chop.value = o.choppiness; fold.value.set(...breaking(o, steepnessOf(waves.found, fine * 2))); foamy = o.foam > 0; },
     update(renderer, seconds, dt, x, z, ox, oz) {
       time.value = seconds % LOOP; step.value = Math.min(.1, dt);
-      PATCHES.forEach((size, c) => shift[c].value.set(rest(ox / size), rest(oz / size)));
+      PATCHES.forEach((size, c) => shift[c].value.set(rest(ox / size) + middle, rest(oz / size) + middle));
       renderer.compute([evolve, rows, columns]);
       if (!foamy) return;
       const cx = Math.round((x + ox) / fine) - F / 2, cz = Math.round((z + oz) / fine) - F / 2, far = v => Math.max(-F, Math.min(F, v));
       if (before) gone.value.set(far(cx - before[0]), far(cz - before[1])); before = [cx, cz];
-      corner.value.set(mod(cx, F), mod(cz, F)); PATCHES.forEach((size, c) => cornerIn[c].value.set(rest(cx * fine / size), rest(cz * fine / size)));
+      corner.value.set(mod(cx, F), mod(cz, F)); PATCHES.forEach((size, c) => cornerIn[c].value.set(rest(cx * fine / size) + middle, rest(cz * fine / size) + middle));
       foamAt.value.set(x, z); foamShift.value.set(rest(ox / o.foamArea), rest(oz / o.foamArea));
       renderer.compute(foamKernel);
     },

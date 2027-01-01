@@ -1,10 +1,10 @@
 /* The same sea for phones and WebGL 2: a handful of waves added up in the vertices. No compute shaders, no textures. Crests are pointed the way
  * F. J. Gerstner described in 1802: the water goes round in circles instead of up and down. */
-import { WAVE } from './spectrum.js';
+import { WAVE, breaking, steepnessOf } from './spectrum.js';
 
 export function lightWaves(THREE, TSL, o) {
   const { uniformArray, uniform, Loop, int, float, vec2, vec3, vec4, sin, cos, smoothstep } = TSL;
-  const count = o.waves, rows = new Float64Array(count * WAVE), turns = new Float64Array(count), list = Array.from({ length: count }, () => new THREE.Vector4(1, 0, 0, 0)), waves = uniformArray(list, 'vec4'), chop = uniform(1), fold = uniform(.6);
+  const count = o.waves, rows = new Float64Array(count * WAVE), turns = new Float64Array(count), list = Array.from({ length: count }, () => new THREE.Vector4(1, 0, 0, 0)), waves = uniformArray(list, 'vec4'), chop = uniform(1), fold = uniform(new THREE.Vector2(.6, 2));
   let begun = false;
   return {
     rows,   // as they stand at this moment: addUp(rows, x, z, 0, …)
@@ -21,7 +21,7 @@ export function lightWaves(THREE, TSL, o) {
     /** In a pixel, from what the vertex found */
     surface(slope, pull, share) {
       const jx = pull.x.mul(share).add(1).toVar(), jz = pull.y.mul(share).add(1).toVar(), jxz = pull.z.mul(share);
-      return { slope: vec2(slope.x.mul(share).div(jx.max(.25)), slope.y.mul(share).div(jz.max(.25))), foam: fold.sub(jx.mul(jz).sub(jxz.mul(jxz))).mul(2).clamp(0, 1).mul(share) };
+      return { slope: vec2(slope.x.mul(share).div(jx.max(.25)), slope.y.mul(share).div(jz.max(.25))), foam: fold.x.sub(jx.mul(jz).sub(jxz.mul(jxz))).mul(fold.y).clamp(0, 1).mul(share) };
     },
     /** x, z: the place where a change must not be seen */
     change(next, o, x, z) {
@@ -30,7 +30,7 @@ export function lightWaves(THREE, TSL, o) {
         turns[j] = begun && Math.hypot(rows[at + 3], rows[at + 4]) > 0 && size > 0 ? turns[j] + (rows[at] - next[at]) * x + (rows[at + 1] - next[at + 1]) * z : turn - next[at + 2] * this.seconds;
         for (let i = 0; i < WAVE; i++) rows[at + i] = next[at + i]; list[j].set(next[at], next[at + 1], size * 2, 0);
       }
-      begun = true; chop.value = o.choppiness; fold.value = .45 + .25 * o.foam; if (!(o.foam > 0)) fold.value = -9;
+      begun = true; chop.value = o.choppiness; fold.value.set(...breaking(o, steepnessOf(rows), 3));   // nothing stays behind here, so more at a time
     },
     seconds: 0,
     update(seconds, ox, oz) {
