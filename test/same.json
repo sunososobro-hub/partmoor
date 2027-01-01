@@ -57,6 +57,7 @@
     "settings": "createSettings",
     "share": "copyText shareIt",
     "shoal": "MANTA_DEFAULTS SHOAL_DEFAULTS createManta createShoal stepScare",
+    "sideways": "SIDEWAYS_DEFAULTS createSideFinder createSideways isAboutShape isTurnNeeded swapMedia toPage toPicture toPictureMove turnMatrix",
     "sight": "createSight easeSight findSightLift getSightShare stepSight",
     "sit": "closeHands sitPose",
     "sound": "SOUND_DEFAULTS createLimiter createSound hear",

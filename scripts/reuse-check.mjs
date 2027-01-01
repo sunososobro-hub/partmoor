@@ -33,6 +33,7 @@ export const SIGNS = {
   modelist: [/\b(?:function|class)\s+(?:\w*ModeList\w*|\w*ModeMenu\w*|\w*TitleMenu\w*)/g, '首頁的模式清單'],
   settings: [/\b(?:function|class)\s+(?:makeSettingsMatch\w*|(?:validate|sanitize)\w*Settings|SettingsContainer)\b/g, '玩家設定（照表檢查、存起來、改了通知）'],
   boardview: [/\b(?:function|class)\s+(?:(?:create|show|render)\w*(?:Leader|Score|Rank)\w*(?:Board|List|Table|Dialog|View)\w*|Leaderboard(?:View|Dialog|Screen|Panel)\w*)/g, '排行榜畫面'],
+  sideways: [/\bdefineProperty\s*\(\s*window\s*,\s*['"]inner(?:Width|Height)['"]|\borientation\s*\??\.\s*lock\s*(?:\?\.)?\(|\b(?:function|class)\s+\w*(?:[Ff]orce[Ll]andscape|[Ss]ideways)\w*/g, '直拿也畫成橫的、鎖橫向'],
   guard: [/\bfunction\s+(?:rateLimit|isRateLimited|checkRate(?:Limit)?)\s*\(/g, '後端限速、每日上限（server/guard.js）'],
 };
 /** kind of file -> where it belongs */

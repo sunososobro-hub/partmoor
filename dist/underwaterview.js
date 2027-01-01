@@ -1,4 +1,4 @@
-/* partmoor 0.53.0 underwaterview | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.54.0 underwaterview | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* The eye under water: red goes first and everything far or deep turns blue, a net of light moves over the bottom, and the surface seen from below
@@ -276,5 +276,5 @@ function createUnderwaterView(THREE, TSL, opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { UNDERWATER_VIEW_DEFAULTS, UNDERWATER_VIEW_QUALITY, createUnderwaterView });
-P.parts.underwaterview = '0.53.0';
+P.parts.underwaterview = '0.54.0';
 })();

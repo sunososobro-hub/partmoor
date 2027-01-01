@@ -1,4 +1,4 @@
-/* partmoor 0.53.0 sight | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.54.0 sight | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /*
@@ -121,5 +121,5 @@ function findSightLift(camera, targets, isSolid, { maxLift = 1.2, liftStep = 0.2
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { getSightShare, easeSight, createSight, stepSight, findSightLift });
-P.parts.sight = '0.53.0';
+P.parts.sight = '0.54.0';
 })();

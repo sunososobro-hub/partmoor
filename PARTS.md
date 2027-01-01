@@ -17,6 +17,7 @@
 | 資料夾 | 放什麼 | 零件 |
 |---|---|---|
 | `src/control/` | 輸入、按鈕、版面、主迴圈 | `screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist` `spots` |
+| `src/control/view/` | 整個畫面怎麼擺 | `sideways` |
 | `src/data/` | 存檔、亂數、線上數字、裝置 | `save` `random` `config` `settings` `startlog` `device` `lossrecord` |
 | `src/people/` | 人、動作、布娃娃、載具、人群 | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` |
 | `src/people/move/` | 人在特別的地方怎麼動：游泳、卡住脫困 | `swim` `unstuck` |
@@ -43,6 +44,7 @@
 | 射擊鍵、長按、拖曳按鈕、按鈕位置、動作按鈕放右手拇指 | `buttons` |
 | 手機很多顆按鈕的版面表（位置、大小、上下限）、檢查互相蓋到或出畫面、哪個動作放射擊鍵旁、搖桿推到底放開繼續跑 | `spots`（按鈕有哪些、擺哪裡由遊戲給；接 `buttons` 的 `press`、`input`） |
 | 分電腦、手機直拿、手機橫拿，轉向時調版面和視角 | `screen` |
+| 手機鎖直向或在別的 app 裡轉不過來：直的網頁也畫成橫的（座標、大小、樣式一起換），哪一頁要直的由遊戲說；全螢幕、鎖橫向 | `sideways` |
 | 載入畫面、進度條 | `loading` |
 | 載入太久：先用小圖讓玩家進場，大圖和模型在背景補 | `stream` 加 `tools/small.py` |
 | 不部署就能調的數字（可分組、清單、成套風格） | `config` |

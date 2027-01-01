@@ -1,0 +1,31 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>partmoor 直拿也畫成橫的</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#17303a;color:#fff;font:15px/1.45 system-ui,sans-serif}canvas{position:fixed;inset:0;width:100%;height:100%}#t{position:fixed;left:16px;top:12px;pointer-events:none;white-space:pre-line}
+#panel{position:fixed;right:12px;top:12px;width:230px;height:190px;overflow:auto;background:#000a;border-radius:8px;padding:8px;box-sizing:border-box}#panel button,#panel input{font:inherit;box-sizing:border-box;width:100%;margin:0 0 6px;padding:7px}#panel input[type=range]{padding:0;height:30px}
+#act{position:fixed;font:700 18px/1 system-ui,sans-serif;min-width:110px;min-height:56px;border:0;border-radius:8px;background:#ffd76a;color:#222}#name{position:fixed;left:16px;bottom:10px;width:160px;font:inherit;padding:6px}
+@media (orientation:landscape){#t::after{content:'\A樣式認為是橫的'}}</style>
+<canvas id="c"></canvas><div id="t"></div>
+<div id="panel"><input id="range" type="range" min="0" max="100" value="50"><button id="hold">這頁改成直的</button><button id="round">轉過來</button><button id="full">全螢幕</button><div id="list"></div></div>
+<input id="name" placeholder="打字看看" autocomplete="off"><button id="act">按住</button>
+<script src="../dist/sideways.js"></script>
+<script>
+// first of all: everything after it reads the turned sizes. ?plain leaves it out, for the tests
+window.sideways = location.search.includes('plain') ? null : Partmoor.createSideways();
+</script>
+<script src="../dist/screen.js"></script>
+<script src="../dist/input.js"></script>
+<script src="../dist/buttons.js"></script>
+<script>
+const $ = i => document.getElementById(i), P = Partmoor, seen = { taps: [], yaw: 0, held: 0, drag: [0, 0], ups: [], picked: 0, value: 50 };
+for (let n = 1; n <= 20; n++) { const b = document.createElement('button'); b.textContent = '第 ' + n + ' 項'; b.onclick = () => { seen.picked = n; show(); }; $('list').append(b); }
+const screen_ = P.createScreen({ onChange: () => show() });
+const input = P.createInput($('c'), { pointerLock: false, onLook(dx) { seen.yaw += dx; }, onTap(x, y) { seen.taps.push([x, y]); show(); } });
+P.guardTouch([$('act')]);
+P.press($('act'), { down() { seen.held++; seen.drag = [0, 0]; show(); }, move(dx, dy) { seen.drag[0] += dx; seen.drag[1] += dy; }, up({ cancelled }) { seen.ups.push(cancelled ? 'cancel' : 'up'); } });
+const action = P.placeAction($('act'), { side: 'right' });
+$('range').addEventListener('input', e => { seen.value = +e.target.value; show(); });
+$('hold').onclick = () => { const up = window.sideways?.held !== 'portrait'; window.sideways?.hold(up ? 'portrait' : 'landscape'); $('hold').textContent = up ? '這頁改回橫的' : '這頁改成直的'; };
+$('round').onclick = () => window.sideways?.turnRound();
+$('full').onclick = () => window.sideways?.enter();
+function show() { $('t').textContent = `${innerWidth}×${innerHeight}　轉向：${window.sideways?.turned ?? '沒轉'}\n點了 ${seen.taps.length} 下，按鈕 ${seen.held} 下\n滑桿 ${seen.value}，選了 ${seen.picked}`; }
+addEventListener('resize', show); show(); window.demo = { screen: screen_, input, action, seen };
+</script></html>

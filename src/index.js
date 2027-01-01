@@ -73,3 +73,4 @@ export * from './net/scrub.js';
 export * from './data/lossrecord.js';
 export * from './net/boardview.js';
 export * from './control/spots.js';
+export * from './control/view/sideways.js';
