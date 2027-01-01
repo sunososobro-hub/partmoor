@@ -34,7 +34,7 @@
 
 `src/base/` 不是零件，是零件之間唯一可以共用的小函式（沒有狀態、不碰 three.js 和 DOM；現在有 `math.js`）。零件寫 `import { smoothBetween } from '<相對路徑>/base/math.js'`（可以用 `as` 改名），`npm run build` 把用到的那幾個內嵌進 `dist/<零件>.js`。只有算出來逐位元相同的才合併；著色器字串不合併。零件裡另外從 `TSL` 取同名節點時，引入要改名。
 
-`src/<零件>.js` 是舊路徑的轉接檔，只有一行 `export *`；改東西改資料夾裡那份。`dist/<零件>.js` 沒有分資料夾。
+`src/<零件>.js` 是舊路徑的轉接檔，只有一行 `export *`；改東西改資料夾裡那份。`dist/<零件>.js` 沒有分資料夾，而且去掉了註解和空白：要讀程式看 `src/`（[為什麼](docs/tools.md)）。
 
 太大的零件把程式放在零件檔旁的同名資料夾（現在是 `src/world/land/forest/`、`src/world/land/ground/`、`src/world/land/mark/imprint/`）：零件檔只轉出公開名字，資料夾裡的檔不算零件，打包時併回一個 `dist/<零件>.js`。
 

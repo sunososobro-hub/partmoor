@@ -1,8 +1,9 @@
-// Turns each part in src/ into one plain <script> file in dist/. `--check` fails if dist/ is out of date.
+// Turns each part in src/ into one plain <script> file in dist/, without comments and blank space (strip.mjs). `--check` fails if dist/ is out of date.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { Script } from 'node:vm';
 import { layout } from './layout.mjs';
 import { extract, WANTED } from './train-sim.mjs';
+import { strip } from './strip.mjs';
 const root = new URL('../', import.meta.url), read = f => readFileSync(new URL(f, root), 'utf8');
 const { version } = JSON.parse(read('package.json')), check = process.argv.includes('--check'), stale = [];
 export const PARTS = ['screen', 'input', 'buttons', 'loading', 'config', 'light', 'outdoor', 'models', 'batch', 'crowd', 'horde', 'indoor', 'particles', 'rain', 'water', 'underwaterview', 'grass', 'ground', 'grime', 'lens', 'forest', 'sound', 'engine', 'pause', 'quality', 'budget', 'stats', 'room', 'board', 'save', 'random', 'loop', 'caption', 'dash', 'share', 'warmup', 'timing', 'stream', 'people', 'motion', 'wear', 'drive', 'actors', 'stills', 'sit', 'ragdoll', 'sendless', 'keepshaders', 'pictures', 'bodylight', 'titlesign', 'report', 'online', 'pace', 'startlog', 'follow', 'device', 'radio', 'sight', 'underwater', 'shoal', 'swim', 'rail', 'menu', 'cables', 'unstuck', 'assets', 'drivepad', 'soundlist', 'modelist', 'settings', 'scrub', 'lossrecord', 'boardview', 'spots', 'sideways', 'homepage', 'weather', 'seawaves', 'imprint', 'weatherstate'];
@@ -51,13 +52,19 @@ function whole(from) {
   const up = '../'.repeat(from.split('/').length - 2), asked = [...taken].map(([path, list]) => `import { ${[...list].join(', ')} } from '${up}${path.slice(4)}';\n`).join('');
   return { text: [top, asked, ...bodies].join('\n'), names: [...exportsOf(top), ...names] };
 }
+// The comments do not go into dist/, so what a part took from others is named in its second line. NOTICE has the full texts and says, at the
+// top of each, which files it is about: it lies beside dist/ at every version, and vendor.mjs copies it along
+const notices = read('NOTICE').split(/^(?=.*(?:src|vendor)\/.*: )/m).slice(1).map(t => ({ about: t.slice(0, t.indexOf('\n\n')), who: t.match(/^Copyright .+$/m)[0] }));
+const owed = part => [...new Set(notices.filter(n => n.about.includes(`dist/${part}.js`)).map(n => n.who))];
 mkdirSync(new URL('dist/', root), { recursive: true });
 for (const part of PARTS) {
   const from = source(part), { text, names } = whole(from); let s = inline(from, text);
   for (const [line, code] of Object.entries(vendor)) if (s.includes(line)) s = s.replace(line, code);
   if (/^import /m.test(s)) throw new Error(`${from} imports something build.mjs does not know`);
-  const out = `/* partmoor ${version} ${part} | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */\n(() => {\n'use strict';\n${s.replace(/^export /gm, '')}\n`
-    + `const P = globalThis.Partmoor ??= { parts: {} };\nObject.assign(P, { ${names.join(', ')} });\nP.parts.${part} = '${version}';\n})();\n`;
+  const others = owed(part), head = `/* partmoor ${version} ${part} | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */\n`
+    + (others.length ? `/* with work of others, MIT: ${others.join('; ')}. Full text: NOTICE in that repository */\n` : '');
+  const out = head + strip(`(() => {\n'use strict';\n${s.replace(/^export /gm, '')}\n`
+    + `const P = globalThis.Partmoor ??= { parts: {} };\nObject.assign(P, { ${names.join(', ')} });\nP.parts.${part} = '${version}';\n})();\n`) + '\n';
   new Script(out, { filename: `dist/${part}.js` });   // only reads it: a shared name that is also one of the part's own stops the build
   const file = new URL(`dist/${part}.js`, root);
   if (check) { let old = ''; try { old = readFileSync(file, 'utf8'); } catch { /* missing */ } if (old !== out) stale.push(part); } else writeFileSync(file, out);

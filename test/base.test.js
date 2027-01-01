@@ -23,7 +23,7 @@ test('src/base/ holds only small sums: no imports, no state, no three.js, no DOM
 test('build: what is shared stays inside dist/<part>.js, and a clash of names or a part importing a part stops it', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'base-'));
   try {
-    for (const d of ['scripts', 'src', 'vendor', 'package.json']) cpSync(new URL('../' + d, import.meta.url), path.join(dir, d), { recursive: true });
+    for (const d of ['scripts', 'src', 'vendor', 'package.json', 'NOTICE']) cpSync(new URL('../' + d, import.meta.url), path.join(dir, d), { recursive: true });
     const build = () => spawnSync(process.execPath, ['scripts/build.mjs'], { cwd: dir, encoding: 'utf8' }), file = path.join(dir, 'src/av/engine.js'), code = readFileSync(file, 'utf8');
     assert.equal(build().status, 0, build().stderr);
     for (const [bad, why] of [[code + '\nfunction unit() {}\n', /already been declared/], ["import { sunDirection } from '../world/sky/light.js';\n" + code, /does not know/], ["import { nothing } from '../base/math.js';\n" + code, /has no nothing/]]) {
@@ -34,7 +34,7 @@ test('build: what is shared stays inside dist/<part>.js, and a clash of names or
 test('build: the files of a big part go into its one dist/ file, and what would go wrong there stops the build', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'own-'));
   try {
-    for (const d of ['scripts', 'src', 'vendor', 'package.json']) cpSync(new URL('../' + d, import.meta.url), path.join(dir, d), { recursive: true });
+    for (const d of ['scripts', 'src', 'vendor', 'package.json', 'NOTICE']) cpSync(new URL('../' + d, import.meta.url), path.join(dir, d), { recursive: true });
     const build = () => spawnSync(process.execPath, ['scripts/build.mjs'], { cwd: dir, encoding: 'utf8' }), at = f => path.join(dir, 'src/world/land', f), was = readFileSync(at('forest/bank.js'), 'utf8');
     assert.equal(build().status, 0, build().stderr);
     for (const [bad, why] of [
