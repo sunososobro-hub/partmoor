@@ -29,8 +29,10 @@ export function freeTime(gap, rate, load, opts = {}) {
 /**
  * @param {object} opts  PACE_DEFAULTS
  * @returns pace
- *   take(ms, rate)     ask once in every frame of the browser, with its timestamp -> true: run this one. rate null or 0 = all of them.
- *                      Skip the whole frame when it says false; the next one gets all of the time
+ *   take(ms, rate, how) ask once in every frame of the browser, with its timestamp -> true: run this one. rate null or 0 = all of them.
+ *                      Skip the whole frame when it says false; the next one gets all of the time.
+ *                      how = {minGapMs}: instead of a beat, run the first frame at least this long after the last one that ran. For 60 on a
+ *                      screen that has only a few frames to choose from: minGapMs 15.3 = every frame at 60 Hz, every second at 90 and 120, every third at 144
  *   gap                milliseconds between the last two that ran, 0 at first
  *   cover(who, how)    something lies over the scene: 'part' (a panel), 'all' (nothing can be seen), null (gone again). who = any object or word
  *   wantsPicture()     once per frame that runs: false = the game goes on, but leave the last picture where it is
@@ -42,8 +44,13 @@ export function createPace(opts = {}) {
   function run(ms, rate) { gap = last === null ? 0 : Math.max(0, ms - last); last = ms; held = rate; return true; }
   return {
     get gap() { return gap; },
-    take(ms, rate = null) {
+    take(ms, rate = null, how = null) {
       if (!(rate > 0)) { due = ms; return run(ms, null); }
+      if (how?.minGapMs > 0) {
+        const since = last === null ? -1 : ms - last;   // below 0: first frame, or the clock went back
+        if (since >= 0 && since < how.minGapMs) return false;
+        due = ms; return run(ms, rate);
+      }
       const every = 1000 / rate;
       if (due === null) { due = ms + every; return run(ms, rate); }
       // due very far ahead: the rate has just gone up, or the clock went back
