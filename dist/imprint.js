@@ -1,4 +1,4 @@
-/* partmoor 0.60.0 imprint | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.62.0 imprint | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Ground that keeps what pressed on it: feet, tyres, skis, something dragged. Snow, sand, mud. A square round the player remembers, for every spot,
@@ -311,5 +311,5 @@ function createImprint(THREE, TSL, opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { IMPRINT_QUALITY, IMPRINT_SURFACES, createImprint });
-P.parts.imprint = '0.60.0';
+P.parts.imprint = '0.62.0';
 })();

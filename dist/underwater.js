@@ -1,4 +1,4 @@
-/* partmoor 0.60.0 underwater | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.62.0 underwater | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Under-water sound made on the spot, no files: a dull rumble, the wash of the surface above, the rush of one's own swimming, bubbles,
@@ -223,5 +223,5 @@ function createUnderwater(opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { UNDERWATER_DEFAULTS, underwaterMix, createUnderwater });
-P.parts.underwater = '0.60.0';
+P.parts.underwater = '0.62.0';
 })();

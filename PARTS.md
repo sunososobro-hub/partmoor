@@ -26,7 +26,7 @@
 | `src/world/land/` | 地、草、林、水、成批的東西 | `ground` `grass` `forest` `grime` `water` `underwaterview` `batch` `shoal` `cables` |
 | `src/world/sea/` | 會起伏的海 | `seawaves` |
 | `src/world/land/mark/` | 地上留下的痕跡 | `imprint` |
-| `src/world/sky/` | 天光、室內燈、雨、煙塵 | `light` `outdoor` `indoor` `rain` `particles` |
+| `src/world/sky/` | 天光、室內燈、雨、煙塵、天氣狀態 | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
 | `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
 | `src/perf/load/` | 素材在哪、抓不到怎麼辦 | `assets` |
@@ -97,7 +97,8 @@
 | 幾十個走近看得清楚的人 | `crowd` |
 | 幾百到上千人的軍隊、群眾 | `horde` |
 | 煙、塵土、水花、火星、爆炸 | `particles` |
-| 下雨 | `rain` |
+| 下雨 | `rain`（`WebGPURenderer` 給 `TSL`） |
+| 天氣怎麼變：晴、雨、雷雨、雪慢慢換；地慢慢濕、慢慢乾，積雪、陣風、閃電；雨、煙塵、雲、霧吃同一份數字，多人同時間同天氣（只算數字，不用 three.js） | `weatherstate`（什麼天氣、濕多快乾多快由遊戲給；真實的風和雪用 `weather`，直接餵進來） |
 | 河、池塘、海 | `water` |
 | 順著河道流的水面：每處自己的流向、坡度越陡越快越白、貼岸泡沫（`WebGPURenderer`） | `water`（`flowWaterNodes`） |
 | 清楚好看的河面：近岸淺綠、河心深藍、倒映天空、碎亮點、斷續白線，順流走；也能當池塘和海（`WebGPURenderer`） | `water`（`clearWaterNodes`，貼圖用 `rippleNoise` 現做；石頭、柱子邊的泡沫和倒映岸上的樹、房子是可選的，用 `drawnBefore`） |

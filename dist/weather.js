@@ -1,4 +1,4 @@
-/* partmoor 0.60.0 weather | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.62.0 weather | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* The weather of a real place for a game: the wind and the waves of a piece of sea, or the air and the snow on a piece of land. Browser side; the game's own
@@ -111,5 +111,5 @@ function createWeather(opts) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { WEATHER_DEFAULTS, temperatureAt, fetchFor, createWeather });
-P.parts.weather = '0.60.0';
+P.parts.weather = '0.62.0';
 })();
