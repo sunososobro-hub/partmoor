@@ -80,16 +80,7 @@ load.done(); log.reach('遊戲中'); stats.event('start'); stats.playing(true); 
 
 1. 正式站兩邊都固定版本；測試站才讀最新（`models` 的 `newest: true`）。主遊戲目前素材讀最新、程式固定，換素材快，但素材搬家會直接影響玩家，靠打包備份擋著。
 2. 先上素材，再上用到它的零件，最後遊戲換版。退版反過來。
-3. 換零件版本時，順便確認它要的素材在那一版 meshmoor 裡：
-
-| 零件 | 要的素材 |
-|---|---|
-| `people` | `male.bin`、`female.bin`、`people.webp` |
-| `motion` | `people_moves.glb`、`people_clips.glb` |
-| `wear` | `base/textures/skin/wounds.webp` |
-| `forest` | `nature/forest/`、`nature/bank/`（在 `styles/modern/realistic/` 下） |
-
-現在靠人看，自動檢查是 #70。
+3. 換零件版本時，順便確認它要的素材在那一版 meshmoor 裡：哪個零件要哪些檔列在 [`needs.json`](../needs.json)，用 `scripts/needs-check.mjs` 帶兩個版本號比對（[用法](tools.md#素材清單和檢查)）。
 
 ## 重複在做、還沒進共用庫的
 
@@ -100,7 +91,7 @@ load.done(); log.reach('遊戲中'); stats.event('start'); stats.playing(true); 
 | 固定幀數 | `src/app/framePace.ts` | 手機不燙；`quality` 不會把鎖 30 當成慢 | 低，純計算 | **已抽** `pace` | #66 |
 | 開場失敗紀錄 | `src/app/startRecord.ts` | 手機強制關頁也查得到；連敗自動用輕量畫面 | 低，只寫本機 | **已抽** `startlog` | #66 |
 | 素材讀取 | `src/app/world/ModelLibrary.ts` | 換檔、備援、遠近三級不用每款寫；不用 three.js 也能用 | 中，錯了整個畫面沒東西 | **已抽** `assets` | #69 |
-| 零件要的素材清單 | 只寫在說明裡 | 素材搬家馬上知道 | 低 | 1 | #70 |
+| 零件要的素材清單 | `needs.json`、`scripts/needs-check.mjs` | 素材搬家馬上知道 | 低 | **已做**（沒接 CI） | #70 |
 | 線上載入整批驗證 | `src/app/partmoorRelease.ts` | 不會半新半舊；混版看得出來 | 中，影響開場 | 1 | #71 |
 | 檢查與部署流程 | `.github/workflows/`、`tools/perfgate.mjs` | 新遊戲第一天就有檢查 | 中，會影響合併 | 1 | #67 |
 | 手機開車面板 | `src/lib/drivepad/` | 已寫成可搬的樣子 | 低 | 2 | #74 |

@@ -43,6 +43,24 @@ jobs:
 
 釘在 commit SHA，這裡改了不會悄悄影響遊戲；要換版就改呼叫端那一行。分批測試的批數和名稱裡的分母要一起改，少一批就等於少跑。
 
+## 素材清單和檢查
+
+`needs.json` 列出哪個零件要 meshmoor 的哪些檔。`scripts/needs-check.mjs` 拿某一版的素材清單比對，缺檔就不過。遊戲帶自己用的兩個版本號，在 partmoor 的完整 clone 裡跑（零件名只給遊戲用到的；不給就全部）：
+
+```sh
+node scripts/needs-check.mjs --partmoor <遊戲用的 commit> --meshmoor <games/<遊戲>/version.json 的 ref> people motion wear
+node scripts/needs-check.mjs --meshmoor main                                   # 這份 partmoor 對最新的線上清單
+node scripts/needs-check.mjs --library ../meshmoor --meshmoor origin/main      # 不連網，讀本機的 meshmoor
+```
+
+- 回 `0` 齊全、`1` 缺檔、`2` 沒檢查成（清單讀不到、版本不對、名字打錯）。`2` 不是通過。
+- 線上清單是 `https://models.jovenven.com/r/<commit>.json`；`--library` 照 meshmoor `tools/r2/upload.py` 的規則算，搬過家的檔舊名字也算在。
+- 清單出現之前的 partmoor 版本沒有 `needs.json`：不給 `--partmoor`，用這份的清單問（可能比那一版要得多）。
+- 沒列的：`grass` 不要素材（草叢是程式做的）；地面貼圖、遠山樹冠貼圖、音效、車和魚的模型由遊戲自己挑。
+- 模型外掛的貼圖不用列：檢查會打開清單裡的 `.glb`，照「那一版」模型的引用去查（舊版引用的比較少）。走線上時會因此下載這些模型。
+- 新零件用到素材：在 `needs.json` 加一條。原始碼裡寫了檔名卻沒列，`npm test` 會紅。
+- 目前沒有接進 CI；要接另開單。
+
 ## 瀏覽器測試怎麼跑
 
 本機 `npm run test:browser` 照舊跑全部；`node test/run.mjs water grass` 只跑點名的。GitHub 上把同一批測試照秒數分成 7 個平行工作：
@@ -58,6 +76,8 @@ jobs:
 - **手指測試：用 [Playwright](https://playwright.dev) 送觸控**，這裡只補多指、滑動和按鈕位置的檢查。不包進來，要自己裝。
 
 ## 已經踩過的坑
+
+- 素材路徑只寫在說明文字裡，素材搬家沒有東西會發現：列進 `needs.json`。
 
 - `loader` 換版本前會丟掉整個 `globalThis.Partmoor`：遊戲打包在裡面的其他零件跟著不見。這種遊戲給 `keep: true`。
 - 在沒有螢幕的 Chromium 拍 WebGPU 畫布是空白的：畫進 `RenderTarget` 再讀出來；瀏覽器要加 `--use-vulkan=swiftshader --use-angle=vulkan --disable-vulkan-surface`。
