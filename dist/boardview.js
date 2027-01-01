@@ -1,4 +1,4 @@
-/* partmoor 0.51.0 boardview | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.52.0 boardview | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* The screen of a high score list: asks for a name after a round, shows the rank and the best players. It only draws:
@@ -193,5 +193,5 @@ function createBoardView(o = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { BOARD_VIEW_DEFAULTS, createBoardView });
-P.parts.boardview = '0.51.0';
+P.parts.boardview = '0.52.0';
 })();

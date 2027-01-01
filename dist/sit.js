@@ -1,4 +1,4 @@
-/* partmoor 0.51.0 sit | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.52.0 sit | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Somebody sat on a saddle or a chair with the hands on two grips and the feet on a floorboard: tracks for `stills`' bakePose, or any
@@ -145,5 +145,5 @@ function closeHands({ mesh, bones, tall }, seat, { palm: Palm = SIT.palm } = {})
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { sitPose, closeHands });
-P.parts.sit = '0.51.0';
+P.parts.sit = '0.52.0';
 })();

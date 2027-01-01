@@ -1,4 +1,4 @@
-/* partmoor 0.51.0 water | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.52.0 water | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* A river, a pond or the sea: moving waves, sky in the surface, clear at the edge and dark where it is deep, foam at the bank and around things.
@@ -482,5 +482,5 @@ function clearWaterNodes(TSL) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { WATER_DEFAULTS, waveNoise, createWater, FLOW_WATER, flowWaterNodes, CLEAR_WATER, rippleNoise, clearWaterNodes });
-P.parts.water = '0.51.0';
+P.parts.water = '0.52.0';
 })();

@@ -1,0 +1,41 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>partmoor 按鈕版面表範例</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#33423a;color:#fff;font:16px/1.45 system-ui,sans-serif}
+#view{position:fixed;inset:0}
+#info{position:fixed;left:12px;top:12px;white-space:pre;font:13px/1.5 monospace;pointer-events:none}
+#pads button{position:fixed;margin:0;padding:0;border:2px solid #fff8;border-radius:999px;background:#0006;color:#fff;font:700 15px sans-serif;touch-action:none}
+#pads button.on{background:#c33}</style>
+<div id="view"></div><div id="info"></div><div id="pads"></div>
+<script src="../dist/buttons.js"></script>
+<script src="../dist/input.js"></script>
+<script src="../dist/spots.js"></script>
+<script>
+const P = Partmoor;
+// the game's own table: where its buttons are, sideways and upright
+const round = (x, y, size = .16, min = 56, max = 72) => ({ x, y, size, min, max });
+const tables = {
+  sideways: { fire: round(.885, .74, .2, 64, 104), near: { ...round(.805, .74), wide: .15, anchor: 'right' }, push: round(.885, .47), eye: round(.885, .2) },
+  upright: { fire: round(.82, .82, .1, 64, 96), near: { ...round(.62, .82, .08), wide: .26, anchor: 'right' }, push: round(.82, .68, .08), eye: round(.82, .54, .08) },
+};
+const words = { fire: '射擊', near: '開門', push: '推', eye: '看' };
+const seen = { yaw: 0, fired: 0, move: { x: 0, y: 0, amount: 0 }, armed: false, overlaps: [], outside: [] };
+const input = P.createInput(document.getElementById('view'), { onLook(dx) { seen.yaw += dx; } });
+const run = P.createRunLock(input, { onChange(locked, armed) { seen.armed = armed; } });
+const els = {};
+for (const name in words) {
+  const e = els[name] = document.createElement('button'); e.id = name; e.textContent = words[name]; document.getElementById('pads').append(e);
+  P.press(e, { down() { e.classList.add('on'); if (name === 'fire') seen.fired++; }, up() { e.classList.remove('on'); } });
+}
+P.guardTouch(Object.values(els));
+function place() {
+  const boxes = P.layoutBoxes(tables[innerWidth > innerHeight ? 'sideways' : 'upright'], innerWidth, innerHeight);
+  for (const [name, b] of Object.entries(boxes)) Object.assign(els[name].style, { left: b.left + 'px', top: b.top + 'px', width: b.width + 'px', height: b.height + 'px' });
+  seen.overlaps = P.findOverlaps(boxes, { gap: 2 }); seen.outside = P.findOutside(boxes, innerWidth, innerHeight);
+}
+addEventListener('resize', place); place();
+requestAnimationFrame(function frame() {
+  seen.move = run.move;
+  document.getElementById('info').textContent = `移動 ${seen.move.x.toFixed(2)} ${seen.move.y.toFixed(2)}\n${run.locked ? '鎖定奔跑中' : seen.armed ? '放開就鎖定' : '搖桿往上推到底放開：繼續跑'}`;
+  requestAnimationFrame(frame);
+});
+window.demo = { input, run, seen };
+</script></html>
