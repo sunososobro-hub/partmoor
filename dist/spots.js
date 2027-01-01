@@ -1,4 +1,4 @@
-/* partmoor 0.54.0 spots | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.55.0 spots | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* A table of where the buttons of a phone are: the boxes it makes, whether any two lie on one another, which of what can be done
@@ -117,5 +117,5 @@ function createRunLock(input, opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { RUNLOCK_DEFAULTS, spotBox, layoutBoxes, findOverlaps, findOutside, pickBeside, locksRun, createRunLock });
-P.parts.spots = '0.54.0';
+P.parts.spots = '0.55.0';
 })();

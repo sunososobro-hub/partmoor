@@ -32,6 +32,7 @@
     "loop": "LOOP_DEFAULTS createLoop",
     "lossrecord": "LOSSRECORD_DEFAULTS createLossRecord",
     "menu": "MENU_DEFAULTS createMenu",
+    "homepage": "HOME_PAGE_DEFAULTS createHomePage homeModes",
     "modelist": "MODE_LIST_DEFAULTS createModeList nextMode",
     "models": "createModelStore runJobs storedUrl",
     "motion": "createMotion readMotions",
