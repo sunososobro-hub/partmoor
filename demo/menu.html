@@ -17,10 +17,15 @@ let quiet = false;
 const item = (label, more) => ({ label, onClick: () => seen.done.push(label), ...more });
 const menu = P.createMenu({
   title: '示範小島', subtitle: '暫停中', pause, input,
-  items: () => [item('換視角', { key: 'V' }), item(quiet ? '開聲音' : '靜音', { keep: true, pressed: quiet, onClick() { quiet = !quiet; seen.done.push('mute'); } }), { node: goto }],
+  items: ({ desk }) => [item('換視角', { key: 'V' }), item(quiet ? '開聲音' : '靜音', { keep: true, pressed: quiet, onClick() { quiet = !quiet; seen.done.push('mute'); } }), !desk && { node: goto }],
   more: [item('回主選單'), item('全螢幕'), item('設定'), item('關於')],
   bottom: [item('顯示幀率'), item('複製效能紀錄')],
   quality: { quality, levels: ['高', '中', '低'] },
+  // a wide screen with a mouse: three columns
+  panels: {
+    nav: { compass: () => ({ heading: 45, text: '臉朝東北' }), items: ({ desk }) => desk ? [item('複製座標', { keep: true }), { node: goto }] : [], places: [item('燈塔'), item('碼頭'), item('瞭望台'), item('營地')] },
+    help: { mouse: [['left', '攻擊'], ['right', '瞄準']] },
+  },
   keys: [['WASD', '走'], ['V', '換視角'], ['M', '靜音'], ['Esc', '關選單']],
   links: [{ label: 'GitHub', icon: 'github', href: 'https://github.com/sunososobro-hub/partmoor' }, { label: 'Support', icon: 'heart', href: '' }],
 });

@@ -66,6 +66,20 @@ gear.onclick = () => menu.toggle();
 
 按一顆按鈕選單就關上（`keep: true` 的留著）。`node` 放遊戲自己的東西（搜尋框之類）。字和狀態變了叫 `refresh()`。範例 `demo/menu.html`。
 
+電腦寬螢幕要一眼找得到：加 `panels`，換成三欄（滑鼠、且選單至少 960×560 才換；手指和窄視窗照舊）。
+
+```js
+panels: {
+  nav: { compass: () => ({ heading: 45, text: '臉朝東北' }),   // 度數，或 null 不畫
+         items: () => [{ node: whereBox }, { node: searchBox }], places: () => [{ label: '燈塔', onClick: go }] },
+  help: { mouse: [['left', '攻擊'], ['right', '瞄準']] },       // 'left' 'right' 'wheel' 'move'
+},
+```
+
+- 左欄 `nav`、中欄「繼續（Esc）」＋`items`＋`more`＋`bottom`（預設展開，「收起」可收）、右欄 `keys`＋滑鼠；底列畫質和連結。空的欄不出現。欄名用 `nav.title`、`menu.title`、`help.title` 換。
+- `items`、`more`、`bottom`、`nav.items`、`nav.places` 給函式時會收到 `{ desk }`，同一樣東西兩種版面可以放不同地方。
+- 畫質的「目前套用」：用 `createQuality` 的自動算；自己給 `options` 的再給 `applied: () => '中'`。
+
 ## 手機開車面板
 
 ```js
@@ -99,6 +113,7 @@ Partmoor.stepDrive(state, pad.step(state.speed), spec, dt); // 每格：{ thrott
 - 踏板滑著換只比左右：煞車放右邊或兩塊上下疊，一動手指就變煞車（`drivepad` 照兩塊的位置判斷）。
 - 面板放開後手指還按著，一動方向又回來：放開時連手指一起忘掉，要重新按（`drivepad`）。
 
+- 觸控螢幕的電腦點一下就換版面，手指下的按鈕會跑掉：三欄只看一開始是不是手指裝置（`menu`）。
 - 有的遊戲在直拿的手機上把整頁轉成橫的，照視窗寬高排的版面（media query）會排錯：選單照自己的大小排（`menu`）。
 - 選單開著時按鍵還傳到遊戲：在最外面攔下來，但選單裡的輸入框要照常打字（`menu`）。
 

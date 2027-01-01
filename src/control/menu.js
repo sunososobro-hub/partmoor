@@ -1,6 +1,7 @@
 /* The menu over a game: the picture behind goes dark and soft, a big title, one big button to go on, smaller ones under it, the picture
  * quality as a segmented switch, the keys for a computer, the rest behind 「更多」, two links at the very bottom. The game gives every
  * word, button, colour and link; hand it the game's createPause and createInput and they are held while the menu is up.
+ * With `panels` a wide screen with a mouse gets three columns instead (where one is, what to do, the keys); phones never do.
  * DOM only. The layout follows its own size, not the window's, so a page that turns itself on a phone is laid out right too.
  * The look follows the menu of Abyssal Garden (MIT), see NOTICE. */
 
@@ -11,6 +12,15 @@ export const MENU_DEFAULTS = {
   escape: true,        // Esc closes it
   pauseReason: 'menu',
   colors: { accent: '#e8fbff', accentText: '#101418', text: '#fff', panel: 'rgba(20,22,26,.78)', shade: 'rgba(0,0,0,.6)' },
+  panels: null,        // three columns on a wide screen with a mouse, see createMenu
+};
+
+// the words and sizes of `panels` that a game need not say
+const PANELS = {
+  minWidth: 960, minHeight: 560,
+  nav: { title: '位置與導航', placesTitle: '常用地點', marks: ['北', '東', '南', '西'] },
+  menu: { title: '操作與選單' },
+  help: { title: '按鍵說明', buttons: { left: '左鍵', right: '右鍵', wheel: '滾輪', move: '移動' } },
 };
 
 const CSS = `
@@ -45,6 +55,31 @@ border:1px solid rgba(255,255,255,.18);border-radius:10px;background:var(--pm-pa
 .pm-links{display:flex;justify-content:center;gap:10px}
 .pm-menu a.pm-link{flex:1 1 0;max-width:180px;min-height:44px;font-size:14px}
 .pm-menu a.pm-link svg{width:18px;height:18px;fill:currentColor}
+.pm-menu.pm-desk .pm-box{max-width:1180px;padding:20px 24px;gap:14px}
+.pm-desk .pm-head,.pm-desk .pm-foot{display:flex;flex-direction:column;gap:8px}
+.pm-desk .pm-cols{display:flex;justify-content:center;align-items:stretch;gap:16px}
+.pm-desk .pm-panel{flex:1 1 0;max-width:380px;min-width:0;display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid rgba(255,255,255,.14);border-radius:14px;background:var(--pm-panel)}
+.pm-desk .pm-panel:only-child{flex-basis:380px}
+.pm-menu h3{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;letter-spacing:.2em;font-weight:700}
+.pm-menu h3::before{content:'';width:4px;height:14px;border-radius:2px;background:var(--pm-accent)}
+.pm-menu.pm-desk button,.pm-menu.pm-desk a.pm-item{min-height:44px}
+.pm-menu.pm-desk button.pm-resume{min-height:60px;font-size:22px}
+.pm-menu.pm-desk button.pm-resume kbd{padding:0 8px;border:1px solid currentColor;border-radius:5px;font:700 12px/20px system-ui,sans-serif;letter-spacing:0;opacity:.85}
+.pm-menu.pm-desk .pm-foot .pm-links a.pm-link{min-height:36px}
+.pm-desk .pm-foot{flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between;border-top:1px solid rgba(255,255,255,.2);padding-top:12px}
+.pm-desk .pm-foot .pm-seg{flex:1 1 420px;max-width:640px}
+.pm-desk .pm-foot .pm-links{flex:0 1 auto;margin-left:auto}
+.pm-menu .pm-seg>span.pm-now{margin-left:4px}
+.pm-menu.pm-desk .pm-keys{display:flex;flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;gap:6px;padding:0;background:none;font-size:14px}
+.pm-desk .pm-keys>span{display:flex;align-items:center;gap:8px}
+.pm-desk .pm-keys kbd{min-width:52px;margin:0}
+.pm-desk .pm-keys svg{flex:none;width:52px;height:26px}
+.pm-compass{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:14px}
+.pm-dial{position:relative;width:92px;height:92px;border:2px solid rgba(255,255,255,.35);border-radius:50%}
+.pm-dial::after{content:'';position:absolute;left:50%;top:50%;margin:-26px 0 0 -7px;border:7px solid transparent;border-top:0;border-bottom:26px solid var(--pm-accent)}
+.pm-rose{position:absolute;inset:0}
+.pm-rose span{position:absolute;inset:3px 0 0;text-align:center;font-size:12px;transform-origin:50% calc(50% - 1.5px);pointer-events:none}
+.pm-rose i{display:inline-block;font-style:normal;line-height:1}
 `;
 
 const ICONS = {   // 16x16 paths, a link says icon: 'github' or 'heart'
@@ -69,6 +104,12 @@ const read = v => typeof v === 'function' ? v() : v;
  *   pause                createPause(): holds pauseReason while the menu is up
  *   input                createInput(): switched off while the menu is up
  *   onOpen(), onClose()
+ *   panels               null, or three columns on a screen at least minWidth x minHeight (960x560) with a mouse:
+ *     nav: {title, compass: () => degrees or {heading, text}, marks: [N, E, S, W], items, places, placesTitle}
+ *     menu: {title}      「繼續」, items, and `more` + `bottom` shown until 「收起」
+ *     help: {title, mouse: [['left'|'right'|'wheel'|'move', what]] or a function, buttons: {left: name}}
+ *                        under the keys. Quality and links go along the bottom; quality.applied: () => the level in use
+ * items, more, bottom, nav.items and nav.places may be functions: each is called with {desk}
  * item: {label, onClick(item), href, key (a key cap for a computer), pressed, keep (true: the menu stays), stat, data: {name: value},
  *   node (your own element instead of a button: a search box, say), hidden}
  */
@@ -81,15 +122,44 @@ export function createMenu(opts = {}) {
   const title = make('h2', 'pm-title'), sub = make('p', 'pm-sub'), resume = make('button', 'pm-resume'), seg = make('div', 'pm-seg'), keys = make('p', 'pm-keys');
   const items = make('div', 'pm-grid'), moreButton = make('button', 'pm-more'), more = make('div', 'pm-grid pm-rest'), bottom = make('div', 'pm-grid pm-bottom'), links = make('div', 'pm-links');
   resume.type = moreButton.type = 'button';
-  left.append(title, sub, resume, seg, keys); right.append(items, moreButton, more, bottom, links); box.append(left, right); root.append(box);
+  // the parts of `panels`, outside the page until the screen is wide enough
+  const head = make('div', 'pm-head'), cols = make('div', 'pm-cols'), foot = make('div', 'pm-foot');
+  const navPanel = make('section', 'pm-panel pm-nav'), menuPanel = make('section', 'pm-panel pm-actions'), helpPanel = make('section', 'pm-panel pm-help');
+  const navHead = make('h3'), menuHead = make('h3'), helpHead = make('h3'), placesHead = make('h3');
+  const compass = make('div', 'pm-compass'), navItems = make('div', 'pm-grid'), places = make('div', 'pm-grid pm-places');
+  let desk = false, folded = false;
+  function arrange() {
+    const held = root.contains(doc.activeElement) ? doc.activeElement : null;
+    if (desk) {
+      head.append(title, sub);
+      navPanel.append(navHead, compass, navItems, placesHead, places);
+      menuPanel.append(menuHead, resume, items, moreButton, more, bottom);
+      helpPanel.append(helpHead, keys);
+      cols.append(navPanel, menuPanel, helpPanel); foot.append(seg, links); box.replaceChildren(head, cols, foot);
+    } else {
+      left.append(title, sub, resume, seg, keys); right.append(items, moreButton, more, bottom, links); box.replaceChildren(left, right);
+      navItems.replaceChildren(); places.replaceChildren();
+    }
+    held?.focus?.({ preventScroll: true });
+  }
+  arrange(); root.append(box);
   doc.head.append(style); (o.parent || doc.body).append(root);
 
-  let open = false, unfolded = false, inputWas = true, fingers = !!win.matchMedia?.('(pointer:coarse)').matches;
+  const coarse = !!win.matchMedia?.('(pointer:coarse)').matches;
+  let open = false, unfolded = false, inputWas = true, fingers = coarse;
+  /** True when the screen went between the plain menu and `panels`, which needs it drawn anew. */
   const shape = () => {
-    root.classList.toggle('pm-wide', root.clientWidth >= 480 && root.clientHeight < 600 && root.clientWidth > root.clientHeight);
+    const p = o.panels, w = root.clientWidth, h = root.clientHeight;
+    // a touch on a computer with a touch screen hides the key caps, but leaves the columns where they are
+    const next = !!p && !coarse && w >= (p.minWidth ?? PANELS.minWidth) && h >= (p.minHeight ?? PANELS.minHeight);
+    root.classList.toggle('pm-wide', !next && w >= 480 && h < 600 && w > h);
+    root.classList.toggle('pm-desk', next);
     root.classList.toggle('pm-touch', fingers);
+    if (next === desk) return false;
+    desk = next; arrange();
+    return true;
   };
-  const watch = win.ResizeObserver ? new win.ResizeObserver(shape) : null;
+  const watch = win.ResizeObserver ? new win.ResizeObserver(() => { if (shape() && open) draw(); }) : null;
   watch?.observe(root);
 
   function entry(item) {
@@ -103,7 +173,60 @@ export function createMenu(opts = {}) {
     e.addEventListener('click', () => { if (!item.keep) close(); item.onClick?.(item); if (item.keep && open) draw(); });
     return e;
   }
-  const fill = (el, list) => el.replaceChildren(...(read(list) || []).filter(i => i && !i.hidden).map(entry));
+  // a list made by a function is told which layout it is for
+  const fill = (el, list) => el.replaceChildren(...((typeof list === 'function' ? list({ desk }) : list) || []).filter(i => i && !i.hidden).map(entry));
+
+  // the mouse seen from above, the button meant filled in
+  function mouse(which) {
+    const ns = 'http://www.w3.org/2000/svg', svg = doc.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 20 26'); svg.setAttribute('aria-hidden', 'true');
+    const fills = { left: 'M10 2C5 2 3 5 3 10h7z', right: 'M10 2c5 0 7 3 7 8h-7z', wheel: 'M8.5 4h3v6h-3z' };
+    for (const [d, filled] of [['M10 2c5 0 7 3 7 9v5c0 5-3 8-7 8s-7-3-7-8v-5c0-6 2-9 7-9zM3 10h14M10 2v8', false], [fills[which], true]]) {
+      if (!d) continue;
+      const path = doc.createElementNS(ns, 'path');
+      path.setAttribute('d', d); path.setAttribute('fill', filled ? 'var(--pm-accent)' : 'none'); path.setAttribute('stroke', 'currentColor'); path.setAttribute('stroke-width', '1.2');
+      svg.append(path);
+    }
+    return svg;
+  }
+
+  /** The columns of `panels`: their titles, the compass, the places, the mouse. */
+  function columns() {
+    const p = o.panels, nav = { ...PANELS.nav, ...p.nav }, help = { ...PANELS.help, ...p.help };
+    navHead.textContent = nav.title; menuHead.textContent = p.menu?.title || PANELS.menu.title; helpHead.textContent = help.title;
+    const way = read(nav.compass), heading = typeof way === 'object' ? way?.heading : way;
+    compass.hidden = !Number.isFinite(heading);
+    if (!compass.hidden) {
+      const dial = make('div', 'pm-dial'), rose = make('div', 'pm-rose');
+      rose.style.transform = `rotate(${-heading}deg)`;
+      rose.append(...nav.marks.map((mark, i) => {
+        const s = make('span'), letter = make('i', '', mark);
+        s.style.transform = `rotate(${i * 90}deg)`; letter.style.transform = `rotate(${heading - i * 90}deg)`;   // placed round the dial, read upright
+        s.append(letter); return s;
+      }));
+      dial.append(rose);
+      compass.replaceChildren(dial, make('span', '', way?.text ?? ''));
+    }
+    fill(navItems, nav.items); fill(places, nav.places);
+    placesHead.textContent = nav.placesTitle; placesHead.hidden = places.hidden = !places.childElementCount;
+    navPanel.hidden = compass.hidden && !navItems.childElementCount && !places.childElementCount;
+    const names = { ...PANELS.help.buttons, ...help.buttons };
+    for (const [button, what] of read(help.mouse) || []) {
+      const s = make('span'), cap = mouse(button);
+      cap.setAttribute('aria-hidden', 'true');
+      s.append(cap, make('b', '', names[button] || button), what); keys.append(s);
+    }
+    keys.hidden = !keys.childElementCount; helpPanel.hidden = keys.hidden;
+  }
+
+  // what the game has in use now, said beside the quality switch of `panels`: "auto" alone does not tell
+  function applied() {
+    seg.querySelector('.pm-now')?.remove();
+    const q = o.quality;
+    if (!q || !desk) return;
+    const now = q.quality ? q.levels[q.quality.level] : read(q.applied);
+    if (now) seg.append(make('span', 'pm-now', (q.appliedLabel || '目前套用：') + now));
+  }
 
   function segments() {
     const q = o.quality;
@@ -120,6 +243,7 @@ export function createMenu(opts = {}) {
       b.addEventListener('click', () => {
         if (own) value === 'auto' ? own.resumeAuto() : own.force(value); else q.pick(value);
         for (const other of seg.querySelectorAll('button')) other.setAttribute('aria-checked', String(other === b));
+        applied();
       });
       return b;
     }));
@@ -132,17 +256,21 @@ export function createMenu(opts = {}) {
     root.style.backdropFilter = root.style.webkitBackdropFilter = o.blur ? `blur(${o.blur}px)` : '';
     title.textContent = read(o.title) || ''; title.hidden = !title.textContent; root.setAttribute('aria-label', title.textContent || o.resumeLabel);
     sub.textContent = read(o.subtitle) || ''; sub.hidden = !sub.textContent;
+    shape();
     resume.textContent = o.resumeLabel;
+    if (desk && o.escape) resume.append(make('kbd', '', 'Esc'));
     if (o.resumeStat) resume.dataset.stat = o.resumeStat;
-    segments();
+    segments(); applied();
     const caps = read(o.keys) || [];
     keys.hidden = !caps.length;
     keys.replaceChildren(...caps.map(([cap, what]) => { const s = make('span'); s.append(make('kbd', '', cap), what); return s; }));
     fill(items, o.items); fill(more, o.more); fill(bottom, o.bottom);
+    if (desk) columns();
     const rest = more.childElementCount + bottom.childElementCount;
-    moreButton.hidden = !rest; more.hidden = bottom.hidden = !unfolded || !rest;
+    const shows = desk ? !folded : unfolded;   // the columns have room: everything shows until folded
+    moreButton.hidden = !rest; more.hidden = bottom.hidden = !shows || !rest;
     if (!bottom.childElementCount) bottom.hidden = true;
-    moreButton.textContent = unfolded ? o.lessLabel : o.moreLabel; moreButton.setAttribute('aria-expanded', String(unfolded));
+    moreButton.textContent = shows ? o.lessLabel : o.moreLabel; moreButton.setAttribute('aria-expanded', String(shows));
     if (o.moreStat) moreButton.dataset.stat = o.moreStat;
     const shown = (read(o.links) || []).filter(l => l && l.href);
     links.hidden = !shown.length;
@@ -159,7 +287,6 @@ export function createMenu(opts = {}) {
     }));
     // a button drawn anew keeps the keyboard where it was
     if (held !== null && !root.contains(doc.activeElement)) ([...root.querySelectorAll('button,a')].find(e => e.textContent === held) || root).focus?.({ preventScroll: true });
-    shape();
   }
 
   // the keys of the game do nothing while the menu is up; a field inside the menu is typed in as usual
@@ -174,7 +301,7 @@ export function createMenu(opts = {}) {
 
   function show() {
     if (open) return;
-    open = true; unfolded = false; root.hidden = false; root.scrollTop = 0;
+    open = true; unfolded = folded = false; root.hidden = false; root.scrollTop = 0;
     if (doc.pointerLockElement) doc.exitPointerLock?.();
     o.pause?.add(o.pauseReason);
     if (o.input) { inputWas = o.input.enabled; o.input.enabled = false; }
@@ -194,7 +321,7 @@ export function createMenu(opts = {}) {
     o.onClose?.();
   }
   resume.addEventListener('click', close);
-  moreButton.addEventListener('click', () => { unfolded = !unfolded; draw(); });
+  moreButton.addEventListener('click', () => { if (desk) folded = !folded; else unfolded = !unfolded; draw(); });
 
   return {
     element: root,
