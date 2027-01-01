@@ -17,9 +17,9 @@ const bad = await fingers({ url: 'about:blank', exit: false, out, phones: { up: 
   await f.down(...await f.middle('#brake'), 2); await felt(() => demo.control().handbrake); s = await f.get(go, .5); f.check(s.slide > .8, `the other thumb pulls the handbrake: it slides ${s.slide.toFixed(1)}`); await f.shot('drive-3'); await f.up(); await felt(() => !demo.control().handbrake && demo.control().throttle === 0);
   f.check(!(await f.get(() => demo.control().handbrake)) && (await f.get(() => demo.control().throttle)) === 0, 'and lets go of both');
   await f.tapOn('#home'); await f.tapOn('#ride'); await f.down(stickX, stickY, 1); await f.move(stickX + 40, stickY - 48, 1); await felt(() => demo.control().steer > .5); s = await f.get(go, 2); f.check(await f.get(() => demo.kind) === 'bike' && s.lean > .2, 'the motorbike leans into the bend'); await f.shot('drive-4'); await f.up();
-  // the third one leans before it turns. The bike's thumb has to be felt leaving first, or it still steers here
-  await felt(() => demo.control().throttle === 0 && demo.control().steer === 0);
-  await f.tapOn('#ride'); await f.down(stickX, stickY, 1); await f.move(stickX, stickY - 60, 1); await felt(() => demo.control().throttle > .9 && Math.abs(demo.control().steer) < .05); await f.get(go, 1.5); await f.move(stickX + 52, stickY - 30, 1); await felt(() => demo.control().steer > .6);
+  // the third one leans before it turns. A fast machine is here within 300 ms of the last tap on this button: that is a double tap, and no click
+  await felt(() => demo.control().throttle === 0 && demo.control().steer === 0); await page.waitForTimeout(450);
+  await f.tapOn('#ride'); await felt(() => demo.kind === 'moto'); await f.down(stickX, stickY, 1); await f.move(stickX, stickY - 60, 1); await felt(() => demo.control().throttle > .9 && Math.abs(demo.control().steer) < .05); await f.get(go, 1.5); await f.move(stickX + 52, stickY - 30, 1); await felt(() => demo.control().steer > .6);
   const first = await f.get(go, .1), then = await f.get(go, .9); f.check(await f.get(() => demo.kind) === 'moto' && first.lean > .01 && Math.abs(first.heading) < .01 && then.lean > .25 && then.heading < -.15, `the motorcycle leans, then turns: ${first.lean.toFixed(2)} ${first.heading.toFixed(3)}, ${then.lean.toFixed(2)} ${then.heading.toFixed(2)}`); await f.shot('drive-6');
   await f.turn(); await f.get(go, .1); await f.clear('#brake', ['#t', '#top']); await f.shot('drive-5');
 } });
