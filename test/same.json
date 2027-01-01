@@ -30,6 +30,7 @@
     "loading": "createLoading",
     "loop": "LOOP_DEFAULTS createLoop",
     "menu": "MENU_DEFAULTS createMenu",
+    "modelist": "MODE_LIST_DEFAULTS createModeList nextMode",
     "models": "createModelStore runJobs storedUrl",
     "motion": "createMotion readMotions",
     "online": "ONLINE_DEFAULTS createOnline",

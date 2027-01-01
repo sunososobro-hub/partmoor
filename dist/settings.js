@@ -1,4 +1,4 @@
-/* partmoor 0.46.0 settings | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.47.0 settings | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* What the player chooses for himself: picture quality, loudness, a switch. The game lists every setting once; what was saved is
@@ -74,5 +74,5 @@ function createSettings(table, { save, key = 'settings' } = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createSettings });
-P.parts.settings = '0.46.0';
+P.parts.settings = '0.47.0';
 })();
