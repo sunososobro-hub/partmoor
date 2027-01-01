@@ -80,6 +80,16 @@ const P = await loadPartmoor('my-game', { parts: ['input', 'quality', 'stats'], 
 
 `vendor.mjs` 複製完會列出那個資料夾每個 `.js` 的版號，混版就提醒；只看不複製：`node scripts/vendor.mjs --check ../my-game/partmoor`。版號取自 `dist/` 檔的第一行，沒有那一行的（手抄的 `src/`、`server/`）列 `?`、不算混版。同版號、不同 commit 分不出來。
 
+## `dist/` 是壓過的，要讀看 `src/`
+
+`npm run build` 產生的 `dist/<零件>.js` 沒有註解和多餘空白，下載量約少四成。參數說明、原理、踩過的坑都在 `src/` 那一份；`src/` 的註解照常寫，玩家不會多下載。
+
+- **只丟註解和空白**（`scripts/strip.mjs`）。變數和屬性的名字、數字、字串都和 `src/` 一樣：別人用名字叫得到，把函式轉成文字丟給 worker 的（`pictures`）、用字串比對改 three.js 著色器的照樣能用。字串裡的註解（著色器）也不動。
+- 每個檔壓完會再讀一次，和壓之前不是同一支程式，打包就停。
+- 第一行是版本、授權、來源（`vendor.mjs` 靠它認版號）。收了別人程式的零件多一行著作人，全文在 `NOTICE`：同一個版本的網址裡有，`vendor.mjs` 也會一起複製。哪個零件要寫誰，打包時從 `NOTICE` 讀；**新收的程式，在 `NOTICE` 那一段的第一行寫上 `(and dist/<零件>.js)`**，`src/` 寫了著作人而 `dist/` 沒有，`npm test` 會紅。
+- 兩張 PR 都改到 `dist/`：不要手動解衝突，併完 `src/` 重新 `npm run build`。
+- `loader.js` 不壓：它不從線上載入，是複製進遊戲、跟遊戲自己的程式一起打包的，檔頭就是說明書。
+
 ## 瀏覽器測試怎麼跑
 
 本機 `npm run test:browser` 照舊跑全部；`node test/run.mjs water grass` 只跑點名的。GitHub 上把同一批測試照秒數分成 7 個平行工作：
@@ -95,7 +105,11 @@ const P = await loadPartmoor('my-game', { parts: ['input', 'quality', 'stats'], 
 - **手指測試：用 [Playwright](https://playwright.dev) 送觸控**，這裡只補多指、滑動和按鈕位置的檢查。不包進來，要自己裝。
 - **線上載入自己寫**：要的是「照 `versions.json` 換版、整批一版、失敗退回打包版」，通用的模組載入器不管這些，拼檔交給 jsDelivr 的 `combine`。
 
+- **去註解和空白：讀程式用 [acorn](https://github.com/acornjs/acorn)**（MIT，8.19.2 原檔放在 `vendor/acorn.mjs`，換版就換那個檔），自己只寫「哪裡可以不留空白」。esbuild 和 terser 會把程式重印一遍，同樣只去空白時全部零件加起來只差約 1 KB；而且 CI 的 `npm test` 不裝套件，一個放在庫裡的檔才能每台機器都產生一模一樣的 `dist/`。沒有改短名字：別人要用的名字和著色器拼字都不能賭。
+
 ## 已經踩過的坑
+
+- 去空白會黏在一起的不只兩個字：`+ +b`、`/ /x/`、`/x/ in y`、`1 .toFixed()`、`< !--b`，`return` 後面的換行也有意義。都寫在 `test/strip.test.js`。
 
 - 素材路徑只寫在說明文字裡，素材搬家沒有東西會發現：列進 `needs.json`。
 

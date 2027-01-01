@@ -165,4 +165,4 @@ git commit -am "Release" && git push
 
 ## 授權
 
-MIT，見 `LICENSE`。內含的 nipplejs 也是 MIT，見 `vendor/nipplejs.LICENSE`。`underwater` 移植自 abyssal-garden（MIT，Copyright (c) 2026 Maksymilian Dendura），全文在零件檔頭和 `NOTICE`。`rail` 直接用 [train_sim](https://github.com/pondahai/train_sim) 的原檔（MIT，Copyright (c) 2025-2026 彭大海，放在 `vendor/train_sim/`），謝謝作者；只用程式，沒收他的素材。
+MIT，見 `LICENSE`。內含的 nipplejs 也是 MIT，見 `NOTICE`。`underwater` 移植自 abyssal-garden（MIT，Copyright (c) 2026 Maksymilian Dendura），全文在 `NOTICE`。`rail` 直接用 [train_sim](https://github.com/pondahai/train_sim) 的原檔（MIT，Copyright (c) 2025-2026 彭大海，放在 `vendor/train_sim/`），謝謝作者；只用程式，沒收他的素材。打包用的 [acorn](https://github.com/acornjs/acorn)（MIT，`vendor/acorn.LICENSE`）不會進 `dist/`。
