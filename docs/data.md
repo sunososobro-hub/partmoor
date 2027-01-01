@@ -1,6 +1,6 @@
 # 存檔、亂數、線上數字、裝置（`src/data/`）
 
-零件：`save` `random` `config` `startlog` `device`
+零件：`save` `random` `config` `settings` `startlog` `device`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -34,6 +34,34 @@ const n = await Partmoor.loadConfig({ files: ['config.json', 'https://raw.github
 Partmoor.placeButtons({ right: n.buttonRight });
 ```
 
+分組、清單、成套風格：
+
+```js
+const limits = { fog: [0, 2], light: { exposure: [0.5, 1.8], tint: Partmoor.numberList(0.5, 1.5, { length: 3 }) } };
+const n = await Partmoor.loadConfig({ files, section, limits });   // 一組裡沒有的項目，沿用前一個檔的
+const tuning = Partmoor.layStyle(usual, n);                        // 蓋在程式裡的預設上
+const look = Partmoor.layStyle(tuning, Partmoor.pickStyle(looks, new URLSearchParams(location.search).get('look') ?? 'night'));
+```
+
+- `numberList`：長度不對、混了非數字，整串忽略；沒給 `length` 最多收 64 個（`most` 可改）。
+- `layStyle`：物件一層層蓋下去，數字、清單、字串整個換掉；給的東西不會被改。
+- `pickStyle`：沒有那個名字就用 `default`，再沒有就是 `{}`。
+
+## 玩家設定
+
+```js
+const settings = Partmoor.createSettings({
+  quality: { options: ['low', 'high'], usual: 'high' },
+  volume: { range: [0, 1], usual: 0.8 },
+  shake: { usual: true },
+}, { save: Partmoor.createSave('my-game') });
+settings.on('volume', v => sound.volume(v));   // 馬上叫一次，之後每次改了再叫；回傳取消的函式
+settings.set('volume', 0.5);                   // 不合表回 false，什麼都不變
+settings.reset();                              // 全部回預設
+```
+
+只存玩家改過的項目，所以之後換預設值，沒改過的人會拿到新的。畫面（選單、滑桿）由遊戲或 `menu` 做。
+
 ## 裝置分級
 
 ```js
@@ -50,12 +78,15 @@ const quality = Partmoor.createQuality({ start: log.safe ? 2 : device.level, app
 ## 用現成還是自己寫（2026-12）
 
 - **存檔、亂數、主迴圈、字幕、分享：自己寫。** 每個都只有幾十行，現成套件的重量都在這裡用不到的地方。亂數用公開的 mulberry32 算法。
+- **分組數字、風格覆蓋、玩家設定：自己寫。** 從鐵皮末日的做法整理，各幾十行；schema 驗證套件比這大很多，也沒有「不合就回預設、繼續跑」。
 - **裝置分級：自己寫。** 幾十行。detect-gpu 靠顯示卡型號查跑分表，要多下載一份表，而 iPhone 不給型號。
 
 ## 已經踩過的坑
 
 - iPhone 記憶體不夠時直接關掉頁面再重開，沒有錯誤也沒有事件：先寫下「正在玩」，正常離開才改掉，下次看到還在就是斷掉（`startlog`）。
 - 設定檔打錯一個字整個遊戲壞掉：只收名單上的數字，錯的那一項忽略，用前一層的值。
+- 存過的舊值（選項改名、範圍縮小、手改壞掉）直接拿來用就出錯：`settings` 每一項照表檢查，不合回預設。
+- 風格檔裡寫 `__proto__` 會改到物件的原型：`layStyle`、`cleanNumbers` 不收這個名字。
 - 無痕視窗或 App 內建瀏覽器擋掉存檔，一讀就整個遊戲掛掉：`save` 不會丟錯，這次玩還記得。
 - 空間滿了寫不進去，下次讀到舊的值：`save` 這次先記在記憶體，蓋過舊的。
 - 用 `Math.random` 擺地圖，兩台手機看到的不一樣；多擺一棵樹，後面的房子全部移位：`random` 用種子，每件事 `fork` 一份。

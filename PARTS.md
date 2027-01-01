@@ -16,8 +16,8 @@
 
 | 資料夾 | 放什麼 | 零件 |
 |---|---|---|
-| `src/control/` | 輸入、按鈕、版面、主迴圈 | `screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` |
-| `src/data/` | 存檔、亂數、線上數字、裝置 | `save` `random` `config` `startlog` `device` |
+| `src/control/` | 輸入、按鈕、版面、主迴圈 | `screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist` |
+| `src/data/` | 存檔、亂數、線上數字、裝置 | `save` `random` `config` `settings` `startlog` `device` |
 | `src/people/` | 人、動作、布娃娃、載具、人群 | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` |
 | `src/people/move/` | 人在特別的地方怎麼動：游泳、卡住脫困 | `swim` `unstuck` |
 | `src/people/look/` | 人的樣子：受光 | `bodylight` |
@@ -44,7 +44,8 @@
 | 分電腦、手機直拿、手機橫拿，轉向時調版面和視角 | `screen` |
 | 載入畫面、進度條 | `loading` |
 | 載入太久：先用小圖讓玩家進場，大圖和模型在背景補 | `stream` 加 `tools/small.py` |
-| 不部署就能調的數字 | `config` |
+| 不部署就能調的數字（可分組、清單、成套風格） | `config` |
+| 玩家自己改的設定：畫質、音量、開關，存的壞值回預設、改了通知 | `settings` |
 | 存設定、最佳成績、玩到哪、裝置編號 | `save` |
 | 每次都一樣的亂數（地圖、人群、對戰） | `random` |
 | 每個都長得不一樣的台灣路人（編號決定臉、身高、髮型、衣服；可指定性別、年齡、穿外套、長袖；不用 three.js） | `people` |
@@ -56,6 +57,7 @@
 | 貼在人身上、跟著彎的東西：繃帶、傷口、臂章、錶帶（不用 three.js） | `wear`（傷口貼圖在 meshmoor `base/textures/skin/wounds.webp`） |
 | 人不像塑膠：皮膚的明暗交界柔和偏紅、布邊有細毛亮邊、頭髮有光帶，一個材質一次畫完 | `bodylight`（three.js r180 以上、`WebGPURenderer`） |
 | 遊戲中的選單：後面變暗變糊、大標題、「繼續」大按鈕、畫質分段切換、電腦的鍵帽說明、其他收進「更多」、最下面 GitHub／Support；直拿橫拿都排得下；電腦寬螢幕可分三欄（位置與導航含羅盤、操作與選單、按鍵說明） | `menu`（字、按鈕、顏色、連結由遊戲給；接 `pause`、`input`、`quality`） |
+| 首頁模式清單（進遊戲前選模式）：直列大字、選中列亮條、副字、電腦上下鍵和 Enter、手機點了就進、直拿橫拿可捲 | `modelist`（模式用資料給；標題和背景圖由遊戲放） |
 | 手機開車：左手拖的方向滑桿、右手油門和煞車踏板（滑著換、煞停後再按才倒車） | `drivepad`（接 `buttons` 的 `press`、`drive` 的 `stepDrive`；字、樣子、死區由遊戲給） |
 | 主迴圈，60 和 120 Hz 手機跑一樣快 | `loop` |
 | 手機鎖 30 格不發燙；選單、暫停、面板底下少畫 | `pace`（鎖幀時用它的 `ticks` 餵 `quality`） |

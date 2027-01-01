@@ -1,4 +1,4 @@
-/* partmoor 0.46.0 online | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.48.0 online | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Is the server there for us? Browser side. Everything that asks a server goes through ask(): when the server says the day is used up
@@ -45,5 +45,5 @@ function createOnline(opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { ONLINE_DEFAULTS, createOnline });
-P.parts.online = '0.46.0';
+P.parts.online = '0.48.0';
 })();

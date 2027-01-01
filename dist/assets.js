@@ -1,4 +1,4 @@
-/* partmoor 0.46.0 assets | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.48.0 assets | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Where to get a file of the owner's library (meshmoor), by a code name of the game or by its path. No three.js, no engine:
@@ -147,5 +147,5 @@ function createAssets(o = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createAssets });
-P.parts.assets = '0.46.0';
+P.parts.assets = '0.48.0';
 })();

@@ -28,7 +28,8 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `input` | 手機搖桿和拖曳轉頭、滑鼠鎖定、鍵盤，合成一個 `move`；分得出點一下和滑動，點在搖桿區也算 | [nipplejs](https://github.com/yoannmoinet/nipplejs) 加一層 |
 | `buttons` | 長按不會變成選字、按住／拖曳／放開、按鈕位置大小透明度；動作按鈕放在右手拇指的位置，避開瀏海、字幕和儀表 | 自己寫 |
 | `loading` | 載入畫面：照真的進度走，載不到就出現重新整理 | 自己寫 |
-| `config` | 讀線上設定檔，只收列出來的數字，超出範圍夾回 | 自己寫 |
+| `config` | 讀線上設定檔，只收列出來的數字（可分組、清單），超出範圍夾回；成套風格疊上去 | 自己寫 |
+| `settings` | 玩家設定：照一張表檢查存過的值，不合回預設，改了通知 | 自己寫 |
 | `light` | 戶外打光：時辰（日月星、天空、霧、曝光）、電影色調、分層薄霧、跟著鏡頭的清楚影子、亮度倍率 | 自己寫，給 three.js |
 | `outdoor` | 戶外光照（WebGPU 版的 `light`）：陰影裡有天光和地面反上來的暖光、逆光發亮的霧、遠山一層一層退後、低處的薄霧、月光和星星、陰天、電影色調；可再加接觸陰影、反彈光、光束、光暈 | 自己寫，給 three.js r188 以上的 `WebGPURenderer`；接觸陰影、光暈用 three 的 GTAO、Bloom |
 | `models` | 從 R2 抓 meshmoor 的模型：版本由 meshmoor 決定，換模型不用改遊戲；抓不到就留著原本的方塊 | three.js 的 GLTFLoader 加一層 |
@@ -56,6 +57,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `indoor` | 室內燈光開場先算好、乘進零件，不用即時燈；給金屬和大理石一個能反光的房間 | 自己寫 |
 | `pause` | 暫停原因、切到背景、聲音跟著停和恢復、時間不暴衝 | 自己寫 |
 | `menu` | 遊戲中的選單：暗化模糊的畫面、大標題、繼續、畫質切換、鍵帽說明、「更多」、底部連結、電腦寬版三欄；開著時暫停、不吃按鍵 | 自己寫；版型參考 [abyssal-garden](https://github.com/Noniv/abyssal-garden)（MIT） |
+| `modelist` | 首頁模式清單：直列大字、選中列斜切色塊加底線、副字、上下鍵和 Enter、鍵帽、左下自由一格、模式多時可捲 | 自己寫 |
 | `drivepad` | 手機開車面板：方向滑桿和油門、煞車踏板，踏板可滑著換，煞停後再按才倒車；出 `drive` 吃的油門、方向、手煞車 | 從鐵皮末日搬來，自己寫；手指由 `buttons` 的 `press` 跟 |
 | `quality` | 太卡自動換輕一點的畫面，順了再換回來 | 自己寫 |
 | `budget` | 做不完的工作分幾格做：每格限定幾毫秒，近的先做，不要的可以抽掉 | 自己寫 |
@@ -103,8 +105,8 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 
 | 分冊 | 零件 |
 |---|---|
-| [操作、版面、主迴圈](docs/control.md) | `screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` |
-| [存檔、亂數、線上數字、裝置](docs/data.md) | `save` `random` `config` `startlog` `device` |
+| [操作、版面、主迴圈](docs/control.md) | `screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist` |
+| [存檔、亂數、線上數字、裝置](docs/data.md) | `save` `random` `config` `settings` `startlog` `device` |
 | [人、動作、載具、人群](docs/people.md) | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `unstuck` `rail` `bodylight` |
 | [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `water` `batch` `shoal` `underwaterview` `cables` |
 | [天光、室內燈、雨、煙塵](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` |
