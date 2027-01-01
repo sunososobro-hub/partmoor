@@ -42,6 +42,20 @@ test('motion: a foot on the ground stays where it is, also at a speed the motion
   }
 });
 
+test('motion: man.feet tells when a foot comes down, and where', () => {
+  const motion = createMotion({ motions: readMotions(file()), styles: STYLE, near: 1 }), body = motion.body(bones), man = motion.person(body, { seed: 4 }), far = motion.person(body, { seed: 5 }); man.scale = 2; far.x = 30; far.scale = 2;
+  let was = [true, true]; const landed = [];
+  for (let i = 0; i < 300; i++) {
+    man.z = far.z = i / 60 * 1.2 * 2; motion.update([man, far], dt, man); assert.ok(far.feet.every(f => !f.down), 'feet are not worked out for those far off');
+    man.feet.forEach((f, k) => { if (f.down && !was[k]) landed.push({ k, x: f.x * 2, z: f.z * 2, turn: f.turn, sole: f.sole, at: man.z }); }); was = man.feet.map(f => f.down);
+  }
+  assert.ok(landed.length >= 6 && landed.length <= 16, `${landed.length} steps in 6 m`);
+  landed.forEach((f, i) => {
+    if (i) { assert.notEqual(f.k, landed[i - 1].k, 'left and right in turns'); assert.ok(f.z > landed[i - 1].z, 'each before the last one'); }
+    assert.ok(Math.abs(f.z - f.at) < 1.6 && Math.abs(f.x) < .6 && Math.abs(f.turn) < .01 && (f.sole === 0 || f.sole === 1), JSON.stringify(f));
+  });
+});
+
 test('motion: standing, walking, stopping go over into each other without a jump', () => {
   const motion = createMotion({ motions: readMotions(file()), styles: STYLE }), man = motion.person(motion.body(bones), { seed: 2 }); let was = null, most = 0;
   for (let i = 0; i < 360; i++) {

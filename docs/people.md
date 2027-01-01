@@ -144,6 +144,8 @@ motion.update(all, dt, camera.position);  motion.near = 4;                      
 bag.position.copy(man.hand('R'));                                                                                       // 手在哪裡
 ```
 
+腳落地的那一刻看 `man.feet`（兩隻，順序同骨頭的 `.L`、`.R`）：`down` 從 false 變 true 就是踩下去了；`x`、`z` 是站住的那一點，公尺，乘 `man.scale` 才是地圖座標；`turn` 腳尖朝哪（同 `man.turn`）；`sole` 站住的是腳跟 0 還是腳掌 1。腳步聲、腳印（`imprint`）用這個，不要自己照步幅算。只有細算的人（`man.detail` 是 1）有，其他人、播全身動作的人一直是 false。
+
 在手上貼一個傷口或繞一圈繃帶（`wear`）。拿到的網格跟 `people` 的同一種形狀，換一張貼圖、同一組骨頭畫就好：
 
 ```js
