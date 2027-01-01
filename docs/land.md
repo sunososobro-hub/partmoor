@@ -1,6 +1,6 @@
 # 地、草、林、水、成批的東西（`src/world/land/`）
 
-零件：`ground` `grass` `forest` `grime` `water` `batch` `shoal` `underwaterview` `cables`
+零件：`ground` `grass` `forest` `grime` `water` `batch` `shoal` `underwaterview` `cables` `imprint`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -106,6 +106,32 @@ under.update(renderer, camera, dt);             // 每格畫之前；回傳 0（
 - 不支援舊的 `WebGLRenderer`。水面是一整片：水面上的東西（岸、船身水上部分）從水下看不到，只看到天空。`scene.background` 是圖片時不換（會提醒）。
 - 看 `demo/underwaterview.html`。電腦：![電腦](../demo/underwaterview-desktop.jpg) 手機直拿：![直拿](../demo/underwaterview-portrait.jpg) 手機橫拿：![橫拿](../demo/underwaterview-landscape.jpg)
 
+## 踩痕（`imprint`，WebGPU）
+
+```js
+const marks = Partmoor.createImprint(THREE, TSL, { quality: 弱手機 ? 'low' : 'high', surfaces: { snow: { ...Partmoor.IMPRINT_SURFACES.snow, heal: 600 }, sand: Partmoor.IMPRINT_SURFACES.sand } });
+marks.warmUp(renderer);                                                                    // 載入畫面裡；不叫就是第一腳才建圖、編著色器
+marks.stamp({ x, z, width: .11, length: .3, yaw, press: 跑 ? 1.5 : 1, surface: 'snow' });  // 腳落地的那一刻，由遊戲叫
+marks.stamp({ x, z, from: 上一格的位置, width: .19, surface: 'sand' });                     // 輪胎、滑雪板、拖行：每格一段，接成一條
+marks.update(renderer, dt, player.position);                                               // 每格畫之前
+// 材質，在 Fn() 裡。一個材質叫一次 read，結果大家用：
+const m = marks.read(positionWorld.xz, { pixel: 一個像素幾公尺, normal: 地面原本的世界法線 });   // m.height 公尺（負 = 凹、正 = 隆起）、m.slope、m.normal、m.packed 0..1
+material.normalNode = cameraViewMatrix.mul(vec4(m.normal, 0)).xyz.normalize();
+material.positionNode = positionLocal.add(vec3(0, marks.height(positionLocal.xz, 網格一格幾公尺), 0));   // 網格夠細才值得；太粗會自己抹平
+```
+
+- **單位和方向**：公尺、秒、弧度；`x`、`z`、`at` 都是場景座標；`yaw` 0 朝 +Z（同 `rotation.y`）；`normal` 是世界座標、y 朝上，傾斜的地面把原本的法線給它就會疊在一起。
+- **一種地面一組數字**（`IMPRINT_SURFACES` 是起點，遊戲自己給）：`depth` 用力 1 時壓多深、`most` 最深、`rise` 隆起佔深度幾成、`packed` 壓多實、`heal` 幾秒後剩一半、`soften` 這段時間邊緣糊掉幾公尺、`rough` 邊緣多碎。同一塊裡最多四種，各自照自己的速度恢復；`setSurface(名字, 數字)` 邊玩邊改。
+- **壓到多深，不是每次加深**：同一個地方再踩一次一樣深，踩更用力才更深。所以 30 格和 120 格一樣，站著不動也不會越挖越深。
+- **範圍**：`high` 40 公尺見方、每點 4 公分、兩張圖共 16.8 MB；`low` 20 公尺、一樣細、4.2 MB。`size`、`texels` 可以自己給。邊緣 7% 到 20% 慢慢淡掉；離開範圍就忘記，再回來是乾淨的。踩在範圍外的不記。
+- **關掉**：建立時 `quality: 'off'`，材質裡完全沒有它的程式、不建圖；玩到一半 `set({ on: false })`，圖還給顯示卡，材質只剩一個判斷。
+- **沒事就不畫**：沒人踩過時 0 次繪製、0 位元組。有痕跡時，蓋印才畫一次；站著不動，雪約 13 秒、沙約 3 秒畫一次恢復；走動時約每 1.2 公尺（`low` 0.6 公尺）搬一次。
+- 大地圖：`origin: [x0, z0]`，搬原點叫 `setOrigin(x, z)`，痕跡留在原地。
+- 地面太粗、只靠法線時，用 `hollow(at)`（0 到 1）把坑底壓暗，腳印比較看得出來。
+- 數字（軟體繪圖，只能互相比；**真手機、真顯示卡未實測**）：1000×600、WebGPU，整片地面：沒這個零件 31 毫秒、`off` 30、開著沒人踩 38、有痕跡 79（讀兩次）。一次寫圖：`high` 180、`low` 48，一次蓋 1 個和 32 個一樣。`update` 沒事做時 0.0006 毫秒。
+- 不含：滑雪、雪浪、角色動作、雪和沙的材質本身。
+- 看 `demo/imprint.html`（`?ground=snow|sand|mud`、`?way=walk|run|tyre`、`?mesh=coarse`）。走一圈、跑一段、輪胎一道，雪：![雪](../demo/imprint-snow.jpg) 沙：![沙](../demo/imprint-sand.jpg)
+
 ## 纜繩（`cables`，不用 three.js）
 
 ```js
@@ -158,6 +184,7 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - **山林：自己寫。** 現成的（ez-tree、three.js 的 BatchedMesh 範例）只管「一棵樹」或「很多個一樣的」，沒有種樹規則、三級換法和遠山。樹的模型在 meshmoor，也是自己做的。
 - 接觸泡沫和倒影（2026-12）：泡沫移植 Cozywater（MIT）看深度差的做法；倒影照 three.js `SSRNode`、`traceLinear`（MIT）走光線的方法改寫進水面自己的著色器。不整個用 `SSRNode`：它要另外輸出法線、金屬度，多幾道後製，手機太貴。不用 `norio/three-stylized-water`：原作授權不清楚。
 - 水下畫面（2026-12）：three.js 本身沒有現成的水下零件；Abyssal Garden（MIT）是手寫 WGSL、綁自己的引擎，只能改寫，收水色、霧、水面圓窗。它的光紋函式長得像常見的 Shadertoy 範例、原始授權不明，沒有照抄，光紋自己寫。
+- 踩痕（2026-12）：現成的只有綁 Babylon 的 snowflow_demo（MIT），收它的做法（繞回來的一張圖、一次畫完恢復和蓋印、旁邊隆起的一圈、粗地面的平滑），用 TSL 改寫；它的圖 67 MB，這裡縮到 17 MB 和 4 MB，蓋印從每次累加改成取最深。
 
 ## 已經踩過的坑
 
@@ -179,3 +206,5 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - 相鄰兩棵同種、同方向，一眼看出是複製的：每 3 × 3 格的方向錯開，測試會抓。
 - 遠的樹換成照片以後變禿、變黑：縮小的貼圖把透明門檻放寬，法線朝鏡頭鼓起來。
 - `positionNode` 裡對 `toVar()` 出來的法線再 `.assign()`，那行沒進著色器，翅膀彎了光卻不變：直接換成新的節點值，不要回頭寫同一個變數；用打光的亮度檢查法線（`shoal`）。
+- 半精度的圖每格恢復一點點，會被捨入吃掉或放大，幾分鐘的恢復變成幾秒或永遠不動：時間先攢著，攢到一步有 1.5% 才畫（`imprint`）。
+- 一格一段的輪胎痕，每一段頭尾的隆起疊在溝裡，變成一顆一顆：接著上一段的那一頭不隆起，已經壓下去的地方也不隆起（`imprint`）。
