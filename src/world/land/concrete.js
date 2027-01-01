@@ -30,8 +30,8 @@ export const CONCRETE = {
     quality: 'high',
     tone: .5, toneSize: 2.6,
     streak: .8, streakColor: [.3, .3, .29], streakWidth: .36, streakLength: 2.6, streakShare: .45,
-    moss: .9, mossColor: [.5, .58, .34], mossDeep: [.25, .28, .2], mossHeight: 1.1, mossRagged: .8,   // mossDeep: nearest to the water
-    form: .6, formColor: [.55, .54, .51], formHeight: 1.2, formWidth: 2.4, formLine: .012,   // one lift of the formwork, one board or panel
+    moss: .9, mossColor: [.6, .64, .46], mossDeep: [.3, .32, .25], mossHeight: 1.1, mossRagged: .8,   // mossDeep: nearest to the water
+    form: .6, formColor: [.55, .54, .51], formHeight: 1.2, formWidth: 2.4, formLine: .018,   // one lift of the formwork, one board or panel
     wetDark: .4, wetRoughness: .75, roughness: .9, relief: 0,
   },
 };
@@ -77,7 +77,7 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
     const sum = vec2(0).toVar(), q = p.div(size).toVar(), fine = pixel.div(size).toVar();
     for (let i = 0, big = 1, a = 1; i < sizes; i++, big *= 2.13, a *= keep) {
       const c = Math.cos(i * .9 + .4) * big, s = Math.sin(i * .9 + .4) * big;
-      sum.addAssign(pair(vec2(q.x.mul(c).sub(q.y.mul(s)), q.x.mul(s).add(q.y.mul(c))).add(i * 19.7)).mul(a).mul(fade(.35 / big, .9 / big, fine)));
+      sum.addAssign(pair(vec2(q.x.mul(c).sub(q.y.mul(s)), q.x.mul(s).add(q.y.mul(c))).add(i * 19.7)).mul(a).mul(fade(.4 / big, 1.05 / big, fine)));
     }
     return sum;
   };
@@ -96,8 +96,8 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
     const run = turned ? vec2(at.x.mul(c).add(at.y.mul(s)), at.y.mul(c).sub(at.x.mul(s))).toVar() : at;
 
     if (on(o.tone)) {
-      const big = rough(at, float(o.toneSize), pixel, high ? 3 : 2, .6), specks = high ? pair(at.div(.16)).x.mul(fade(.05, .14, pixel)) : 0;
-      color.mulAssign(big.x.mul(.5).add(specks.mul?.(.22) ?? 0).mul(o.tone).add(1));
+      const big = rough(at, float(o.toneSize), pixel, high ? 4 : 2, .6), specks = high ? rough(at, .17, pixel, 2, .8).x : float(0);
+      color.mulAssign(big.x.mul(.5).add(specks.mul(.3)).mul(o.tone).add(1));
     }
 
     // New concrete first: what has been spilt since lies over it
@@ -113,9 +113,9 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
         const away = box(off.add(frayed), half).min(box(off.add(frayed).sub(half.mul(vec2(pick(347), pick(349)).sub(.5).mul(2.2))), half.mul(vec2(.55, .6)))).toVar();
         const soft = pixel.max(.02), inside = smoothstep(soft.negate(), soft, away).oneMinus().toVar(), age = pick(353).toVar();
         mended.assign(inside.mul(o.patch).min(1));
-        // some are nearly as dark as the old floor by now
-        color.assign(mix(color, mix(three(o.patchColor), three(o.patchColor).mul(.78), age.mul(age)).mul(high ? pair(at.div(1.3).add(40)).x.mul(.12).add(1) : 1), mended));
-        color.mulAssign(paintLine(away.abs(), .012, pixel).mul(.35).mul(o.patch).oneMinus());
+        // the old ones have gone darker than the floor round them
+        color.assign(mix(color, mix(three(o.patchColor), three(o.patchColor).mul(.72), smoothstep(.35, 1, age)).mul(high ? pair(at.div(1.3).add(40)).x.mul(.12).add(1) : 1), mended));
+        color.mulAssign(paintLine(away.abs(), .014, pixel).mul(.5).mul(o.patch).oneMinus());
       });
     }
 
@@ -138,7 +138,7 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
     }
 
     if (on(o.worn)) {
-      const size = float(o.wornSize), bend = pair(run.div(size.mul(.8)).add(11)).mul(size.mul(.16)).toVar(), w = run.add(bend).toVar();
+      const size = float(o.wornSize), bend = pair(run.div(size.mul(1.7)).add(11)).mul(size.mul(.5)).toVar(), w = run.add(bend).toVar();
       const where = pair(w.div(vec2(size, size.mul(.2))).add(23)).x.add(pair(w.div(vec2(size.mul(.43), size.mul(.07))).add(37)).y.mul(.6)).mul(fade(size.mul(.03), size.mul(.12), pixel)).toVar();
       const scratch = pair(w.div(vec2(size.mul(.2), .07)).add(51)).x.mul(fade(.025, .07, pixel)).add(high ? pair(w.div(vec2(size.mul(.07), .021))).y.mul(.7).mul(fade(.008, .021, pixel)) : 0);
       const rubbed = smoothstep(.02, .34, where.add(scratch.mul(.5))).mul(o.worn).min(1).toVar();
@@ -148,19 +148,26 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
     // One shape for the stains, for what is left at their edges and for where water stands: a stain is a puddle that has dried
     const deep = float(0).toVar();
     if (stains || (stands && low === undefined)) {
-      const size = float(o.stainSize), bent = at.add(pair(at.div(size.mul(1.3)).add(5)).mul(size.mul(1.1))).toVar(), two = rough(bent, size, pixel, high ? 5 : 3, .52).toVar();
+      const size = float(o.stainSize), bent = at.add(pair(at.div(size.mul(1.3)).add(5)).mul(size.mul(.5))).toVar(), two = rough(bent, size, pixel, high ? 6 : 4, .6).toVar();
       // none for a while, then many
-      deep.assign(two.x.add(pair(at.div(size.mul(5.3)).add(71)).x.mul(.55)).sub(mix(.42, -.42, float(o.stainShare))));
-      const blur = pixel.div(size).mul(1.2).toVar(), seen = fade(size.mul(.1), size.mul(.5), pixel).toVar();
+      deep.assign(two.x.add(pair(at.div(size.mul(5.3)).add(71)).x.mul(.5)).sub(mix(.49, -.37, float(o.stainShare))));
+      const blur = pixel.div(size).mul(1.6).toVar(), seen = fade(size.mul(.1), size.mul(.5), pixel).toVar();
       if (on(o.stain)) {
-        const body = mix(float(o.stainShare), smoothstep(blur.negate(), blur.add(.05), deep), seen), old = smoothstep(-.2, .35, two.y).mul(.6).add(.4);
-        color.mulAssign(mix(one, three(o.stainColor), body.mul(old).mul(o.stain).mul(mended.mul(.5).oneMinus()).min(1)));
+        // darkest where the edge was, washed out further in, and never even
+        const body = smoothstep(blur.negate(), blur.add(.035), deep).mul(smoothstep(.02, .5, deep).mul(-.45).add(1)).mul(smoothstep(-.3, .3, two.y).mul(.7).add(.35));
+        let amount = mix(float(o.stainShare).mul(.55), body, seen);
+        if (high) {
+          // drips and splashes, a hand or two wide, in some places only
+          const small = rough(at, size.mul(.16), pixel, 3, .7).toVar(), spill = smoothstep(.27, .36, small.x.mul(.85).add(two.y.mul(.95))).mul(small.y.add(.6)).mul(fade(size.mul(.02), size.mul(.08), pixel));
+          amount = amount.max(spill.mul(.8));
+        }
+        color.mulAssign(mix(one, three(o.stainColor), amount.mul(o.stain).mul(mended.mul(.5).oneMinus()).min(1)));
       }
       if (on(o.ring)) {
-        // each time it dried it stopped a little further in
-        const line = (from, width) => smoothstep(float(from).sub(blur), float(from + .008).add(blur), deep).mul(smoothstep(from + .008, float(from + width).add(blur.mul(2)), deep).oneMinus());
-        const rings = high ? line(0, .045).max(line(.1, .035).mul(.6)).max(line(.19, .03).mul(.4)) : line(0, .045);
-        color.mulAssign(mix(one, three(o.stainColor), rings.mul(smoothstep(-.3, .2, two.y)).mul(o.ring).mul(fade(size.mul(.012), size.mul(.05), pixel)).min(1)));
+        // where it stood longest before it dried; once more a little further in
+        const line = (from, width) => smoothstep(float(from).sub(blur), float(from + .006).add(blur), deep).mul(smoothstep(from + .006, float(from + width).add(blur.mul(2)), deep).oneMinus());
+        const rings = high ? line(0, .05).max(line(.15, .05).mul(.35)) : line(0, .05);
+        color.mulAssign(mix(one, three(o.stainColor), rings.mul(smoothstep(-.25, .15, two.y)).mul(o.ring).mul(fade(size.mul(.012), size.mul(.05), pixel)).min(1)));
       }
       if (on(o.salt)) {
         const powder = high ? pair(at.div(.13).add(9)).x.mul(.5).add(pair(at.div(.045)).y.mul(.4)).mul(fade(.03, .1, pixel)) : 0;
@@ -206,25 +213,26 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
     if (on(o.streak)) {
       const size = float(o.streakWidth), x = at.x.add(pair(at.div(vec2(.7, 1.1)).add(3)).x.mul(size.mul(.22))).div(size).toVar(), y = at.y.toVar(), seen = k => fade(size.mul(.3 * k), size.mul(.9 * k), pixel);
       const crowd = pair(vec2(x.div(7.3), y.div(9))).x.mul(.9).toVar();
-      const lines = pair(vec2(x, y.div(7))).x.mul(seen(1)).add(pair(vec2(x.mul(2.9), y.div(3)).add(31)).x.mul(.6).mul(seen(.35))).add(high ? pair(vec2(x.mul(9.1), y.div(1.3)).add(57)).x.mul(.4).mul(seen(.11)) : 0).add(crowd).toVar();
+      const lines = pair(vec2(x, y.div(7))).x.mul(.8).mul(seen(1)).add(pair(vec2(x.mul(2.9), y.div(3)).add(31)).x.mul(.65).mul(seen(.35))).add(high ? pair(vec2(x.mul(9.1), y.div(1.3)).add(57)).x.mul(.6).mul(seen(.11)) : 0).add(crowd).toVar();
       const from = mix(.42, -.34, float(o.streakShare)), dark = smoothstep(from, from.add(.34), lines).toVar();
       if (below !== undefined) {
         // each runs as far as its own water carried it, and thins out
         const down = float(below).max(0).toVar(), far = pair(vec2(x.mul(.9), 11)).y.add(.5).mul(1.3).add(.12).mul(o.streakLength).toVar(), t = down.div(far).toVar();
         dark.assign(smoothstep(from.add(t.mul(.5)), from.add(t.mul(.5)).add(.34), lines).mul(smoothstep(.35, 1.05, t).oneMinus()));
         // and the edge itself is black all along
-        const rim = lines.sub(crowd).mul(.5).add(.3).mul(o.streakLength).mul(.3).max(.02); dark.assign(dark.max(smoothstep(0, rim, down).oneMinus().mul(.75)));
+        const rim = lines.sub(crowd).mul(.45).add(.3).mul(o.streakLength).mul(.34).max(.03); dark.assign(dark.max(smoothstep(0, rim, down).oneMinus().mul(lines.mul(.4).add(.6)).clamp(0, 1)));
       }
       color.mulAssign(mix(one, three(o.streakColor), dark.mul(o.streak).min(1)));
     }
 
     if (on(o.moss)) {
-      const tall = float(o.mossHeight), h = float(above ?? at.y).toVar(), two = rough(at, tall.mul(.9), pixel, high ? 5 : 3, .62).toVar();
-      const left = h.div(tall).oneMinus().add(two.x.mul(1.5).mul(o.mossRagged)).toVar(), blur = pixel.div(tall);
-      // thick near the water, single cushions further up
-      const grown = smoothstep(float(.02).sub(blur), float(.3).add(blur), left).mul(smoothstep(-.25, .2, two.y.add(left.mul(.7))).mul(.5).add(.5)).toVar(), deep = smoothstep(.55, 1, left);
-      moss.assign(grown.mul(o.moss).min(1));
-      color.assign(mix(color, mix(three(o.mossColor), three(o.mossDeep), deep).mul(two.y.mul(.9).add(1)), moss));
+      // a film that follows the water: its upper edge is nearly level, frayed by what runs down and by single small cushions
+      const tall = float(o.mossHeight), h = float(above ?? at.y).toVar(), two = rough(at, .34, pixel, high ? 4 : 2, .75).toVar(), much = float(o.mossRagged);
+      const runs = pair(vec2(at.x.div(.19), at.y.div(1.7)).add(77)).x.mul(fade(.06, .2, pixel)), wave = pair(vec2(at.x.div(3.7), 5)).x.add(pair(vec2(at.x.div(1.1), 9)).x.mul(.5));
+      const left = h.div(tall).oneMinus().add(wave.mul(.6).add(runs.mul(.3)).add(two.x.mul(.55)).mul(much).mul(h.div(tall).mul(.85).add(.15).clamp(0, 1.2))).toVar(), blur = pixel.div(tall);
+      const grown = smoothstep(blur.negate(), float(.6).add(blur), left).mul(smoothstep(-.35, .25, two.y.add(left.mul(.9).sub(.15))).mul(.5).add(.5)).toVar(), deep = smoothstep(.5, .85, left).mul(two.y.mul(.5).add(.95)).clamp(0, 1).toVar();
+      moss.assign(grown.max(smoothstep(.45, .8, left)).mul(o.moss).min(1));
+      color.assign(mix(color, mix(three(o.mossColor), three(o.mossDeep), deep).mul(two.y.mul(.55).add(1)), moss));
       // by the water it stays slimy
       roughness.assign(mix(roughness, mix(.95, .5, deep), moss)); slope.mulAssign(moss.mul(.7).oneMinus());
     }
