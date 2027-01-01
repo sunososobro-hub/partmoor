@@ -1,4 +1,4 @@
-/* partmoor 0.43.0 ragdoll | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.44.0 ragdoll | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Falling over: somebody is hit, goes limp, flies, tumbles, comes to rest on the ground, and lies there or gets up again. Made for the 15 bones
@@ -408,5 +408,5 @@ const IDENTITY = Float64Array.of(0, 0, 0, 1);
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createRagdolls });
-P.parts.ragdoll = '0.43.0';
+P.parts.ragdoll = '0.44.0';
 })();

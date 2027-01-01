@@ -6,6 +6,7 @@ import { groundNodes } from './nodes.js';
  * weights and the existing ground kit to share named shader functions.
  * usage is the paving mask. Optional groundGrime returns a colour multiplier.
  * Keep stone and slab samples inside the paving branch. No per-frame JS.
+ * profile.joints: the joints of the concrete, handed to groundYard as its fourth argument; left out, as before.
  *
  * Whole blocks: with profile.block (metres) and input.usageAt(offset) (the paving mask `offset` metres from the pixel) a block is laid
  * or not as a whole, the outer ones miss here and there, have broken corners, and earth lies over their rim; far away, where a
@@ -51,7 +52,7 @@ export function groundSoil(TSL, { ground, land, grass, usage, usageAt, groundGri
     color.assign(mix(color, earth, smoothstep(0.04, 0.46, reach).mul(profile.earthMix)));
     color.assign(mix(color, gravel, stony.mul(profile.stoneMix)));
 
-    const yard = groundYard(at, float(0.5), ground.pixel);
+    const yard = groundYard(at, float(0.5), ground.pixel, profile.joints);
     const blocks = profile.block && usageAt && groundHash;
     const slab = vec3(luminance(blocks
       ? texture(land, at.div(profile.slabSize)).depth(profile.slabLayer).grad(ground.dx.div(profile.slabSize), ground.dy.div(profile.slabSize))

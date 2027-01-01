@@ -30,6 +30,11 @@ Partmoor.layerGround(landMaterial, { lines: 'float big = groundNoise(at / 17.);'
 // 不用 three.js：把 Partmoor.GROUND_GLSL 貼進自己的著色器，裡面有 groundNoise、groundBlend、groundTexture、groundTwoSizes、groundTilt、groundYard
 const { groundPlace, groundTexture, groundYard, paintLine } = Partmoor.groundNodes(TSL);   // WebGPURenderer（r180 以上）；數字和 GLSL 版一樣。在 Fn() 裡用：
 const place = groundPlace(positionWorld.xz.toVar()), yard = groundYard(place.at, .5, place.pixel), stone = groundTexture(map, null, place, 3);   // 陣列貼圖把 null 換成第幾層
+// 可選：水泥伸縮縫由遊戲決定。size 縫距公尺、dark 縫多深（0..1）、gaps 縫有多少長度斷掉（0..1）、cracks 幾成的水泥板有一道裂縫（0..1）、shade 板和板的深淺差
+const joints = { size: 3.6, dark: .25, gaps: .35, cracks: .15, shade: .04 };      // 不給第四個參數：3.6 公尺、.4、不斷、沒裂縫，畫面和以前一樣
+const laid = groundYard(place.at, .5, place.pixel, joints);   // groundSoil 用 profile.joints 傳同一組
+// GLSL 版：groundYard(at, share, pixel, vec4(size, dark, gaps, cracks), shade)。給了第四個參數，板的深淺就沿著縫換（舊畫法是在板中間換）。
+// 遊戲要在縫裡種草：縫在 size 的整數倍；斷掉的地方照同一個雜訊算（src/world/land/ground/glsl.js 的 groundYard）。
 const white = paintLine(toMiddle.abs(), .075, place.pixel);   // 離線中間幾公尺、半寬、一個像素幾公尺
 // 可選：雪的比例 0..1，海拔、坡度、像素尺度、雪線與過渡寬度、兩種斑塊尺寸、露岩斜度及比例由遊戲給。
 const { groundSnow } = Partmoor.groundNodes(TSL);
@@ -154,6 +159,7 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 ## 已經踩過的坑
 
 - TSL 裡有名字的函式（`setLayout`），同一個著色器出現兩份就編不過：`groundNodes` 同一份 three.js 只做一套，叫幾次都拿到同一套。
+- 水泥地像鋪磁磚：格線等距、筆直、一樣深，板的明暗又在板中間換一次，等於多一組格線。`groundYard` 第四個參數讓遊戲調淡、斷開、加裂縫，明暗改沿著縫換（`ground`）。
 - 批次畫的東西轉個頭整批消失：three.js 只拿第一個的位置判斷在不在鏡頭裡，要關掉這個判斷。
 - 水面只倒映天空顏色，晴天缺少沿波峰移動的日光亮帶：可選 `water.sunGlint`（建立時的參數），不另畫一次場景。
 - 水面讀畫面深度，反向深度或有模板時整片沒效果，主控台說格式不合：three.js 預設只做一般深度的複本，格式要一樣才准複製。用 `drawnBefore`（`water`）。
