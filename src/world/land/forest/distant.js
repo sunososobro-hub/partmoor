@@ -6,13 +6,14 @@ import { smoothBetween } from '../../../base/math.js';
 export const FOREST_DISTANT = {
   to: 1600,            // metres: the farthest tree
   most: 16000,         // how many fit at once
-  share: .6,           // how many of the big trees are left where the pictures end
-  fewer: 2.2,          // how fast they get fewer: share * (from / distance) ** fewer
+  share: .75,          // how many of the big trees are left where the pictures end
+  fewer: 2,            // how fast they get fewer: share * (from / distance) ** fewer
   ridge: .5,           // on a ridge so many more: + ridge * from / distance. They break the smooth line against the sky
   ridgeReach: 45,      // metres to both sides that are looked at to find one
   ridgeRise: [2, 7],   // so much higher than what lies around: from here on, full from there on
   chunk: 54,           // metres; what is behind the camera is skipped in squares this big
   buildMs: 1.5,        // time per frame for planting
+  light: 1.5,          // times that of the nearer pictures: as bright as the drawn crowns they stand between
   again: 2,            // seconds after which ready() is asked again
 };
 
@@ -29,6 +30,8 @@ export function ridgeAt(o, height, x, z) {
   return smoothBetween(o.ridgeRise[0], o.ridgeRise[1], Math.max(side(r, 0), side(0, r), side(q, q), side(q, -q)));
 }
 
+/** Leaves let light through by how light they are painted. A whole crown does not: against the sun a ridge would glow yellow. So they are painted dark, and `light` of each tree makes up for it */
+const Dim = .3;
 /** The picture of a tree from one side as four triangles, out of the crossed pictures of its last level. Its face looks along +z */
 export function flatPlant(THREE, g) {
   const { position: P, uv: U, uv1: M, color: C } = g.attributes, I = g.index.array, own = new Set([I[0], I[1], I[2]]);
@@ -36,7 +39,7 @@ export function flatPlant(THREE, g) {
   const list = [...own], pick = (f, s) => list.reduce((a, b) => f(b) * s > f(a) * s ? b : a), X = i => P.getX(i), Y = i => P.getY(i), l = pick(X, -1), r = pick(X, 1), b = pick(Y, -1), t = pick(Y, 1), out = new THREE.BufferGeometry(), p = [], n = [], u = [], m = [], c = [];
   for (const [k, ny, nz] of [[0, .1, .7], [.5, .35, .7], [1, .8, .45]]) for (const [side, nx] of [[l, -.6], [r, .6]]) {
     p.push(X(side), Y(b) + (Y(t) - Y(b)) * k, 0); const w = 1 / Math.hypot(nx, ny, nz); n.push(nx * w, ny * w, nz * w);
-    u.push(U.getX(side), U.getY(b) + (U.getY(t) - U.getY(b)) * k); m.push(M.getX(t), M.getY(t)); c.push(C.getX(t), C.getY(t), C.getZ(t));
+    u.push(U.getX(side), U.getY(b) + (U.getY(t) - U.getY(b)) * k); m.push(M.getX(t), M.getY(t)); c.push(C.getX(t) * Dim, C.getY(t) * Dim, C.getZ(t) * Dim);
   }
   out.setIndex([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4]); for (const [name, a, size] of [['position', p, 3], ['normal', n, 3], ['uv', u, 2], ['uv1', m, 2], ['color', c, 3]]) out.setAttribute(name, new THREE.BufferAttribute(new Float32Array(a), size)); return out;
 }
@@ -75,9 +78,9 @@ export function createDistant(THREE, { o, far, kinds, rules, height, ready, unif
       const q = squares.get(keyOf(X + i, Z + j)); if (!q || !q.data.length) continue; const a = q.data, x0 = q.x - origin.x, z0 = q.z - origin.y, cx = x0 + size / 2 - eye.x, cz = z0 + size / 2 - eye.z, cy = a[1] - eye.y, l = Math.hypot(cx, cy, cz);
       if (l > size * 4 && (cx * look.x + cy * look.y + cz * look.z) / l < cos) continue;
       for (let p = 0; p < a.length; p += F) {
-        if (a[p + 10] >= amount) continue; const x = a[p] + x0, y = a[p + 1], z = a[p + 2] + z0, dx = eye.x - x, dz = eye.z - z, d = Math.hypot(dx, eye.y - y, dz), k = Math.max(.6, Math.min(1.25, a[p + 3])), start = from * k * .9;
-        if (d < start * (1 - far.blend) - 8 || d > a[p + 9] + 8) continue; if (n >= o.most) return; let w = n++ * S;
-        A[w++] = x; A[w++] = y; A[w++] = z; A[w++] = a[p + 3]; A[w++] = Math.atan2(dx, dz); A[w++] = a[p + 5]; A[w++] = a[p + 6]; A[w++] = a[p + 7]; A[w++] = start; A[w++] = 1e6; A[w++] = far.first[a[p + 8]]; A[w] = a[p + 9];
+        if (a[p + 10] >= amount) continue; const x = a[p] + x0, y = a[p + 1], z = a[p + 2] + z0, dx = eye.x - x, dz = eye.z - z, dy = eye.y - y, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > a[p + 9] + 8) continue; const k = Math.max(.6, Math.min(1.25, a[p + 3])), start = from * k * .9;
+        if (d < start * (1 - far.blend) - 8) continue; if (n >= o.most) return; let w = n++ * S;
+        A[w++] = x; A[w++] = y; A[w++] = z; A[w++] = a[p + 3]; A[w++] = Math.atan2(dx, dz); A[w++] = a[p + 5]; A[w++] = a[p + 6]; A[w++] = a[p + 7] * o.light / Dim; A[w++] = start; A[w++] = 1e6; A[w++] = far.first[a[p + 8]]; A[w] = a[p + 9];
       }
     }
   }
