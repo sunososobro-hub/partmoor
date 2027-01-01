@@ -1,4 +1,4 @@
-/* partmoor 0.48.0 unstuck | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.49.0 unstuck | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 // Out of a tight spot: when the thumb pushes and nothing moves, one may be set on the nearest free place that can be
@@ -46,5 +46,5 @@ function findWayOut(from, ground, scale = 1, toward = null, options = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createStuck, stepStuck, findWayOut });
-P.parts.unstuck = '0.48.0';
+P.parts.unstuck = '0.49.0';
 })();

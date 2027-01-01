@@ -1,6 +1,6 @@
 # 房間、排行、統計、分享、斷線退單機（`src/net/`）
 
-零件：`room` `follow` `board` `stats` `share` `report` `online`
+零件：`room` `follow` `board` `stats` `share` `report` `online` `scrub`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -57,6 +57,21 @@ export const onRequest = ({ request, env }) => report(request, env.DB, { game: '
 
 `clean(data, note)` 由遊戲寫：列出准存的欄位，回傳 `{ data, note, kind }`。沒有讀取的網址，看資料用資料庫自己的工具。
 
+`clean` 可以用 `scrub` 寫，頁面和伺服器用同一份（`src/net/scrub.js` 沒有 import，複製成 `functions/_lib/partmoor-scrub.js`）：
+
+```js
+import { scrubText, scrubNumber, scrubList, scrubFields } from '../_lib/partmoor-scrub.js';
+const clean = (data, note) => {
+  const kept = scrubFields(data, { version: v => scrubText(v, 40), fps: v => scrubNumber(v, { max: 1000 }), errors: v => scrubList(v) });
+  return kept.version ? { data: kept, note: scrubText(note), kind: kept.errors?.[0]?.replace(/\d+/g, 'N') ?? '' } : null;
+};
+```
+
+- 只有列出名字的欄位會留下；自由文字一律過 `scrubText`。`scrubNumber` 不看數字的意思，只給確定是計數、量測的欄位。
+- 清得掉：網址（只留遊戲檔名和行號）和參數、`password=` 這類值、cookie、信箱、座標、IP、電話等 6 位以上數字、長代號、電腦上的使用者資料夾名。
+- **清不掉**：人名、文字寫的地址、沒有標名字的整數座標或單一兩位小數、`(at)` 這種改寫的信箱。不要把玩家打的字放進自動送出的欄位。
+- 寧可多清：例如空格隔開、合起來 6 位以上的兩個數字也會變成 `#`。
+
 要附畫面：`send(data, note, shot)`，`shot` 是 JPEG 的 data URL；伺服器要給 `shotBytes`，不給就不收。按鈕旁要寫明會送畫面。
 
 ## 統計
@@ -99,6 +114,7 @@ export const onRequestGet = ({ request, env }) => report(request, env.DB, env.ST
 
 ## 已經踩過的坑
 
+- 清個資只換掉控制字元：藏在信箱、電話中間的零寬字元會把它切開漏掉一半，全形和 `%40` 認不出：`scrub` 先拿掉看不見的字、轉半形、解開百分號。
 - 排行榜每開一局都把留著的局號整張比一次，局數越多越貴：改成只看過期的；總人數超過 500 人一分鐘才數一次。房間連上就被踢會一直重連：撐過 5 秒（`steadyMs`）才把重試次數還回去。上限和清單看 [docs/quota.md](quota.md)。
 - 統計每個事件寫一列會吃光免費額度：30 秒一包，按天加總。
 - 陌生人亂送事件名稱灌爆資料表：只收名單上的，標籤種類有上限。

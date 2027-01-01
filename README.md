@@ -67,9 +67,11 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `follow` | 別的玩家在哪：兩邊各自照直線往前猜，猜錯才送一則，遠的 5 秒一則；畫面滑過去不跳 | 自己寫，只有數字 |
 | `board` + `server/board.js` | 排行榜：每人留最好的一次，擋亂填、重送、快得不合理的時間；存檔續玩可帶著局號再交（`again`、`keep`、`resume`） | 自己寫，跑在 Cloudflare D1 |
 | `report` + `server/report.js` | 回報問題：玩家按了才送、給短編號；只存遊戲白名單留下的欄位，不存 IP、60 天後刪，每人和全站都有上限 | 自己寫，跑在 Cloudflare D1 |
+| `scrub` | 回報裡的個資清掉：網址參數、座標、信箱、長數字；只留列出的欄位；頁面和伺服器同一份 | 自己寫，從鐵皮末日整理 |
 | `online` + `guard`（`server/guard.js`） | 省額度：後端每人每分鐘和每天總量的上限，滿了回「幾點再開」；遊戲收到就退成單機，到時間才再問；連不上時越等越久（說明在 [docs/quota.md](docs/quota.md)） | 自己寫，跑在 Cloudflare D1；付費的限速產品和 Rate Limiting binding 都沒有「每天總量」 |
 | `save` | 存檔：設定、最佳成績、進度、裝置編號；瀏覽器擋住或滿了也不會壞 | 自己寫 |
 | `startlog` | 記下開場走到哪一步：手機把頁面強制關掉也查得到，連續失敗就先用輕量畫面 | 自己寫 |
+| `lossrecord` | 斷線前的紀錄：最後一分鐘的記憶體、做了什麼、錯誤；文字先清過，只留在這台裝置 | 自己寫，從鐵皮末日整理 |
 | `device` | 開場前分出弱手機、中手機、電腦；只回分級和讀到的數字，每級用什麼由遊戲決定 | 自己寫 |
 | `random` | 有種子的亂數：同一個種子，地圖和人群每台都一樣；抽籤、加權、洗牌 | 自己寫，mulberry32 算法 |
 | `people` | 用編號生出不重複的台灣人：網格、骨架都是純陣列，資料在 meshmoor；可指定性別、年齡層，`outfit: "jacket"` 穿外套長袖，`sleeves: true` 只把短袖換長袖；`faceOf(編號)` 加 `reface(mesh, face, {neck, top, head, skin, hair})` 給任何做好的頭換一張臉（連續變形，接縫不會裂） | 自己寫，沒有現成套件做這個 |
@@ -106,13 +108,13 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | 分冊 | 零件 |
 |---|---|
 | [操作、版面、主迴圈](docs/control.md) | `screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist` |
-| [存檔、亂數、線上數字、裝置](docs/data.md) | `save` `random` `config` `settings` `startlog` `device` |
+| [存檔、亂數、線上數字、裝置](docs/data.md) | `save` `random` `config` `settings` `startlog` `device` `lossrecord` |
 | [人、動作、載具、人群](docs/people.md) | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `unstuck` `rail` `bodylight` |
 | [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `water` `batch` `shoal` `underwaterview` `cables` |
 | [天光、室內燈、雨、煙塵](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` |
 | [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
 | [畫質、預熱、載入](docs/perf.md) | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
-| [房間、排行、統計、分享、斷線退單機](docs/net.md) | `room` `follow` `board` `stats` `share` `report` `online` |
+| [房間、排行、統計、分享、斷線退單機](docs/net.md) | `room` `follow` `board` `stats` `share` `report` `online` `scrub` |
 | [工具與檢查](docs/tools.md) | 手指測試 `tools/fingers.mjs`、線上載入 `loader.js`、共用的 PR 檢查 |
 
 伺服器免費額度另看 [docs/quota.md](docs/quota.md)。

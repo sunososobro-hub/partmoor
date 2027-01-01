@@ -1,6 +1,6 @@
 # 存檔、亂數、線上數字、裝置（`src/data/`）
 
-零件：`save` `random` `config` `settings` `startlog` `device`
+零件：`save` `random` `config` `settings` `startlog` `device` `lossrecord`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -25,6 +25,23 @@ log.fail(error);                                         // 頁面自己知道�
 ```
 
 紀錄只留在這台裝置，不會送出去。範例：`demo/starts.html`。
+
+## 斷線紀錄
+
+```js
+const loss = Partmoor.createLossRecord('my-game', { clean: Partmoor.scrubText, log,          // log：上面的開場紀錄，可省
+  read: () => { const m = renderer.info.memory; return m && { textures: m.textures, textureMB: m.texturesSize / 1048576 }; },
+  state: () => [modeName, quality] });
+loss.play(dt);                 // 每格
+loss.mark('water material');   // 剛做了什麼，例如編了哪個著色器
+loss.noteError(error);         // 之前的錯誤
+const r = loss.close(reason);  // 顯示卡斷線：r.short 放畫面、r.text 給玩家複製、r.facts 交給回報的 clean
+loss.last;                     // 重新整理後，上次留下的那份
+```
+
+- `read` 回什麼數字就記什麼；回 `null` 或丟錯，紀錄寫「讀不到」，不填 0。
+- `clean` 一定要給，每段文字寫下前都過它。紀錄只留在這台裝置。
+- 手機直接把頁面關掉時沒有機會叫 `close`，那種情況看 `startlog`。
 
 ## 線上設定檔
 
@@ -83,6 +100,7 @@ const quality = Partmoor.createQuality({ start: log.safe ? 2 : device.level, app
 
 ## 已經踩過的坑
 
+- 顯示卡斷線後讀不到記憶體，寫 0 會讓人以為沒用多少：`lossrecord` 寫「讀不到」。
 - iPhone 記憶體不夠時直接關掉頁面再重開，沒有錯誤也沒有事件：先寫下「正在玩」，正常離開才改掉，下次看到還在就是斷掉（`startlog`）。
 - 設定檔打錯一個字整個遊戲壞掉：只收名單上的數字，錯的那一項忽略，用前一層的值。
 - 存過的舊值（選項改名、範圍縮小、手改壞掉）直接拿來用就出錯：`settings` 每一項照表檢查，不合回預設。

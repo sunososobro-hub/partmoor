@@ -21,6 +21,7 @@ export const SIGNS = {
   ragdoll: [/\bfunction\s+(?:step|solve|simulate)Ragdolls?\s*\(|\bclass\s+\w*Ragdoll\w*|\bRAPIER\s*\.\s*init\b|\bnew\s+CANNON\s*\.\s*World\b/g, '跌倒翻滾、物理引擎'],
   shoal: [/\b(?:function|class)\s+(?:(?:create|make|update|animate)\w*(?:Fish|Manta|Shoal)\w*|(?:Fish|Manta)(?:Shoal|School|Flock)\w*)/g, '魚群、魟魚游動'],
   pictures: [/\bresizeQuality\s*:/g, '在旁邊開圖和縮圖'],
+  scrub: [/\b(?:function|const)\s+(?:scrub|redact)\w*/g, '回報前清掉個資'],
   device: [/\bnavigator\s*\.\s*deviceMemory\b/g, '裝置分級'],
   stats: [/\.sendBeacon\s*\(/g, '匿名統計'],
   underwater: [/\b(?:function|const|class)\s+\w*(?:[Uu]nder[Ww]ater(?:Sound|Audio|Ambien)|[Bb]ubbles?Sound)\w*/g, '水下聲音'],
