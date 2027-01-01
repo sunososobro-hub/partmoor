@@ -1,4 +1,4 @@
-/* partmoor 0.52.0 input | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.53.0 input | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Movement and look for first-person games: touch stick + drag to look, mouse look with pointer lock, held keys.
@@ -35,6 +35,7 @@ return module.exports.create; })();
 const INPUT_DEFAULTS = {
   leftFrac: 0.45,      // left share of the element that starts the stick; the rest turns the view
   edgePx: 20,          // touches this close to the left screen edge belong to the phone's swipe-back gesture
+                       // (a page turned a quarter, data-pm-turned: to the page's left and right edges, the picture's top and bottom)
   radiusPx: 50,        // finger travel for full speed
   deadZone: 0.08,      // stick travel (0..1) that still counts as standing still
   touchLook: 0.005,    // radians per pixel dragged
@@ -86,9 +87,13 @@ function createInput(el, opts = {}) {
   const css = doc.createElement('style');
   css.textContent = `.pm-stick .back,.pm-stick .front{box-sizing:border-box;opacity:1!important}.pm-stick .back{background:#1c242040!important;border:2px solid ${o.stickColor}!important}.pm-stick .front{background:${o.stickColor}!important;transform:scale(.8)}.pm-stick .joystick{opacity:.65!important}`;
   doc.head.append(css); el.after(zone);
+  // <html data-pm-turned> (docs/control.md): the picture is drawn turned a quarter inside an upright page, and points, boxes and
+  // innerHeight speak of the picture. The edges the phone's gestures start from are still the page's: the picture's top and bottom.
+  const turned = () => /^(left|right)$/.test(doc.documentElement.getAttribute('data-pm-turned'));
   function place() {
-    const b = el.getBoundingClientRect(), left = Math.max(b.left, o.edgePx), right = b.left + b.width * o.leftFrac;
-    Object.assign(zone.style, { left: left + 'px', top: b.top + 'px', width: Math.max(0, right - left) + 'px', height: b.height + 'px' });
+    const b = el.getBoundingClientRect(), t = turned(), left = t ? b.left : Math.max(b.left, o.edgePx), right = b.left + b.width * o.leftFrac;
+    const top = t ? Math.max(b.top, o.edgePx) : b.top, height = t ? Math.max(0, Math.min(b.bottom, win.innerHeight - o.edgePx) - top) : b.height;
+    Object.assign(zone.style, { left: left + 'px', top: top + 'px', width: Math.max(0, right - left) + 'px', height: height + 'px' });
   }
   function endStick() { walking = false; vec = { x: 0, y: 0, amount: 0 }; }
   function newStick() {
@@ -110,7 +115,8 @@ function createInput(el, opts = {}) {
       return;
     }
     if (!touched) { touched = true; o.onTouch?.(); }
-    if (look || e.clientX < o.edgePx) return;
+    const inEdge = turned() ? e.clientY < o.edgePx || e.clientY > win.innerHeight - o.edgePx : e.clientX < o.edgePx;
+    if (look || inEdge) return;
     look = { id: e.pointerId, x: e.clientX, y: e.clientY };
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* the finger is already gone */ }
   }
@@ -185,5 +191,5 @@ function createInput(el, opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { INPUT_DEFAULTS, stickVector, createInput });
-P.parts.input = '0.52.0';
+P.parts.input = '0.53.0';
 })();

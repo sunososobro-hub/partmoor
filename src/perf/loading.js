@@ -3,7 +3,7 @@
  * cannot be loaded. Load this file first, before three.js. */
 
 const CSS = `.pm-load{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--pm-load-bg,#15181c);color:var(--pm-load-fg,#f3f0ea);text-align:center;padding:20px;box-sizing:border-box;transition:opacity .25s;font-family:system-ui,sans-serif}
-.pm-load .t{font-size:34px;font-weight:bold}.pm-load .b{width:min(280px,70vw);height:8px;border-radius:4px;background:#fff2;overflow:hidden}
+.pm-load .t{font-size:34px;font-weight:bold}.pm-load .b{width:min(280px,calc(70 * var(--pm-vw, 1vw)));height:8px;border-radius:4px;background:#fff2;overflow:hidden}
 .pm-load .b i{display:block;height:100%;background:var(--pm-load-bar,#d8742c);transform-origin:0 50%;transform:scaleX(.03)}
 .pm-load .m{font-size:14px;min-height:1.5em;opacity:.85}.pm-load button{display:none;border:0;border-radius:10px;background:var(--pm-load-bar,#d8742c);color:#fff;font:bold 17px/1 inherit;min-height:46px;padding:0 24px}
 .pm-load.err .b{display:none}.pm-load.err button{display:block}`;

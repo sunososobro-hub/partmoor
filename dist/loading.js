@@ -1,4 +1,4 @@
-/* partmoor 0.52.0 loading | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.53.0 loading | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Loading screen that tells the truth: it jumps to each step when that step really starts, creeps forward in between
@@ -6,7 +6,7 @@
  * cannot be loaded. Load this file first, before three.js. */
 
 const CSS = `.pm-load{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--pm-load-bg,#15181c);color:var(--pm-load-fg,#f3f0ea);text-align:center;padding:20px;box-sizing:border-box;transition:opacity .25s;font-family:system-ui,sans-serif}
-.pm-load .t{font-size:34px;font-weight:bold}.pm-load .b{width:min(280px,70vw);height:8px;border-radius:4px;background:#fff2;overflow:hidden}
+.pm-load .t{font-size:34px;font-weight:bold}.pm-load .b{width:min(280px,calc(70 * var(--pm-vw, 1vw)));height:8px;border-radius:4px;background:#fff2;overflow:hidden}
 .pm-load .b i{display:block;height:100%;background:var(--pm-load-bar,#d8742c);transform-origin:0 50%;transform:scaleX(.03)}
 .pm-load .m{font-size:14px;min-height:1.5em;opacity:.85}.pm-load button{display:none;border:0;border-radius:10px;background:var(--pm-load-bar,#d8742c);color:#fff;font:bold 17px/1 inherit;min-height:46px;padding:0 24px}
 .pm-load.err .b{display:none}.pm-load.err button{display:block}`;
@@ -55,5 +55,5 @@ function createLoading({ el = null, title = '', steps, first, text = {}, slowMs 
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createLoading });
-P.parts.loading = '0.52.0';
+P.parts.loading = '0.53.0';
 })();

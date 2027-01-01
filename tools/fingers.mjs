@@ -8,6 +8,9 @@
  *     await f.clear('#fire', ['#caption', '#gauge']);          // on the screen, on the right, covering nothing
  *   } });
  *
+ * A page turned a quarter (<html data-pm-turned="left|right">, docs/control.md) is played in the picture's own points, the ones the game,
+ * its boxes and innerWidth speak of: each finger is put where that point lies on the upright page, and f.W and f.H are the picture's.
+ *
  * Playwright is not included: it looks for `playwright` or `playwright-core`, or set PLAYWRIGHT to where it is. CHROME = path of the browser. */
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { setTimeout as wait } from 'node:timers/promises';
 
@@ -52,14 +55,25 @@ export async function fingers({ play, root = '.', url, page = '', query = '', re
       const c = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }), p = await c.newPage(), cdp = await c.newCDPSession(p);
       p.on('pageerror', e => say(false, `${name}: page error ${e.message} ${e.stack?.slice(0, 300) || ''}`));
       const down = new Map(), send = (type, some = down) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...some].map(([id, [x, y]]) => ({ id, x, y })) });
+      // what the page says about being turned; `held` is the last answer, for f.W and f.H. A page between two loads is not turned
+      let held = null;
+      const look = async () => (held = await p.evaluate(() => {
+        const h = document.documentElement, side = h.getAttribute('data-pm-turned');
+        return side === 'left' || side === 'right' ? { side, width: innerWidth, height: innerHeight, shift: parseFloat(h.style.getPropertyValue('--pm-turn-shift')) || 0 } : null;
+      }).catch(() => null));
+      // a point of the picture -> where it lies on the page. innerWidth runs down the page and innerHeight across it
+      const onPage = async (x, y) => { const t = await look(); return !t ? [x, y] : t.side === 'left' ? [t.height - y, x - t.shift] : [y, t.width - t.shift - x]; };
       const box = s => p.evaluate(s => { const e = typeof s === 'string' ? document.querySelector(s) : null, r = e?.getBoundingClientRect(); return r && r.width && r.height ? { left: r.left, top: r.top, right: r.right, bottom: r.bottom, x: r.x + r.width / 2, y: r.y + r.height / 2 } : null; }, s);
       const f = {
-        name, W, H, page: p,
+        name, page: p,
+        get W() { return held ? H : W; }, get H() { return held ? W : H; },
+        /** 'left', 'right' or null: how the page is turned now. Asked by every finger anyway; ask here after the game turned it by itself. */
+        async turned() { return (await look())?.side ?? null; },
         get: (fn, a) => p.evaluate(fn, a),
         check: (ok, what) => say(ok, `${name}: ${what}`),
         /** Fingers by number, so one can hold the stick while another taps. */
-        async down(x, y, id = 1) { down.set(id, [x, y]); await send('touchStart'); },
-        async move(x, y, id = 1) { down.set(id, [x, y]); await send('touchMove'); },
+        async down(x, y, id = 1) { down.set(id, await onPage(x, y)); await send('touchStart'); },
+        async move(x, y, id = 1) { down.set(id, await onPage(x, y)); await send('touchMove'); },
         /** Lifts one finger; without a number, all of them. */
         async up(id) { const some = id === undefined ? new Map(down) : new Map([[id, down.get(id)]]); for (const k of some.keys()) down.delete(k); if (some.size) await send('touchEnd', some); },   // touchEnd names the fingers that leave
         async tap(x, y, id = 1) { await f.down(x, y, id); await f.up(id); },
@@ -77,14 +91,14 @@ export async function fingers({ play, root = '.', url, page = '', query = '', re
         async clear(sel, others = []) {
           const b = await box(sel); if (!b) return f.check(false, `${sel} can be seen`);
           const hit = []; for (const o of others) { const r = await box(o); if (r && r.left < b.right - 2 && r.right > b.left + 2 && r.top < b.bottom - 2 && r.bottom > b.top + 2) hit.push(o); }
-          const top = await p.evaluate(([s, x, y]) => { const e = document.elementFromPoint(x, y); return !!e?.closest(s); }, [sel, b.x, b.y]), v = await p.evaluate(() => [innerWidth, innerHeight]);
+          const top = await p.evaluate(([s, x, y]) => { const e = document.elementFromPoint(x, y); return !!e?.closest(s); }, [sel, ...await onPage(b.x, b.y)]), v = await p.evaluate(() => [innerWidth, innerHeight]);
           const wrong = [b.left < 0 || b.top < 0 || b.right > v[0] || b.bottom > v[1] ? 'runs off the screen' : '', b.x < v[0] / 2 ? 'is not on the right' : '', Math.min(b.right - b.left, b.bottom - b.top) < 44 ? 'is smaller than 44 px' : '', top ? '' : 'has something on top', hit.length ? 'covers ' + hit.join(', ') : ''].filter(Boolean);
           return f.check(!wrong.length, `${sel} ${wrong.join(', ') || 'is easy to reach and covers nothing'}`);
         },
         /** Turns the phone while playing; call it again to turn back. */
-        async turn() { const v = p.viewportSize(); await p.setViewportSize({ width: v.height, height: v.width }); await wait(500); },
+        async turn() { const v = p.viewportSize(); await p.setViewportSize({ width: v.height, height: v.width }); await wait(500); await look(); },
       };
-      try { await p.goto((url || srv.url + page) + query); if (ready) await p.waitForSelector(ready, { state: 'visible', timeout: readyMs }); await play(f); } catch (e) { say(false, `${name}: stopped: ${e.stack || e}`); }
+      try { await p.goto((url || srv.url + page) + query); if (ready) await p.waitForSelector(ready, { state: 'visible', timeout: readyMs }); await look(); await play(f); } catch (e) { say(false, `${name}: stopped: ${e.stack || e}`); }
       await c.close();
     }
   } finally { await browser.close(); srv?.close(); }

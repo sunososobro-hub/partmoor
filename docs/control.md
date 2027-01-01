@@ -30,6 +30,22 @@ action.side = 'center';   // 之後可以換邊
 - 頁面的 viewport 要有 `viewport-fit=cover`，避開瀏海才有作用。
 - `placeAction` 只管位置，按鈕的大小和樣子寫在遊戲的 CSS；要藏起來就用 `hidden`。
 
+## 轉橫時的約定
+
+有些手機鎖直向，遊戲會把整個畫面轉 90 度畫在直的網頁上。零件靠下面這組公開約定知道有沒有轉（現在只有約定，轉畫面的零件還沒做）。誰沒設，什麼都不變。
+
+| 誰轉的畫面要做的事 | 內容 |
+|---|---|
+| `<html data-pm-turned="left">` 或 `"right"` | `left`：畫面的左緣在網頁上緣（手機往左躺）；沒轉就拿掉 |
+| 座標與大小講畫面的 | `clientX/Y`、`pageX/Y`、`getBoundingClientRect()`、`innerWidth/Height`；`position:fixed` 的東西排在畫面裡。打字時 `innerWidth/Height` 維持鍵盤出來前的值 |
+| `<html>` 上設變數 | `--pm-safe-top`、`-right`、`-bottom`、`-left`（畫面那一邊實際碰到的 `env()`）、`--pm-vw`（畫面寬的百分之一）；把畫面往網頁上方推開鍵盤時設 `--pm-turn-shift`（px）。都設在 `<html>` 的 `style` 上 |
+| 每次改變後 | 在 `window` 發 `resize` |
+| 鍵盤 | 打字處在 `[data-pm-keyboard]` 裡面的（`boardview`）自己避開鍵盤，不要替它推 |
+
+- 零件的樣式一律寫 `var(--pm-safe-top, env(safe-area-inset-top, 0px))`、`calc(70 * var(--pm-vw, 1vw))`，四邊各自寫全（打包時換 `env()` 的工具才認得到）；`test/turned.test.js` 會抓。
+- `@media` 和 `matchMedia`（`dash`、`caption` 的矮螢幕版）問到的仍是直的網頁，要由轉畫面的那一方處理。
+- 測試：`fingers` 看到這個屬性就用畫面座標操作（`docs/tools.md`）。
+
 ## 主迴圈
 
 ```js
@@ -178,6 +194,8 @@ const { x, y, amount } = run.move;                // 每格讀它，取代 input
 - 在步驟裡重新開始一局，變成兩個主迴圈一起跑：`loop` 只認最後一次 `start`。
 - 手指剛拖完畫面馬上點按鈕，`click` 有時不會來（模擬觸控的 Chrome 抓到的）：遊戲按鈕用 `press`，按下就動作（`demo/ragdoll.html`）。
 - 清單換列時用 `scrollIntoView` 會連遊戲的整頁一起捲：只改清單自己的 `scrollTop`（`modelist`）。
+- 畫面轉 90 度畫時（`data-pm-turned`），系統邊緣手勢仍從網頁左右緣開始，也就是畫面上下緣：`input` 的死區跟著換邊。
+- 畫面轉 90 度畫時，`env()` 和 `vw` 仍照直的網頁算，瀏海內距用錯邊：`buttons`、`menu` 改讀帶退路的 `--pm-` 變數。
 - 鍵盤捲動時，停著不動的滑鼠底下換了一列，選中被搶回去：只認滑鼠真的移動（`pointermove`），不用 `pointerenter`（`modelist`）。
 - 資料一更新就重做按鈕，正在按的那下會不見：按鈕照 `id` 沿用（`modelist`）。
 - 鎖定奔跑聽手指要聽在 `window` 的 capture：`input` 的搖桿區會把第二指攔掉，掛在元素上收不到（`spots`）。

@@ -1,10 +1,11 @@
-/* partmoor 0.52.0 boardview | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.53.0 boardview | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* The screen of a high score list: asks for a name after a round, shows the rank and the best players. It only draws:
  * sending and fetching is createBoard's job (board.js), and this part is handed that object and the answers it gives.
  * Names are typed by strangers, so everything goes on the page as text (textContent), never as HTML.
- * A phone's keyboard covers the page from below: the box keeps to what is still visible (visualViewport). */
+ * A phone's keyboard covers the page from below: the box keeps to what is still visible (visualViewport).
+ * In a page turned a quarter (<html data-pm-turned>, docs/control.md) the page's bottom is a side of the picture, and the box keeps off that side. */
 
 const BOARD_VIEW_DEFAULTS = {
   maxLength: 10,             // letters of a name, counted as the server counts them (nameLength)
@@ -20,7 +21,7 @@ const BOARD_VIEW_DEFAULTS = {
 // colours: the game sets the --pm-board-* variables on any element above the box (:root will do)
 const CSS = `
 .pm-board{position:fixed;z-index:var(--pm-board-z,60);left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;box-sizing:border-box;
-padding:max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));
+padding:max(8px,var(--pm-safe-top,env(safe-area-inset-top,0px))) max(8px,var(--pm-safe-right,env(safe-area-inset-right,0px))) max(8px,var(--pm-safe-bottom,env(safe-area-inset-bottom,0px))) max(8px,var(--pm-safe-left,env(safe-area-inset-left,0px)));
 background:var(--pm-board-shade,rgba(0,0,0,.6));color:var(--pm-board-text,#f3ead8);font:600 16px/1.45 system-ui,sans-serif;text-align:center;touch-action:pan-y}
 .pm-board form{display:flex;flex-direction:column;gap:8px;width:min(360px,100%);max-height:100%;overflow:auto;overscroll-behavior:contain;box-sizing:border-box;margin:0;padding:12px 14px;
 border-radius:14px;border:2px solid var(--pm-board-line,var(--pm-board-text,#f3ead8));background:var(--pm-board-bg,#1c1410)}
@@ -76,7 +77,8 @@ function createBoardView(o = {}) {
       status = make('p'), ask = make('p', 'pm-board-head pm-board-small', t.ask), row = make('div', 'pm-board-row'), input = make('input'), keep = make('button', '', t.keep),
       list = make('ol'), total = make('p', 'pm-board-small'), skip = make('button', 'pm-board-leave', t.skip);
     if (c.className) root.classList.add(...c.className.split(/\s+/).filter(Boolean));
-    root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', heading);
+    root.setAttribute('role', 'dialog'); root.dataset.pmKeyboard = '';   // it keeps clear of the keyboard itself: a turned page does not push it
+    root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', heading);
     status.setAttribute('role', 'status');
     input.placeholder = t.hint; input.setAttribute('aria-label', t.ask); input.autocomplete = 'nickname'; input.enterKeyHint = 'done';
     keep.type = 'submit'; keep.dataset.stat = 'board-name'; skip.type = 'button'; skip.dataset.stat = 'board-skip';
@@ -85,14 +87,28 @@ function createBoardView(o = {}) {
     form.append(head, rank, mine, status, ask, row, list, total, skip); root.append(form);
 
     const view = win.visualViewport;
+    // turned a quarter: visualViewport still speaks of the upright page, whose height runs along the picture's width
+    const turned = () => { const side = doc.documentElement.getAttribute('data-pm-turned'); return side === 'left' || side === 'right' ? side : null; };
+    const across = side => {
+      const page = win.innerWidth, shift = parseFloat(doc.documentElement.style.getPropertyValue('--pm-turn-shift')) || 0;
+      const from = side === 'left' ? view.offsetTop + shift : page - shift - view.offsetTop - view.height;
+      const left = Math.max(0, Math.min(page, from));
+      return [left, Math.max(0, Math.min(page, from + view.height) - left)];
+    };
     const fit = () => {
       if (!view) return;
-      root.style.left = view.offsetLeft + 'px'; root.style.top = view.offsetTop + 'px'; root.style.width = view.width + 'px'; root.style.height = view.height + 'px';
+      const side = turned();
+      if (side) { const [left, width] = across(side); Object.assign(root.style, { left: left + 'px', top: '', width: width + 'px', height: '' }); }
+      else { root.style.left = view.offsetLeft + 'px'; root.style.top = view.offsetTop + 'px'; root.style.width = view.width + 'px'; root.style.height = view.height + 'px'; }
       // very little left (a phone on its side with the keyboard out): only the name and the buttons stay
-      root.classList.toggle('typing', doc.activeElement === input && view.height < 360);
+      root.classList.toggle('typing', doc.activeElement === input && (side ? win.innerHeight : view.height) < 360);
       if (doc.activeElement === input) form.scrollTop += row.getBoundingClientRect().top - form.getBoundingClientRect().top - 8;
     };
     view?.addEventListener('resize', fit); view?.addEventListener('scroll', fit);
+    // turning the picture on or off need not change anything of visualViewport: the window is told (docs/control.md)
+    let was = !!turned();
+    const again = () => { const now = !!turned(); if (now || was) fit(); was = now; };
+    win.addEventListener('resize', again);
     input.addEventListener('focus', fit);
     // a tap on a button takes the focus away first: wait, so the button does not move from under the finger
     input.addEventListener('blur', () => win.setTimeout(fit, 250));
@@ -103,7 +119,7 @@ function createBoardView(o = {}) {
       root, closed, answer: null, name: null,
       close() {
         if (!root.isConnected) return;
-        view?.removeEventListener('resize', fit); view?.removeEventListener('scroll', fit);
+        view?.removeEventListener('resize', fit); view?.removeEventListener('scroll', fit); win.removeEventListener('resize', again);
         root.remove(); if (open === me) open = null; done({ name: me.name, answer: me.answer });
       },
     };
@@ -193,5 +209,5 @@ function createBoardView(o = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { BOARD_VIEW_DEFAULTS, createBoardView });
-P.parts.boardview = '0.52.0';
+P.parts.boardview = '0.53.0';
 })();

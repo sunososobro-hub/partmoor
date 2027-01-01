@@ -26,7 +26,7 @@ const PANELS = {
 const CSS = `
 .pm-menu{position:fixed;inset:0;box-sizing:border-box;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;display:flex;
 background:var(--pm-shade);color:var(--pm-text);font:600 16px/1.4 system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
-padding:env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px)}
+padding:var(--pm-safe-top, env(safe-area-inset-top, 0px)) var(--pm-safe-right, env(safe-area-inset-right, 0px)) var(--pm-safe-bottom, env(safe-area-inset-bottom, 0px)) var(--pm-safe-left, env(safe-area-inset-left, 0px))}
 .pm-menu[hidden],.pm-menu [hidden]{display:none!important}
 .pm-menu *{box-sizing:border-box}
 .pm-box{margin:auto;width:100%;max-width:380px;padding:16px;display:flex;flex-direction:column;gap:12px}

@@ -100,3 +100,4 @@ renderer.autoClear = false; quad.render(renderer);                              
 - 上千支箭同時響會爆音又卡：`sound` 每秒有上限，總輸出有壓縮。
 - 水下聲音接在 `sound.out` 上，遊戲一叫 `muffle` 就把氣泡和水聲一起悶沒了：接 `sound.direct`（`underwater`）。
 - 暫停時字幕自己跑完：`caption` 暫停就不計時。
+- 畫面轉 90 度畫時瀏海內距要換邊：拼出來的 `env(safe-area-inset-${邊})` 打包工具認不到。`dash`、`caption` 四邊寫全、先讀 `--pm-safe-` 變數。

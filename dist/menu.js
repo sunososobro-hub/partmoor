@@ -1,4 +1,4 @@
-/* partmoor 0.52.0 menu | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.53.0 menu | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* The menu over a game: the picture behind goes dark and soft, a big title, one big button to go on, smaller ones under it, the picture
@@ -29,7 +29,7 @@ const PANELS = {
 const CSS = `
 .pm-menu{position:fixed;inset:0;box-sizing:border-box;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;display:flex;
 background:var(--pm-shade);color:var(--pm-text);font:600 16px/1.4 system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
-padding:env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px)}
+padding:var(--pm-safe-top, env(safe-area-inset-top, 0px)) var(--pm-safe-right, env(safe-area-inset-right, 0px)) var(--pm-safe-bottom, env(safe-area-inset-bottom, 0px)) var(--pm-safe-left, env(safe-area-inset-left, 0px))}
 .pm-menu[hidden],.pm-menu [hidden]{display:none!important}
 .pm-menu *{box-sizing:border-box}
 .pm-box{margin:auto;width:100%;max-width:380px;padding:16px;display:flex;flex-direction:column;gap:12px}
@@ -341,5 +341,5 @@ function createMenu(opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { MENU_DEFAULTS, createMenu });
-P.parts.menu = '0.52.0';
+P.parts.menu = '0.53.0';
 })();

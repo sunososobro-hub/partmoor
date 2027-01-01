@@ -9,6 +9,14 @@ export const DASH_DEFAULTS = {
   layout: 'auto',    // 'column', 'row', or 'auto': a row on a screen that is wide but low, as a phone held sideways
 };
 
+// written out one by one: a game that rewrites env() when it packs its code cannot see a name put together at run time
+const SAFE = {
+  top: 'var(--pm-safe-top, env(safe-area-inset-top, 0px))',
+  right: 'var(--pm-safe-right, env(safe-area-inset-right, 0px))',
+  bottom: 'var(--pm-safe-bottom, env(safe-area-inset-bottom, 0px))',
+  left: 'var(--pm-safe-left, env(safe-area-inset-left, 0px))',
+};
+
 /** 1234.6 -> '1,235'; text stays as it is; nothing for null, undefined and NaN. */
 export function dashText(v) {
   if (typeof v === 'number') return Number.isNaN(v) ? '' : Number.isFinite(v) ? String(Math.round(v) || 0).replace(/\B(?=(\d{3})+$)/g, ',') : '∞';
@@ -55,8 +63,8 @@ export function createDash(opts = {}) {
   let last = -Infinity;
   function place({ side = o.side, x = o.x, y = o.y, edge = o.edge } = {}) {
     Object.assign(o, { side, x, y, edge }); const end = edge === 'bottom' ? 'bottom' : 'top'; const near = side === 'right' ? 'right' : 'left', far = near === 'left' ? 'right' : 'left';
-    el.style[far] = 'auto'; el.style[near] = `calc(${x}px + env(safe-area-inset-${near}, 0px))`; el.style.top = el.style.bottom = ''; el.style[end] = `calc(${y}px + env(safe-area-inset-${end}, 0px))`;
-    el.style.maxWidth = `calc(100% - ${x + 12}px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))`;
+    el.style[far] = 'auto'; el.style[near] = `calc(${x}px + ${SAFE[near]})`; el.style.top = el.style.bottom = ''; el.style[end] = `calc(${y}px + ${SAFE[end]})`;
+    el.style.maxWidth = `calc(100% - ${x + 12}px - ${SAFE.left} - ${SAFE.right})`;
   }
   function paint(l, value, max) {
     if (l.drawn && Object.is(value, l.value) && Object.is(max, l.max)) return;
