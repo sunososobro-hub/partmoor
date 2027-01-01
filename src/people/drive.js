@@ -20,6 +20,15 @@
  *   dive            radians the nose goes down at full braking, half of it up at full throttle
  *   roll            radians the body leans out of a bend at the limit of its grip (cars)
  *   bank            radians it leans into the bend at that limit (two wheels), in place of `lean`; comes out in state.lean
+ *   tilt            radians: it turns by leaning, like a motorcycle, and this far at most (in place of `bank`, also in state.lean). First it
+ *                   goes over, then it turns; upright it does not. Walking pace is steered with the bars (`turnRadius`). What it can hold,
+ *                   g·tan(tilt) or `grip`, makes fast bends wide: too fast it runs out of the road
+ *   tiltRate        how fast it is thrown over, rad/s (2.4);  tiltHeavy   the speed at which that is half of it, m/s (25)
+ *   tiltEase        how soon a lean begins and ends, 1/s (14)
+ *   rise            share of the lean the pulling engine takes out: opening up stands it up (0)
+ *   circle          share of the side grip that braking as hard as it can takes, and the engine by as much as it pulls (0)
+ *   steerBack       how fast the steering goes back to the middle when let go, 1/s (`steerRate`)
+ *   lift            radians the nose comes up when the engine pulls as hard as it can (half of `dive`)
  *   stiffness, damping   of the springs under dive, roll and bank: radians/s (9), share of critical (0.5)
  *   bounce          share of the speed into a wall that comes back, 0..1. Left out: it stops dead. Slower than 1 m/s nothing comes back
  *   scrape          share of the speed along the wall lost in a hard hit (0.2)
@@ -36,6 +45,7 @@
  * spec.camera, each left out = off: wide (degrees more at top speed), lag (seconds it trails the turn), maxLag (radians, 0.6),
  *   shake (meters at the hardest), shakeSpeed (the hit that gives that, m/s, 10), shakeSeconds (0.5),
  *   look (radians the driver's eyes turn into the bend at full lock), buzz (meters the engine shakes the seat)
+ *   rush (meters the wind trembles the picture at top speed, for either view: it is in camera.x and y)
  *   camera.heading   for getForwardYaw;  camera.wide   degrees to add to the angle of view;  camera.x, y   meters to the side and up;  camera.roll   radians
  *   camera.look   radians to add to the heading for the driver's own eyes;  camera.buzz   meters up for them */
 
@@ -177,6 +187,34 @@ function getHeavySpeed(state, input, spec, seconds) {
     return [speed + state.push * seconds - after, state.push];
 }
 
+/** Below the first it is steered with the bars, above the second by leaning, m/s */
+const Walking = 2;
+const Riding = 5;
+
+/** A motorcycle: the lean follows the bars, not at once, and the slower the faster it goes. @returns radians of heading per meter */
+function stepTilt(state, spec, seconds, push, grip) {
+    const { tilt, tiltRate = 2.4, tiltHeavy = 25, tiltEase = 14, rise = 0 } = spec.feel;
+    const speed = Math.abs(state.speed);
+    const pull = rise * clamp(push / spec.acceleration, 0, 1);
+    // to the side, m/s²: as tight as the bars go while slow, as far over as it goes when fast
+    const asked = state.steer * Math.min(speed * speed / spec.turnRadius, Gravity * Math.tan(tilt));
+    const target = state.speed > 0 ? Math.atan(asked / Gravity) * (1 - pull) : 0;
+    const isRising = Math.abs(target) < Math.abs(state.lean);
+    const most = tiltRate / (1 + speed / tiltHeavy) * (isRising ? 1 + pull : 1);
+    const count = Math.ceil(seconds * 120);
+    const step = seconds / count;
+    for (let i = 0; i < count; i++) {
+        const rate = clamp((target - state.lean) * tiltEase / 3, -most, most);
+        state.leanRate += (rate - state.leanRate) * (1 - Math.exp(-tiltEase * step));
+        state.lean += state.leanRate * step;
+    }
+    const share = state.speed > 0 ? clamp((speed - Walking) / (Riding - Walking), 0, 1) : 0;
+    const leaning = Gravity * Math.tan(clamp(state.lean, -1.3, 1.3)) / Math.max(speed * speed, Walking * Walking);
+    const curve = state.steer / spec.turnRadius * (1 - share) + leaning * share;
+    const tightest = Math.min(1 / spec.turnRadius, grip / Math.max(speed * speed, 1e-6));
+    return -clamp(curve, -tightest, tightest);
+}
+
 /** A damped spring in steps short enough to stay calm on a slow phone */
 function swing(state, name, rate, target, { stiffness = 9, damping = 0.5 }, seconds) {
     const count = Math.ceil(seconds * 120);
@@ -218,7 +256,7 @@ function getContact(pose, spec, scale, depth, moveX, moveZ) {
 
 function stepFeel(state, input, spec, seconds, scale, depth, ground) {
     const { feel } = spec;
-    const { slip = 0, handbrakeGrip = 1, align = 2, slope = 0, dive, roll, bank, bounce, scrape = 0.2, twist = 0.4, settle = 3, jolt = 0 } = feel;
+    const { slip = 0, handbrakeGrip = 1, align = 2, slope = 0, dive, roll, bank, bounce, scrape = 0.2, twist = 0.4, settle = 3, jolt = 0, tilt, circle = 0, steerBack } = feel;
     for (const name of ['slide', 'spin', 'push', 'pitch', 'pitchRate', 'roll', 'rollRate', 'leanRate', 'grade']) {
         state[name] ??= 0;
     }
@@ -237,9 +275,16 @@ function stepFeel(state, input, spec, seconds, scale, depth, ground) {
     const isLoose = slip > 0 || bounce !== undefined || handbrakeGrip < 1;
     const [speed, push] = getHeavySpeed(state, input, spec, seconds);
     state.speed = speed;
-    state.steer = towards(state.steer, clamp(input.steer, -1, 1), (spec.steerRate ?? 6) * seconds);
+    const asked = clamp(input.steer, -1, 1);
+    const isLetGo = steerBack !== undefined && Math.abs(asked) < Math.abs(state.steer) && asked * state.steer >= 0;
+    state.steer = towards(state.steer, asked, (isLetGo ? steerBack : spec.steerRate ?? 6) * seconds);
 
-    const curve = -state.steer / Math.max(spec.turnRadius, speed * speed / (spec.grip * (1 + slip)));
+    // what the tyres still hold to the side while they also brake or pull
+    const used = Math.min(0.95, circle * clamp(Math.abs(push) / spec.braking, 0, 1));
+    const sideGrip = spec.grip * (input.handbrake ? handbrakeGrip : 1) * Math.sqrt(1 - used * used);
+    const curve = tilt === undefined ?
+        -state.steer / Math.max(spec.turnRadius, speed * speed / (spec.grip * (1 + slip))) :
+        stepTilt(state, spec, seconds, push, sideGrip * (1 + slip));
     const total = speed * speed + state.slide * state.slide;
     // sine times cosine of the angle it slides at: nothing when it goes straight, forwards or backwards
     const back = total > 0.01 ? align * (input.handbrake ? handbrakeGrip : 1) * speed * state.slide / total : 0;
@@ -334,8 +379,7 @@ function stepFeel(state, input, spec, seconds, scale, depth, ground) {
     if (isLoose || state.hit) {
         state.speed = vx * sin + vz * cos;
         const slide = vx * cos - vz * sin;
-        const grip = spec.grip * (input.handbrake ? handbrakeGrip : 1);
-        state.slide = towards(slide, 0, grip * seconds);
+        state.slide = towards(slide, 0, sideGrip * seconds);
         hold = (state.slide - slide) / seconds;
     }
     state.spin *= Math.exp(-settle * seconds);
@@ -347,11 +391,16 @@ function stepFeel(state, input, spec, seconds, scale, depth, ground) {
     const side = clamp(hold / spec.grip, -1, 1);
     const thrown = clamp(kickPitch, -HardestJolt, HardestJolt) * jolt;
     const tipped = clamp(kickRoll, -HardestJolt, HardestJolt) * jolt;
-    if (dive !== undefined || jolt) {
+    if (dive !== undefined || feel.lift !== undefined || jolt) {
         state.pitchRate += thrown;
-        swing(state, 'pitch', 'pitchRate', (dive ?? 0) * clamp(-push / spec.braking, -0.5, 1), feel, seconds);
+        const nose = feel.lift !== undefined && push > 0 ?
+            -feel.lift * clamp(push / spec.acceleration, 0, 1) :
+            (dive ?? 0) * clamp(-push / spec.braking, -0.5, 1);
+        swing(state, 'pitch', 'pitchRate', nose, feel, seconds);
     }
-    if (bank !== undefined) {
+    if (tilt !== undefined) {
+        state.leanRate += tipped;
+    } else if (bank !== undefined) {
         state.leanRate += tipped;
         swing(state, 'lean', 'leanRate', -bank * side, feel, seconds);
     } else {
@@ -371,7 +420,7 @@ export function createDriveCamera({ heading }) {
 
 /** One frame of the camera's weight, after stepDrive */
 export function stepDriveCamera(camera, state, spec, seconds) {
-    const { wide = 0, lag = 0, maxLag = 0.6, shake = 0, shakeSpeed = 10, shakeSeconds = 0.5, look = 0, buzz = 0 } = spec.camera ?? {};
+    const { wide = 0, lag = 0, maxLag = 0.6, shake = 0, shakeSpeed = 10, shakeSeconds = 0.5, look = 0, buzz = 0, rush = 0 } = spec.camera ?? {};
     const behind = (state.heading - camera.heading) * (lag > 0 ? Math.exp(-seconds / lag) : 0);
     camera.heading = state.heading - clamp(behind, -maxLag, maxLag);
     const fast = clamp(Math.hypot(state.speed, state.slide ?? 0) / spec.maxSpeed, 0, 1);
@@ -383,8 +432,9 @@ export function stepDriveCamera(camera, state, spec, seconds) {
     const force = shake * camera.shock * camera.shock;
     // uneven waves instead of chance: the same hit looks the same twice
     const wave = (a, b) => (Math.sin(camera.time * a) + Math.sin(camera.time * b + 1.3)) / 2;
-    camera.x = force * wave(61, 97);
-    camera.y = force * wave(73, 113);
+    const wind = rush * fast * fast;
+    camera.x = force * wave(61, 97) + (wind && wind * wave(83, 131));
+    camera.y = force * wave(73, 113) + (wind && wind * wave(109, 71));
     camera.roll = force * 0.15 * wave(53, 83);
     // into the bend only while rolling forward, and straight again as the wheel comes back
     const into = -(state.steer ?? 0) * look * clamp(state.speed / 3, 0, 1);

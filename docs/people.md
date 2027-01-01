@@ -35,6 +35,16 @@ if (hit > 6) crash(state.hit);                                // {speed, x, z（
 const view = getChaseCamera(state, car, y, getForwardYaw(camera.heading), pitch, scale, isBlocked);   // 再加 camera.x、camera.y、camera.roll，視角加 camera.wide 度
 ```
 
+重機（大型機車）用 `tilt` 代替 `bank`：先壓車、車才轉，速度越快左右翻越慢；太快就往外推；開油門會自己立起來；邊煞邊轉抓地變少。走路速度才靠龍頭。
+
+```js
+const moto = { ...spec, maxSpeed: 33, grip: 9.5, turnRadius: 3.4, steerRate: 2.5,   // steerRate、steerBack：按住、放開方向鍵多快，鍵盤也有漸進
+  feel: { ...feel, roll: undefined, slip: .06, tilt: .785, tiltRate: 3.2, tiltHeavy: 30, rise: .2, circle: .5, steerBack: 4, dive: .09, lift: .07 },
+  camera: { wide: 24, look: .3, rush: .007 } };                                   // rush：高速的細震，在 camera.x、camera.y
+```
+
+- 角度一樣在 `state.lean`；視線先看向彎內用 `camera.look`，地平線要斜多少由遊戲決定。
+- 出了路面抓地變差：遊戲傳 `{ ...moto, grip: moto.grip * .6 }` 進 `stepDrive`。
 - `depth` 要說得出「多深」，反彈方向才準；只會回答有沒有撞到的，就照原路彈回去。
 - 撞多大力算摔車、扣多少體力由遊戲決定，這裡只回報力道和方向。
 
@@ -192,6 +202,7 @@ const f = free.step({ depth, pitch, dive, up, forward }, seconds);       // forw
 - 染軍隊顏色連臉一起染紅：`horde` 用 `tinted` 指定哪些部位染。
 - 車貼著牆一直磨，每一小步都准許多深一點點，磨久了就鑽進牆裡：已經碰到時不准再深（`drive` 的 `feel`）。
 - 上坡起步被坡度往後拉一點點，就被當成「正在倒車」一直踩煞車，永遠起不了步：引擎直接跟坡度對拉，煞車和阻力才是先拉再擋（`drive` 的 `feel`）。
+- 重機用「方向直接決定轉多少、傾角跟著側向力走」（`bank`），鍵盤一按一放每下都扭一次車頭：改成方向決定壓車、壓車決定轉彎（`tilt`），同一條山路車頭的抖動剩十分之一。
 - 倒地的人剛好碰到路緣或樓梯邊，一步之內被推出十幾公分，等於用槍打出去：推出的速度要有上限，畫面上另外把整個人抬到地面上（`ragdoll`）。
 - 倒地的人卡在樓梯邊一直抖，永遠不算停：除了看速度，也要看一秒內有沒有真的移動（`ragdoll`）。
 - 爬起來時每格把 `man.x` 改成屁股的位置，`motion` 就以為他在走，越走越遠：人的位置定在要站的地方，只動骨頭（`ragdoll`）。
