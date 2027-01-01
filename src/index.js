@@ -76,3 +76,4 @@ export * from './net/boardview.js';
 export * from './control/spots.js';
 export * from './control/view/sideways.js';
 export * from './control/view/homepage.js';
+export * from './world/sea/seawaves.js';

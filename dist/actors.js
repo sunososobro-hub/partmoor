@@ -1,4 +1,4 @@
-/* partmoor 0.57.0 actors | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.58.0 actors | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Who is in the picture and in which state, on top of `motion`: a game asks for everybody again in every frame, this keeps one body with bones
@@ -83,5 +83,5 @@ function createActors(motion, { getHeight = () => null, forget = 240, slopeReach
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { createActors });
-P.parts.actors = '0.57.0';
+P.parts.actors = '0.58.0';
 })();
