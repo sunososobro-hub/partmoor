@@ -1,4 +1,4 @@
-/* partmoor 0.58.0 sideways | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.59.0 sideways | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* A phone shows the game sideways even where the page stays upright (portrait lock, a browser inside another app): the
@@ -600,5 +600,5 @@ function createSideways(opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { SIDEWAYS_DEFAULTS, toPicture, toPage, toPictureMove, turnMatrix, isTurnNeeded, swapMedia, isAboutShape, createSideFinder, createSideways });
-P.parts.sideways = '0.58.0';
+P.parts.sideways = '0.59.0';
 })();
