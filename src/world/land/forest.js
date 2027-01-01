@@ -10,5 +10,6 @@ export { forestRules, forestLevels } from './forest/rules.js';
 export { loadForestPlants } from './forest/plants.js';
 export { createForest } from './forest/area.js';
 export { createForestAround } from './forest/around.js';
+export { FOREST_DISTANT } from './forest/distant.js';
 export { BANK_PLANTS, BANK_STONES, bankRules } from './forest/bank.js';
 export { forestCanopy, createForestGround } from './forest/canopy.js';

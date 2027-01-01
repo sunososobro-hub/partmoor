@@ -3,10 +3,13 @@
 /**
  * The crowns of a wood as they look from far away, for a ground material of your own; `createForestGround` is made with it.
  * @param {object} o  sun = a vec3 node that points to the sun;  size  6.2, metres from crown to crown
+ *   soft  [.35, 1.1], pixels of how many crowns' width: from the first on single crowns are lost in the mean, from the second on there are none. Smaller = calmer far away
+ *   hold  0..1, 0 = as it always was: a slope that lies with its back to the sun holds the light off its crowns too. Without it a whole hillside in its own shade sparkles where no shadow map reaches
+ *   patchy  0..1: groups of trees of 20 and 60 metres, lighter and darker, stay where the single crowns are lost
  * @returns {{crowns(xz, normal, pixel), wave(p)}}  crowns: xz = vec2, metres; normal = of the land, in the world; pixel = metres one pixel covers, needed inside a branch
  *   -> {colour (linear), normal (world), lit 0..1 = how much sun gets there}. wave = smooth noise 0..1, one bump per unit
  */
-export function forestCanopy(THREE, TSL, { sun, size = 6.2 }) {
+export function forestCanopy(THREE, TSL, { sun, size = 6.2, soft: [clear, lost] = [.35, 1.1], hold = 0, patchy = 0 }) {
   const { Fn, vec2, vec3, vec4, float, mix, smoothstep } = TSL, k = 1 / size;
   const chance = Fn(([c]) => { const a = vec3(c.x, c.y, c.x).mul(vec3(.1031, .1030, .0973)).fract().toVar(); a.addAssign(a.dot(a.yzx.add(33.33))); return a.xxy.add(a.yzz).mul(a.zyx).fract(); });
   /** the highest crown over a point: x = height 0..1, yz = which way its surface leans, w = a number of its own */
@@ -17,14 +20,17 @@ export function forestCanopy(THREE, TSL, { sun, size = 6.2 }) {
   });
   const wave = Fn(([p]) => { const i = p.floor(), f = p.fract(), t = f.mul(f).mul(float(3).sub(f.mul(2))); return mix(mix(chance(i).x, chance(i.add(vec2(1, 0))).x, t.x), mix(chance(i.add(vec2(0, 1))).x, chance(i.add(vec2(1, 1))).x, t.x), t.y); });
   return { wave, crowns(xz, normal, pixel) {
-    const q = xz.mul(k).toVar(), p = q.add(vec2(wave(q.mul(3.1)), wave(q.mul(3.1).add(37))).sub(.5).mul(.42)).toVar(), px = pixel ? pixel.mul(k) : q.dFdx().length().max(q.dFdy().length()), soft = smoothstep(.35, 1.1, px).toVar();
+    const q = xz.mul(k).toVar(), p = q.add(vec2(wave(q.mul(3.1)), wave(q.mul(3.1).add(37))).sub(.5).mul(.42)).toVar(), px = pixel ? pixel.mul(k) : q.dFdx().length().max(q.dFdy().length()), soft = smoothstep(clear, lost, px).toVar();
     const a = crowns(p).toVar(), b = crowns(p.mul(3.7).add(a.w.mul(17))).toVar(), h = a.x.add(b.x.sub(.55).mul(.30)).toVar(), flat = sun.xz.normalize(), rise = sun.y.div(sun.xz.length().max(.05));
     // is there a higher crown between here and the sun?
     let lit = float(1); for (const s of [.45, 1.0]) lit = lit.mul(float(1).sub(smoothstep(-.02, .22, crowns(p.add(flat.mul(s))).x.sub(h).sub(rise.mul(s * .62))).mul(.8)));
     const deep = smoothstep(.12, .80, h), patch = wave(xz.div(58)), warm = mix(vec3(1.12, 1.04, .76), vec3(.80, .97, .98), a.w.mul(.6).add(patch.mul(.4)));
     const c = vec3(.060, .087, .0245).mul(warm).mul(a.w.mul(7.7).fract().mul(.42).add(.80)).mul(deep.mul(.92).add(.22)).mul(b.x.mul(.95).add(.42));
-    const mean = vec3(.049, .071, .0205).mul(mix(vec3(1.10, 1.02, .85), vec3(.90, .98, 1.0), patch)), n = normal.mul(.9).add(vec3(a.y.add(b.y.mul(.7)), .25, a.z.add(b.z.mul(.7)))).normalize();
-    return { colour: mix(c, mean, soft).toVar(), normal: mix(n, normal, soft.mul(.8)).normalize().toVar(), lit: mix(lit, .72, soft).toVar() };
+    const groups = patchy ? mix(1, wave(xz.div(21).add(5)).mul(.6).add(wave(xz.div(63).add(41)).mul(.55)).add(.42), float(patchy)) : 1;
+    const mean = vec3(.049, .071, .0205).mul(mix(vec3(1.10, 1.02, .85), vec3(.90, .98, 1.0), patch)), n = normal.mul(.9).add(vec3(a.y.add(b.y.mul(.7)), .25, a.z.add(b.z.mul(.7)))).normalize(), round = mix(n, normal, soft.mul(.8)).normalize().toVar();
+    // no crown gets much more sun than its hillside does
+    if (hold) { const hill = normal.dot(sun).max(0), over = round.dot(sun).sub(hill.mul(1.2).add(smoothstep(0, .25, hill).mul(.2))).max(0); round.assign(round.sub(sun.mul(over.mul(hold))).normalize()); }
+    return { colour: mix(c, mean, soft).mul(groups).toVar(), normal: round, lit: mix(lit, .72, soft).toVar() };
   } };
 }
 
