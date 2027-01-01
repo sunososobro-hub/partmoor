@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>斷線紀錄</title>
+<style>html,body{margin:0;background:#17303a;color:#fff;font:15px/1.6 system-ui,sans-serif}body{padding:12px calc(16px + env(safe-area-inset-right)) 16px calc(16px + env(safe-area-inset-left))}button{font:inherit;min-height:44px;padding:8px 18px;border:0;border-radius:8px;background:#ffd76a;color:#222}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<button id="lose">當作斷線</button><pre id="t"></pre>
+<script src="../dist/startlog.js"></script><script src="../dist/scrub.js"></script><script src="../dist/lossrecord.js"></script>
+<script>
+const P = Partmoor, t = document.getElementById('t'), log = P.createStartLog('loss-demo');
+const loss = P.createLossRecord('loss-demo', { clean: P.scrubText, log, read: () => ({ textureMB: 128, textures: 40 }), state: () => ['示範'] });
+window.demo = { loss };
+t.textContent = loss.last ? loss.last.text : '還沒有紀錄';
+document.getElementById('lose').onclick = () => { loss.play(1); loss.mark('water'); t.textContent = loss.close('GPU lost at https://example.com/?player=zzfake 25.0339,121.5644 zzfake@example.com 0900000000').text; };
+</script>

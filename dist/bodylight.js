@@ -1,4 +1,4 @@
-/* partmoor 0.47.0 bodylight | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.48.0 bodylight | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* How light falls on a body: skin, cloth and hair each in their own way, in one material, so a person stays one draw with one shader.
@@ -60,5 +60,5 @@ function addBodyLight(THREE, TSL, material, { skin = 0, cloth = 0, hair = 0, str
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { BODY_LIGHT, addBodyLight });
-P.parts.bodylight = '0.47.0';
+P.parts.bodylight = '0.48.0';
 })();
