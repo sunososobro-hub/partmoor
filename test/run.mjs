@@ -23,7 +23,7 @@ export const SMOKE = ['loader', 'dash', 'webgpu'];
 export const BATCHES = 7;
 
 // A change here can break any of them
-const SHARED = /^(src\/base\/|tools\/|scripts\/(build|layout)\.mjs$|\.github\/|loader\.js$|package(-lock)?\.json$|test\/(run|touched)\.mjs$)/;
+const SHARED = /^(src\/base\/|tools\/|scripts\/(build|layout|strip)\.mjs$|\.github\/|loader\.js$|package(-lock)?\.json$|test\/(run|touched)\.mjs$)/;
 // No browser test reads these; `npm test` looks after them
 const NO_BROWSER = /^(docs\/[^/]+\.md|[^/]+\.md|LICENSE|NOTICE|\.gitignore|versions\.json|demo\/[^/]+\.jpg|server\/[^/]+\.js|test\/[^/]+\.test\.js|scripts\/(quota-check|release|reuse-check|vendor)\.mjs)$/;
 
