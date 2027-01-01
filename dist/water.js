@@ -324,6 +324,8 @@ function rippleNoise(size = 256) {
  *          .shore          metres to the bank; below 0 is land and is discarded unless clip is false. Leave it out far from banks (1000)
  *          .strength       how high the waves stand (1)
  *          .depth          the depth of what was drawn before the water, a texture node from drawnBefore. Foam round stones and pillars
+ *          .waves          { slope, foam, roughness } of a sea that rises, from createSeaWaves().waves() (seawaves): mirror and light follow the waves, and
+ *                          crests turn white. The vertices must be moved by its offset. Without it the water is level
  *          .behind         the colours of the same: with depth, the water mirrors what is on the screen. What is not (behind the camera, hidden, outside
  *                          the picture) fades to the sky. The water must be drawn after the rest (material.transparent = true), toEye must be true
  *                          metres, the camera a perspective one, the depth not logarithmic
@@ -404,7 +406,7 @@ function clearWaterNodes(TSL) {
     return found;
   };
 
-  const surface = ({ picture, at, time, toEye, sky, strength = 1, flow = [0, 0], slope = 0, shore = 1000, clip = true, depth: drawn, behind }, look = {}) => {
+  const surface = ({ picture, at, time, toEye, sky, strength = 1, flow = [0, 0], slope = 0, shore = 1000, clip = true, depth: drawn, behind, waves }, look = {}) => {
     const o = { ...CLEAR_WATER, ...look }, p = vec2(at).toVar(), t = float(time), bank = float(shore).toVar(), steep = float(slope).max(0).toVar(), run = pair(flow).toVar();
     if (clip) Discard(bank.lessThan(0));
     const pixel = fwidth(p).length().toVar(), way = vec3(toEye), away = way.length().toVar(), V = way.div(away.max(.01)).toVar();
@@ -420,7 +422,8 @@ function clearWaterNodes(TSL) {
     const windy = smoothstep(float(o.calm).sub(.14), float(o.calm).add(.2), patch.z.mul(.62).add(patch.w.mul(.38))).max(smoothstep(.05, .3, steep)).toVar();
     const lee = smoothstep(-.3, 3.5, bank).mul(.65).add(.35);
     const [h0, h1, h2] = o.heights;
-    const tilt = long.mul(h0).add(small.mul(mix(float(h1).mul(.4), h1, windy))).add(fine.mul(mix(float(h2).mul(.15), h2, windy))).mul(lee).mul(steep.mul(1.6).add(1).min(2)).mul(strength).toVar();
+    const ripples = long.mul(h0).add(small.mul(mix(float(h1).mul(.4), h1, windy))).add(fine.mul(mix(float(h2).mul(.15), h2, windy))).mul(lee).mul(steep.mul(1.6).add(1).min(2)).mul(strength);
+    const tilt = (waves ? ripples.add(waves.slope) : ripples).toVar();
     const normal = vec3(tilt.x.negate(), 1, tilt.y.negate()).normalize().toVar();
 
     // green over the shelf, blue where it drops away, darker again further out. The edge between them wanders
@@ -448,6 +451,11 @@ function clearWaterNodes(TSL) {
       const beat = p.dot(vec2(1.72, 1.16)).add(t.mul(.9)).sin().mul(.17).add(.85);
       white = white.max(smoothstep(.3, .62, near.mul(beat).mul(torn.mul(.8).add(.4))).mul(.85).mul(o.contact));
     }
+    if (waves) {
+      // thick where a crest has just broken, torn into lace as it fades
+      const cover = float(waves.foam).clamp(0, 1).toVar(), lace = texture(picture, p.add(small).div(vec2(7.3, 5.1))).w.mul(.55).add(texture(picture, p.add(fine.mul(.2)).div(1.9)).z.mul(.45)), soft = pixel.mul(.3).add(.06).min(.3);
+      white = white.max(smoothstep(soft.negate(), soft.add(.05), cover.sub(lace.sub(.5).mul(2.2).add(.5).clamp(.02, .98))).mul(smoothstep(0, .25, cover)).mul(.92));
+    }
     const foam = white.clamp(0, 1).toVar();
 
     // Schlick, with the ripples too small to be seen taken in: far away they turn the mirror towards the eye
@@ -468,7 +476,7 @@ function clearWaterNodes(TSL) {
     return {
       color: mix(water.mul(mirror.oneMinus()), tint(o.foam), foam), light, normal, foam,
       // ripples that a pixel swallows would leave a glaring sheet under the sun
-      roughness: mix(float(o.roughness).add(smoothstep(.03, .8, pixel).mul(.2)), o.foamRoughness, foam),
+      roughness: mix(waves ? float(o.roughness).max(waves.roughness) : float(o.roughness).add(smoothstep(.03, .8, pixel).mul(.2)), o.foamRoughness, foam),
     };
   };
   // The kind of depth must be the very one that is drawn into, or the graphics card refuses to copy it and nothing is seen: three.js r188 always makes the plain one

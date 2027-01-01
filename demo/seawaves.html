@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>partmoor 會起伏的海</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:15px system-ui,sans-serif}canvas{display:block;touch-action:none}#bar{position:fixed;left:8px;right:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;text-shadow:0 1px 3px #000;max-width:760px}button{font:inherit;padding:10px 12px;border:0;border-radius:8px;background:#f0e2bd;color:#2a2010}label{display:flex;align-items:center;gap:6px}input{width:110px;height:32px}b{min-width:3.4em;font-weight:500}#n{font-size:13px}@media(max-height:480px){#bar{max-width:none}input{width:84px}button{padding:8px 10px}}</style>
+<div id="bar"><button data-p="0">平靜</button><button data-p="1">普通</button><button data-p="2">大浪</button><button id="view">換位置</button>
+<label>風 <input id="wind" type="range" min="0" max="20" step=".5"><b></b></label><label>湧浪 <input id="swell" type="range" min="0" max="5" step=".1"><b></b></label><span id="n"></span></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js"}}</script>
+<script type="module">
+// 網址參數：?gl=1 走 WebGL 2、?tier=light|full、?sea=0|1|2、?view=0|1|2、?still=秒 停在那一刻、?dpr=1、?target=1 畫進 RenderTarget 再貼出來（沒有螢幕的 WebGPU 拍照用）
+import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';
+import { clearWaterNodes, rippleNoise, createSeaWaves, seaSheet } from '../src/index.js';
+const q = new URLSearchParams(location.search), phone = matchMedia('(pointer: coarse)').matches;
+const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: q.has('gl') }); await renderer.init(); document.body.prepend(renderer.domElement); renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const { Fn, positionGeometry, positionWorld, cameraPosition, cameraViewMatrix, uniform, attribute, property, float, vec2, vec3, vec4, mix, max, smoothstep, normalize } = TSL;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .2, 9000), horizon = new THREE.Color('#c9d8df'), zenith = new THREE.Color('#5f8fc0'), toSun = new THREE.Vector3(-.35, .42, -1).normalize();
+const sky = { horizon: vec3(horizon.r, horizon.g, horizon.b), zenith: vec3(zenith.r, zenith.g, zenith.b) };
+scene.backgroundNode = Fn(() => { const d = TSL.positionWorldDirection.normalize(), s = d.dot(vec3(...toSun)).max(0); return vec4(mix(sky.horizon, sky.zenith, d.y.max(0).pow(.55)).add(vec3(1, .85, .6).mul(s.pow(900).mul(8).add(s.pow(12).mul(.25)))), 1); })();
+scene.fog = new THREE.Fog(horizon, 900, 7000);
+const sun = new THREE.DirectionalLight('#fff0d6', 3); sun.position.copy(toSun); scene.add(sun, new THREE.HemisphereLight('#cfe4ff', '#6a6248', 1.2));
+const lit = (color, more) => new THREE.MeshStandardNodeMaterial({ color, roughness: .9, ...more }), put = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); scene.add(o); return o; };
+
+// 沙灘在 x = 60，往 -x 每公尺深 6 公分、最深 35 公尺；碼頭是一道實心的牆，z 在 -34 到 -28，從岸上伸到 x = 5，頂面高 2 公尺
+const depthAt = x => Math.min(35, (60 - x) * .06), PIER = { x: 45, z: -31, w: 80, d: 6, top: 2 };
+const wallAt = (x, z) => { const a = Math.abs(x - PIER.x) - PIER.w / 2, b = Math.abs(z - PIER.z) - PIER.d / 2; return Math.hypot(Math.max(a, 0), Math.max(b, 0)) + Math.min(Math.max(a, b), 0); };
+const depthNode = p => float(60).sub(p.x).mul(.06).min(35), wallNode = p => { const e = p.sub(vec2(PIER.x, PIER.z)).abs().sub(vec2(PIER.w / 2, PIER.d / 2)).toVar(); return e.max(0).length().add(e.x.max(e.y).min(0)); };
+const land = new THREE.PlaneGeometry(500, 900, 250, 2).rotateX(-Math.PI / 2), lp = land.attributes.position; for (let i = 0; i < lp.count; i++) lp.setY(i, Math.min(6, -depthAt(lp.getX(i)))); land.computeVertexNormals(); scene.add(new THREE.Mesh(land, lit('#c9b88e')));
+put(new THREE.BoxGeometry(PIER.w, 8, PIER.d), lit('#a5a299'), PIER.x, PIER.top - 4, PIER.z);
+const buoy = new THREE.Group(); buoy.add(new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, .7, 24), lit('#d8481f')), new THREE.Mesh(new THREE.CylinderGeometry(.12, .35, 2.4, 12).translate(0, 1.4, 0), lit('#f0efe8'))); scene.add(buoy);
+
+const SEAS = [{ windSpeed: 2.5, swellHeight: .3, swellPeriod: 7 }, { windSpeed: 7, swellHeight: 1.8, swellPeriod: 8.8 }, { windSpeed: 15, swellHeight: 3.5, swellPeriod: 11 }];
+const sea = createSeaWaves(THREE, TSL, { renderer, tier: q.get('tier') || (phone ? 'light' : 'auto'), windFrom: 300, swellFrom: 330, ...SEAS[+(q.get('sea') || 1)] });
+const picture = new THREE.DataTexture(rippleNoise(256), 256, 256, THREE.RGBAFormat); picture.wrapS = picture.wrapT = THREE.RepeatWrapping; picture.magFilter = THREE.LinearFilter; picture.minFilter = THREE.LinearMipmapLinearFilter; picture.generateMipmaps = true; picture.anisotropy = 4; picture.needsUpdate = true;
+const sheet = seaSheet({ around: phone ? 96 : 200, far: 7000, near: phone ? .6 : .35 }), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(sheet.position, 3)); g.setAttribute('spacing', new THREE.BufferAttribute(sheet.spacing, 1)); g.setIndex(new THREE.BufferAttribute(sheet.index, 1));
+const center = uniform(new THREE.Vector2()), time = uniform(0), water = clearWaterNodes(TSL), m = new THREE.MeshStandardNodeMaterial();
+{
+  const at = positionGeometry.xz.add(center), waves = sea.waves({ at, waterDepth: depthNode(at), shore: wallNode(at), spacing: attribute('spacing', 'float') });
+  const light = property('vec3', 'waterLight'), rough = property('float', 'waterRough'), normal = property('vec3', 'waterNormal');
+  m.positionNode = vec3(at.x, 0, at.y).add(waves.offset);
+  m.colorNode = Fn(() => {
+    const p = positionWorld.xz.toVar(), s = water.surface({ picture, at: p, time, toEye: cameraPosition.sub(positionWorld), sky, shore: depthNode(p).mul(6), waves, clip: false, strength: sea.tier === 'full' ? .5 : 1 }, { bank: 0, strands: 0, drift: [.35, .5] });
+    light.assign(s.light); rough.assign(s.roughness); normal.assign(s.normal); return vec4(s.color.pow(2.2), 1);
+  })();
+  m.emissiveNode = light; m.roughnessNode = rough; m.metalnessNode = float(0); m.normalNode = cameraViewMatrix.mul(vec4(normal, 0)).xyz.normalize();
+}
+const sheetMesh = new THREE.Mesh(g, m); sheetMesh.frustumCulled = false; scene.add(sheetMesh);
+
+const wind = document.getElementById('wind'), swell = document.getElementById('swell');
+const show = () => { const s = sea.settings; wind.value = s.windSpeed; swell.value = s.swellHeight; wind.nextElementSibling.textContent = s.windSpeed + ' m/s'; swell.nextElementSibling.textContent = s.swellHeight + ' m'; };
+wind.oninput = () => { sea.set({ windSpeed: +wind.value }); show(); }; swell.oninput = () => { sea.set({ swellHeight: +swell.value }); show(); };
+for (const b of document.querySelectorAll('button[data-p]')) b.onclick = () => { sea.set(SEAS[b.dataset.p]); show(); }; show();
+// 外海、沙灘、碼頭
+const VIEWS = [[-420, 5, 0, -.06, 0, -424, -22], [40, 3.2, 6, -.13, .55, 14, -12], [22, 4.6, -12, -.2, .1, 14, -24]];
+let view = +(q.get('view') || 0), pitch, yaw, drag = null; const go = () => { const [x, y, z, p, w, bx, bz] = VIEWS[view]; camera.position.set(x, y, z); pitch = p; yaw = w; buoy.position.set(bx, 0, bz); }; go();
+document.getElementById('view').onclick = () => { view = (view + 1) % VIEWS.length; go(); };
+renderer.domElement.onpointerdown = e => { drag = [e.clientX, e.clientY]; renderer.domElement.setPointerCapture(e.pointerId); };
+renderer.domElement.onpointermove = e => { if (!drag) return; yaw += (e.clientX - drag[0]) * .005; pitch = Math.max(-1.4, Math.min(1.4, pitch + (e.clientY - drag[1]) * .005)); drag = [e.clientX, e.clientY]; };
+renderer.domElement.onpointerup = renderer.domElement.onpointercancel = () => { drag = null; };
+const resize = () => { renderer.setPixelRatio(+(q.get('dpr') || Math.min(2, devicePixelRatio))); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 72 : 55; camera.updateProjectionMatrix(); };
+addEventListener('resize', resize); resize();
+const up = new THREE.Vector3(0, 1, 0), lean = new THREE.Vector3();
+function step(dt) {
+  time.value += dt; center.value.set(camera.position.x, camera.position.z); sea.update(dt, camera.position.x, camera.position.z);
+  const { x, z } = buoy.position, w = sea.surfaceAt(x, z, { waterDepth: depthAt(x), shore: wallAt(x, z) }); buoy.position.y = w.height; buoy.quaternion.setFromUnitVectors(up, lean.fromArray(w.normal)); camera.rotation.set(pitch, yaw, 0, 'YXZ');
+}
+const frame = dt => { step(dt); renderer.render(scene, camera); };
+window.demo = { THREE, TSL, renderer, scene, camera, sea, buoy, sheetMesh, depthAt, wallAt, step, frame, go: n => { view = n; go(); } };
+const n = document.getElementById('n'); let ms = 16, shown = 0, last = 0;
+if (q.has('still')) {
+  const until = +q.get('still') || 20; sea.seconds = until - 6; time.value = until - 6; for (let i = 0; i < 60; i++) step(.1);
+  if (q.has('target')) {
+    // 沒有螢幕時 WebGPU 的畫布是空的：畫進自己的圖，讀回來貼到 2D 畫布
+    const W = renderer.domElement.width, H = renderer.domElement.height, rt = new THREE.RenderTarget(W, H, { samples: 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace; renderer.setRenderTarget(rt); renderer.render(scene, camera); renderer.setRenderTarget(null);
+    const d = await renderer.readRenderTargetPixelsAsync(rt, 0, 0, W, H), row = d.length / H, c = document.createElement('canvas'); c.width = W; c.height = H; c.style.cssText = `position:fixed;inset:0;width:${innerWidth}px;height:${innerHeight}px;z-index:-1`; const k = c.getContext('2d'), i = k.createImageData(W, H);
+    for (let y = 0; y < H; y++) i.data.set(d.subarray(y * row, y * row + W * 4), (renderer.backend.isWebGPUBackend ? y : H - 1 - y) * W * 4); for (let j = 3; j < i.data.length; j += 4) i.data[j] = 255; k.putImageData(i, 0, 0); renderer.domElement.style.display = 'none'; document.body.prepend(c);
+  } else { renderer.render(scene, camera); await new Promise(f => setTimeout(f, 100)); renderer.render(scene, camera); }
+  n.textContent = `${renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'}，${sea.tier}`; document.title = 'ready';
+} else renderer.setAnimationLoop(t => { const gone = t - last; last = t; frame(Math.min(.1, gone / 1000 || 0)); ms += (Math.min(200, gone) - ms) * .05; if (t - shown > 500) { shown = t; n.textContent = `${renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'}，${sea.tier}，一格 ${ms.toFixed(1)} 毫秒`; } });
+</script>
