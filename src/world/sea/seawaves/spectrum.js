@@ -126,14 +126,16 @@ export function patchWaves(state, seed = 1) {
     // a narrow swell falls between the points of a patch: bring it back to what it has to have
     const back = seen > 0 ? one.energy / seen : 0; for (let i = 0; i < n; i++) sums[i] += part[i] * back;
   }
-  const found = [];
+  // the highest first: size and number in one number, which sorts many times faster than a list of lists.
+  const keys = new Float64Array(n); let much = 0;
   for (let i = 0, j = 0; i < n; i++, j += 10) {
     if (!(sums[i] > 1e-16)) continue;
-    const size = Math.sqrt(sums[i] / 2) * state.scale, cell = all[j] * 4, other = all[j + 1] * 4, re = size * all[j + 8], im = size * all[j + 9], w = inLoop(all[j + 7]);
-    start[cell] = re; start[cell + 1] = im; start[other + 2] = re; start[other + 3] = -im;
-    found.push([all[j + 2], all[j + 3], w, re, im, size]);
+    const size = Math.sqrt(sums[i] / 2) * state.scale, cell = all[j] * 4, other = all[j + 1] * 4, re = size * all[j + 8], im = size * all[j + 9];
+    start[cell] = re; start[cell + 1] = im; start[other + 2] = re; start[other + 3] = -im; keys[much++] = -(Math.round(size * 1e9) * 65536 + i);
   }
-  return { start, found: waveRows(found.sort((a, b) => b[5] - a[5])) };
+  const order = keys.subarray(0, much).sort(), found = new Float64Array(much * WAVE);
+  for (let m = 0, to = 0; m < much; m++, to += WAVE) { const j = (-order[m] % 65536) * 10, cell = all[j] * 4; found[to] = all[j + 2]; found[to + 1] = all[j + 3]; found[to + 2] = inLoop(all[j + 7]); found[to + 3] = start[cell]; found[to + 4] = start[cell + 1]; found[to + 5] = 1 / all[j + 4]; }
+  return { start, found };
 }
 export const WAVE = 6;   // kx, kz, omega, real and imaginary part at time 0, 1 / k
 const waveRows = list => Float64Array.from(list.flatMap(([kx, kz, w, re, im]) => [kx, kz, w, re, im, 1 / Math.hypot(kx, kz)]));

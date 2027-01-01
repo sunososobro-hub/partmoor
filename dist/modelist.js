@@ -1,4 +1,4 @@
-/* partmoor 0.55.0 modelist | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.57.0 modelist | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* The mode list of a home page: one big word per mode, one under the other, the chosen one on a slanted block of colour with a line
@@ -204,5 +204,5 @@ function createModeList(opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { MODE_LIST_DEFAULTS, nextMode, createModeList });
-P.parts.modelist = '0.55.0';
+P.parts.modelist = '0.57.0';
 })();

@@ -19,8 +19,9 @@ export function createSeaWaves(THREE, TSL, { renderer = null, tier = 'auto', ...
   if (tier === 'full' && !can) console.warn('partmoor seawaves: no compute shaders here (WebGPU and three.js r183 or newer are needed), the light sea is used');
   const { Fn, float, vec2, vec3, varyingProperty, uniform, uniformArray, fwidth, smoothstep, mix, int } = TSL;
   const engine = full ? fullWaves(THREE, TSL, o) : lightWaves(THREE, TSL, o), height = uniform(1), steepList = Array(14).fill(0), steep = uniformArray(steepList, 'float');
-  let state, rows, seconds = 0, left = 0, ox = 0, oz = 0, px = 0, pz = 0;
+  let state, rows, seconds = 0, left = 0, ox = 0, oz = 0, px = 0, pz = 0, changed = 0, waiting = false;
   const change = () => {
+    changed = seconds; waiting = false;
     state = seaState(o); height.value = Math.max(.05, state.height); state.steep.forEach((v, i) => { steepList[i] = v; });
     if (full) { const waves = patchWaves(state, o.seed); rows = waves.found; engine.change(waves, o); left = Math.sqrt(energyFrom(rows, o.heightWaves)); }
     else { engine.change(fewWaves(state, o.waves, o.seed), o, px + ox, pz + oz); rows = engine.rows; engine.update(seconds, ox, oz); }
@@ -33,8 +34,9 @@ export function createSeaWaves(THREE, TSL, { renderer = null, tier = 'auto', ...
   };
   const sea = {
     tier: full ? 'full' : 'light',
-    /** Change the weather while it goes on: any of LIVE. What is not a number is left out, so a report with holes does no harm */
-    set(next) { let is = false; for (const k of LIVE) if (Number.isFinite(next[k]) && o[k] !== next[k]) { o[k] = next[k]; is = true; } if (is) change(); return sea; },
+    /** Change the weather while it goes on: any of LIVE. May be called every frame (weather turns slowly): the waves are worked out anew at most twice a second.
+     *  What is not a number is left out, so a report with holes does no harm */
+    set(next) { let is = false; for (const k of LIVE) if (Number.isFinite(next[k]) && o[k] !== next[k]) { o[k] = next[k]; is = true; } if (is) { if (Math.abs(seconds - changed) >= .5) change(); else waiting = true; } return sea; },
     get settings() { return { ...o }; },
     /** Significant height of the whole sea, metres: about the mean of the highest third of the waves, from trough to crest */
     get height() { return state.height; },
@@ -42,7 +44,7 @@ export function createSeaWaves(THREE, TSL, { renderer = null, tier = 'auto', ...
     get heightError() { return left; },
     get seconds() { return seconds; }, set seconds(v) { seconds = v; if (!full) engine.update(seconds, ox, oz); },
     /** Once per frame, before drawing. x, z: where the player is */
-    update(dt, x = 0, z = 0) { seconds += dt; px = x; pz = z; if (full) engine.update(renderer, seconds, dt, x, z, ox, oz); else engine.update(seconds, ox, oz); },
+    update(dt, x = 0, z = 0) { seconds += dt; px = x; pz = z; if (waiting && Math.abs(seconds - changed) >= .5) change(); if (full) engine.update(renderer, seconds, dt, x, z, ox, oz); else engine.update(seconds, ox, oz); },
     /** For a map whose [0, 0] moves: where it lies in a place that never moves */
     setOrigin(x, z) { ox = x; oz = z; if (!full) engine.update(seconds, ox, oz); },
     /** For a material. Metres, nodes or numbers:

@@ -46,6 +46,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `water`（`flowWaterNodes`） | 流動水面：每處各自的流向和坡度，波紋、亮暗條紋、白水、貼岸泡沫，遠海接得上；只畫表面，回傳顏色、粗糙度、法線給遊戲的材質。顏色和流速都能調。水在哪、多高、往哪流由遊戲決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer`；靜水和顏色源自 Streets GL（MIT） |
 | `water`（`clearWaterNodes`） | 清楚的河面：深淺水色、菲涅耳天空反射、三層會重新長出來的波紋、風斑、斷續泡沫，沿流向走。不用倒影相機、不多畫一次場景，一格一格的地圖也能用；回傳顏色、反射光、粗糙度、法線給遊戲的材質。可選：石頭邊泡沫、倒映畫面上岸邊的東西 | 從 [Cozywater](https://github.com/LeanEntropy/cozywater) 0.4.4（MIT）移植畫法；倒影走光線的做法參考 three.js 的 SSRNode（MIT）。不整包用：它自己管一片有邊界的水、深度圖和倒影相機，接不上圖磚 |
 | `grass` | 鏡頭周圍的草：同一個地方永遠長同一叢，遠處慢慢變少，會隨風擺；可換成 meshmoor 的草；`WebGPURenderer` 也能用，人走過會撥開 | 自己寫，給 three.js |
+| `seawaves` | 會起伏的海：風速、吹送距離、湧浪高度和週期算出來的浪，給頂點位移、法線、浪花；照水深收到 0；查某點水面高度。完整版用運算著色器做 FFT，輕量版 16 道波相加 | 頻譜和 FFT 移植自 [web-ocean](https://github.com/Noniv/web-ocean)（MIT）；給 three.js r180 以上的 `WebGPURenderer`，完整版要 r183 |
 | `shoal` | 魚群和魟魚自己游：繞圈、擺尾、拍翅、轉彎傾斜，避開玩家再聚回來；一種一次畫完，每格不逐隻算 | 游法改寫自 Abyssal Garden（MIT），避開是自己寫；給 three.js r180 以上的 `WebGPURenderer` |
 | `cables` | 纜繩：主纜的弧度、吊索的位置、斜纜落地的地方、每段桿子怎麼擺；吊橋、繩橋、電線都能用。只算數字 | 自己寫（拋物線和一個擺桿子的矩陣，沒有值得包的套件） |
 | `forest` | 整片山林：給範圍、地面高度、種子，長出疏密不一的樹和林下；近的有枝有葉，遠的是照片，換的時候不跳；葉子透光、隨風動；再遠直接在地面畫樹冠 | 自己寫，給 three.js r180 以上（WebGPU，不支援就自動退 WebGL 2） |
@@ -72,6 +73,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `boardview` | 排行榜畫面：填名字小視窗（記住上次的、可略過、手機鍵盤不擋）、名次和前幾名，一律純文字，顏色用 CSS 變數 | 自己寫 |
 | `report` + `server/report.js` | 回報問題：玩家按了才送、給短編號；只存遊戲白名單留下的欄位，不存 IP、60 天後刪，每人和全站都有上限 | 自己寫，跑在 Cloudflare D1 |
 | `scrub` | 回報裡的個資清掉：網址參數、座標、信箱、長數字；只留列出的欄位；頁面和伺服器同一份 | 自己寫，從鐵皮末日整理 |
+| `weather` + `server/weather.js` | 真實的風、浪、氣溫、積雪：後端每格每小時問一次外面、全部玩家共用、每日有上限，岸邊自動往外海找；前端慢慢變，沒有即時資料就用遊戲的預設值 | 自己寫，資料來自 [Open-Meteo](https://open-meteo.com/)（CC BY 4.0，免費版限非商用） |
 | `online` + `guard`（`server/guard.js`） | 省額度：後端每人每分鐘和每天總量的上限，滿了回「幾點再開」；遊戲收到就退成單機，到時間才再問；連不上時越等越久（說明在 [docs/quota.md](docs/quota.md)） | 自己寫，跑在 Cloudflare D1；付費的限速產品和 Rate Limiting binding 都沒有「每天總量」 |
 | `save` | 存檔：設定、最佳成績、進度、裝置編號；瀏覽器擋住或滿了也不會壞 | 自己寫 |
 | `startlog` | 記下開場走到哪一步：手機把頁面強制關掉也查得到，連續失敗就先用輕量畫面 | 自己寫 |
@@ -115,10 +117,11 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | [存檔、亂數、線上數字、裝置](docs/data.md) | `save` `random` `config` `settings` `startlog` `device` `lossrecord` |
 | [人、動作、載具、人群](docs/people.md) | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `unstuck` `rail` `bodylight` |
 | [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `water` `batch` `shoal` `underwaterview` `cables` |
+| [會起伏的海](docs/sea.md) | `seawaves` |
 | [天光、室內燈、雨、煙塵](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` |
 | [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
 | [畫質、預熱、載入](docs/perf.md) | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
-| [房間、排行、統計、分享、斷線退單機](docs/net.md) | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` |
+| [房間、排行、統計、分享、斷線退單機](docs/net.md) | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` `weather` |
 | [工具與檢查](docs/tools.md) | 手指測試 `tools/fingers.mjs`、線上載入 `loader.js`、共用的 PR 檢查 |
 
 伺服器免費額度另看 [docs/quota.md](docs/quota.md)。

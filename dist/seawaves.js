@@ -1,4 +1,4 @@
-/* partmoor 0.55.0 seawaves | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.57.0 seawaves | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* A sea that really rises: waves out of wind and swell in the units of a weather report. Two tiers from the same numbers: whole (WebGPU compute shaders, an
@@ -134,14 +134,16 @@ function patchWaves(state, seed = 1) {
     // a narrow swell falls between the points of a patch: bring it back to what it has to have
     const back = seen > 0 ? one.energy / seen : 0; for (let i = 0; i < n; i++) sums[i] += part[i] * back;
   }
-  const found = [];
+  // the highest first: size and number in one number, which sorts many times faster than a list of lists.
+  const keys = new Float64Array(n); let much = 0;
   for (let i = 0, j = 0; i < n; i++, j += 10) {
     if (!(sums[i] > 1e-16)) continue;
-    const size = Math.sqrt(sums[i] / 2) * state.scale, cell = all[j] * 4, other = all[j + 1] * 4, re = size * all[j + 8], im = size * all[j + 9], w = inLoop(all[j + 7]);
-    start[cell] = re; start[cell + 1] = im; start[other + 2] = re; start[other + 3] = -im;
-    found.push([all[j + 2], all[j + 3], w, re, im, size]);
+    const size = Math.sqrt(sums[i] / 2) * state.scale, cell = all[j] * 4, other = all[j + 1] * 4, re = size * all[j + 8], im = size * all[j + 9];
+    start[cell] = re; start[cell + 1] = im; start[other + 2] = re; start[other + 3] = -im; keys[much++] = -(Math.round(size * 1e9) * 65536 + i);
   }
-  return { start, found: waveRows(found.sort((a, b) => b[5] - a[5])) };
+  const order = keys.subarray(0, much).sort(), found = new Float64Array(much * WAVE);
+  for (let m = 0, to = 0; m < much; m++, to += WAVE) { const j = (-order[m] % 65536) * 10, cell = all[j] * 4; found[to] = all[j + 2]; found[to + 1] = all[j + 3]; found[to + 2] = inLoop(all[j + 7]); found[to + 3] = start[cell]; found[to + 4] = start[cell + 1]; found[to + 5] = 1 / all[j + 4]; }
+  return { start, found };
 }
 const WAVE = 6;   // kx, kz, omega, real and imaginary part at time 0, 1 / k
 const waveRows = list => Float64Array.from(list.flatMap(([kx, kz, w, re, im]) => [kx, kz, w, re, im, 1 / Math.hypot(kx, kz)]));
@@ -371,8 +373,9 @@ function createSeaWaves(THREE, TSL, { renderer = null, tier = 'auto', ...options
   if (tier === 'full' && !can) console.warn('partmoor seawaves: no compute shaders here (WebGPU and three.js r183 or newer are needed), the light sea is used');
   const { Fn, float, vec2, vec3, varyingProperty, uniform, uniformArray, fwidth, smoothstep, mix, int } = TSL;
   const engine = full ? fullWaves(THREE, TSL, o) : lightWaves(THREE, TSL, o), height = uniform(1), steepList = Array(14).fill(0), steep = uniformArray(steepList, 'float');
-  let state, rows, seconds = 0, left = 0, ox = 0, oz = 0, px = 0, pz = 0;
+  let state, rows, seconds = 0, left = 0, ox = 0, oz = 0, px = 0, pz = 0, changed = 0, waiting = false;
   const change = () => {
+    changed = seconds; waiting = false;
     state = seaState(o); height.value = Math.max(.05, state.height); state.steep.forEach((v, i) => { steepList[i] = v; });
     if (full) { const waves = patchWaves(state, o.seed); rows = waves.found; engine.change(waves, o); left = Math.sqrt(energyFrom(rows, o.heightWaves)); }
     else { engine.change(fewWaves(state, o.waves, o.seed), o, px + ox, pz + oz); rows = engine.rows; engine.update(seconds, ox, oz); }
@@ -385,8 +388,9 @@ function createSeaWaves(THREE, TSL, { renderer = null, tier = 'auto', ...options
   };
   const sea = {
     tier: full ? 'full' : 'light',
-    /** Change the weather while it goes on: any of LIVE. What is not a number is left out, so a report with holes does no harm */
-    set(next) { let is = false; for (const k of LIVE) if (Number.isFinite(next[k]) && o[k] !== next[k]) { o[k] = next[k]; is = true; } if (is) change(); return sea; },
+    /** Change the weather while it goes on: any of LIVE. May be called every frame (weather turns slowly): the waves are worked out anew at most twice a second.
+     *  What is not a number is left out, so a report with holes does no harm */
+    set(next) { let is = false; for (const k of LIVE) if (Number.isFinite(next[k]) && o[k] !== next[k]) { o[k] = next[k]; is = true; } if (is) { if (Math.abs(seconds - changed) >= .5) change(); else waiting = true; } return sea; },
     get settings() { return { ...o }; },
     /** Significant height of the whole sea, metres: about the mean of the highest third of the waves, from trough to crest */
     get height() { return state.height; },
@@ -394,7 +398,7 @@ function createSeaWaves(THREE, TSL, { renderer = null, tier = 'auto', ...options
     get heightError() { return left; },
     get seconds() { return seconds; }, set seconds(v) { seconds = v; if (!full) engine.update(seconds, ox, oz); },
     /** Once per frame, before drawing. x, z: where the player is */
-    update(dt, x = 0, z = 0) { seconds += dt; px = x; pz = z; if (full) engine.update(renderer, seconds, dt, x, z, ox, oz); else engine.update(seconds, ox, oz); },
+    update(dt, x = 0, z = 0) { seconds += dt; px = x; pz = z; if (waiting && Math.abs(seconds - changed) >= .5) change(); if (full) engine.update(renderer, seconds, dt, x, z, ox, oz); else engine.update(seconds, ox, oz); },
     /** For a map whose [0, 0] moves: where it lies in a place that never moves */
     setOrigin(x, z) { ox = x; oz = z; if (!full) engine.update(seconds, ox, oz); },
     /** For a material. Metres, nodes or numbers:
@@ -447,5 +451,5 @@ function seaSheet({ near = .4, far = 4000, around = 160 } = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { SEA_WAVES, swellWavelength, travelWay, createSeaWaves, seaSheet });
-P.parts.seawaves = '0.55.0';
+P.parts.seawaves = '0.57.0';
 })();

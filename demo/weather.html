@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>真實天氣</title>
+<style>html,body{margin:0;background:#17303a;color:#fff;font:15px/1.6 system-ui,sans-serif}body{padding:12px calc(16px + env(safe-area-inset-right)) 16px calc(16px + env(safe-area-inset-left))}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px 24px}h1{font-size:17px;margin:0}table{border-spacing:0}td{padding:0 14px 0 0}td+td{font-variant-numeric:tabular-nums}a{color:#ffd76a;display:inline-block;padding:10px 0}</style>
+<main id="all"></main>
+<script src="../dist/online.js"></script><script src="../dist/weather.js"></script>
+<script>
+// 需要遊戲自己的 /api/weather（server/weather.js）；沒有就看到預設值和「不是即時」。地點和預設值是示範，由遊戲決定
+const P = Partmoor, online = P.createOnline({ slot: '' }), SPOTS = [
+  ['綠島外海', 22.66, 121.49, 'sea', { windSpeed: 5, windFrom: 45, fetch: 100, swellHeight: 1, swellPeriod: 8, swellFrom: 90 }, { windSpeed: '風速 m/s', windFrom: '風從哪來 °', fetch: '吹送距離 km', swellHeight: '湧浪 m', swellPeriod: '湧浪週期 s', swellFrom: '湧浪從哪來 °' }],
+  ['玉山', 23.47, 120.9573, 'land', { temperature: 2, elevation: 3952, snowDepth: 0, freezingHeight: 4500 }, { temperature: '氣溫 °C', elevation: '這個氣溫的高度 m', snowDepth: '雪深 m', freezingHeight: '0 °C 的高度 m' }]];
+const shown = SPOTS.map(([name, lat, lon, kind, fallback, labels]) => {
+  const w = P.createWeather({ kind, fallback, online, easeSeconds: 2 }), box = document.createElement('section'), head = document.createElement('h1'), state = document.createElement('div'), table = document.createElement('table'), link = document.createElement('a');
+  head.textContent = name; const cells = Object.entries(labels).map(([k, text]) => { const r = table.insertRow(); r.insertCell().textContent = text; return [k, r.insertCell()]; });
+  link.target = '_blank'; link.rel = 'noopener'; box.append(head, state, table, link); document.getElementById('all').append(box);
+  return { w, draw(dt) { const v = w.step(dt); for (const [k, cell] of cells) cell.textContent = v[k].toFixed(Math.abs(v[k]) < 20 ? 2 : 0); state.textContent = w.live ? '即時（' + new Date(w.at).toLocaleString('zh-TW', { hour12: false }) + '）' : '不是即時：遊戲的預設值'; if (w.source) { link.href = w.source.url; link.textContent = w.source.text; } link.hidden = !w.source; }, look: () => w.look(lat, lon) };
+});
+window.demo = { shown }; let last = performance.now();
+requestAnimationFrame(function frame(now) { const dt = (now - last) / 1000; last = now; for (const s of shown) { s.look(); s.draw(dt); } requestAnimationFrame(frame); });
+</script>

@@ -1,4 +1,4 @@
-/* partmoor 0.55.0 drivepad | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.57.0 drivepad | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* The controls of a car on a phone: a slider under one thumb that steers, two pedals under the other. What they make is
@@ -151,5 +151,5 @@ function createDrivePad(opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { DRIVEPAD_DEFAULTS, sliderSteer, slidePedal, createPedals, createDrivePad });
-P.parts.drivepad = '0.55.0';
+P.parts.drivepad = '0.57.0';
 })();
