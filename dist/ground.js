@@ -553,8 +553,9 @@ function snowNodes(TSL, look = {}, { groundHash, groundNoise } = groundNodes(TSL
     const wide = float(pixel).toVar(), covered = float(amount).toVar();
     const wind = vec2(at.x.mul(way[1]).sub(at.y.mul(way[0])), at.x.mul(way[0]).add(at.y.mul(way[1]))).toVar();   // across it, along it
     if (o.ragged !== 0) {
-      const patch = groundNoise(at.div(o.raggedSize).add(71)).sub(.5).mul(fade(float(o.raggedSize).mul(.3), float(o.raggedSize).mul(.8), wide));
-      covered.assign(covered.add(patch.mul(covered.min(covered.oneMinus())).mul(4).mul(o.ragged)).clamp(0, 1));
+      const size = float(o.raggedSize), finer = float(.5).sub(groundNoise(at.div(size.mul(.17)).add(23))).mul(.35).mul(fade(size.mul(.05), size.mul(.14), wide));
+      const patch = covered.add(groundNoise(at.div(size).add(71)).sub(.5).add(finer).mul(covered.min(covered.oneMinus())).mul(4)).clamp(0, 1);
+      covered.assign(mix(covered, smoothstep(.36, .64, patch), fade(size.mul(.3), size.mul(.8), wide).mul(o.ragged)));
     }
     const small = Math.min(...o.drift), drift = mix(.5, groundNoise(wind.div(vec2(...o.drift)).add(5)), fade(small * .3, small * .8, wide));
     const tone = drift.mul(o.tone).add(float(hollow).mul(float(1).sub(o.tone))).toVar(), slope = vec2(0).toVar();
@@ -632,7 +633,7 @@ function snowNodes(TSL, look = {}, { groundHash, groundNoise } = groundNodes(TSL
 function addSnowLight(THREE, TSL, material, { amount = 1, at, pixel = 0, noises, ...look } = {}) {
   const make = material.setupLightingModel;
   if (typeof THREE.PhysicalLightingModel !== 'function' || typeof make !== 'function') { console.warn('snow: not for this three.js or material, its light was left as it was'); return material; }
-  const { float, vec3, vec4, normalView, positionViewDirection, positionWorld, diffuseColor, cameraViewMatrix } = TSL, o = { ...SNOW_LOOK, ...look };
+  const { float, vec3, vec4, smoothstep, normalView, positionViewDirection, positionWorld, diffuseColor, cameraViewMatrix } = TSL, o = { ...SNOW_LOOK, ...look };
   material.setupLightingModel = function (builder) {
     const model = make.call(this, builder), { direct, indirectDiffuse } = model, { shine } = snowNodes(TSL, look, noises), much = float(amount);
     model.direct = function (light, b) {
@@ -640,7 +641,7 @@ function addSnowLight(THREE, TSL, material, { amount = 1, at, pixel = 0, noises,
       const { lightDirection, lightColor, reflectedLight } = light, axis = cameraViewMatrix.mul(vec4(1, 0, 0, 0)).xyz;
       const { body, spark } = shine({ at: at ?? positionWorld.xz, pixel, normal: normalView, toSun: lightDirection, toEye: positionViewDirection, axis });
       reflectedLight.directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb).mul(body).mul(much));
-      if (o.quality !== 'low') reflectedLight.directSpecular.addAssign(lightColor.mul(spark).mul(much));
+      if (o.quality !== 'low') reflectedLight.directSpecular.addAssign(lightColor.mul(spark).mul(smoothstep(.5, .9, much)));
     };
     model.indirectDiffuse = function (b) {
       indirectDiffuse.call(this, b);

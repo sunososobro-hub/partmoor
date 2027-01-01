@@ -133,6 +133,35 @@ material.positionNode = positionLocal.add(vec3(0, marks.height(positionLocal.xz,
 - 不含：滑雪、雪浪、角色動作、雪和沙的材質本身。
 - 看 `demo/imprint.html`（`?ground=snow|sand|mud`、`?way=walk|run|tyre`、`?mesh=coarse`）。走一圈、跑一段、輪胎一道，雪：![雪](../demo/imprint-snow.jpg) 沙：![沙](../demo/imprint-sand.jpg)
 
+## 雪的表面（`ground` 的 `snowNodes`、`addSnowLight`，WebGPU）
+
+積多少、積在哪由外面給（0 到 1：`groundSnow`、mapmoor 的積雪量、遊戲自己算的都行），這裡只管看起來像雪。
+
+```js
+const look = { quality: 弱手機 ? 'low' : 'high', windFrom: 270 };                 // 其他數字在 Partmoor.SNOW_LOOK
+const amount = property('float'), pixel = property('float');                     // TSL 的 property：顏色那段算好，受光那段接著用
+material.colorNode = Fn(() => {
+  const at = positionWorld.xz.toVar(); pixel.assign(fwidth(at).length());        // 一個像素蓋住幾公尺
+  const s = Partmoor.snowNodes(TSL, look).surface({ at, amount: 積雪量, pixel, normal: 地形的世界法線 });
+  amount.assign(s.amount); rough.assign(mix(地面粗糙度, s.roughness, s.amount)); facing.assign(mix(地面法線, s.normal, s.amount).normalize());
+  return vec4(mix(地面顏色, s.color, s.amount), 1);
+})();
+Partmoor.addSnowLight(THREE, TSL, material, { amount, pixel, ...look });          // 第一次畫之前，一個材質一次
+```
+
+- **`surface`** 回傳 `amount`、`color`、`roughness`、`normal`（世界座標、y 朝上），照 `amount` 混到地面上。`at` 公尺；`pixel` 一定要給，比它細的紋路會淡掉，不給遠處會閃。`hollow`（可選，0 到 1）是背風的程度，越大越鬆越白。
+- **`addSnowLight`** 管受光：明暗交界柔和偏藍、陰影偏藍、逆光透光、細碎閃光。每盞燈各算各的、帶自己的影子，所以陰影裡不會閃；月光、車燈也有效。要 `MeshStandardNodeMaterial` 或 `MeshPhysicalNodeMaterial`（r180 以上），認不得就保持原樣並提醒。
+- 自己算光的材質不用 `addSnowLight`，直接叫 `snowNodes(…).shine({ at, pixel, normal, toSun, toEye })`，得到 `body`（乘反照率和光色）、`spark`（乘光色）；影子要自己乘。
+- **`quality: 'low'`**：只有顏色、藍陰影、粗糙度，著色器裡沒有紋路和閃光的程式。
+- `windFrom` 是風**從哪來**，正北 0、順時針（跟 `seawaves` 一樣）；`north` 是遊戲的 [x, z] 哪邊是北，預設 `[0, -1]`。這兩個和 `quality`、`drift` 只能寫死，其他數字可以給 uniform。
+- `fresh`、`packed`（鬆雪、吹實的雪）用**你混色時的色彩空間**，預設值是線性的；先用 sRGB 混、最後才轉的遊戲要給 sRGB 的數字。`shade`、`deep` 一律線性。
+- `ragged`（0 到 1，預設 0）：積雪量在中間的地方碎成一塊一塊，不是一片灰；0 和 1 的地方不變，遠處回到平均。`relief: 0` 關掉紋路、`sparkle: 0` 關閃光、`through: 0` 關透光。
+- 已經有自己的 `groundNoise`、`groundHash` 的著色器，把那一套傳進去（`snowNodes` 第三個參數、`addSnowLight` 的 `noises`），同名函式才不會重複。
+- 不含：雪線、月份、地形、踩痕（踩痕用 `imprint`，兩個還沒接在一起）。
+- **收 tin-apocalypse 富士山的雪**：`{ quality: 'low', fresh: [.89, .905, .925], packed: [.74, .79, .87], drift: [23, 41], tone: .6, windFrom: 270, north: [1, 0] }`，`hollow` 給原本的 `rill + .5`，近處的雪色跟原本逐像素一樣（`test/snow.mjs` 會抓）；一個像素超過約 7 公尺的遠處，原本會閃的斑塊淡成平均色。山溝的形狀、雪線留在遊戲。
+- 每格時間（軟體繪圖，只能互相比；**真手機、真顯示卡未實測**），同一個畫面，純白／`low`／`high`：1000×600 WebGPU 621、663、1078 毫秒；1000×600 WebGL 2 213、228、288；390×844 直拿 108、115、143；844×390 橫拿 155、167、202。不多一次繪製、不用貼圖。
+- 看 `demo/snow.html`（`?view=front|back|shade|far`、`?look=high|low|plain`、`?amount=.5&ragged=1`）。順光、逆光、陰影：![三種光](../demo/snow-three.jpg) 左純白、右開：![前後](../demo/snow-before-after.jpg) 手機直拿：![直拿](../demo/snow-portrait.jpg) 手機橫拿：![橫拿](../demo/snow-landscape.jpg)
+
 ## 纜繩（`cables`，不用 three.js）
 
 ```js
@@ -186,6 +215,7 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - 接觸泡沫和倒影（2026-12）：泡沫移植 Cozywater（MIT）看深度差的做法；倒影照 three.js `SSRNode`、`traceLinear`（MIT）走光線的方法改寫進水面自己的著色器。不整個用 `SSRNode`：它要另外輸出法線、金屬度，多幾道後製，手機太貴。不用 `norio/three-stylized-water`：原作授權不清楚。
 - 水下畫面（2026-12）：three.js 本身沒有現成的水下零件；Abyssal Garden（MIT）是手寫 WGSL、綁自己的引擎，只能改寫，收水色、霧、水面圓窗。它的光紋函式長得像常見的 Shadertoy 範例、原始授權不明，沒有照抄，光紋自己寫。
 - 踩痕（2026-12）：現成的只有綁 Babylon 的 snowflow_demo（MIT），收它的做法（繞回來的一張圖、一次畫完恢復和蓋印、旁邊隆起的一圈、粗地面的平滑），用 TSL 改寫；它的圖 67 MB，這裡縮到 17 MB 和 4 MB，蓋印從每次累加改成取最深。
+- 雪的表面（2026-12）：three.js 沒有現成的；snowflow_demo（MIT）綁 Babylon 和 WGSL，收它的風吹紋路和受光，用 TSL 改寫。它靠 TAA 壓閃爍，這裡沒有 TAA，改成每一層紋路、每顆閃光小於像素就淡掉。它的雜訊沙丘地形沒搬。
 
 ## 已經踩過的坑
 
@@ -209,3 +239,5 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - `positionNode` 裡對 `toVar()` 出來的法線再 `.assign()`，那行沒進著色器，翅膀彎了光卻不變：直接換成新的節點值，不要回頭寫同一個變數；用打光的亮度檢查法線（`shoal`）。
 - 半精度的圖每格恢復一點點，會被捨入吃掉或放大，幾分鐘的恢復變成幾秒或永遠不動：時間先攢著，攢到一步有 1.5% 才畫（`imprint`）。
 - 一格一段的輪胎痕，每一段頭尾的隆起疊在溝裡，變成一顆一顆：接著上一段的那一頭不隆起，已經壓下去的地方也不隆起（`imprint`）。
+- 雪的閃光照原作的做法，遠一點就一閃一閃：原作靠 TAA 壓。閃光點不可以畫得比一個像素小，變大就照面積變暗，再遠就沒有（`ground` 的 `snowNodes`）。
+- 測試用幾公里的大平面只切兩個三角形，WebGPU 上連純白地面都會微微變動，像是閃爍：地面切細再比，並且拿純白的當對照。
