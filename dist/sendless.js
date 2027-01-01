@@ -1,4 +1,4 @@
-/* partmoor 0.44.0 sendless | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.45.0 sendless | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Send the graphics card only what has changed. three.js sends whatever is marked as changing often (DynamicDrawUsage) again in every pass,
@@ -44,5 +44,5 @@ function sendChangedNumbers(backend) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { sendChangedAttributes, sendChangedNumbers });
-P.parts.sendless = '0.44.0';
+P.parts.sendless = '0.45.0';
 })();

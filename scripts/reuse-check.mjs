@@ -27,6 +27,7 @@ export const SIGNS = {
   rail: [/\b(?:function|class)\s+(?:(?:create|step|update|drive|place)\w*?(?:Tram|Train(?![a-z])|RailCar|Bogie)\w*|(?:Tram|Train(?![a-z]))(?:Controller|Motion|Physics)\w*)/g, '列車在軌道上跑'],
   assets: [/\br\/\$\{[^}\n]{1,60}\}\.json/g, '讀素材庫清單、備援和換檔'],
   drivepad: [/\b(?:function|class)\s+(?:\w*DrivePad\w*|\w*(?:Gas|Brake)Pedals?\w*|\w*Steer(?:ing)?Slider\w*)/g, '手機開車的方向滑桿和踏板'],
+  soundlist: [/\b(?:function|class)\s+(?:\w*SoundBanks?|\w*SoundList|soundBanks?|soundList)\b/g, '音效清單（代號對檔案、音量、距離）'],
   guard: [/\bfunction\s+(?:rateLimit|isRateLimited|checkRate(?:Limit)?)\s*\(/g, '後端限速、每日上限（server/guard.js）'],
 };
 /** kind of file -> where it belongs */

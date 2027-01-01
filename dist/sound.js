@@ -1,4 +1,4 @@
-/* partmoor 0.44.0 sound | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.45.0 sound | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (() => {
 'use strict';
 /* Sound that works on phones and in 3D: woken by the first tap, near and far, left and right, one volume knob, files or made on the spot.
@@ -31,14 +31,15 @@ function createLimiter(max) { let t = -1e9, n = 0; return now => { if (now - t >
  * @returns sound
  *   start()                       call from every tap or key press that starts or continues the game (phones demand a tap)
  *   setEar({x, y, z, fx, fz})     every frame, or setEar(camera) with a three.js camera
- *   load(table, urlOf)            table = {name: {files: [..], volume, loop, group}}; urlOf(file) -> address. Resolves to the names that arrived
+ *   load(table, urlOf)            table = {name: {files: [..], volume, loop, group, near, range}}; urlOf(file) -> address. Resolves to the names that arrived
+ *                                 near and range (metres): how far this sound carries, wherever it is played or looped
  *   play(name, {at, volume, rate, pitch})   at = {x, y, z}; without it the sound is right here. pitch .1 = up to 10% higher or lower each time
  *   loop(name, {at, volume})      -> {set({at, volume}, seconds), stop(seconds)}
  *   noise({...}) / tone({...})    made on the spot, see below
  *   hum({type, frequency, q, volume})   endless filtered noise (wind, rain, river) -> the same handle as loop()
  *   muffle(0..1)                  1 = under water; what is plugged into `direct` stays clear
  *   setGroup(group, 0..1)         a volume knob of its own for the sounds whose table entry (or add) says `group`; from the next play on
- *   add(name, buffers, {volume})  sounds the game has already unpacked itself; replaces what was there
+ *   add(name, buffers, {volume, group, near, range})  sounds the game has already unpacked itself; replaces what was there
  *   out                           the node everything goes through, for a game's own nodes (null before the first tap)
  *   play, noise and tone also take `near` and `range` for one sound: a gate being rammed carries further than a footstep
  */
@@ -70,7 +71,7 @@ function createSound(opts = {}) {
     source.connect(shape); shape.connect(place); place.connect(far);
     if (pan) { pan.pan.value = h.pan; far.connect(pan); pan.connect(master); } else far.connect(master);
     const nodes = [source, shape, place, far, pan];
-    return { shape, h, move(p, s) { const n = hear(ear, p, o); glide(place.gain, n ? n.gain : 0, s); if (n) { glide(far.frequency, n.cutoff, s); if (pan) glide(pan.pan, n.pan, s); } }, off() { for (const n of nodes) n?.disconnect(); } };
+    return { shape, h, move(p, s) { const n = hear(ear, p, law); glide(place.gain, n ? n.gain : 0, s); if (n) { glide(far.frequency, n.cutoff, s); if (pan) glide(pan.pan, n.pan, s); } }, off() { for (const n of nodes) n?.disconnect(); } };
   }
   function handle(source, r, at, v) {
     let place = at; const out = { stopped: false,
@@ -81,7 +82,7 @@ function createSound(opts = {}) {
   const lawOf = (near, range) => near || range ? { ...o, near: near || o.near, range: range || o.range } : o;
   const SILENT = { stopped: true, set() {}, stop() {} };
   // a loop has to be routed even when it starts out of earshot: it may come closer
-  const endless = (source, at, v) => { const r = route(source, null); if (at) r.move(at, .001); source.loop = true; source.start(); return handle(source, r, at, v); };
+  const endless = (source, at, v, law) => { const r = route(source, null, law); if (at) r.move(at, .001); source.loop = true; source.start(); return handle(source, r, at, v); };
 
   const sound = {
     get context() { return ac; },
@@ -104,21 +105,21 @@ function createSound(opts = {}) {
       const files = Object.entries(table).flatMap(([name, e]) => (e.files || [e.file]).filter(Boolean).map(f => ({ name, e, f })));
       const raw = await Promise.all(files.map(async x => { try { const r = await fetch(urlOf(x.f)); if (!r.ok) throw new Error(r.status); return { ...x, data: await r.arrayBuffer() }; } catch (err) { console.warn(`sound: ${x.f} did not load (${err.message})`); return null; } }));
       if (!ready()) await new Promise(ok => waiting.push(ok));
-      await Promise.all(raw.filter(Boolean).map(async x => { try { const b = await ac.decodeAudioData(x.data); if (!bank.has(x.name)) bank.set(x.name, { list: [], volume: x.e.volume ?? 1, group: x.e.group, last: -1 }); bank.get(x.name).list.push(b); } catch { console.warn(`sound: ${x.f} is not a sound file`); } }));
+      await Promise.all(raw.filter(Boolean).map(async x => { try { const b = await ac.decodeAudioData(x.data); if (!bank.has(x.name)) bank.set(x.name, { list: [], volume: x.e.volume ?? 1, group: x.e.group, near: x.e.near, range: x.e.range, last: -1 }); bank.get(x.name).list.push(b); } catch { console.warn(`sound: ${x.f} is not a sound file`); } }));
       return [...bank.keys()];
     },
-    add(name, buffers, { volume = 1, group } = {}) { const list = [].concat(buffers).filter(Boolean); if (list.length) bank.set(name, { list, volume, group, last: -1 }); return list.length > 0; },
+    add(name, buffers, { volume = 1, group, near, range } = {}) { const list = [].concat(buffers).filter(Boolean); if (list.length) bank.set(name, { list, volume, group, near, range, last: -1 }); return list.length > 0; },
     has: name => bank.has(name),
     /** true when it was really started */
     play(name, { at = null, volume = 1, rate = 1, pitch = 0, near, range } = {}) {
-      const e = bank.get(name), law = lawOf(near, range); if (!ready() || !e || at && !hear(ear, at, law) || !allow(now())) return false;
+      const e = bank.get(name), law = lawOf(near ?? e?.near, range ?? e?.range); if (!ready() || !e || at && !hear(ear, at, law) || !allow(now())) return false;
       let i = Math.floor(Math.random() * e.list.length); if (e.list.length > 1 && i === e.last) i = (i + 1) % e.list.length; e.last = i;   // never the same take twice in a row
       const s = ac.createBufferSource(), r = route(s, at, law); s.buffer = e.list[i]; s.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * pitch);
       r.shape.gain.value = e.volume * volume * (groups.get(e.group) ?? 1); s.onended = () => r.off(); s.start(now() + r.h.delay); return true;
     },
     loop(name, { at = null, volume = 1 } = {}) {
       const e = bank.get(name); if (!ready() || !e) return SILENT;
-      const s = ac.createBufferSource(); s.buffer = e.list[0]; return endless(s, at, e.volume * volume * (groups.get(e.group) ?? 1));
+      const s = ac.createBufferSource(); s.buffer = e.list[0]; return endless(s, at, e.volume * volume * (groups.get(e.group) ?? 1), lawOf(e.near, e.range));
     },
     hum({ type = 'lowpass', frequency = 400, q = .7, volume = .05, at = null } = {}) {
       if (!ready()) return SILENT;
@@ -147,5 +148,5 @@ function createSound(opts = {}) {
 
 const P = globalThis.Partmoor ??= { parts: {} };
 Object.assign(P, { SOUND_DEFAULTS, hear, createLimiter, createSound });
-P.parts.sound = '0.44.0';
+P.parts.sound = '0.45.0';
 })();
