@@ -1,8 +1,8 @@
 // Runs the browser tests. How it works and how to add one: docs/tools.md.
 //   node test/run.mjs                           every one, one after another (npm run test:browser)
 //   node test/run.mjs water grass               only these
-//   node test/run.mjs --pick 2/7                prints the names in batch 2 of 7
-//   node test/run.mjs --pick 2/7 --since HEAD^1 the same, but only what the files changed since then can touch, and the smoke tests
+//   node test/run.mjs --pick 2/3                prints the names in batch 2 of 3
+//   node test/run.mjs --pick 2/3 --since HEAD^1 the same, but only what the files changed since then can touch, and the smoke tests
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os'; import path from 'node:path'; import { pathToFileURL } from 'node:url';
@@ -13,19 +13,19 @@ const root = new URL('../', import.meta.url), read = f => readFileSync(new URL(f
 /** Every browser test and the seconds it takes on GitHub (2026-12-31). The seconds only share the work out evenly */
 export const TESTS = {
   browser: 27, phone: 60, basics: 10, dash: 5, loader: 1, forest: 10, grass: 4, ground: 3, snow: 12, alpine: 2, relief: 2, grime: 6, bodylight: 3, lens: 8, drive: 17, ragdoll: 27,
-  webgpu: 3, behind: 4, spread: 4, outdoor: 30, stars: 11, water: 7, flowwater: 11, clearwater: 5, 'clearwater-scene': 17, underwaterview: 3, imprint: 30, pictures: 1, titlesign: 1, underwater: 18, starts: 15, shoal: 7, seawaves: 45, surf: 60, seaspray: 130, rail: 40, menu: 12, assets: 4, drivepad: 14, soundlist: 6, modelist: 8, homepage: 8, lossrecord: 3, boardview: 8, spots: 12, weather: 9, weatherstate: 9, rain: 9, concrete: 25, concreteclose: 38, pavingclose: 60, soilclose: 130, asphaltclose: 90, sandclose: 110, gravelclose: 70, fieldclose: 110, enter: 12, selfie: 14, bends: 6, mapview: 6, detail: 12, indoorreflect: 14, template: 45,
+  webgpu: 3, behind: 4, spread: 4, outdoor: 30, stars: 11, water: 7, flowwater: 11, clearwater: 5, 'clearwater-scene': 17, underwaterview: 3, imprint: 30, pictures: 1, titlesign: 1, underwater: 18, starts: 15, shoal: 7, seawaves: 45, surf: 60, seaspray: 130, rail: 40, menu: 12, assets: 4, drivepad: 14, soundlist: 6, modelist: 8, homepage: 8, lossrecord: 3, boardview: 8, spots: 12, weather: 9, weatherstate: 9, rain: 9, concrete: 25, concreteclose: 38, pavingclose: 60, soilclose: 130, asphaltclose: 90, sandclose: 110, gravelclose: 70, fieldclose: 110, enter: 12, selfie: 14, bends: 6, mapview: 6, detail: 12, indoorreflect: 14, resolution: 3, template: 45,
 };
 /** Files beside them that are not tests, and why */
 export const NOT_TESTS = { run: 'this file', touched: 'used by this file', 'sideways-play': 'the part of phone.mjs for sideways', same: 'helper of same.test.js', 'terrain-compare': 'takes pictures by hand, checks nothing' };
 /** Run for every change: the loader the games start with, real fingers on a phone both ways and a computer, WebGPU and WebGL 2 */
 export const SMOKE = ['loader', 'dash', 'webgpu'];
 /** The workflow has to start this many (run.test.js looks) */
-export const BATCHES = 7;
+export const BATCHES = 3;
 
 // A change here can break any of them
-const SHARED = /^(src\/base\/|tools\/|scripts\/(build|layout|strip)\.mjs$|\.github\/|loader\.js$|package(-lock)?\.json$|test\/(run|touched)\.mjs$)/;
-// No browser test reads these; `npm test` looks after them
-const NO_BROWSER = /^(docs\/[^/]+\.md|[^/]+\.md|LICENSE|NOTICE|\.gitignore|versions\.json|demo\/[^/]+\.jpg|server\/[^/]+\.js|test\/[^/]+\.test\.js|template\/(README\.md|\.gitignore|\.github\/.+\.yml)|scripts\/(quota-check|release|reuse-check|vendor)\.mjs)$/;
+const SHARED = /^(src\/base\/|tools\/|scripts\/layout\.mjs$|\.github\/|loader\.js$|package(-lock)?\.json$|test\/(run|touched)\.mjs$)/;
+// No browser test reads these (a demo page that one does read counts for it); `npm test` looks after them
+const NO_BROWSER = /^(docs\/[^/]+\.md|[^/]+\.md|LICENSE|NOTICE|\.gitignore|versions\.json|needs\.json|demo\/[^/]+\.(jpg|html)|server\/[^/]+\.js|test\/([^/]+\.test\.js|same\.json)|template\/(README\.md|\.gitignore|\.github\/.+\.yml)|scripts\/(quota-check|release|reuse-check|vendor)\.mjs)$/;
 
 const seen = new Map(), { all, ownerOf } = layout(new URL('src/', root));
 const part = name => all.find(f => f.includes('/') && !f.startsWith('base/') && !ownerOf(f) && f.endsWith(`/${name}.js`));
@@ -56,6 +56,21 @@ export function wanted(changed) {
   }
   return every.filter(t => need.has(t));
 }
+/** What of a change says something. A new version writes its number into every file of dist/, a new test its line into TESTS here: that changes
+ *  none of the other parts, and no other test. `was` and `is` read a file before and after, null where there is none */
+export function meant(files, was, is) {
+  const version = read => JSON.parse(read('package.json') ?? '{}').version, before = version(was), after = version(is);
+  const bare = (text, v) => text.replace(`/* partmoor ${v} `, '/* partmoor ').replaceAll(`='${v}';`, "='';");
+  const table = /export const TESTS = \{[^}]*\};/, entries = text => new Set(text.match(table)[0].match(/[\w-]+'?: [\d.]+/g).map(e => e.match(/[\w-]+/)[0]));
+  return files.flatMap(f => {
+    if (/^scripts\/(build|strip)\.mjs$/.test(f)) return [];   // what they make lies in dist/, and `npm test` looks that the two agree
+    const old = was(f), now = is(f); if (old === null || now === null) return [f];
+    if (/^dist\/[^/]+\.js$/.test(f)) return bare(old, before) === bare(now, after) ? [] : [f];
+    if (f === 'package.json') { const rest = t => JSON.stringify({ ...JSON.parse(t), version: '', description: '' }); return rest(old) === rest(now) ? [] : [f]; }
+    if (f === 'test/run.mjs' && table.test(old) && old.replace(table, '') === now.replace(table, '')) { const had = entries(old); return [...entries(now)].filter(t => !had.has(t)).map(t => `test/${t}.mjs`); }
+    return [f];
+  });
+}
 /** Shares tests out over n batches, the longest first, each to the batch with the least to do. A few tests fill only the first
  *  batches, no fuller than when all the tests run: a batch with nothing in it gives its computer back at once */
 export function share(tests, n) {
@@ -85,7 +100,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   if (pick) {
     const [i, n] = pick.split('/').map(Number); if (!(i >= 1 && i <= n && n === BATCHES)) throw new Error(`--pick ${pick}: want 1/${BATCHES} to ${BATCHES}/${BATCHES}`);
     // both names of a moved file count; -z leaves odd names as they are
-    const tests = since ? wanted(execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', since, 'HEAD'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean)) : Object.keys(TESTS);
+    const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 1e8, stdio: ['ignore', 'pipe', 'ignore'] });
+    const at = commit => f => { try { return git('show', `${commit}:${f}`); } catch { return null; } };
+    const tests = since ? wanted(meant(git('diff', '--name-only', '--no-renames', '-z', since, 'HEAD').split('\0').filter(Boolean), at(since), at('HEAD'))) : Object.keys(TESTS);
     console.log(share(tests, n)[i - 1].join(' '));
   } else {
     const odd = args.filter(t => !(t in TESTS)); if (odd.length) throw new Error(`no such browser test: ${odd.join(', ')}`);

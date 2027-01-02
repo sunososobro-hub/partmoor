@@ -1,4 +1,4 @@
-/* partmoor 0.98.0 keepshaders | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.99.0 keepshaders | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';const KEEPSHADERS_DEFAULTS={most:300,};const SPREADSHADERS_DEFAULTS={ms:8,frame:()=>globalThis.document?.timeline?.currentTime??performance.now(),};function keepShaders(renderer,opts={}){const o={...KEEPSHADERS_DEFAULTS,...opts},pipelines=renderer?._pipelines,nodes=renderer?._nodes;if(typeof pipelines?._releasePipeline!=='function'||typeof pipelines._releaseProgram!=='function'||!nodes?.nodeBuilderCache)return null;pipelines._releasePipeline=()=>{};pipelines._releaseProgram=()=>{};const kept=new Set(),forget=nodes.delete;nodes.delete=function(object){const state=object.isRenderObject?this.get(object).nodeBuilderState:null;if(state?.usedTimes===1&&!object.material.isShadowPassMaterial&&!kept.has(state)&&kept.size<o.most&&
 this.nodeBuilderCache.get(this.getForRenderCacheKey(object))===state){state.usedTimes++;kept.add(state);}
 return forget.call(this,object);};return()=>kept.size;}
@@ -8,4 +8,4 @@ typeof nodes.getForRenderCacheKey!=='function'||typeof nodes.nodeBuilderCache?.h
 !isWritten(objects.get(object,material,scene,camera,lights,this._currentRenderContext,clipping,pass))){left++;return;}
 began=null;draw.call(this,object,material,scene,camera,lights,group,clipping,pass);if(began===null)return;const now=frame();if(now!==at){at=now;spent=0;}
 spent+=performance.now()-began;began=null;};renderer._renderObjectDirect=spread;if(renderer._handleObjectFunction===draw)renderer._handleObjectFunction=spread;return()=>left;}
-const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{KEEPSHADERS_DEFAULTS,SPREADSHADERS_DEFAULTS,keepShaders,buildShadersBeside,spreadShaders});P.parts.keepshaders='0.98.0';})();
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{KEEPSHADERS_DEFAULTS,SPREADSHADERS_DEFAULTS,keepShaders,buildShadersBeside,spreadShaders});P.parts.keepshaders='0.99.0';})();
