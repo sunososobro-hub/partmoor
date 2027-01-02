@@ -39,13 +39,18 @@ export function createSeaSpray(THREE, TSL, { renderer = null, surf, walls = [], 
       events.element(slot).assign(now.y.greaterThan(gentle).and(amount.greaterThan(0)).and(seedOf(i, time).lessThan(room)).select(vec4(time, now.x, now.y, now.z), vec4(0)));
     });
   })().compute(N).setName('Sea spray strikes'));
-  // what comes down again turns the water in front of the face white; a shader of its own, for none may read and write the same water
-  const seen = read(events, 'vec4', all), whites = [0, 1].map(turn => Fn(() => {
-    const i = instanceIndex, a = site(i, 0).toVar(), h = seen.element(i.mul(uint(SLOTS)).add(uint(time.mul(RATE)).mod(uint(SLOTS)))).toVar();
-    If(site(i, 2).y.greaterThan(0).and(h.z.greaterThan(0)).and(time.sub(h.x).lessThan(.1)), () => {
-      for (const d of [0, .45, .95, 1.6, 2.3]) { const dice = seedOf(i.mul(uint(7)).add(uint(d * 20)), time).toVar(); If(dice.lessThan(1 - d * .3), () => { probe.whiten(a.xy.add(a.zw.mul(probe.cell * .8 + .1 + d)).add(vec2(a.w, a.z.negate()).mul(dice.sub(.3).mul(1.2))), turn, h.z.mul(1.9 - d * .4).min(.97)); }); }
-    });
-  })().compute(N).setName('Sea spray foam'));
+  // What comes down again leaves foam on the water of the surf, which carries it off and lets it fade: at once at the foot of the face, and further and further out while the strike falls back.
+  // A shader of its own, for none may read and write the same water
+  const seen = read(events, 'vec4', all), fallen = TSL.wgslFn(`fn sprayFallen(i:u32,h:vec4f,a:vec4f,born:f32,cell:f32,t:f32)->vec3f{
+  let age=t-h.x;
+  if(h.z<=0.||age<0.||age>${(LIFE - .5).toFixed(2)}||h.x<born){return vec3f(0.);}
+  let r=fract(sin(vec3f(f32(i%1009u),f32(i%619u),floor(t*30.)%997.)*mat3x3f(12.99,78.23,37.72,39.35,11.14,83.16,73.16,52.24,9.15))*43758.5453);
+  let out=cell*.8+.1+(.35+r.x*(.7+(1.+1.5*h.z)*age));
+  let p=a.xy+a.zw*out*step(.25,r.z)+a.zw*(cell*.8+.1)*(1.-step(.25,r.z))+vec2f(a.w,-a.z)*((r.y-.5)*1.6+h.w*.3*age);
+  return vec3f(p,min(.97,(.75+.7*h.z)*(1.-.17*age)));
+}`), whites = [0, 1].map(turn => Fn(() => {
+    const i = instanceIndex, at = i.div(uint(SLOTS)), c = site(at, 2), drop = fallen(i, seen.element(i), site(at, 0), c.x, float(probe.cell), time).toVar(); If(drop.z.greaterThan(0), () => { probe.whiten(drop.xy, turn, drop.z.mul(amount.min(1))); });
+  })().compute(all).setName('Sea spray foam'));
   const begin = Fn(() => { atomicStore(count.element(uint(0)), uint(0)); })().compute(1).setName('Sea spray count');
   const gather = Fn(() => {
     const h = seen.element(instanceIndex).toVar(), age = time.sub(h.x);

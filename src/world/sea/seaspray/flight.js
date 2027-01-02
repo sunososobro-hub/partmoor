@@ -52,7 +52,7 @@ fn sprayApex(y:f32,v:f32,k:f32)->f32{
 
 /** One piece. id: which, for good; k: its number in the strike; h: the strike (time, height of the water, strength, speed along the face); a: the place (x, z, away from the face); b: top, slope,
  *  rough, thick; c: since when the slot holds this place, metres to the next one. -> centre, speed, (radius, how much water it is, wind it feels packed in 32 bits). A radius below 0 is a thread
- *  that hangs down a face */
+ *  that hangs down a face, and the last number how long it is */
 export const pathOf = TSL => TSL.wgslFn(`fn sprayPath(id:u32,k:u32,h:vec4f,a:vec4f,b:vec4f,c:vec2f,shift:vec2f,t:f32,wind:vec2f,coarse:f32,high:f32)->mat3x3f{
   let elapsed=t-h.x;
   if(h.z<=0.||elapsed<0.||elapsed>=${f(LIFE)}||h.x<c.x){return mat3x3f();}
@@ -81,10 +81,13 @@ export const pathOf = TSL => TSL.wgslFn(`fn sprayPath(id:u32,k:u32,h:vec4f,a:vec
     let low=smoothstep(h.y-1.1,h.y-.6,y);
     let line=s+(group.w-.5)*c.y*1.1+.05*sin(3.*y+9.*group.x)+.035*(r.y-.5);
     let xz=a.xy+tangent*(line-s)+away*(.05+.04*r.w)-away*b.y*clamp(y-h.y,0.,max(0.,b.x-h.y));
-    // here a broad run of water, there next to none
-    let much=mix(.06,1.,smoothstep(-.5,.9,sin(1.7*line+2.*sin(.9*line))+.7*sin(5.3*line+1.)));
-    let size=(.008+.017*r.z*r.z)*sqrt(sqrt(coarse));
-    return mat3x3f(vec3f(xz.x,y,xz.y),vec3f(0.,-.7-3.*go,0.),vec3f(-size,(.16+1.1*r.y*r.y)*much*low*smoothstep(0.,.12,go)*(1.-smoothstep(.9,1.7,go)),0.));
+    // here it runs together into a sheet, there a few threads, and next to nothing between
+    let much=smoothstep(-.9,1.5,sin(1.7*line+2.*sin(.9*line)+.13*h.x)+.8*sin(4.3*line+1.+sin(2.1*line)));
+    if(r.w*.9>much+.12){return mat3x3f();}
+    let broad=much*much*smoothstep(.35,1.,group.y);
+    let size=(.005+.013*r.z*r.z*r.z+.075*broad)*sqrt(sqrt(coarse));
+    let long=(.35+1.5*group.x*group.x+.5*r.y)*(1.+.7*broad);
+    return mat3x3f(vec3f(xz.x,y,xz.y),vec3f(0.,-.7-3.*go,0.),vec3f(-size,(.15+1.3*r.y*r.y)*mix(1.,.34,broad)*mix(.35,1.,much)*low*smoothstep(0.,.12,go)*(1.-smoothstep(.9,1.7,go)),long));
   }
   let thick=part==2u;
   let mist=part==0u||part==6u;

@@ -27,7 +27,7 @@ export function sprayCloud(THREE, TSL, { piece, indirect, seed, split, sun, sunC
   if(f[2].x<0.){
     // a thread of water on a face: as long as it goes in an eighth of a second
     let wide=sqrt(f[2].x*f[2].x+.3*pixel*pixel);
-    let long=.16+.17*length(f[1]);
+    let long=(.16+.17*length(f[1]))*f[2].z;
     let down=vec2f(cam[0].y,cam[1].y);
     let way=normalize(select(vec2f(0.,1.),-down,dot(down,down)>.0001));
     let to=wide*q.x*vec2f(way.y,-way.x)+long*max(.05,length(down))*q.y*way;
