@@ -1,4 +1,4 @@
-/* partmoor 0.95.0 caption | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.97.0 caption | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';const CAPTION_DEFAULTS={bottom:22,width:560,perSecond:7,shortest:1.8,longest:9,waiting:4,};function readingTime(text,o=CAPTION_DEFAULTS){let n=0;for(const c of String(text))n+=/[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uac00-\ud7af]/.test(c)?1:1/3;return Math.min(o.longest,Math.max(o.shortest,1+n/o.perSecond));}
 const CSS=`.pm-cap{position:fixed;left:50%;transform:translateX(-50%);z-index:30;box-sizing:border-box;width:max-content;pointer-events:none;user-select:none;-webkit-user-select:none;
 padding:8px 14px;border-radius:6px;background:#000a;color:#fff;font:16px/1.45 system-ui,sans-serif;text-align:center;overflow-wrap:anywhere;opacity:0;transition:opacity .18s}
@@ -8,4 +8,4 @@ const el=doc.createElement('div'),who=doc.createElement('b'),words=doc.createEle
 function next(){if(line.length)show(line.shift());else{now=null;el.classList.remove('on');clearInterval(timer);timer=0;}}
 function tick(){const t=performance.now(),dt=Math.min(.5,(t-before)/1000);before=t;if(o.paused?.()||doc.hidden)return;if((left-=dt)<=0)next();}
 return{element:el,get text(){return now?now.text:'';},say(text,{who,seconds,warn=false,wait=false,key}={}){if(!text||key!==undefined&&used.has(key))return false;if(key!==undefined)used.add(key);const c={text:String(text),who,seconds,warn};if(wait&&now){line.push(c);if(line.length>o.waiting)line.shift();}else show(c);return true;},forget(key){if(key===undefined)used.clear();else used.delete(key);},clear(){line.length=0;if(now)next();},destroy(){clearInterval(timer);el.remove();},};}
-const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{CAPTION_DEFAULTS,readingTime,createCaption});P.parts.caption='0.95.0';})();
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{CAPTION_DEFAULTS,readingTime,createCaption});P.parts.caption='0.97.0';})();
