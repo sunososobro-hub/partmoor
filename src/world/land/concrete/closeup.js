@@ -8,7 +8,8 @@
 /**
  * What every ground close by has in common (docs/land.md「怎麼加一種新地面」). The one copy of it: concrete (close.js), soil (soil.js) and what comes after them only bring a recipe.
  * `closeUp(TSL)(place, o, recipe)`, inside Fn() and outside any If().
- *   place   at, dx, dy, pixel, grit, view, sun as in concreteClose. cover (optional): 0..1, how much of the ground something else hides (snow, a lawn, paving): there it is as if far away
+ *   place   at, dx, dy, pixel, grit, view, sun as in concreteClose. cover (optional): 0..1, how much of the ground something else hides (snow, a lawn, paving): there it is as if far away, and
+ *           all of it gone before the ground itself is out of sight
  *   o       fade: [all of it, nothing] at these sizes of a pixel; grainSize: metres one picture of `grit` covers; turn: radians; shade: how dark the sun's shade is; drain:
  *           water, a metre lower counts for so much of `wetness`; quality: 'low' has no search and no shade
  *   recipe  (spot) => the ground at this pixel, asked once, inside the If() that leaves out what is far away. Of it:
@@ -27,7 +28,7 @@ export function closeUp(TSL) {
     const high = o.quality !== 'low', at = vec2(place).toVar(), pixel = float(wide).max(1e-4).toVar();
     const gx = vec2(dx ?? dFdx(at)).toVar(), gy = vec2(dy ?? dFdy(at)).toVar(), turned = on(o.turn), c = float(o.turn).cos().toVar(), s = float(o.turn).sin().toVar();
     const along = v => turned ? vec2(v.x.mul(c).add(v.y.mul(s)), v.y.mul(c).sub(v.x.mul(s))) : v, back = v => turned ? vec2(v.x.mul(c).sub(v.y.mul(s)), v.y.mul(c).add(v.x.mul(s))) : v;
-    const clear = smoothstep(float(o.fade[0]), float(o.fade[1]), pixel).oneMinus(), near = (cover === undefined ? clear : clear.mul(float(cover).clamp(0, 1).oneMinus())).toVar();
+    const clear = smoothstep(float(o.fade[0]), float(o.fade[1]), pixel).oneMinus(), near = (cover === undefined ? clear : clear.mul(float(cover).mul(1.6).clamp(0, 1).oneMinus())).toVar();
     const moved = vec2(0).toVar(), color = vec3(1).toVar(), roughness = float(0).toVar(), slope = vec2(0).toVar(), sink = float(0).toVar(), low = float(0).toVar(), lit = float(1).toVar(), open = float(0).toVar();
     // one picture, two layers: 0 stones (how pale, slope x, slope y, height), 1 four soft noises. The second one of a pair is turned, so that no repeat shows
     const size = float(o.grainSize), tx = gx.div(size).toVar(), ty = gy.div(size).toVar(), turn = (v, a, b) => vec2(v.x.mul(a).add(v.y.mul(b)), v.y.mul(a).sub(v.x.mul(b)));

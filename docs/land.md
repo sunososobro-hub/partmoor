@@ -204,6 +204,62 @@ color.mulAssign(f.color); color.mulAssign(mix(1, close.lit, 晴天 * .75));     
 - 看 `demo/concrete-close.html`（`?view=near|low|eye`、`?look=old|high|low`、`?wet=.6`、`?walk`）。左：沒有近景，中：這個，右：GroundsJS 原版。![三格](../demo/concrete-close-compare.jpg) 右欄由 GroundsJS 的程式算出（© 2026 [Max Liebscher](https://github.com/maxliebscher/GroundsJS)），未裁切。濕度 .45 和 1：![濕](../demo/concrete-close-wet.jpg) 手機直拿、橫拿（每對左 `high` 右 `low`）：![直拿](../demo/concrete-close-portrait.jpg) ![橫拿](../demo/concrete-close-landscape.jpg)
 - 改寫自 GroundsJS（Apache-2.0）。**它的衍生物，包括 `createConcreteGrit` 算出來的圖，不可以放進 meshmoor（整庫 CC0）。**
 
+### 土的近景（`soilClose`，選配）
+
+鏡頭附近的土：踩實的皮一片片剝落、露出石子、有細裂；鬆土塊有大有小、縫裡暗；乾裂的泥片邊緣翹起、裂縫有深度。三種照比例混，走遠淡回原本的 `groundSoil`／`groundTexture`。不呼叫就不進著色器，畫面不變。跟水泥近景同一套引擎、同一張顆粒圖。
+
+```js
+const { soilClose } = Partmoor.soilNodes(TSL, kit);                                      // kit = groundNodes(TSL)；grit 用水泥那一張，不要再做一張
+const grown = Partmoor.groundSoilCover(TSL, { ground }, profile, kit);                   // 先問哪裡長草、哪裡踩實；下面整包交給 groundSoil，不會算兩次
+const close = soilClose({ ...ground, grit, view: 地面指向鏡頭的單位向量, sun: 朝太陽的單位向量, wetness, grass: grown.cover, pressed: mark.packed, cover: 積雪或鋪面 }, { quality, clods: .3, cracked: .2 });
+const { color, bump } = Partmoor.groundSoil(TSL, { ground: { ...ground, at: close.at }, land, grass, usage, grown }, profile, kit);
+color.mulAssign(close.color); color.mulAssign(mix(1, close.lit, 晴天 * .75));            // lit：曬不曬得到；能只乘在太陽光上更好
+bump 的凹凸.mulAssign(close.water.oneMinus());                                           // 水面是平的
+normal = 原本的法線再往 -close.slope 倒；roughness = mix(原本.add(close.roughness), Partmoor.SOIL.waterRoughness, close.water);
+```
+
+- **比例**：`clods`（鬆土塊）、`cracked`（乾裂）各 0 到 1，是佔多少地，不是多深；剩下的是踩實的土，`packed` 是它的強度。一塊一塊換，寬 `patch` 公尺。可以給節點（例如 `grown.trodden` 越大 `clods` 越小）。寫死 0 就不進著色器。**用得到幾種就只開幾種**：每多一種，著色器都變長。
+- **草**：`grass` 給 1，起伏和裂縫剩 `1 - calm`（兩成）；草葉還是 `grass` 零件的事。
+- **踩痕**：`pressed` 給 `imprint` 的 `read(…).packed`，踩到的地方剩一成起伏；坑本身的法線照 `imprint` 自己的接。
+- **雪、鋪面、馬路**：`cover` 給蓋住多少，六成以上就完全沒有，位置也不推。要用**沒推過**的 `at` 先算好雪量再給。
+- **積水**只看近處的高低（遊戲知道大地形多低就再給 `low`），吃同一個 `wetness`，跟水泥、濕路面同一條算式。整片濕了變暗、遠處的水窪照原本的做法，這裡不管。
+- **數字在 `Partmoor.SOIL`**：`clodSize` `clodDepth`（最大的土塊、多深）、`plate` `crackWidth` `crackDepth` `curl`（泥片、裂縫、翹起）、`flake` `craze`（剝落多厚、細裂）、`stones` `grain`。顏色都是倍率，預設調成近處跟遠處一樣亮；改顏色要再看一次遠近會不會差一階。
+- **地面網格還是平的**：最高點跟網格一樣高，土塊之間看起來低 `clodDepth`（3.4 公分）。腳和輪子會踩在土塊頂上；看起來懸空就把 `clodDepth` 調小。
+- **`at` 離原點不要超過 4 公里左右**，跟水泥近景一樣。
+- **手機**：`quality: 'low'` 不往視線方向找、沒有土塊的影子、沒有細裂，坡度直接從算式來。圖用 256 的。
+@@COST@@
+- 看 `demo/soil-close.html`（`?kind=packed|clods|cracked|mixed`、`?view=near|low|eye`、`?look=old|high|low`、`?wet=.5`、`?grass=.8`、`?marks`、`?snow=.5`、`?walk`）。左：現在的 `groundSoil`，中：這個，右：GroundsJS 原版。![三格](../demo/soil-close-compare.jpg) 右欄由 GroundsJS 的程式算出（© 2026 [Max Liebscher](https://github.com/maxliebscher/GroundsJS)），未裁切。積水、踩痕、薄雪、長草：![一起開](../demo/soil-close-with.jpg) 手機直拿、橫拿（`low`，左邊沒有近景）：![直拿](../demo/soil-close-portrait.jpg) ![橫拿](../demo/soil-close-landscape.jpg)
+- 改寫自 GroundsJS（Apache-2.0），規矩跟水泥近景一樣：衍生物不可以放進 meshmoor。
+
+### 怎麼加一種新地面（近景）
+
+引擎只有一份，`src/world/land/concrete/closeup.js`：往視線方向找高低、自我遮蔽、坡度、讀顆粒圖、遠處淡出、被蓋住就收掉。一種地面只寫一個配方檔，回答「這一點低多少、是什麼顏色」。照著 `soil.js` 抄最快。
+
+1. **開檔** `src/world/land/concrete/<地面>.js`，匯出 `<大寫>`（數字）和 `<地面>Nodes(TSL, { groundHash })`（回傳 `{ <地面>Close }`），在 `src/world/land/concrete.js` 各加一行 `export { … } from`。為什麼在 `concrete/` 裡：零件不能互相引入，`src/base/` 不准碰 TSL，所以引擎只能待在一個零件裡，用它的都住同一個資料夾。
+2. **寫配方**：
+
+```js
+const ground = closeUp(TSL);
+const gravelClose = (place, look = {}) => { const o = { ...GRAVEL, ...look }; return ground(place, o, ({ at, run, pixel, read, size, back, high }) => {
+  const uv = at.div(size).toVar();                                   // 這個像素只算一次的東西放這裡：哪裡多哪裡少、縫往哪走
+  const below = q => ({ down: 離這個像素 q 公尺的地方，比最高點低幾公尺 }); // 高的版本每個像素最多叫 14 次：裡面越少越好
+  return { below, deepest: 最深幾公尺, shadeDepth: 影子找多深,
+    paint({ moved, here, deep, color, slope, roughness }) { color.mulAssign(…); return { open: 縫裡 0 到 1, low: deep }; } };   // 顏色是倍率，平均要是 1
+}); };
+```
+
+   - `o` 一定要有 `quality` `turn` `fade` `grainSize` `drain` `shade`（引擎會讀）。`fade` 照最大的那個形狀定：形狀小於三四個像素就要淡完。
+   - 大部分是平的地面（柏油、磚面）給 `close`（哪裡才需要找）和 `flat`（其他地方一步到位），省很多。
+   - **手機版**在 `high` 是 false 時換一個 `below`：只會被叫一次，連坡度 `rise` 一起回傳；圖用 `quickRead()`。目標：讀圖 3 次以內、每格不多一成。
+   - 裂縫、磚縫這種線：在配方裡算一次最近的幾塊，`below` 裡只做加減（`soil.js` 的 `plates`、`close.js` 的 `seamLines`），不要每次重找。
+   - 積水用 `water.js` 的 `standing`，不要另寫算式。`place.cover` 引擎會處理；草、踩痕要不要收平由配方決定。
+3. **圖不要再做**：全部共用 `createConcreteGrit` 那一張（第 0 層石子：多淡、坡度 x、坡度 y、高；第 1 層四種柔和雜訊）。用不同倍率、轉個角度讀，看起來就不一樣。柔和雜訊四格的平均是 .54 .47 .54 .51，不是 .5。
+4. **名字**：同一個資料夾的檔打包時併成一個，檔案最外層的名字（函式、`const`）不可以跟別的檔重複；有 `setLayout` 的函式名字也一樣，而且照 `groundHash` 存起來只做一份（看 `lumpsOf`）。
+5. **不要動到別人**：改 `closeup.js` 之後水泥的著色器文字要逐字一樣，`test/soilclose.mjs` 會比；自己的新功能用選配的欄位加，別的配方不給就不產生程式。
+6. **授權**：改寫 GroundsJS 的檔，檔頭照 `soil.js` 五樣都要（來源、版權、SPDX、改自哪個檔哪個 commit、改了什麼），`NOTICE` 那一段補檔名和它的來源檔，`README.md`「授權」補檔名。`npm test` 會抓漏。
+7. **測試**：抄 `test/soilclose.mjs`：遠處和被蓋住時完全不變、近處平均一樣亮（差 3% 內）、坡度跟深度一致、水在低處而且平、寫死 0 就不進著色器、走動時沒有哪一段特別閃、`dist/` 一樣。在 `test/run.mjs` 的 `TESTS` 加名字和秒數。公開的名字變了跑 `node test/same.mjs --write`。
+8. **先出三格比較**（現在／改寫後／原版，同鏡頭同光線，近和斜），自己打開看過再往下做。
+
 ## 雪的表面（`ground` 的 `snowNodes`、`addSnowLight`，WebGPU）
 
 積多少、積在哪由外面給（0 到 1：`groundSnow`、mapmoor 的積雪量、遊戲自己算的都行），這裡只管看起來像雪。
@@ -291,6 +347,7 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - 雪的表面（2026-12）：three.js 沒有現成的；snowflow_demo（MIT）綁 Babylon 和 WGSL，收它的風吹紋路和受光，用 TSL 改寫。它靠 TAA 壓閃爍，這裡沒有 TAA，改成每一層紋路、每顆閃光小於像素就淡掉。它的雜訊沙丘地形沒搬。
 - 舊水泥（2027-01）：找到的 [tsl-textures](https://github.com/boytchev/tsl-textures)（MIT）的 Concrete 只有表面小坑的法線，沒有水漬、積水、遠處淡出，也不吃濕度；所以自己寫，雜訊用 `ground` 的。不併進 `grime`：那邊座標以窗寬和樓層計、只回傳顏色，併進去用 `grime` 的遊戲都要多下載。
 - 水泥近景（2027-01）：改寫 [GroundsJS](https://github.com/maxliebscher/GroundsJS)（Apache-2.0，commit `8313d356`）的板縫、崩邊、缺角、石子和視差搜尋。不整包引入：它先把一塊約 40 公尺的地烘成圖、把網格壓低，不能無限延伸；node 版還是實驗，沒有手機數據。這裡每個像素照公尺現算，縫用 `concrete` 原本的縫。
+- 土近景（2027-01）：同一個來源的 `tilth`、`rammedEarth`、`crackedClay`。它的乾裂泥片是烘出來的圖加上翹起的網格，散落的石子是模型；這裡泥片每個像素現算，只收得到畫面裡的起伏，整塊掀起來的泥片和石子模型沒有搬。
 
 ## 已經踩過的坑
 
@@ -321,6 +378,9 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - 板和板的高低差在縫中間直接換，填過的縫上多一條黑線：在縫的寬度裡慢慢換過去（`concreteClose`）。
 - 往視線方向找只內插一次，縫的壁上有一圈圈等高線：找到之後在那一小段裡再夾一次（`concreteClose`）。
 - 低的板整塊積水，走遠又乾掉：板的高低只拿來畫，積水只看縫和崩掉的地方（`concreteClose`）。
+- 乾裂的縫每往視線方向走一步就重找一次最近的泥片，太貴；只記最近兩片，三條縫交會的地方會斷一截。記最近三片，兩兩比距離，走幾公分都對（`soilClose`）。
+- 比例直接拿去比雜訊，給 .25 實際只有 1% 的地：雜訊大多擠在中間，要照它的分布彎一下；測試量 0、.25、.5、.75、1 各佔多少（`soilClose`）。
+- 乾的時候土塊很好看，一濕就整片淹掉、走遠又乾：近景的高低換算成「多低」不能太大，3 公分的坑濕度 .4 以上才開始有水（`soilClose` 的 `drain`）。
 - 雪的風紋離原點幾公里就不見了，近看一片平：方向和寬窄是拿座標去轉、去拉長的，離原點越遠轉動越多，紋路擠到比一個像素還細（tin-apocalypse#1292）。改成把位置往旁邊推幾公尺，推多少跟離原點多遠無關。
 - 雪的閃光照原作的做法，遠一點就一閃一閃：原作靠 TAA 壓。閃光點不可以畫得比一個像素小，變大就照面積變暗，再遠就沒有（`ground` 的 `snowNodes`）。
 - 測試用幾公里的大平面只切兩個三角形，WebGPU 上連純白地面都會微微變動，像是閃爍：地面切細再比，並且拿純白的當對照。

@@ -16,20 +16,20 @@ export const SOIL = {
   packed: 1,                                                // trodden earth: how strong its thin flakes and stones are. It lies wherever the other two do not
   clods: 0, cracked: 0,                                     // what share of the ground is loose lumps, what share has dried and cracked, 0..1. Together no more than 1
   patch: 1.7,                                               // so wide are the patches one look takes from another
-  clodSize: .12, clodDepth: .034, clodColor: [.52, .47, .43],   // the largest lumps; from their tops down to the bottom; what the damp earth between them looks like
+  clodSize: .12, clodDepth: .034, clodColor: [.65, .59, .54], clodTop: [1.5, 1.48, 1.45],   // the largest lumps; from their tops down to the bottom; the damp earth between them, and dry on top
   plate: .25, crackWidth: .006, crackDepth: .016, curl: .007, crackColor: [.36, .31, .27],   // one dried plate; half a crack at its widest; how far the rims have curled up
-  flake: .003, skinColor: [1.14, 1.13, 1.11], bareColor: [.82, .78, .74],   // how thick the trodden skin is that comes off; the skin, and what is under it
+  flake: .003, skinColor: [1.34, 1.32, 1.3], bareColor: [.96, .91, .87],   // how thick the trodden skin is that comes off; the skin, and what is under it
   craze: .7,                                                // hair cracks in the trodden skin, here and there
   grain: 1, stones: .35, stoneColor: [1.28, 1.25, 1.2],     // crumbs and stones; about what share of the stones shows
   calm: .8,                                                 // how much of the relief grass takes away where it is thick
-  drain: 22, shade: .75,                                    // as in CONCRETE.close
-  puddle: 1, puddleEdge: .1, puddleColor: [.5, .47, .44], waterRoughness: .07,
+  drain: 13, shade: .75,                                    // as in CONCRETE.close
+  puddle: 1, puddleEdge: .1, puddleColor: [.78, .7, .6], waterRoughness: .07,
 };
 
-const kits = new WeakMap();
+const lumpKits = new WeakMap();
 // functions with a name may be in a shader only once
 function lumpsOf(TSL, groundHash) {
-  if (kits.has(groundHash)) return kits.get(groundHash);
+  if (lumpKits.has(groundHash)) return lumpKits.get(groundHash);
   const { Fn, If, vec2, vec3, floor, fract } = TSL;
   /** Broken lumps that lean against each other: the highest of the four nearest heaps, 0..about .36, and how it rises along x and y. One per unit */
   const soilLumps = Fn(([p]) => {
@@ -41,7 +41,7 @@ function lumpsOf(TSL, groundHash) {
     }
     return top;
   }).setLayout({ name: 'soilLumps', type: 'vec3', inputs: [{ name: 'p', type: 'vec2' }] });
-  kits.set(groundHash, soilLumps); return soilLumps;
+  lumpKits.set(groundHash, soilLumps); return soilLumps;
 }
 
 /**
@@ -86,21 +86,21 @@ export function soilNodes(TSL, { groundHash }) {
 
   const soilClose = (place, look = {}) => {
     const o = { ...SOIL, ...look }, { grass, pressed, wetness, low } = place, lumpy = on(o.clods), cracks = on(o.cracked), trodden = on(o.packed), crazed = on(o.craze) && o.quality !== 'low', grains = on(o.grain);
-    const close = ground(place, o, ({ at, run, pixel, along, back, turn, size, read: sharp, quickRead, high }) => {
+    const close = ground(place, o, ({ at, run, pixel, back, turn, size, read: sharp, quickRead, high }) => {
       const read = high ? sharp : quickRead();
       // who has the ground here: patches with soft rims, as much of them as was asked for
       let hold = float(1); if (on(grass)) hold = hold.mul(float(grass).clamp(0, 1).mul(o.calm).oneMinus()); if (on(pressed)) hold = hold.mul(float(pressed).clamp(0, 1).mul(.9).oneMinus());
       hold = hold.toVar();
-      // (phones: one look at the picture for all that is wider than a hand)
-      const uv = at.div(size).toVar(), broad = (high ? read(1, uv, .31, .8, .6) : read(1, uv, size.div(float(o.patch).mul(8)), .8, .6)).toVar();
-      const patch = (high ? pair(run.div(o.patch).add(211)).add(pair(run.div(float(o.patch).mul(.31)).add(223)).mul(.35)) : broad.xy.sub(.5).mul(2)).toVar();
-      const share = (much, n) => smoothstep(-.12, .12, n.add(float(much).sub(.5).mul(1.7)));
+      const uv = at.div(size).toVar(), broad = (high ? read(1, uv, .31, .8, .6) : read(1, uv, .55, .8, .6)).toVar();
+      const patch = (high ? pair(run.div(o.patch).add(211)).add(pair(run.div(float(o.patch).mul(.31)).add(223)).mul(.35)) : pair(run.div(o.patch).add(211)).mul(1.15)).toVar();
+      // bent so that a quarter asked for is a quarter of the ground, and 0 and 1 are none and all of it
+      const share = (much, n) => { const t = float(much).sub(.5).toVar(), t2 = t.mul(t); return smoothstep(-.12, .12, n.add(t.mul(t2.mul(t2).mul(19).add(.55)))); };
       const loose = lumpy ? share(o.clods, patch.x).toVar() : float(0), dry = cracks ? share(o.cracked, patch.y).mul(loose.oneMinus()).toVar() : float(0), firm = loose.add(dry).oneMinus().clamp(0, 1).toVar();
 
       const blur = pixel.mul(.5).toVar(), none = float(0);
-      const clod = float(o.clodSize), clodDepth = float(o.clodDepth), crackDepth = float(o.crackDepth), curl = float(o.curl), bend = !high ? broad.zw.sub(.5).mul(3) : lumpy || cracks || crazed ? pair(run.div(.38).add(17)).toVar() : null;
+      const clod = float(o.clodSize), clodDepth = float(o.clodDepth), crackDepth = float(o.crackDepth), curl = float(o.curl), bend = !high ? broad.yz.sub(.5).mul(.7) : lumpy || cracks || crazed ? pair(run.div(.38).add(17)).toVar() : null;
       // plates do not end in straight lines: bent in the large here, frayed in the small below. A second, finer net of cracks in the driest of them; hair cracks in trodden earth
-      let cut = null, split = null, craze = null; const wide = float(0).toVar(), dust = float(0).toVar(), fine = float(0).toVar();
+      let cut = null, split = null; const wide = float(0).toVar(), dust = float(0).toVar(), fine = float(0).toVar();
       if (cracks) {
         cut = plates(run.add(bend.mul(.13)).div(o.plate), dry, high);
         wide.assign(smoothstep(-.34, .36, high ? pair(run.div(.3).add(37)).x : broad.x.sub(.5)).mul(.88).add(.12).mul(o.crackWidth)); dust.assign(smoothstep(.45, .7, broad.y).mul(.7));
@@ -112,20 +112,20 @@ export function soilNodes(TSL, { groundHash }) {
       }
       const gap = (e, w) => smoothstep(w.mul(.3).sub(blur), w.add(blur).add(.0008), e).oneMinus();
       const peeled = n => smoothstep(.44, .56, n).mul(o.packed);
-      // the cheap one: the large lumps, and how steep they are, out of the same picture
+      // the cheap one: asked once, how steep it is comes with it
       const plain = () => {
-        const down = float(0).toVar(), rise = vec2(0).toVar(), open = float(0).toVar(), rim = float(0).toVar(), tone = float(.5).toVar(), heap = float(1).toVar(), skin = trodden ? peeled(broad.x.mul(.5).add(broad.w.mul(.5))).toVar() : none;
+        const down = float(0).toVar(), rise = vec2(0).toVar(), open = float(0).toVar(), tone = float(.5).toVar(), heap = float(1).toVar(), skin = trodden ? peeled(broad.x.mul(.5).add(broad.w.mul(.5))).toVar() : none;
         if (lumpy) If(loose.greaterThan(0), () => {
-          // the small ones out of the picture
-          const big = lumps(run.add(bend.mul(.1)).div(clod)).toVar(), k = .55, small = read(0, uv, k, .6, .8).toVar();
-          rise.assign(big.yz.mul(.85).add(along(turn(small.yz.sub(.5), .6, -.8)).mul(2.2)).mul(loose)); rise.mulAssign(float(1.1).div(rise.length().max(1e-4)).min(1));
-          heap.assign(big.x.mul(.85).mul(clod).add(small.w.mul(.013)).div(clodDepth).sub(.05).clamp(0, 1)); down.addAssign(heap.oneMinus().mul(clodDepth).mul(loose));
+          // crumbs make their outlines ragged; how steep those are is left to the picture the game lays there
+          const big = lumps(run.add(bend.mul(.13)).div(clod)).toVar(), crumbs = broad.x.sub(.542).mul(.022).add(broad.w.sub(.514).mul(.012));
+          rise.assign(big.yz.mul(.85 * 1.2).mul(loose)); rise.mulAssign(float(1.1).div(rise.length().max(1e-4)).min(1));
+          heap.assign(big.x.mul(.85).mul(clod).add(crumbs.add(.006)).div(clodDepth).sub(.05).clamp(0, 1)); down.addAssign(heap.oneMinus().mul(clodDepth).mul(loose));
         });
         if (cracks) {
-          const plate = cut(vec2(0)), edge = plate.edge.mul(o.plate).toVar(); tone.assign(plate.number); open.assign(gap(edge, wide).mul(dry)); rim.assign(smoothstep(.045, .006, edge).mul(tone));
+          const plate = cut(vec2(0)), edge = plate.edge.mul(o.plate).toVar(); tone.assign(plate.number); open.assign(gap(edge, wide).mul(dry));
           down.addAssign(open.mul(crackDepth).mul(dust.oneMinus()));
         }
-        return { down: down.mul(hold), rise: rise.mul(hold), n: broad, heap, open, rim, tone, skin };
+        return { down: down.mul(hold), rise: rise.mul(hold), n: broad, heap, open, rim: none, tone, skin };
       };
       const below = high ? q => {
         const there = uv.add(back(q).div(size)).toVar(), p = run.add(q).toVar(), n = read(1, there, 1).toVar(), down = float(0).toVar(), heap = float(1).toVar(), open = float(0).toVar(), rim = float(0).toVar(), tone = float(.5).toVar(), skin = float(0).toVar();
@@ -149,17 +149,18 @@ export function soilNodes(TSL, { groundHash }) {
       } : plain;
       let deepest = float(0); if (lumpy) deepest = deepest.max(clodDepth.mul(loose)); if (cracks) deepest = deepest.max(crackDepth.add(curl).mul(dry)); if (trodden) deepest = deepest.add(float(o.flake).mul(o.packed)); if (split) deepest = deepest.add(.0035);
       return {
-        below, deepest: deepest.mul(hold), shadeDepth: deepest.mul(hold).max(.002).toVar(),
+        // trodden earth without cracks is all but flat: one step is enough
+        below, close: loose.add(dry).add(fine).greaterThan(0), flat(q, down) { if (trodden) q.assign(down.mul(below(vec2(0)).down)); }, deepest: deepest.mul(hold), shadeDepth: deepest.mul(hold).max(.002).toVar(),
         paint({ moved, here, deep, color, slope, roughness }) {
           const { n, heap, open, rim, tone, skin } = here, p = uv.add(moved.div(size)).toVar(), strong = hold.mul(.6).add(.4);
           if (lumpy) {
             // dry and pale on top, damp and dark below
-            const up = smoothstep(.1, .8, heap.add(broad.y.sub(.5).mul(.5))); color.mulAssign(mix(one, mix(three(o.clodColor), vec3(1.2), up), loose.mul(strong)));
+            const up = smoothstep(.1, .8, heap.add(broad.y.sub(.5).mul(.5))); color.mulAssign(mix(one, mix(three(o.clodColor), three(o.clodTop), up), loose.mul(strong)));
           }
           if (cracks) {
-            const clay = tone.mul(.3).add(.86).add(rim.mul(.16)); color.mulAssign(mix(one, vec3(clay), dry.mul(strong)));
+            const clay = tone.mul(.3).add(high ? rim.mul(.16).add(.86) : .88); color.mulAssign(mix(one, vec3(clay), dry.mul(strong)));
           }
-          if (trodden) color.mulAssign(mix(one, mix(three(o.skinColor), three(o.bareColor), skin), firm.mul(strong)));
+          if (trodden) color.mulAssign(mix(one, mix(three(o.skinColor), three(o.bareColor), skin).mul(high ? 1 : .94), firm.mul(strong)));
           if (cracks || split) color.mulAssign(mix(one, three(o.crackColor), open.mul(dust.mul(.6).oneMinus()).mul(strong)));
           const grit = () => {
             const bare = firm.mul(skin.mul(.6).add(.3)).add(loose.mul(.35)).add(dry.mul(.12)).mul(o.stones).mul(2).toVar(), stone = read(0, p, 1).toVar(), shown = smoothstep(.1, .3, stone.w).mul(smoothstep(.62, .5, stone.x.mul(.3).add(n.z).sub(bare.mul(.5)))).mul(bare.min(1)).toVar();
@@ -169,8 +170,9 @@ export function soilNodes(TSL, { groundHash }) {
             slope.addAssign(bump.mul(o.grain)); roughness.addAssign(shown.mul(-.12).mul(o.grain));
           };
           // for phones only on trodden earth: on lumps and plates the picture the game lays there is grain enough
-          if (grains) { if (high) grit(); else if (trodden) If(firm.greaterThan(.05), grit); }
-          return { open, low: deep };
+          if (grains) { if (high) grit(); else if (trodden) If(firm.greaterThan(.2), grit); }
+          // (a crack is narrow and has nowhere to drain to: it fills sooner than as deep a hollow between lumps)
+          return { open, low: deep.add(open.mul(.014).mul(hold)) };
         },
       };
     });
@@ -178,7 +180,8 @@ export function soilNodes(TSL, { groundHash }) {
     const under = float(0).toVar();
     if (on(wetness) && on(o.puddle)) {
       const lowest = (low === undefined ? float(close.low) : float(low).clamp(0, 1).mul(close.near).add(close.low).min(1)).toVar();
-      const { water, hem } = pond({ full: float(wetness).clamp(0, 1).toVar(), lowest, edge: float(o.puddleEdge), much: o.puddle }); under.assign(water);
+      const { water, hem } = pond({ full: float(wetness).clamp(0, 1).toVar(), lowest, edge: float(o.puddleEdge), much: o.puddle });
+      under.assign(water);
       close.color.mulAssign(mix(one, three(o.puddleColor), under.mul(.55).add(hem.mul(.45)))); close.slope.mulAssign(under.oneMinus());
     }
     return { ...close, water: under };
