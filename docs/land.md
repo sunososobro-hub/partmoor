@@ -151,11 +151,12 @@ const w = concreteWall({ at: vec2(沿牆幾公尺, 高度), pixel, wetness, abov
 | 地面 | 是什麼 | 一起調的 |
 |---|---|---|
 | `tone` | 大片深淺和細顆粒 | `toneSize` |
-| `stain` | 水漬，邊緣不規則；另有少數小灘 | `stainColor` `stainSize` `stainShare`（大約占幾成地） |
+| `stain` | 水漬，邊緣不規則；另有少數小灘 | `stainColor` `stainSize` `stainShare`（大約占幾成地）`stainEdge`（邊多軟：預設 .035 是一條清楚的線，.3 看不到線）`stainStretch`（順著 `turn` 拉長幾倍，像往一邊排水的地） |
 | `ring` `salt` | 水漬乾掉的邊線；邊上的白色鹽漬 | `saltColor` |
 | `worn` | 磨白的長痕 | `wornColor` `wornSize` |
 | `patch` | 後來補的水泥塊，有新有舊 | `patchColor` `patchEvery`（幾公尺一格）`patchShare`（幾成的格子有） |
 | `seam` | 填過的縫和裂縫 | `seamColor` `seamWidth` `seamEvery` `seamGaps`（斷掉幾成）`seamCracks`（幾成的板有） |
+| `open` | 填料掉了的那幾段縫：一條深色細線。跟 `concreteClose` 一起用時給 1，走遠了開著的縫才不會不見；預設 0 | `gap` `gapColor`（跟 `CONCRETE.close` 給一樣的） |
 | `puddle` | 低處積水 | `puddleColor` `puddleEdge` `standing` `waterRoughness` |
 
 | 牆 | 是什麼 | 一起調的 |
@@ -317,6 +318,8 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - 一格一段的輪胎痕，每一段頭尾的隆起疊在溝裡，變成一顆一顆：接著上一段的那一頭不隆起，已經壓下去的地方也不隆起（`imprint`）。
 - 水漬用一層柔邊雜訊，近看是一坨坨一樣大的圓斑，像迷彩：六種大小疊起來再切一刀，邊緣才會碎；每種大小各轉一個角度，不然看得出格子（`concrete`）。
 - 水漬的座標扭太多、邊線畫太多圈，變成大理石紋：扭動不超過半個斑，邊線兩圈就好（`concrete`）。
+- 水漬一塊一塊還是像迷彩：邊是一條線、每個方向一樣長。`stainEdge` 把邊往兩側散開（染到的面積不變），`stainStretch` 順著一個方向拉長（`concrete`，tin-apocalypse#1375）。
+- 近景開著的縫，走遠了就不見：原本遠處只畫有填料的那幾段。`open` 在同一個地方畫深色的線（`concrete`，tin-apocalypse#1375）。
 - 青苔照高度加大塊雜訊，長成一叢叢灌木：上緣跟著水線走，越靠近水雜訊越小，只留細碎的邊（`concrete`）。
 - 黑水痕拿一層雜訊切門檻、越往下門檻越高：每道都收成尖的，一排像牙齒。改成一道一道的長條，往下只變淡、不變窄；長短和起點用每道自己的亂數（`concrete`）。
 - 細節淡掉之後，遠處比近處亮一階：淡到的是那一層的平均占比，不是 0；測試比遠近的平均亮度（`concrete`）。
