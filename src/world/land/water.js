@@ -407,11 +407,11 @@ export function clearWaterNodes(TSL) {
     const patchy = broad.z.add(broad.w).sub(1).toVar(), thread = lines.z.sub(.5).add(lines.w.sub(.5).mul(.6)).toVar(), grain = fine.z.sub(.5).add(fine.w.sub(.5).mul(.7)).toVar(), curd = fine.x.add(fine.y).sub(1).toVar();
     // walls of bubbles round holes: along one height of a noise the foam stays longest
     const wall = smoothstep(.015, .15, close.z.sub(.5).add(close.x.sub(.5).mul(.1)).abs()).oneMinus().max(smoothstep(.02, .13, fine.w.sub(.5).add(close.w.sub(.5).mul(.3)).abs()).oneMinus().mul(.8)).mul(near).toVar();
-    const bubbles = close.x.add(close.y).sub(1).mul(near).toVar(), soft = smoothstep(.02, .9, pixel).mul(.3).add(.06).toVar();
+    const bubbles = close.x.add(close.y).sub(1).mul(near).toVar(), soft = smoothstep(.02, .9, pixel).mul(.42).add(.06).toVar();
     // the broken crest: thick in the middle, torn open towards the rim
     const load = foam.mul(.95).add(grain.mul(1.3)).add(curd.mul(.5)).add(bubbles.mul(.5)).add(patchy.mul(.5)).add(wall.mul(.34)).toVar(), cap = smoothstep(.42, soft.mul(2).add(.72), load).mul(smoothstep(.02, .25, foam)).toVar();
     // what is left of it: long thin lines with gaps, thinner than the cap and seen through
-    const left = film.mul(2).add(thread.mul(2.8)).add(grain.mul(1.3)).add(curd.mul(.5)).add(patchy.mul(.9)).add(wall.mul(.55)).add(bubbles.mul(.8)).add(tilt.mul(.15)).toVar(), web = smoothstep(float(.5).sub(soft.mul(.7)), soft.mul(1.5).add(1), left).mul(smoothstep(0, .12, film)).mul(.8);
+    const left = film.mul(2).add(thread.mul(2.8)).add(grain.mul(1.3)).add(curd.mul(.5)).add(patchy.mul(.9)).add(wall.mul(.8)).add(bubbles.mul(1.1)).add(tilt.mul(.15)).toVar(), web = smoothstep(float(.5).sub(soft.mul(.7)), soft.mul(1.5).add(1), left).mul(smoothstep(0, .12, film)).mul(.8);
     return { cover: cap.mul(.95).max(web).toVar(), tone: grain.mul(.5).add(curd.mul(.3)).add(bubbles.mul(.3)).add(cap.mul(.2)).add(.8).clamp(.45, 1.2).toVar() };
   };
 
