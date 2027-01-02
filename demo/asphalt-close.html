@@ -1,0 +1,73 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>partmoor 柏油近景</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:16px system-ui,sans-serif}canvas{display:block;touch-action:none}#bar{position:fixed;left:8px;right:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;text-shadow:0 1px 3px #000}button{font:inherit;min-height:44px;padding:0 14px;border:0;border-radius:8px;background:#e6e8ea;color:#1d2429}button.on{background:#ffb83d}input{width:120px;height:44px}#n{font-size:13px}</style>
+<div id="bar"><button data-view="near">近</button><button data-view="low">斜</button><button data-view="eye">走路</button><button data-look="old">沒有近景</button><button data-look="high">電腦</button><button data-look="low">手機</button><label>濕 <input id="wet" type="range" min="0" max="1" step=".01"></label><span id="n"></span></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js"}}</script>
+<script type="module">
+// 網址參數：?gl=1 走 WebGL 2、?view=near|low|eye、?look=old|high|low（old：沒有近景）、?wet=0..1、?cover=0..1 被別的東西蓋住、?bend 彎路、?yard 沒有車道的空地（停車場）、?x= ?z= 換地方、
+// ?walk 自己往前走、?still 只畫一張、?asphalt={…} 改 ASPHALT 的數字、?lib=素材庫網址、?wear=網址：遊戲自己的舊化（export 一個 (TSL, kit) => getRoadWear），看兩邊一起開
+import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';
+import { groundNodes, asphaltNodes, createConcreteGrit } from '../src/index.js';
+const q = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches, LIB = q.get('lib') || 'https://raw.githubusercontent.com/sunososobro-hub/meshmoor/main/';
+const { Fn, vec2, vec3, vec4, mix, smoothstep, uniform, property, positionWorld, cameraPosition, cameraViewMatrix } = TSL;
+const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: q.has('gl') }); await renderer.init(); document.body.prepend(renderer.domElement); renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.25; renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, .03, 3000); scene.fog = new THREE.Fog('#c3ccd4', 120, 900);
+const dome = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, fog: false })); dome.material.colorNode = Fn(() => { const up = TSL.positionLocal.normalize().y; return mix(vec3(.62, .68, .74), vec3(.2, .36, .62), smoothstep(0, .6, up)).mul(smoothstep(-.2, 0, up)); })(); scene.add(dome);
+{ const sky = new THREE.Scene(); sky.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), dome.material)); scene.environment = new THREE.PMREMGenerator(renderer).fromScene(sky, 0, .1, 100).texture; scene.environmentIntensity = .75; }
+const sun = new THREE.DirectionalLight('#fff1da', 3.2), SUN = new THREE.Vector3(-38, 30, -24).normalize(); sun.position.copy(SUN).multiplyScalar(60); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = .02; Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 160 }); scene.add(sun, sun.target);
+
+// 柏油的底：顆粒和凹凸用碎石貼圖，顏色寫在這裡
+const image = async f => createImageBitmap(await (await fetch(LIB + 'base/textures/terrain/' + f + '.webp')).blob(), { resizeWidth: 1024, resizeHeight: 1024 });
+const stack = async files => { const n = 1024, data = new Uint8Array(n * n * 4 * files.length), c = new OffscreenCanvas(n, n).getContext('2d', { willReadFrequently: true }); for (const [i, f] of files.entries()) { c.drawImage(await image(f), 0, 0); data.set(c.getImageData(0, 0, n, n).data, i * n * n * 4); } const t = new THREE.DataArrayTexture(data, n, n, files.length); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; };
+const land = await stack(['gravel_c', 'gravel_n']), LANE = 3, WIDE = 2 * LANE;
+const wet = uniform(+(q.get('wet') ?? 0)), sunny = uniform(SUN), covered = uniform(+(q.get('cover') ?? 0)), shift = uniform(new THREE.Vector2(+(q.get('x') ?? 0), +(q.get('z') ?? 0))), kit = groundNodes(TSL), { groundPlace, groundNoise, groundTexture, paintLine } = kit, { asphaltClose } = asphaltNodes(TSL, kit), began = performance.now(), grits = { high: createConcreteGrit(THREE, { size: 512 }), low: createConcreteGrit(THREE, { size: 256, quick: true }) }, gritMs = performance.now() - began, lab = JSON.parse(q.get('asphalt') || '{}');
+const wear = q.has('wear') ? (await import(q.get('wear'))).default(TSL, kit) : null;
+const makeFloor = look => {
+  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0 }), rough = property('float'), face = property('vec3'), quality = look === 'low' ? 'low' : 'high';
+  m.colorNode = Fn(() => {
+    const at = positionWorld.xz.add(shift).toVar(), ground = groundPlace(at), yard = q.has('yard');
+    // 路的局部座標：離左邊幾公尺、沿路幾公尺。彎路是半徑 14 公尺的圓
+    const r = vec2(at.x.add(14), at.y), road = (q.has('bend') ? vec2(r.length().sub(14).add(WIDE / 2), TSL.atan(r.y, r.x).mul(-14)) : vec2(at.x.add(WIDE / 2), at.y.negate())).toVar(), edge = road.x.min(road.x.oneMinus().add(WIDE - 1)).toVar();
+    const old = wear && !yard ? wear({ road, edge, seed: 3, busy: 1, laneMeters: LANE, pixel: ground.pixel }) : null, puddles = q.has('wet') || !q.has('still');
+    const close = look === 'old' ? null : asphaltClose({ ...ground, grit: grits[quality], view: cameraPosition.sub(positionWorld).normalize(), sun: sunny, ...(puddles ? { wetness: wet } : {}), ...(q.has('cover') ? { cover: covered } : {}), ...(yard ? {} : { road, seed: 3 }),
+      ...(old ? { track: old.track, tired: old.net, mend: old.mend, low: old.track.mul(.5).add(.15) } : {}) }, { quality, ...lab });
+    const here = close ? { ...ground, at: close.at } : ground, on = close && !yard ? close.road : road, side = on.x.min(on.x.oneMinus().add(WIDE - 1)).toVar();
+    const big = groundNoise(at.div(17)).mul(.55).add(groundNoise(at.div(5.3).add(40)).mul(.3)).add(groundNoise(at.div(1.4).add(80)).mul(.15)), fine = groundNoise(at.div(1.9).add(9)).mul(.6).add(groundNoise(at.div(.45).add(70)).mul(.4)).toVar();
+    const stone = groundTexture(land, 0, here, .8).rgb.dot(vec3(.3, .6, .1)).sub(.386).mul(3.5).add(.5).clamp(0, 1).toVar(), bump = groundTexture(land, 1, here, .8).xy.mul(2).sub(1).mul(.45).toVar();
+    const color = vec3(.3, .3, .295).mul(mix(.9, 1.1, smoothstep(.25, .75, big))).mul(mix(.96, 1.04, fine)).mul(mix(.62, 1.38, stone)).toVar(); rough.assign(.9);
+    if (old) {
+      const smooth = old.track.mul(.35).add(old.repair.mul(.3)).toVar(); color.assign(mix(color, vec3(.3, .3, .295), smooth).mul(old.tone)); color.mulAssign(old.crack.mul(.62).mul(close ? close.near.mul(old.net).oneMinus() : 1).oneMinus()); color.assign(mix(color, vec3(.12, .118, .115), old.tar.mul(.82))); rough.assign(mix(old.track.mul(-.2).add(.9), .5, old.tar)); bump.mulAssign(smooth.oneMinus().mul(old.tar.mul(.8).oneMinus()));
+    }
+    if (puddles) color.mulAssign(wet.mul(.4).oneMinus());
+    if (close) { color.mulAssign(close.color); color.mulAssign(mix(1, close.lit, .75)); rough.addAssign(close.roughness); }
+    // 路面漆：位置照 close.road，強度乘 close.paint
+    if (!yard) {
+      const middle = on.x.sub(WIDE / 2), yellow = paintLine(middle.abs().sub(.12).abs(), .06, ground.pixel), white = paintLine(side.sub(.7).abs(), .075, ground.pixel), worn = smoothstep(.62, .9, stone.mul(.55).add(fine.mul(.25)).add(big.mul(.35))).mul(.45).add(.1).oneMinus().mul(close ? close.paint : 1).toVar(), shade = mix(.9, 1.05, stone).mul(close ? mix(1, close.lit, .75) : 1);
+      color.assign(mix(color, vec3(.78, .775, .75).mul(shade), white.mul(worn))); color.assign(mix(color, vec3(.8, .6, .13).mul(shade), yellow.mul(worn))); color.assign(mix(color, vec3(.42, .4, .3).mul(stone.mul(.6).add(.7)), smoothstep(.02, -.1, edge)));
+    }
+    if (puddles) { const pool = smoothstep(0, .35, wet.sub((old ? old.track.mul(.5).add(.15) : TSL.float(.15)).oneMinus().mul(.65))).toVar(), water = close ? close.water.max(pool) : pool; bump.mulAssign(water.oneMinus()); rough.assign(mix(rough, .08, water)); }
+    face.assign((close ? vec3(bump.x.sub(close.slope.x), 1, bump.y.sub(close.slope.y)) : vec3(bump.x, 1, bump.y)).normalize());
+    return vec4(color.pow(2.2), 1);
+  })();
+  m.roughnessNode = rough; m.normalNode = cameraViewMatrix.mul(vec4(face, 0)).xyz.normalize(); return m;
+};
+const floors = {}; for (const look of (q.get('looks') || 'old,high,low').split(',')) { const g = floors[look] = new THREE.Mesh(new THREE.PlaneGeometry(400, 400, 40, 40).rotateX(-Math.PI / 2), makeFloor(look)); g.receiveShadow = true; g.visible = false; scene.add(g); }
+// 幾個臨時形狀，只為了看大小、影子和有沒有浮起來
+const put = (g, color, x, y, z, turn = 0) => { const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: .8 })); o.position.set(x, y, z); o.rotation.y = turn; o.castShadow = o.receiveShadow = true; scene.add(o); };
+put(new THREE.BoxGeometry(.6, .45, .4), '#5b6f78', 1.5, .225, -1.9, .4); put(new THREE.CylinderGeometry(.16, .2, .42, 20), '#2b2b2a', -1.5, .21, -2.6); put(new THREE.BoxGeometry(1.2, 1, .8), '#6b5a48', 4.2, .5, -9, .3);
+
+const VIEWS = { near: { eye: [.35, .95, .75], to: [.02, 0, -.12] }, low: { eye: [.5, .42, 1.25], to: [-.1, 0, -.35] }, eye: { eye: [.9, 1.65, 2.2], to: [0, .2, -3.2] }, ...JSON.parse(q.get('views') || '{}') };
+let view = q.get('view') || 'near', look = q.get('look') || (touch ? 'low' : 'high'), yaw = 0, pitch = 0, gone = 0;
+const choose = () => { for (const [k, g] of Object.entries(floors)) g.visible = k === look; for (const [k, v] of Object.entries({ view, look })) for (const e of document.querySelectorAll(`[data-${k}]`)) e.classList.toggle('on', e.dataset[k] === v); };
+const aim = (move = 0) => { const { eye, to } = VIEWS[view], turn = new THREE.Spherical().setFromVector3(new THREE.Vector3(...to).sub(new THREE.Vector3(...eye))); turn.theta += yaw; turn.phi = Math.max(.02, Math.min(2.8, turn.phi + pitch)); camera.position.set(eye[0], eye[1], eye[2] - move); camera.lookAt(camera.position.clone().add(new THREE.Vector3().setFromSpherical(turn))); };
+for (const e of document.querySelectorAll('[data-view]')) e.onclick = () => { view = e.dataset.view; yaw = pitch = gone = 0; choose(); }; for (const e of document.querySelectorAll('[data-look]')) e.onclick = () => { look = e.dataset.look; choose(); };
+const slider = document.getElementById('wet'); slider.value = wet.value; slider.oninput = () => { wet.value = +slider.value; };
+let drag = null; const el = renderer.domElement; el.onpointerdown = e => { drag = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); }; el.onpointerup = el.onpointercancel = () => { drag = null; };
+el.onpointermove = e => { if (!drag) return; yaw += (e.clientX - drag[0]) * .004; pitch -= (e.clientY - drag[1]) * .004; drag = [e.clientX, e.clientY]; };
+const resize = () => { renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 68 : 50; camera.updateProjectionMatrix(); }; addEventListener('resize', resize); resize(); choose();
+if (q.has('still')) {
+  document.getElementById('bar').style.display = 'none'; window.demo = { THREE, TSL, renderer, scene, camera, floors, wet, covered, shift, gritMs, VIEWS, show: async (v, l, w = 0, move = 0) => { view = v; look = l; wet.value = w; choose(); aim(move); await renderer.renderAsync?.(scene, camera) ?? renderer.render(scene, camera); } }; await demo.show(view, look, wet.value); window.done = { webgpu: !!renderer.backend.isWebGPUBackend };
+} else {
+  let was = 0, mean = 0; const n = document.getElementById('n');
+  renderer.setAnimationLoop(t => { const ms = Math.min(1000, t - was); mean += (ms - mean) * .05; was = t; if (q.has('walk')) gone = (gone + ms * .0012) % 60; aim(gone); renderer.render(scene, camera); n.textContent = `${renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'}，每格 ${mean.toFixed(0)} 毫秒`; });
+}
+</script>
