@@ -28,7 +28,7 @@ export const strikeOf = TSL => TSL.wgslFn(`fn sprayStrike(c:vec4f,feed:vec4f,chu
   let wet=smoothstep(.055,.33,c.x)*smoothstep(.05,.52,max(c.x,feed.x));
   let jet=smoothstep(1.7,2.8,stage)*smoothstep(1.56,3.24,load);
   let under=smoothstep(-1.1,.3,top-stage);
-  let power=wet*under*smoothstep(.83,4.26,load)*(.88+.12*saturate(churn))*(1.+.26*jet);
+  let power=wet*under*smoothstep(.95,3.9,load)*(.88+.12*saturate(churn))*(1.+.26*jet);
   let along=dot(feed.yz,vec2f(away.y,-away.x))/max(.06,feed.x);
   return vec4f(stage,power,clamp(along,-4.,4.),max(0.,load)*max(0.,load)*min(c.x,2.));
 }`);
@@ -51,7 +51,7 @@ fn sprayApex(y:f32,v:f32,k:f32)->f32{
 }`);
 
 /** One piece. id: which, for good; k: its number in the strike; h: the strike (time, height of the water, strength, speed along the face); a: the place (x, z, away from the face); b: top, slope,
- *  rough, thick; c: since when the slot holds this place, metres to the next one. -> centre, speed, (radius, how much water it is, wind it feels packed in 32 bits). A radius below 0 is a thread
+ *  rough, thick; c: since when the slot holds this place, metres to the next one. -> centre, speed, (radius, how much water it is, wind it feels packed in 32 bits: see landOf). A radius below 0 is a thread
  *  that hangs down a face, and the last number how long it is */
 export const pathOf = TSL => TSL.wgslFn(`fn sprayPath(id:u32,k:u32,h:vec4f,a:vec4f,b:vec4f,c:vec2f,shift:vec2f,t:f32,wind:vec2f,coarse:f32,high:f32)->mat3x3f{
   let elapsed=t-h.x;
@@ -94,7 +94,7 @@ export const pathOf = TSL => TSL.wgslFn(`fn sprayPath(id:u32,k:u32,h:vec4f,a:vec
   let drop=!thick&&!mist;
   let breakup=select(.16,.62,drop)+.3*rough;
   let swing=1.+.17*sin(.9*s+.246*h.x-1.86+.5*sin(.31*s));
-  let lift=(4.1+9.3*h.z)*(.71+.24*core+.09*fan)*swing*sqrt(high)*(1.-.3*rough*group.w)/sqrt(1.+.5*b.y*b.y);
+  let lift=(3.2+10.6*h.z)*(.71+.24*core+.09*fan)*swing*sqrt(high)*(1.-.3*rough*group.w)/sqrt(1.+.5*b.y*b.y);
   // the wave thrown back leaves a slower skirt at the foot of the face
   let skirt=group.x<.31;
   let speed=select(1.,.46,skirt)*lift*(.76+.37*group.x+breakup*(r.y-.5)*.41);
@@ -118,7 +118,7 @@ export const pathOf = TSL => TSL.wgslFn(`fn sprayPath(id:u32,k:u32,h:vec4f,a:vec
   let radius=select(select(fine*min(coarse,2.),veil*sqrt(coarse),mist),ligament*pow(coarse,.36),thick);
   let density=select(4.7,(.174-.112*opening)/(1.+dt*dt*2.52),mist);
   let fade=smoothstep(0.,.061,age)*(1.-smoothstep(2.43,3.58,age));
-  var mass=select(density,1.34,thick)*fade*h.z*(.59+.63*core)*select(1.,1.68,skirt);
+  var mass=select(density,1.34,thick)*fade*h.z*(.59+.63*core)*select(1.,1.68,skirt)*(1.-.35*rough);
   var q=sprayFlight(parent[0],parent[1],dt,drag,air);
   // The face: what has not been over its top stays in front of it, whatever the wind; what has been may drift over land, and is gone where it comes down
   let y=q[0].y;
@@ -138,3 +138,11 @@ export const pathOf = TSL => TSL.wgslFn(`fn sprayPath(id:u32,k:u32,h:vec4f,a:vec
   let exposure=mix(.21+.27*r.z,1.,smoothstep(.33,1.62,age+.43*dt));
   return mat3x3f(vec3f(xz.x,y,xz.y),q[1],vec3f(radius,mass,bitcast<f32>(pack2x16float(exposure*air.xz))));
 }`, [flight(TSL)]);
+
+/** The same piece over this water and ground: gone if it would be in the ground or under the water. water: the cell there (depth, two more, height of the ground) */
+export const landOf = TSL => TSL.wgslFn(`fn sprayLand(f:mat3x3f,water:vec4f,amount:f32)->f32{
+  let level=water.w+water.x;
+  return f[2].y*amount*select(0.,smoothstep(-.02,.1,f[0].y-water.w),f[0].y>water.w)*smoothstep(-.35,-.05,f[0].y-level);
+}`);
+/** The wind of a piece, or how long the thread is */
+export const airOf = TSL => TSL.wgslFn('fn sprayAir(f:mat3x3f)->vec2f{if(f[2].x<0.){return vec2f(f[2].z,0.);}return unpack2x16float(bitcast<u32>(f[2].z));}');

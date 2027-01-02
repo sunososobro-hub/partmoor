@@ -23,9 +23,9 @@
 | `src/people/` | 人、動作、布娃娃、載具、人群 | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` |
 | `src/people/move/` | 人在特別的地方怎麼動：游泳、卡住脫困 | `swim` `unstuck` |
 | `src/people/look/` | 人的樣子：受光 | `bodylight` |
-| `src/people/ride/` | 沿固定路線走的載具 | `rail` |
+| `src/people/ride/` | 沿固定路線走的載具、前方的彎 | `rail` `bends` |
 | `src/world/land/` | 地、草、林、水、成批的東西 | `ground` `grass` `forest` `grime` `concrete` `water` `underwaterview` `batch` `shoal` `cables` |
-| `src/world/sea/` | 會起伏的海、拍岸的浪 | `seawaves` `surf` |
+| `src/world/sea/` | 會起伏的海、拍岸的浪、浪撞上硬東西的水花 | `seawaves` `surf` `seaspray` |
 | `src/world/land/mark/` | 地上留下的痕跡 | `imprint` |
 | `src/world/sky/` | 天光、室內燈、雨、煙塵、天氣狀態 | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
 | `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
@@ -81,6 +81,7 @@
 | 人被撞飛、摔車、倒地：鬆掉、飛出、翻滾、貼地停下，再爬起來或躺著；關節不反折、不穿地、不穿牆（不用 three.js、不用物理引擎） | `ragdoll`（搭 `motion`，也可以自己用） |
 | 引擎聲跟著油門和車速走：轉速、換檔、怠速和行駛兩層（或好幾段轉速）各多大聲多快（只算數字） | `engine`（檔位和音高由遊戲給） |
 | 火車、電車、雲霄飛車在軌道上跑：加速、煞車、倒車、到端點停住或繞回起點，彎道車身切弦、上下坡俯仰，可接多節；列車行駛聲多大聲、馬達音階、壓過接縫（只算數字，要傳 THREE） | `rail`（路徑點、車長、軸距、加減速、最高速由遊戲給） |
+| 騎車、開車前方的路：沿路往前接（圖磚切斷、路口都接得過去）、下一個彎往哪邊、多遠、建議時速；過彎輔助：入彎前自動減速、放開方向時跟著路走（只算數字） | `bends`（路的中心線、留多少餘裕、跟得多緊由遊戲給；跟 `drive` 一起用） |
 | 車上電台、店裡播歌：沒人聽也一直播，打開聽到的是歌的中間；每輪每首一次；音量旋鈕（只算時間，不放聲音） | `radio`（亂數傳 `createRandom` 給它） |
 | 浮潛：從岸邊走下水、漂著、低頭看水下、憋氣潛一小段、走上岸（只算眼睛高度和氣，不受傷）；要放開停在原深度、看哪裡游哪裡就開 `hold` | `swim`（水深和按鍵由遊戲給；水下怎麼畫、什麼聲音另外做） |
 | 第三人稱鏡頭被擋住：樹叢、草、樹幹該變淡多少；矮牆擋住時鏡頭抬高、拉近多少（只算數字） | `sight`（什麼算遮擋、怎麼變淡由遊戲做） |
@@ -110,17 +111,21 @@
 | 清楚好看的河面：近岸淺綠、河心深藍、倒映天空、碎亮點、斷續白線，順流走；也能當池塘和海（`WebGPURenderer`） | `water`（`clearWaterNodes`，貼圖用 `rippleNoise` 現做；石頭、柱子邊的泡沫和倒映岸上的樹、房子是可選的，用 `drawnBefore`） |
 | 真的會起伏的海浪：給風速、風向、湧浪高度和週期（跟 `weather` 同名同單位），靠岸自己收平；查某點水面多高給游泳和船；電腦完整版、手機輕量版（`WebGPURenderer`） | `seawaves`（`createSeaWaves`；水色和倒影接 `clearWaterNodes` 的 `waves`） |
 | 拍岸的浪：靠岸變陡、碎掉、沖上沙灘、退回，留下泡沫和濕沙；範圍跟著玩家走，外面接 `seawaves`；濕沙給地面材質接，浪打到岸會告訴遊戲（放聲音用）；電腦和手機同一種效果（`WebGPURenderer`，沒有 WebGPU 退回原本的海） | `surf`（`createSurf`；風浪數字都在 `seawaves`，水色和倒影接 `clearWaterNodes`） |
+| 浪打到堤防、消波塊、礁石往上噴一片水花，飄散、落下、從牆面流回去，水面留白沫；平靜時不噴；每次撞擊給位置和力道（放聲音用）（`WebGPURenderer`，沒有 WebGPU 就什麼都不畫） | `seaspray`（`createSeaSpray`；水是 `surf` 的，牆線和物件位置由遊戲給） |
 | 成群的魚、魟魚：一種一次畫完，動作在顯卡算，玩家靠近會散開再聚回來（`WebGPURenderer`） | `shoal`（`createShoal`、`createManta`；模型由遊戲給：面向 +Z、+Y 向上、公尺） |
 | 潛到水下：紅色先消失、越深越遠越藍、水底晃動的光紋、從下面看水面是一圈看得到天空的圓窗（`WebGPURenderer`） | `underwaterview`（水上的水面用 `water`） |
 | 吊橋的主纜、吊索、拉到岸上的斜纜，也能當電線、纜車索、繩橋：纜繩怎麼垂、吊索在哪、斜纜落在地上哪裡、每一段怎麼擺（只算數字，不用 three.js） | `cables`（桿子和橋塔的模型在 meshmoor `modern/realistic/street/`，由遊戲畫） |
 | 草地 | `grass`（`WebGPURenderer` 給 `TSL`） |
-| 整片山林：樹、林下、路邊的芒草、遠山的樹冠 | `forest`（three.js r180 以上、`WebGPURenderer`；植物在 meshmoor `nature/forest/`）。開放世界、地圖用 `createForestAround`：跟著鏡頭長，整片兩次繪製 |
+| 整片山林：樹、林下、路邊的芒草、遠山的樹冠 | `forest`（three.js r180 以上、`WebGPURenderer`；植物在 meshmoor `nature/forest/`）。開放世界、地圖用 `createForestAround`：跟著鏡頭長，整片兩次繪製；松、檜木、鐵杉、冷杉、木麻黃、紅樹林在 `nature/forest_trees/`，可以晚點再加進來、各有樹距 |
 | 路邊的土坡：長草壓過路緣、灌木、半埋的石頭 | `forest` 的 `bankRules` 加 `createForestAround`（植物和石頭在 meshmoor `nature/bank/`） |
 | 地面：水泥、土、雜草混在一起，不重複、不用畫遮罩 | `ground`（GLSL，不用 three.js 也行；好幾層一起用 `layerGround`；`WebGPURenderer` 用 `groundNodes`，另有畫線 `paintLine`）；高山植被、岩石過渡用 `groundAlpine` / `groundAlpineShare`，數值由遊戲提供；山脊與山谷坡面明暗用 `groundRelief`（可在頂點算） |
 | 近看像雪的雪：陰影偏藍、逆光微透、細碎閃光、風吹的紋路；積多少由外面給（0 到 1），遠處不閃 | `ground` 的 `snowNodes`、`addSnowLight`（`WebGPURenderer`；手機給 `quality: 'low'`；積雪比例可用 `groundSnow`） |
 | 舊水泥：碼頭、廣場、路面的水漬和鹽漬、磨白、修補塊和補縫、低處積水（吃共用天氣的濕度）；海堤、擋土牆由上往下的黑水痕、水線青苔、模板線，整面牆照朝向、離水遠近、多潮自動變深變橄欖（`damp`）。近看要立體（縫有深度、崩邊、石子起伏）再加 `concreteClose`。單位公尺，每一層給 0 就不進著色器 | `concrete`（`WebGPURenderer`，搭 `groundNodes`；房子的牆、一般鋪面用 `grime`） |
 | 土近看要立體（底層土、泥土路、工地土）：踩實剝落、土塊、乾裂，積水在低處，長草、踩過、有雪的地方自己收平 | `concrete` 的 `soilNodes(…).soilClose`（`WebGPURenderer`）：疊在 `ground` 的 `groundSoil`、`groundTexture` 上，不取代它們；哪裡長草先問 `groundSoilCover` |
+| 沙灘、樹林地面近看要立體：風吹的沙紋（靠近水邊變平）；樹根、落葉堆、落葉，積水在低處，踩過、有雪的地方自己收平 | `concrete` 的 `sandNodes(…).sandClose`、`woodlandNodes(…).woodlandClose`（`WebGPURenderer`）：疊在遊戲原本的貼圖上；岸邊的濕沙和泡沫是 `surf` 的 `ground`，不要畫兩次 |
+| 碎石、道碴近看要一顆一顆：圓的或有稜角的石頭互相疊、縫裡暗、積水在石頭之間，稀的地方露出土 | `concrete` 的 `gravelNodes(…).gravelClose`（`WebGPURenderer`）：疊在原本的碎石貼圖上；道碴給 `BALLAST` |
 | 農田、畦、沙土路近看要立體：一條條犁溝、溝頂土塊、兩條壓實的車痕，水先積在溝裡，條對齊貼圖 | `concrete` 的 `fieldNodes(…).fieldClose`、`trackClose`（`WebGPURenderer`、TSL，也跑它的 WebGL 2；跟土近景同一份土、同一張圖；條距、方向、溝深由遊戲給） |
+| 路磚、石板近看要立體：磚縫有深度和沙土、高低傾斜、缺角崩邊，積水先在縫裡；縫對齊遊戲自己的貼圖 | `concrete` 的 `pavingNodes(…).pavingClose`（`WebGPURenderer`）：疊在遊戲的方格磚貼圖上，走遠淡回貼圖 |
 | 牆腳濺泥、雨水流痕、污漬、鋪面的髒斑：顏色、大小、高度、強度都能調，不用貼圖 | `grime`（`WebGPURenderer`，搭 `groundNodes`） |
 | 踩過、壓過會留下痕跡再慢慢恢復的地面：雪、沙、泥；腳印、輪胎、滑雪板、拖行都用同一個函式寫進去 | `imprint`（`WebGPURenderer`；回傳高度差、法線、壓實程度給遊戲的材質；什麼時候踩、什麼顏色由遊戲給） |
 | 密錄器、監視器那種鏡頭：魚眼、色差、暗角、顆粒、銳化、轉頭的動態模糊；走路和開槍的鏡頭晃動；進出室內的曝光適應 | `lens`（畫面那半要 `WebGPURenderer`；晃動 `createShake`、曝光 `stepExposure` 不用 three.js） |
@@ -146,7 +151,7 @@
 | 真實天氣：某片海現在的風和浪、山上的氣溫和積雪；抓不到就用遊戲的預設值並標明不是即時（非商用，畫面要標來源） | `weather` 加 `server/weather.js`（接在 `guard` 後面；地點和預設值由遊戲給） |
 | 回報送出前清掉網址參數、座標、信箱、長數字，只留列出的欄位（頁面和伺服器同一份） | `scrub` |
 
-除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`underwaterview`、`grass`、`grime`、`concrete`、`imprint`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders`、`behind`、`bodylight`、`shoal`、`rail`、`seawaves`、`surf` 要 three.js，其他任何網頁遊戲都能用。
+除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`underwaterview`、`grass`、`grime`、`concrete`、`imprint`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders`、`behind`、`bodylight`、`shoal`、`rail`、`seawaves`、`surf`、`seaspray` 要 three.js，其他任何網頁遊戲都能用。
 
 ## 會連到伺服器的，先看這頁
 

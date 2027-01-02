@@ -3,7 +3,7 @@
 /** What is used when nothing is said */
 export const SEA_SPRAY = {
   amount: 1,            // how dense the spray is: 0 = none
-  height: 1,            // how high it goes: 1 = a strike of 5 m/s goes up about 7 metres
+  height: 1,            // how high it goes: 1 = water that comes on at 4 m/s goes up about 7 metres
   gentle: .18,          // 0..1, strikes weaker than this throw nothing up. .18 is water coming on at about 1.7 m/s
   windSpeed: 7,         // m/s at 10 m, and where it comes from in degrees (north 0, east 90): the same names as `seawaves` and `weather`
   windFrom: 0,
@@ -65,8 +65,8 @@ export function siteSlots(size) {
 
 /** How high water thrown up at v m/s goes, metres */
 export const reachOf = v => v * v / 19.62;
-/** Metres a strike of that strength, 0..1, goes up: what the shader's middle pieces do (see LIFT in flight.js) */
-export const heightOf = (power, height = 1) => reachOf((4.1 + 9.3 * power) * .9 * Math.sqrt(Math.max(0, height)));
+/** Metres a strike of that strength, 0..1, goes up: what its middle pieces do (`lift` in flight.js) */
+export const heightOf = (power, height = 1) => reachOf((3.2 + 10.6 * power) * .9 * Math.sqrt(Math.max(0, height)));
 /** 0..1 for a loudness */
 export const loudOf = power => Math.min(1, Math.max(0, (power - .1) / .9)) ** .7;
 

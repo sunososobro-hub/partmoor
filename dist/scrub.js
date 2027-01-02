@@ -1,4 +1,4 @@
-/* partmoor 0.83.0 scrub | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.90.0 scrub | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';const SCRUB_DEFAULTS={length:200,most:12,};const FILE=/^[\w.-]{1,40}\.(?:m?js|css|json|html?|glb|gltf|png|jpe?g|webp|ktx2|wasm|mp3|ogg|m4a|wav|woff2?)$/i;const READ=4000;function address(found){const tail=/[)\]}'’,.;:）】」』]*$/.exec(found)[0],core=found.slice(0,found.length-tail.length);const line=/(?::\d{1,7}){1,2}$/.exec(core)?.[0]??'';const parts=core.slice(0,core.length-line.length).split(/[?#]/)[0].split('/'),name=parts.length>3?parts.at(-1):'';return(FILE.test(name)?`<網址 ${name.replace(/\d{3,}/g,'#')}>`:'<網址>')+line+tail;}
 function scrubText(value,length=SCRUB_DEFAULTS.length){if(typeof value!=='string')return'';let text=value.length>READ?value.slice(0,READ).replace(/[\d\s().+_,-]*\S*$/,''):value;text=text
 .replace(/[\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g,'')
@@ -41,4 +41,4 @@ function scrubNumber(value,{min=0,max=1e6,digits=0}={}){if(typeof value!=='numbe
 function scrubList(value,one=v=>scrubText(v)||undefined,{most=SCRUB_DEFAULTS.most}={}){if(!Array.isArray(value)||most<=0)return[];return value.slice(-most*4).map(v=>one(v)).filter(v=>v!==undefined&&v!==''&&v!==null).slice(-most);}
 function scrubFields(value,shape){const from=value&&typeof value==='object'&&!Array.isArray(value)?value:{},kept={};for(const[name,one]of Object.entries(shape)){const v=Object.hasOwn(from,name)?one(from[name]):undefined;if(v!==undefined&&v!==''&&v!==null&&!(Array.isArray(v)&&!v.length))kept[name]=v;}
 return kept;}
-const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{SCRUB_DEFAULTS,scrubText,scrubNumber,scrubList,scrubFields});P.parts.scrub='0.83.0';})();
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{SCRUB_DEFAULTS,scrubText,scrubNumber,scrubList,scrubFields});P.parts.scrub='0.90.0';})();

@@ -1,6 +1,6 @@
 /* createSeaSpray: water thrown up where the waves of `surf` strike walls, slopes, blocks and rocks. */
 import { LIFE, RATE, SEA_SPRAY, SEA_SPRAY_TIERS, SLOTS, siteSlots, spraySites, strikes } from './numbers.js';
-import { pathOf, strikeOf } from './flight.js';
+import { airOf, landOf, pathOf, strikeOf } from './flight.js';
 import { sprayCloud } from './cloud.js';
 
 /**
@@ -19,13 +19,13 @@ export function createSeaSpray(THREE, TSL, { renderer = null, surf, walls = [], 
   if (is === 'light') return { tier: is, object: group, get settings() { return { ...o }; }, set() { return this; }, place() { return this; }, setOrigin() {}, update() {}, takeHits: () => [], hit: 0, active: false, pieces: async () => [], dispose() {} };
   const T = SEA_SPRAY_TIERS[is], N = T.sites, all = N * SLOTS, { probe } = surf, { Fn, If, instancedArray, instanceIndex, storage, uniform, uint, float, vec2, vec4, atomicAdd, atomicLoad, atomicStore } = TSL;
   const sites = new THREE.StorageBufferAttribute(new Float32Array(N * 12), 4), siteNode = storage(sites, 'vec4', N * 3).toReadOnly(), site = (i, k) => siteNode.element(i.mul(uint(3)).add(uint(k)));
-  const events = instancedArray(all, 'vec4'), list = instancedArray(T.most, 'uint'), count = instancedArray(1, 'uint').toAtomic(), peaks = instancedArray(N, 'vec4'), read = (b, type, n) => storage(b.value, type, n).toReadOnly();
+  const events = instancedArray(all, 'vec4'), list = instancedArray(T.most, 'uint'), most = T.most * T.each, bodies = instancedArray(most * 3, 'vec4'), count = instancedArray(2, 'uint').toAtomic(), peaks = instancedArray(N, 'vec4'), read = (b, type, n) => storage(b.value, type, n).toReadOnly();
   const indirect = new THREE.IndirectStorageBufferAttribute(new Uint32Array([6, 0, 0, 0, 0]), 1), args = storage(indirect, 'uint', 5);
   const time = uniform(0), shift = uniform(new THREE.Vector2()), wind = uniform(new THREE.Vector2()), gentle = uniform(o.gentle), amount = uniform(o.amount), high = uniform(o.height), split = uniform(new THREE.Vector3());
   const sun = uniform(new THREE.Vector3()), sunColor = uniform(new THREE.Vector3()), skyColor = uniform(new THREE.Vector3());
 
   // ---- strikes: each place looks at the water at its foot. What it sees goes into the slot of this twelfth of a second, the first strong enough
-  const strike = strikeOf(TSL), seedOf = TSL.wgslFn(`fn sprayDice(i:u32,t:f32)->f32{return fract(sin(f32(i%977u)*12.9898+floor(t*${RATE}.)*78.233)*43758.5453);}`), was = read(count, 'uint', 1), alive = () => was.element(uint(0));
+  const strike = strikeOf(TSL), seedOf = TSL.wgslFn(`fn sprayDice(i:u32,t:f32)->f32{return fract(sin(f32(i%977u)*12.9898+floor(t*${RATE}.)*78.233)*43758.5453);}`), was = read(count, 'uint', 2), alive = () => was.element(uint(0));
   const looks = [0, 1].map(turn => Fn(() => {
     const i = instanceIndex, a = site(i, 0).toVar(), b = site(i, 1).toVar(), c = site(i, 2).toVar(), slot = i.mul(uint(SLOTS)).add(uint(time.mul(RATE)).mod(uint(SLOTS))), old = events.element(slot).toVar(), now = vec4(0).toVar();
     If(c.y.greaterThan(0), () => {
@@ -51,27 +51,36 @@ export function createSeaSpray(THREE, TSL, { renderer = null, surf, walls = [], 
 }`), whites = [0, 1].map(turn => Fn(() => {
     const i = instanceIndex, at = i.div(uint(SLOTS)), c = site(at, 2), drop = fallen(i, seen.element(i), site(at, 0), c.x, float(probe.cell), time).toVar(); If(drop.z.greaterThan(0), () => { probe.whiten(drop.xy, turn, drop.z.mul(amount.min(1))); });
   })().compute(all).setName('Sea spray foam'));
-  const begin = Fn(() => { atomicStore(count.element(uint(0)), uint(0)); })().compute(1).setName('Sea spray count');
+  const begin = Fn(() => { for (const k of [0, 1]) atomicStore(count.element(uint(k)), uint(0)); })().compute(1).setName('Sea spray count');
   const gather = Fn(() => {
     const h = seen.element(instanceIndex).toVar(), age = time.sub(h.x);
     If(h.z.greaterThan(0).and(age.greaterThanEqual(0)).and(age.lessThan(LIFE)).and(h.x.greaterThanEqual(site(instanceIndex.div(uint(SLOTS)), 2).x)), () => {
       const j = atomicAdd(count.element(uint(0)), uint(1)).toVar(); If(j.lessThan(uint(T.most)), () => { list.element(j).assign(instanceIndex); });
     });
   })().compute(all).setName('Sea spray gather');
-  const finish = Fn(() => { args.element(uint(1)).assign(atomicLoad(count.element(uint(0))).min(uint(T.most)).mul(uint(T.each))); })().compute(1).setName('Sea spray pieces');
   const forget = Fn(() => { peaks.element(instanceIndex).assign(vec4(0)); })().compute(N).setName('Sea spray peaks');
 
-  // ---- pieces
-  const event = read(list, 'uint', T.most).element(instanceIndex.div(uint(T.each))), k = instanceIndex.mod(uint(T.each)), id = event.mul(uint(48)).add(k), at = event.div(uint(SLOTS)), a = site(at, 0);
-  const flown = pathOf(TSL)({ id, k, h: seen.element(event), a, b: site(at, 1), c: site(at, 2).xy, shift, t: time, wind, coarse: float(T.coarse), high });
-  // what would be in the ground, or under the water, is not there: other walls, the land behind, a quay with water on the other side
-  const clear = TSL.wgslFn('fn sprayClear(f:mat3x3f,water:vec4f,amount:f32)->mat3x3f{var g=f;let level=water.w+water.x;g[2].y*=amount*select(0.,smoothstep(-.02,.1,f[0].y-water.w),f[0].y>water.w)*smoothstep(-.35,-.05,f[0].y-level);return g;}');
-  // close to its own face a piece asks one cell further out: the cell it is in may be half wall. The face itself is kept clear in flight.js
-  const centre = TSL.wgslFn('fn sprayAt(f:mat3x3f,a:vec4f,cell:f32)->vec2f{let p=f[0].xz;return p+a.zw*cell*(1.-step(1.5*cell,abs(dot(p-a.xy,a.zw))));}'), piece = clear(flown, probe.read(centre(flown, a, float(probe.cell)), 0).water, amount.mul(T.dense));
-  const cloud = sprayCloud(THREE, TSL, { piece, indirect, seed: id.mod(uint(65521)), split, sun, sunColor, skyColor, scale: T.scale }); group.add(cloud.mesh);
+  // ---- pieces: each is worked out once, and only those that are somewhere to be seen are kept and drawn
+  const fly = Fn(() => {
+    const k = instanceIndex.mod(uint(T.each)).toVar(), n = instanceIndex.div(uint(T.each)).toVar();
+    If(n.lessThan(atomicLoad(count.element(uint(0))).min(uint(T.most))), () => {
+      const event = read(list, 'uint', T.most).element(n).toVar(), id = event.mul(uint(48)).add(k).toVar(), at = event.div(uint(SLOTS)).toVar(), a = site(at, 0).toVar(), h = seen.element(event).toVar();
+      const f = pathOf(TSL)({ id, k, h, a, b: site(at, 1), c: site(at, 2).xy, shift, t: time, wind, coarse: float(T.coarse), high }).toVar();
+      // What would be in the ground, or under the water, is not there: other walls, the land behind, a quay with water on the other side. Close to its own face a piece asks one cell
+      // further out: the cell it is in may be half wall. The face itself is kept clear in flight.js
+      const where = TSL.wgslFn('fn sprayAt(f:mat3x3f,a:vec4f,cell:f32)->vec2f{let p=f[0].xz;return p+a.zw*cell*(1.-step(1.5*cell,abs(dot(p-a.xy,a.zw))));}')(f, a, float(probe.cell));
+      const water = landOf(TSL)(f, probe.read(where, 0).water, amount.mul(T.dense)).toVar();
+      If(water.greaterThan(1e-4), () => {
+        const j = atomicAdd(count.element(uint(1)), uint(1)).mul(uint(3)).toVar();
+        bodies.element(j).assign(vec4(f.element(0), f.element(2).x)); bodies.element(j.add(uint(1))).assign(vec4(f.element(1), water)); bodies.element(j.add(uint(2))).assign(vec4(airOf(TSL)(f), float(id.mod(uint(65521))), 0));
+      });
+    });
+  })().compute(most).setName('Sea spray pieces');
+  const finish = Fn(() => { args.element(uint(1)).assign(atomicLoad(count.element(uint(1)))); })().compute(1).setName('Sea spray count out');
+  const body = read(bodies, 'vec4', most * 3), cloud = sprayCloud(THREE, TSL, { piece: [0, 1, 2].map(k => body.element(instanceIndex.mul(uint(3)).add(uint(k)))), indirect, split, sun, sunColor, skyColor, scale: T.scale }); group.add(cloud.mesh);
 
   // ---- the processor's side
-  let places = [], ox = 0, oz = 0, pinX = null, pinZ = 0, seconds = 0, asking = false, since = 0, chosen = -9, told = 0, lively = 0, disposed = false, counted = null; const kept = siteSlots(N), hits = strikes(), eye = new THREE.Vector3(), data = sites.array;
+  let places = [], ox = 0, oz = 0, pinX = null, pinZ = 0, seconds = 0, asking = false, since = 0, chosen = -9, told = 0, lively = 0, disposed = false; const kept = siteSlots(N), hits = strikes(), eye = new THREE.Vector3(), data = sites.array;
   // places are kept as they were when the first ones came; the game's [0, 0] may have moved since
   const write = i => { const p = kept.slots[i]; data.set(p ? [p.x + pinX - ox, p.z + pinZ - oz, p.nx, p.nz, p.top, p.slope, p.rough, p.thick] : new Array(8).fill(0), i * 12); };
   // the last metres of the surf's square are led by the sea around it, walls or not: a strike there would be none
@@ -122,7 +131,7 @@ export function createSeaSpray(THREE, TSL, { renderer = null, surf, walls = [], 
       if (dt > 0) { renderer.compute(looks[probe.turn]); renderer.compute(whites[probe.turn]); if (!asking && since > .12) { since = 0; ask(); } }
       // the picture is put together only while something may be in the air, and in the first moments, so that its shaders are there when the first wave comes
       cloud.mesh.visible = o.amount > 0 && (told < 3 || seconds - lively < LIFE + .5); if (!cloud.mesh.visible) return;
-      renderer.compute([begin, gather, finish]);
+      renderer.compute([begin, gather, fly, finish]);
       const [mx, mz] = probe.middle; let sx = 0, sz = 0, n = 0; for (const p of kept.slots) if (p) { sx += p.x; sz += p.z; n++; } split.value.set(n ? sx / n + pinX - ox : mx, 1, n ? sz / n + pinZ - oz : mz);
       cloud.draw(renderer, camera, width, height);
     },
@@ -131,10 +140,10 @@ export function createSeaSpray(THREE, TSL, { renderer = null, surf, walls = [], 
     takeHits() { return hits.take(); },
     /** For tests: where everything in the air is right now, [x, y, z, how much water] one after another. Slow: it waits for the card */
     async pieces() {
-      if (!counted) { const many = T.most * T.each, to = instancedArray(many, 'vec4'), put = TSL.wgslFn('fn sprayWhere(f:mat3x3f)->vec4f{return vec4f(f[0],f[2].y);}'); counted = { to, run: Fn(() => { to.element(instanceIndex).assign(vec4(0)); If(instanceIndex.lessThan(was.element(uint(0)).min(uint(T.most)).mul(uint(T.each))), () => { to.element(instanceIndex).assign(put(piece)); }); })().compute(many).setName('Sea spray pieces read') }; }
-      renderer.compute(counted.run); const v = new Float32Array(await renderer.getArrayBufferAsync(counted.to.value)), out = []; for (let i = 0; i < v.length; i += 4) if (v[i + 3] > 0) out.push([v[i], v[i + 1], v[i + 2], v[i + 3]]); return out;
+      if (!cloud.mesh.visible) return []; const [n, list] = await Promise.all([renderer.getArrayBufferAsync(count.value), renderer.getArrayBufferAsync(bodies.value)]), v = new Float32Array(list);
+      return Array.from({ length: Math.min(most, new Uint32Array(n)[1]) }, (_, i) => [v[i * 12], v[i * 12 + 1], v[i * 12 + 2], v[i * 12 + 7]]);
     },
-    dispose() { disposed = true; if (counted) { counted.run.dispose(); counted.to.value.dispose?.(); } cloud.dispose(); group.removeFromParent(); for (const c of [...looks, ...whites, begin, gather, finish, forget]) c.dispose(); for (const b of [events, list, count, peaks]) b.value.dispose?.(); sites.dispose?.(); indirect.dispose?.(); },
+    dispose() { disposed = true; cloud.dispose(); group.removeFromParent(); for (const c of [...looks, ...whites, begin, gather, fly, finish, forget]) c.dispose(); for (const b of [events, list, count, peaks, bodies]) b.value.dispose?.(); sites.dispose?.(); indirect.dispose?.(); },
   };
   return spray.set({}).place({ walls, blocks });
 }

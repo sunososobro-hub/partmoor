@@ -14,10 +14,11 @@ export function strandData(n = 48) {
   return out;
 }
 
-/** piece: the 3 x 3 numbers of pathOf(), a vertex node; indirect: how many are drawn; split: a place, the spray in front of it and the spray behind it are kept apart */
-export function sprayCloud(THREE, TSL, { piece, indirect, seed, split, sun, sunColor, skyColor, scale }) {
+/** piece: three vec4, nodes a vertex may read: centre and radius; speed and how much water it is; the wind it feels (or how long a thread is) and a number of its own. indirect: how many are drawn; split: a place, the spray in front of it and the spray behind it are kept apart */
+export function sprayCloud(THREE, TSL, { piece, indirect, split, sun, sunColor, skyColor, scale }) {
   const { vec3, vec4, float, wgsl, wgslFn, varying, positionGeometry, texture, texture3D, uniform, cameraViewMatrix, cameraWorldMatrix, cameraProjectionMatrix, cameraNear, cameraFar, screenSize, screenUV } = TSL;
-  const project = wgslFn(`fn sprayFootprint(f:mat3x3f,q:vec2f,cam:mat4x4f,projection:mat4x4f,size:vec2f)->mat3x3f{
+  const project = wgslFn(`fn sprayFootprint(c:vec4f,w:vec4f,more:vec4f,q:vec2f,cam:mat4x4f,projection:mat4x4f,size:vec2f)->mat3x3f{
+  let f=mat3x3f(c.xyz,w.xyz,vec3f(c.w,w.w,more.x));
   let delta=f[0]-cam[3].xyz;
   let z=-dot(cam[2].xyz,delta);
   if(f[2].y<=0.||z<=.12){return mat3x3f();}
@@ -35,8 +36,7 @@ export function sprayCloud(THREE, TSL, { piece, indirect, seed, split, sun, sunC
   }
   let r=min(f[2].x,z*.09);
   // a small drop draws the way it goes while the shutter is open; a larger piece is pulled long by the air it flies through
-  let wind=unpack2x16float(bitcast<u32>(f[2].z));
-  let air=vec3f(wind.x,0.,wind.y);
+  let air=vec3f(more.x,0.,more.y);
   let shear=v-air+delta*(dot(air,cam[2].xyz)*projection[2].w/z);
   let slip=vec2f(dot(shear,cam[0].xyz),dot(shear,cam[1].xyz));
   let clump=smoothstep(.009,.043,r);
@@ -123,8 +123,8 @@ export function sprayCloud(THREE, TSL, { piece, indirect, seed, split, sun, sunC
   const field = new THREE.RenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }), scene = new THREE.Scene(), size = new THREE.Vector2(), clear = new THREE.Color(), quad = new THREE.PlaneGeometry(2, 2);
   const geometry = new THREE.InstancedBufferGeometry(); geometry.setIndex(quad.index); geometry.setAttribute('position', quad.attributes.position); geometry.setIndirect(indirect);
   const pieces = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, fog: false });
-  const q = positionGeometry.xy, s = project({ f: piece, q, cam: cameraWorldMatrix, projection: cameraProjectionMatrix, size: screenSize }); pieces.positionNode = corner(s);
-  const data = varying(rest(s)), volume = texture3D(noise), flat = varying(float(seed)).setInterpolation('flat');
+  const q = positionGeometry.xy, s = project({ c: piece[0], w: piece[1], more: piece[2], q, cam: cameraWorldMatrix, projection: cameraProjectionMatrix, size: screenSize }); pieces.positionNode = corner(s);
+  const data = varying(rest(s)), volume = texture3D(noise), flat = varying(float(piece[2].z)).setInterpolation('flat');
   pieces.fragmentNode = partition(strands(varying(q), data, flat, volume, volume), data.y, cameraViewMatrix.mul(vec4(split, 1)).z.negate());
   const many = new THREE.Mesh(geometry, pieces); many.frustumCulled = false; scene.add(many);
 
