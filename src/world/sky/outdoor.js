@@ -37,6 +37,19 @@ export const OUTDOOR_DEFAULTS = {
   stars: 1,
   nightFill: 1,                // optional extra light on things at night, not on the sky (0..3, 1 leaves the picture alone)
   film: { saturation: 1.04, curve: .2, shadows: [.985, .995, 1.03], highlights: [1.03, 1, .965] },
+  overcast: null,              // a white, bright grey day on top of `clouds`: see OVERCAST_DEFAULTS. null: none
+};
+
+/** `overcast` (createOutdoorLight, outdoorMoment, apply): on top of what `clouds` does by itself, the sky gets whiter and brighter and the light from all
+ *  around and the exposure can be held down. The light the ground throws back stays as it is. As they stand here the numbers change nothing: a game brings its own. */
+export const OVERCAST_DEFAULTS = {
+  clouds: 1,                   // from so many clouds on all of it is there, with fewer in proportion (0: with any cloud at all)
+  sky: 1,                      // times how bright the sky is, overhead and at the horizon
+  rainSky: null,               // the same in the heaviest rain (`rain` 1; wet things mirror the sky). null: as `sky`
+  grey: 0,                     // share of the sky's colour that goes, 0..1
+  fill: 1,                     // times the light in the shadows that does not come from the sky
+  exposure: 1,                 // times the exposure of the moment
+  day: [-6, 4],                // height of the sun in degrees where it starts to come and where it is all there; below, the night stays as it is
 };
 
 export const CONTACT_DEFAULTS = {
@@ -88,9 +101,17 @@ function cloudDensityTexture(THREE) {
   return map;
 }
 
+function whiten(m, el, clouds, rain, given) {
+  const W = { ...OVERCAST_DEFAULTS, ...given }, share = smoothUp(W.day[0], W.day[1], el) * clamp01(clouds / Math.max(1e-6, W.clouds));
+  const bright = lerp(1, lerp(W.sky, W.rainSky ?? W.sky, clamp01(rain)), share), grey = W.grey * share;
+  for (const n of ['zenith', 'horizon']) { const l = luminance(m[n]); m[n] = m[n].map(v => lerp(v, l, grey) * bright); }
+  m.fill = m.fill.map(v => v * lerp(1, W.fill, share)); m.exposure *= lerp(1, W.exposure, share);
+}
+
 /** The numbers of one moment, without three.js: `el` height of the sun in degrees, `clouds` 0 clear to 1 overcast,
- * `mist` times the usual mist, `nightFill` (0..3) times the shadow fill at full night, 1 leaves it unchanged. */
-export function outdoorMoment(el, { clouds = 0, mist = 1, ...opts } = {}) {
+ * `mist` times the usual mist, `nightFill` (0..3) times the shadow fill at full night, 1 leaves it unchanged,
+ * `overcast` (OVERCAST_DEFAULTS) a whiter grey day, `rain` 0..1 for its `rainSky`. */
+export function outdoorMoment(el, { clouds = 0, mist = 1, rain = 0, ...opts } = {}) {
   const o = { ...OUTDOOR_DEFAULTS, ...opts }, { keys } = o; let i = 0; while (i < keys.length - 2 && el < keys[i + 1].el) i++;
   const A = keys[i], B = keys[i + 1], k = clamp01((A.el - el) / (A.el - B.el)), mix = n => Array.isArray(A[n]) ? A[n].map((a, j) => lerp(a, B[n][j], k)) : lerp(A[n], B[n], k);
   const m = Object.fromEntries(['zenith', 'horizon', 'glow', 'sun', 'fill', 'air', 'mist', 'exposure'].map(n => [n, mix(n)]));
@@ -109,13 +130,14 @@ export function outdoorMoment(el, { clouds = 0, mist = 1, ...opts } = {}) {
   if (nightFill !== 1 && m.night > 0) m.fill = m.fill.map(v => v * lerp(1, nightFill, m.night));
   // What the ground sends back: sun and sky on it, times its colour
   m.ground = o.albedo.map((a, j) => a * ((m.sun[j] * high + o.moon[j] * m.moon * .7) * o.lit + open(j) + m.fill[j]) / Math.PI);
+  if (o.overcast) whiten(m, el, clouds, rain, o.overcast);
   return m;
 }
 
 /**
  * @param {object} o  sun (DirectionalLight, its colour and strength are set here; the game places it along `toLight`), and any of OUTDOOR_DEFAULTS
  * @returns fill (a light: add it to the scene, instead of any ambient or hemisphere light), skyNode, airNode (for scene.backgroundNode and
- *   scene.fogNode), filmColor(renderer), apply({toSun, toMoon, ground, clouds, mist, fillPower, nightFill}), toLight, moment, uniforms, skyAt(direction)
+ *   scene.fogNode), filmColor(renderer), apply({toSun, toMoon, ground, clouds, mist, fillPower, nightFill, overcast, rain}), toLight, moment, uniforms, skyAt(direction)
  */
 export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
   const o = { ...OUTDOOR_DEFAULTS, ...opts, film: { ...OUTDOOR_DEFAULTS.film, ...opts.film } };
@@ -253,9 +275,10 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
     },
     /** toSun, toMoon: vectors to them (any length). ground: height of the land around the camera, where the mist lies.
      *  fillPower: times all light that does not come straight from the sun or moon; the sky one sees stays as it is.
-     *  nightFill: override the night-only shadow fill multiplier for this frame. */
-    apply({ toSun, toMoon, ground = 0, clouds = 0, mist = 1, fillPower = 1, nightFill = o.nightFill }) {
-      real.copy(toSun).normalize(); const el = Math.asin(Math.max(-1, Math.min(1, real.y))) * 180 / Math.PI, m = light.moment = outdoorMoment(el, { ...o, clouds, mist, nightFill });
+     *  nightFill: override the night-only shadow fill multiplier for this frame.
+     *  overcast: override the option of the same name for this frame (a game that reads its numbers late); rain: 0..1, for its `rainSky`. */
+    apply({ toSun, toMoon, ground = 0, clouds = 0, mist = 1, fillPower = 1, nightFill = o.nightFill, overcast = o.overcast, rain = 0 }) {
+      real.copy(toSun).normalize(); const el = Math.asin(Math.max(-1, Math.min(1, real.y))) * 180 / Math.PI, m = light.moment = outdoorMoment(el, { ...o, clouds, mist, nightFill, overcast, rain });
       U.toSun.value.copy(real); if (toMoon && toMoon.y > .25 * toMoon.length()) U.toMoon.value.copy(toMoon).normalize(); else U.toMoon.value.set(...o.moonDir).normalize();
       for (const n of ['zenith', 'horizon', 'glow', 'ground', 'fill']) set(U[n], m[n]);
       if (cloudCover) cloudCover.value = clamp01(clouds);
