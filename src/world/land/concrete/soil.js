@@ -72,10 +72,12 @@ export function soilNodes(TSL, { groundHash }) {
     return { edge: lb.sub(la).div(a.xy.sub(b.xy).length().mul(2)), number: a.z };
   };
 
-  const soilClose = (place, look = {}) => {
+  // form (for field.js): (spot) => what the earth lies on, if not on the flat. Of it: at(q) gives { down: metres; soft: 0..1, how much of the loose earth stays loose there; … }, and rise
+  //   (along `turn`) for phones; deepest: the most that `down` can be; paint(here, hold): colours to multiply with. Left out: not a word of it in the shader
+  const soilClose = (place, look = {}, form) => {
     const o = { ...SOIL, ...look }, { grass, pressed, wetness, low } = place, lumpy = on(o.clods), cracks = on(o.cracked), trodden = on(o.packed), crazed = on(o.craze) && o.quality !== 'low', grains = on(o.grain);
-    const close = ground(place, o, ({ at, run, pixel, back, turn, size, read: sharp, quickRead, high }) => {
-      const quick = quickRead(), read = high ? sharp : quick;
+    const close = ground(place, o, ({ at, run: along, pixel, back, turn, size, read: sharp, quickRead, high }) => {
+      const quick = quickRead(), read = high ? sharp : quick, run = place.run ?? along;
       // who has the ground here: patches with soft rims, as much of them as was asked for
       let hold = float(1); if (on(grass)) hold = hold.mul(float(grass).clamp(0, 1).mul(o.calm).oneMinus()); if (on(pressed)) hold = hold.mul(float(pressed).clamp(0, 1).mul(.9).oneMinus());
       hold = hold.toVar();
@@ -84,6 +86,7 @@ export function soilNodes(TSL, { groundHash }) {
       // bent so that a quarter asked for is a quarter of the ground, and 0 and 1 are none and all of it
       const share = (much, n) => { const t = float(much).sub(.5).toVar(), t2 = t.mul(t); return smoothstep(-.12, .12, n.add(t.mul(t2.mul(t2).mul(19).add(.55)))); };
       const loose = lumpy ? share(o.clods, patch.x).toVar() : float(0), dry = cracks ? share(o.cracked, patch.y).mul(loose.oneMinus()).toVar() : float(0), firm = loose.add(dry).oneMinus().clamp(0, 1).toVar();
+      const lie = form?.({ run, pixel, high, pair, broad }), crumbly = there => there ? loose.mul(there.soft).toVar() : loose, trod = (there, soft) => there ? soft.add(dry).oneMinus().clamp(0, 1).toVar() : firm;
 
       const blur = pixel.mul(.5).toVar(), none = float(0);
       const clod = float(o.clodSize), clodDepth = float(o.clodDepth), crackDepth = float(o.crackDepth), curl = float(o.curl), bend = !high ? broad.yz.sub(.5).mul(.7) : lumpy || cracks || crazed ? pair(run.div(.38).add(17)).toVar() : null;
@@ -103,6 +106,7 @@ export function soilNodes(TSL, { groundHash }) {
       // the cheap one: asked once, how steep it is comes with it
       const plain = () => {
         const down = float(0).toVar(), rise = vec2(0).toVar(), open = float(0).toVar(), tone = float(.5).toVar(), heap = float(1).toVar(), skin = trodden ? peeled(broad.x.mul(.5).add(broad.w.mul(.5))).toVar() : none;
+        const there = lie?.at(vec2(0)), loose = crumbly(there), firm = trod(there, loose);
         if (lumpy) If(loose.greaterThan(0), () => {
           // crumbs make their outlines ragged; how steep those are is left to the picture the game lays there
           const big = lumps(run.add(bend.mul(.13)).div(clod)).toVar(), crumbs = broad.x.sub(.542).mul(.022).add(broad.w.sub(.514).mul(.012));
@@ -113,10 +117,11 @@ export function soilNodes(TSL, { groundHash }) {
           const plate = plateHere(run.add(bend.mul(.13)).div(o.plate)); tone.assign(plate.number); open.assign(gap(plate.edge.mul(o.plate).toVar(), wide).mul(dry));
           down.addAssign(open.mul(crackDepth).mul(dust.oneMinus()));
         });
-        return { down: down.mul(hold), rise: rise.mul(hold), n: broad, heap, open, rim: none, tone, skin };
+        return { down: there ? down.mul(hold).add(there.down) : down.mul(hold), rise: there ? rise.mul(hold).add(there.rise) : rise.mul(hold), n: broad, heap, open, rim: none, tone, skin, loose, firm, there };
       };
       const shape = coarse => q => {
         const there = uv.add(back(q).div(size)).toVar(), p = run.add(q).toVar(), n = (coarse ? quick : read)(1, there, 1).toVar(), down = float(0).toVar(), heap = float(1).toVar(), open = float(0).toVar(), rim = float(0).toVar(), tone = float(.5).toVar(), skin = float(0).toVar();
+        const lies = lie?.at(q, coarse), loose = crumbly(lies), firm = trod(lies, loose);
         const small = coarse ? { x: float(.4), w: float(.3) } : lumpy || cracks ? read(0, there, .9, .6, .8).toVar() : null;
         if (lumpy) {
           const bent = p.add(bend.mul(.1)).add(n.xy.sub(.5).mul(.06)).add(n.zw.sub(.5).mul(.012)).div(clod).toVar();
@@ -133,14 +138,14 @@ export function soilNodes(TSL, { groundHash }) {
           // the skin feet have pressed firm comes off in thin flakes
           skin.assign(peeled(broad.x.mul(.55).add(n.x.mul(.33)).add(n.w.mul(.17)))); down.addAssign(skin.mul(o.flake).mul(firm));
         }
-        return { down: down.mul(hold), n, heap, open, rim, tone, skin };
+        return { down: lies ? down.mul(hold).add(lies.down) : down.mul(hold), n, heap, open, rim, tone, skin, loose, firm, there: lies };
       }, below = high ? shape(false) : plain;
       let deepest = float(0); if (lumpy) deepest = deepest.max(clodDepth.mul(loose)); if (cracks) deepest = deepest.max(crackDepth.add(curl).mul(dry)); if (trodden) deepest = deepest.add(float(o.flake).mul(o.packed)); if (split) deepest = deepest.add(.0035);
       return {
         // trodden earth without cracks is all but flat: one step is enough
-        below, ...(high ? { rough: shape(true), steps: 6 } : {}), close: loose.add(dry).add(fine).greaterThan(0), flat(q, down) { if (trodden) q.assign(down.mul(below(vec2(0)).down)); }, deepest: deepest.mul(hold), shadeDepth: deepest.mul(hold).max(.002).toVar(),
+        below, ...(high ? { rough: shape(true), steps: 6 } : {}), ...(lie ? {} : { close: loose.add(dry).add(fine).greaterThan(0), flat(q, down) { if (trodden) q.assign(down.mul(below(vec2(0)).down)); } }), deepest: lie ? deepest.mul(hold).add(lie.deepest) : deepest.mul(hold), shadeDepth: deepest.mul(hold).max(.002).toVar(),
         paint({ moved, here, deep, color, slope, roughness }) {
-          const { n, heap, open, rim, tone, skin } = here, p = uv.add(moved.div(size)).toVar(), strong = hold.mul(.6).add(.4);
+          const { n, heap, open, rim, tone, skin, loose, firm } = here, p = uv.add(moved.div(size)).toVar(), strong = hold.mul(.6).add(.4);
           if (lumpy) {
             // dry and pale on top, damp and dark below
             const up = smoothstep(.1, .8, heap.add(broad.y.sub(.5).mul(.5))); color.mulAssign(mix(one, mix(three(o.clodColor), three(o.clodTop), up), loose.mul(strong)));
@@ -149,6 +154,7 @@ export function soilNodes(TSL, { groundHash }) {
             const clay = tone.mul(.3).add(high ? rim.mul(.16).add(.86) : .88); color.mulAssign(mix(one, vec3(clay), dry.mul(strong)));
           }
           if (trodden) color.mulAssign(mix(one, mix(three(o.skinColor), three(o.bareColor), skin).mul(high ? 1 : .94), firm.mul(strong)));
+          if (lie) color.mulAssign(lie.paint(here, strong));
           if (cracks || split) color.mulAssign(mix(one, three(o.crackColor), open.mul(dust.mul(.6).oneMinus()).mul(strong)));
           const grit = () => {
             const bare = firm.mul(skin.mul(.6).add(.3)).add(loose.mul(.35)).add(dry.mul(.12)).mul(o.stones).mul(2).toVar(), stone = read(0, p, 1).toVar(), shown = smoothstep(.1, .3, stone.w).mul(smoothstep(.62, .5, stone.x.mul(.3).add(n.z).sub(bare.mul(.5)))).mul(bare.min(1)).toVar();
