@@ -16,7 +16,7 @@ const CSS = `.pm-load{position:fixed;inset:0;z-index:60;display:flex;flex-direct
  *   first    name of the step to start with
  *   text     {slow, fail, reload}
  *   slowMs   show text.slow after this long
- * @returns {{step(name), fail(), done(), over(): boolean}}  never throws
+ * @returns {{step(name), fail(), done(), over(): boolean, element}}  never throws. element: what covers the screen, for createEnterCover
  */
 export function createLoading({ el = null, title = '', steps, first, text = {}, slowMs = 12000 }) {
   const say = { slow: 'Slow connection, please wait…', fail: 'Loading failed. The connection may have dropped.', reload: 'Reload', ...text };
@@ -32,6 +32,7 @@ export function createLoading({ el = null, title = '', steps, first, text = {}, 
   const q = s => el.querySelector(s);
   const api = {
     over: () => over,
+    get element() { return el; },
     step: quiet(name => {
       const c = steps[name], b = q('.b i');
       b.style.transition = 'transform .15s linear'; b.style.transform = `scaleX(${c.at})`; b.getBoundingClientRect();

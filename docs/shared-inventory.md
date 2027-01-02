@@ -99,7 +99,7 @@ load.done(); log.reach('遊戲中'); stats.event('start'); stats.playing(true); 
 | 音效清單 | `src/street/sounds.js`、設定檔 | 同一聲不重複、換檔不改程式 | 低 | 2 | #79 |
 | 設定檔與玩家設定 | `src/lib/game/tuning.ts`、`look.ts`、`src/app/settings/` | 調數字不部署；存過的壞值不會弄壞遊戲 | 中，三套要合成一套 | 2 | #73 |
 | 回報欄位清理、斷線紀錄 | `src/lib/report/`、`src/app/lossRecord.ts` | 每款都不會漏掉個資 | 中，漏了就是外流 | 2 | #78 |
-| 選單與首頁 | `src/app/menu/` | 進度合併、進場遮罩、重新開始 | 中，首頁有人在改 | 3 | #72 |
+| 選單與首頁 | `src/app/menu/` | 進度合併、進場遮罩、重新開始 | 中，遊戲還沒接 | **已抽** `enter` | #72 |
 | 匿名數據與漏斗 | `src/app/playStats.ts` | 每款看得到在哪一步離開 | 中，統計正在改 | 3 | #77 |
 | 排行榜畫面 | `src/app/world/infection/InfectBoard.ts` | 填名字、手機鍵盤的坑只踩一次 | 低 | 3 | #81 |
 | 手機射擊按鈕排版 | `src/lib/game/phoneControls.ts` | 按鈕不互相蓋到 | 中，常被玩法單改 | 3 | #75 |
@@ -122,6 +122,7 @@ load.done(); log.reach('遊戲中'); stats.event('start'); stats.playing(true); 
 
 - `pace`（`src/control/pace.js`）：這一格要不要跑、蓋著面板時要不要畫、鎖幀時怎麼餵 `quality`。
 - `device`（`src/data/device.js`）：弱手機、中手機、電腦；門檻和每級的起始畫質可改。
+- `enter`（`src/perf/load/enter.js`）：幾樣下載合成一個進度、進場遮罩何時收、下次開啟做什麼。
 - `startlog`（`src/data/startlog.js`）：上次走到哪、是不是突然斷掉、連敗幾次、要不要用輕量畫面。
 - `assets`（`src/perf/load/assets.js`）：代號或路徑回網址清單，換檔、打包備份、遠近三級；不綁 three.js。測試 `test/assets.test.js`、`test/assets.mjs`；遊戲換用另開單。
 

@@ -1,6 +1,6 @@
 # 畫質、預熱、載入（`src/perf/`）
 
-零件：`quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` `assets`
+零件：`quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` `assets` `enter`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -12,6 +12,41 @@ const load = Partmoor.createLoading({ title: '我的遊戲', first: 'code', step
 load.step('build');   // 真的開始那一步時呼叫
 load.done();          // 第一個畫面畫出來後
 ```
+
+## 首頁到進場（`enter`）
+
+三個函式，可以只用一個。長相是遊戲的：遮罩用 `loading`，或任何蓋滿畫面的元素。
+
+```js
+// 1. 幾樣東西各自回報，照比重合成一個 0 到 1；全部到齊才會是 1
+const progress = Partmoor.createProgress({ pictures: 3, engine: 3, people: 4 });
+progress.report('people', .5); progress.report('engine');          // 不給數字就是好了
+const stop = progress.listen(k => { homeBar.style.width = k * 100 + '%'; });   // progress.waiting：還缺哪幾樣
+
+// 2. 按了開始：蓋住，場景好了才收
+const steps = { now: { at: 0, next: .15, sec: 3, msg: '準備中…' } }, load = Partmoor.createLoading({ title: '我的遊戲', steps, first: 'now' });
+const cover = Partmoor.createEnterCover({
+  element: load.element,
+  share: () => progress.value * .5 + tilesAround() * .5,            // 每次都重問；可以退回去，退了就重新等
+  idle: () => !building,                                            // 還在蓋就是慢，不是卡住
+  settleMs: 1200, stuckMs: 30000, mostMs: 180000,                   // 連續好多久才收、多久沒進展就放行、最久蓋多久
+  onShare(k) { steps.now = { at: k, next: Math.min(k + .15, .99), sec: 3, msg: '蓋房子、鋪路…' }; load.step('now'); },
+  onLift({ why, seconds }) { load.done(); stats.event('enter-' + why); },   // why：ready、stuck、late，或 lift() 給的字
+});
+if (cover.covered) return;                                          // 遊戲的規則、手把先不動
+
+// 3. 下次開啟做什麼：只用一次
+const next = Partmoor.createNextStart('my-game-next');
+next.set({ mode: 'race' }); location.reload();                      // 回 false：這個瀏覽器存不了，下次會是首頁
+const asked = next.take();                                          // 開頁時叫一次；null 就照平常顯示首頁
+```
+
+- 每按一次開始就做一個新的 `createEnterCover`。它自己每 0.1 秒看一次，遊戲的主迴圈停了也會放行；想每格看就叫 `cover.update()`。
+- 蓋著時擋住按鍵、滑鼠、手指、滾輪；遮罩裡自己的按鈕照常能按。按鍵放開、蓋上去之前就按著的手指放開，遊戲聽得到。
+- 擋在 `window` 的最前面。遊戲若更早就用 `capture` 聽 `window`，或讀手把，要自己看 `cover.covered`。
+- 網址本身會直接進遊戲的（帶地點的連結），`null` 分不出「要回首頁」和「沒有要求」：存一個字，例如 `next.set('home')`。存不了時（`set` 回 `false`）改用不帶地點的網址重開。
+
+操作範例：`demo/enter.html`。
 
 ## 開場熱身、效能紀錄
 
@@ -75,6 +110,7 @@ batch.set(id, { tilt: .03 });                                            // 晃�
 ## 用現成還是自己寫（2026-12）
 
 - **不重送資料、留住著色器：自己寫。** three.js 沒有開關可以關掉這兩件事，只能包它內部的函式（r188 看過）；內部變了就原樣照跑。
+- **首頁到進場：自己寫。** 進度條套件（NProgress 一類）只有一條線，不管比重、不判斷場景好了沒、也不擋按鍵；three.js 的 `LoadingManager` 只數檔案個數。
 - **模型和批次：用 three.js 內建的**（GLTFLoader、InstancedMesh），這裡只補「版本從哪來、抓不到怎麼辦、先方塊後模型」。
 - **自動畫質：自己寫。** drei 的 PerformanceMonitor 做法接近，但要 React。detect-gpu 是用顯示卡型號猜起點，不會隨發燙調整。
 - **熱身：自己寫。** three.js 的 `compile()` 不管藏著的燈和陰影用的材質，也不會上傳貼圖；真的畫一次才保險。
@@ -84,6 +120,11 @@ batch.set(id, { tilt: .03 });                                            // 晃�
 
 - 台灣連 Cloudflare 免費方案常被接到美國，來回 0.14 秒、每秒約 1 MB：7 MB 的遊戲第一次開要 8 秒，在自己電腦上看不出來。只等小圖就放人進場（`stream`），彼此不相干的下載同時開始，不要一個等一個。測試時要模擬慢網路。
 - 載入畫面卡住不動，玩家以為當掉：兩步之間用 CSS 慢慢前進，主程式忙的時候也會動。
+- `loading` 的條從現在的位置慢慢追到下一步，`sec` 給 20、40 秒就會一直落後真的進度：常常回報的（`enter`）給 2、3 秒。
+- 進場遮罩只蓋住畫面，鍵盤還是進得去；手指按在遮罩上、遮罩收了才放開，那一下會變成按到遊戲：`enter` 擋到那根手指放開為止。反過來，蓋上去之前就按著的要讓遊戲聽到放開，不然會一直走。
+- 剛好一格「好了」就收，下一格遊戲又要新的圖磚，玩家看到半成品：要連續好一段時間才收。
+- 切到背景十幾秒再回來，遮罩以為卡住就放行：沒人看的時間、一格卡很久的時間不算。
+- 「下次直接進遊戲」存不進去時，留著上次的舊紀錄會進錯地方：`enter` 先清再存，刪不掉的一律不照做。
 - 模型庫搬了資料夾，遊戲就找不到模型：用檔名找，不要寫死路徑。
 - 切背景被誤判成裝置太慢，畫質一路掉。
 - 畫質記住就永遠回不去：只記 12 小時。
