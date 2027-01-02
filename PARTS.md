@@ -1,6 +1,6 @@
 # 開工先看這頁：有現成的就不要重寫
 
-給所有做遊戲的代理。**開新遊戲**先看[最短清單](docs/shared-inventory.md#開新遊戲最短清單)，兩個倉庫各拿什麼都在那裡。順序固定，照做：
+給所有做遊戲的代理。**開新遊戲**先複製[範本 `template/`](template/README.md)，要接哪些零件看[最短清單](docs/shared-inventory.md#開新遊戲最短清單)，兩個倉庫各拿什麼都在那裡。順序固定，照做：
 
 1. **找**：下面兩張表。程式零件在這裡（partmoor），模型、貼圖、音效在 [meshmoor](https://github.com/sunososobro-hub/meshmoor)。
 2. **有就用。** 參數寫在零件檔最上面（在哪個資料夾看 [src/ 目錄](#src-目錄)；拆過的零件看同名資料夾裡），用法在那一類的分冊 `docs/<分類>.md`（[分冊表](README.md#說明書)）。
@@ -30,7 +30,7 @@
 | `src/world/sky/` | 天光、室內燈、雨、煙塵、天氣狀態 | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
 | `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
-| `src/perf/load/` | 素材在哪、抓不到怎麼辦 | `assets` |
+| `src/perf/load/` | 素材在哪、抓不到怎麼辦；首頁到進場 | `assets` `enter` |
 | `src/net/` | 房間、排行、統計、分享、斷線退單機 | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` `weather` |
 
 `src/base/` 不是零件，是零件之間唯一可以共用的小函式（沒有狀態、不碰 three.js 和 DOM；現在有 `math.js`）。零件寫 `import { smoothBetween } from '<相對路徑>/base/math.js'`（可以用 `as` 改名），`npm run build` 把用到的那幾個內嵌進 `dist/<零件>.js`。只有算出來逐位元相同的才合併；著色器字串不合併。零件裡另外從 `TSL` 取同名節點時，引入要改名。
@@ -49,6 +49,7 @@
 | 分電腦、手機直拿、手機橫拿，轉向時調版面和視角 | `screen` |
 | 手機鎖直向或在別的 app 裡轉不過來：直的網頁也畫成橫的（座標、大小、樣式一起換），哪一頁要直的由遊戲說；全螢幕、鎖橫向 | `sideways` |
 | 載入畫面、進度條 | `loading` |
+| 首頁到進場：幾樣下載照比重合成一個進度、蓋住畫面直到場景好了（太久就放行、按鍵和手指不穿過去）、重新載入後直接進遊戲或回首頁 | `enter`（畫面用 `loading` 或遊戲自己的；秒數由遊戲給） |
 | 載入太久：先用小圖讓玩家進場，大圖和模型在背景補 | `stream` 加 `tools/small.py` |
 | 不部署就能調的數字（可分組、清單、成套風格） | `config` |
 | 玩家自己改的設定：畫質、音量、開關，存的壞值回預設、改了通知 | `settings` |
@@ -63,7 +64,7 @@
 | 貼在人身上、跟著彎的東西：繃帶、傷口、臂章、錶帶（不用 three.js） | `wear`（傷口貼圖在 meshmoor `base/textures/skin/wounds.webp`） |
 | 人不像塑膠：皮膚的明暗交界柔和偏紅、布邊有細毛亮邊、頭髮有光帶，一個材質一次畫完 | `bodylight`（three.js r180 以上、`WebGPURenderer`） |
 | 遊戲中的選單：後面變暗變糊、大標題、「繼續」大按鈕、畫質分段切換、電腦的鍵帽說明、其他收進「更多」、最下面 GitHub／Support；直拿橫拿都排得下；電腦寬螢幕可分三欄（位置與導航含羅盤、操作與選單、按鍵說明） | `menu`（字、按鈕、顏色、連結由遊戲給；接 `pause`、`input`、`quality`） |
-| 整個首頁：一份設定決定背景、標題、標語、模式（分組、順序、名稱、顯示與否、顏色）、左下和角落放什麼 | `homepage`（清單用 `modelist`，由遊戲傳進來；代號對動作由遊戲給） |
+| 整個首頁：一份設定決定背景（選到哪個模式就換哪張圖）、標題、標語、模式（分組、順序、名稱、顯示與否、顏色）、左下和角落放什麼 | `homepage`（清單用 `modelist`，由遊戲傳進來；代號對動作由遊戲給） |
 | 首頁模式清單（進遊戲前選模式）：直列大字、選中列亮條、副字、電腦上下鍵和 Enter、手機點了就進、可分組收合，直拿橫拿可捲 | `modelist`（模式用資料給；標題和背景圖由遊戲放） |
 | 手機開車：左手拖的方向滑桿、右手油門和煞車踏板（滑著換、煞停後再按才倒車） | `drivepad`（接 `buttons` 的 `press`、`drive` 的 `stepDrive`；字、樣子、死區由遊戲給） |
 | 主迴圈，60 和 120 Hz 手機跑一樣快 | `loop` |
@@ -113,7 +114,7 @@
 | 路邊的土坡：長草壓過路緣、灌木、半埋的石頭 | `forest` 的 `bankRules` 加 `createForestAround`（植物和石頭在 meshmoor `nature/bank/`） |
 | 地面：水泥、土、雜草混在一起，不重複、不用畫遮罩 | `ground`（GLSL，不用 three.js 也行；好幾層一起用 `layerGround`；`WebGPURenderer` 用 `groundNodes`，另有畫線 `paintLine`）；高山植被、岩石過渡用 `groundAlpine` / `groundAlpineShare`，數值由遊戲提供；山脊與山谷坡面明暗用 `groundRelief`（可在頂點算） |
 | 近看像雪的雪：陰影偏藍、逆光微透、細碎閃光、風吹的紋路；積多少由外面給（0 到 1），遠處不閃 | `ground` 的 `snowNodes`、`addSnowLight`（`WebGPURenderer`；手機給 `quality: 'low'`；積雪比例可用 `groundSnow`） |
-| 舊水泥：碼頭、廣場、路面的水漬和鹽漬、磨白、修補塊和補縫、低處積水（吃共用天氣的濕度）；海堤、擋土牆由上往下的黑水痕、水線青苔、模板線。近看要立體（縫有深度、崩邊、石子起伏）再加 `concreteClose`。單位公尺，每一層給 0 就不進著色器 | `concrete`（`WebGPURenderer`，搭 `groundNodes`；房子的牆、一般鋪面用 `grime`） |
+| 舊水泥：碼頭、廣場、路面的水漬和鹽漬、磨白、修補塊和補縫、低處積水（吃共用天氣的濕度）；海堤、擋土牆由上往下的黑水痕、水線青苔、模板線，整面牆照朝向、離水遠近、多潮自動變深變橄欖（`damp`）。近看要立體（縫有深度、崩邊、石子起伏）再加 `concreteClose`。單位公尺，每一層給 0 就不進著色器 | `concrete`（`WebGPURenderer`，搭 `groundNodes`；房子的牆、一般鋪面用 `grime`） |
 | 土近看要立體（底層土、泥土路、工地土）：踩實剝落、土塊、乾裂，積水在低處，長草、踩過、有雪的地方自己收平 | `concrete` 的 `soilNodes(…).soilClose`（`WebGPURenderer`）：疊在 `ground` 的 `groundSoil`、`groundTexture` 上，不取代它們；哪裡長草先問 `groundSoilCover` |
 | 牆腳濺泥、雨水流痕、污漬、鋪面的髒斑：顏色、大小、高度、強度都能調，不用貼圖 | `grime`（`WebGPURenderer`，搭 `groundNodes`） |
 | 踩過、壓過會留下痕跡再慢慢恢復的地面：雪、沙、泥；腳印、輪胎、滑雪板、拖行都用同一個函式寫進去 | `imprint`（`WebGPURenderer`；回傳高度差、法線、壓實程度給遊戲的材質；什麼時候踩、什麼顏色由遊戲給） |

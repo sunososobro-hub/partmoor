@@ -6,48 +6,68 @@
 
 ## 開新遊戲最短清單
 
+**最快：複製範本 [`template/`](../template/README.md)。** 首頁到存檔都接好了，畫面是一個方塊；照它的說明跑一個指令複製零件，再改設定和玩法。下面這張表和範本是同一份清單，對不上 `npm test` 會紅（`test/template.test.js`）：改一邊就要改另一邊。
+
 ### 從 partmoor 拿
 
 | 順序 | 要什麼 | 零件 | 不接會怎樣 |
 |---|---|---|---|
 | 1 | 記下開場走到哪、這台能吃多少 | `startlog` `device` | 手機把頁面關掉時，你不會知道；弱手機載一樣多會撐不住 |
 | 2 | 載入畫面 | `loading` | 網路慢時一片黑 |
-| 3 | 電腦、直拿、橫拿 | `screen` | 轉向後版面和視角不對 |
-| 4 | 操作 | `input` `buttons` | 搖桿、長按、邊緣返回的坑要重踩 |
-| 5 | 主迴圈和暫停 | `loop` `pause` | 120 Hz 手機跑兩倍快；切背景還在跑 |
-| 6 | 固定幀數和畫質 | `pace` `quality` | 手機發燙，越玩越卡 |
-| 7 | 聲音 | `sound` | iPhone 沒聲音 |
-| 8 | 存檔 | `save` | 無痕視窗會出錯 |
-| 9 | 有多少人玩 | `stats` 加 `server/stats.js` | 上線後看不到數據 |
+| 3 | 首頁 | `homepage` `modelist` | 版型、鍵盤和手指選模式都要重做 |
+| 4 | 首頁到進場 | `enter` | 場景還沒好就看得到；等待時的亂點會跑進遊戲 |
+| 5 | 電腦、直拿、橫拿 | `screen` | 轉向後版面和視角不對 |
+| 6 | 操作 | `input` `buttons` | 搖桿、長按、邊緣返回的坑要重踩 |
+| 7 | 主迴圈、暫停和選單 | `loop` `pause` `menu` | 120 Hz 手機跑兩倍快；切背景還在跑 |
+| 8 | 固定幀數和畫質 | `pace` `quality` | 手機發燙，越玩越卡 |
+| 9 | 聲音 | `sound` | iPhone 沒聲音 |
+| 10 | 存檔 | `save` | 無痕視窗會出錯 |
+| 11 | 有多少人玩 | `stats` 加 `server/stats.js` | 上線後看不到數據 |
 
-3D 遊戲再加 `models`、`warmup`、`light`（`WebGPURenderer` 用 `outdoor`）。其他用到才拿：`board`、`room`、`report`、`share`、`caption`、`dash`、人物和天氣，看 [PARTS.md](../PARTS.md)。
+有素材檔就加 `assets`（代號對檔案、備援、遠近三級）；3D 遊戲再加 `models`、`warmup`、`light`（`WebGPURenderer` 用 `outdoor`）。其他用到才拿：`board`、`room`、`report`、`share`、`caption`、`dash`、人物和天氣，看 [PARTS.md](../PARTS.md)。
+
+不用範本、要接進現有的遊戲時，自己複製：
 
 ```sh
-node scripts/vendor.mjs ../my-game/partmoor startlog device loading screen input buttons loop pause pace quality sound save stats
+node scripts/vendor.mjs ../my-game/partmoor startlog device loading homepage modelist enter screen input buttons loop pause menu pace quality sound save stats loader
 ```
 
 一次把要的全部列出來複製，不要今天複製兩個、下個月再複製一個：那樣會混版本。
 
-接線順序（畫面用什麼引擎都一樣）：
+接線順序（畫面用什麼引擎都一樣；能跑的完整版在 [`template/site/main.js`](../template/site/main.js)）：
 
 ```js
 const P = Partmoor, log = P.createStartLog('my-game');               // 第一行，載大東西之前
 const load = P.createLoading({ title: '我的遊戲', first: 'code', steps: { code: { at: .1, next: .9, sec: 5, msg: '載入中…' } } });
-const device = P.createDevice();
-const stats = P.createStats({ game: 'my-game' }), save = P.createSave('my-game');
-const pause = P.createPause({ onChange(on) { stats.playing(!on); } });
+const device = P.createDevice(), save = P.createSave('my-game'), sound = P.createSound();
+const stats = P.createStats({ game: 'my-game' }), next = P.createNextStart('my-game-next');
+const pause = P.createPause({ audio: () => sound.context, onChange(on, why) { stats.playing(!on); if (on && playing && why.includes('hidden')) menu.open(); } });
 const screen = P.createScreen({ onChange() { layout(); } });
-const input = P.createInput(canvas, { onLook(dx, dy) { look(dx, dy); }, onUnlock() { pause.add('menu'); } });
+const input = P.createInput(canvas, { onLook(dx, dy) { look(dx, dy); }, onUnlock() { menu.open(); } });
+const menu = P.createMenu({ title: '暫停', pause, input, onClose() { pause.resume(); } });   // resume：連「切到背景」那個原因一起清掉
+P.guardTouch([pauseButton]); P.press(pauseButton, { up() { menu.open(); } });
 const pace = P.createPace(), quality = P.createQuality({ start: log.safe ? 2 : device.level, apply(level) { setPicture(level); } });
 const loop = P.createLoop({ paused: () => pause.paused, drawPaused: true, update(dt) { step(dt, input.move); log.play(dt); }, draw(dt, part) { render(part); } });
 
 function frame(ms) {
   requestAnimationFrame(frame);
-  if (!pace.take(ms, screen.touch ? P.pickRate([[pause.paused, 10]], 30) : null)) return;   // 電腦給 null：照螢幕
+  if (!pace.take(ms, P.pickRate([[pause.paused, 10]], screen.touch ? 30 : null))) return;   // 電腦在玩的時候給 null：照螢幕
   for (let n = pace.ticks(myLoad); n > 0; n--) quality.tick(ms);     // myLoad：{ code, card } 每格花幾毫秒，card 不知道給 null
   loop.frame(ms);
 }
-load.done(); log.reach('遊戲中'); stats.event('start'); stats.playing(true); requestAnimationFrame(frame);
+pause.add('home'); input.enabled = false; load.done(); log.reach('首頁'); requestAnimationFrame(frame);
+const home = P.createHomePage({ list: P.createModeList, layout: { title: '我的遊戲', modes: [{ id: 'play', label: '開始' }] }, actions: { play: enter } });
+if (next.take()) enter();                                            // 上次按了「重新開始」
+
+function enter() {                                                   // 在點的那一下裡面叫
+  sound.start(); home.element.hidden = true; pause.add('enter'); pause.remove('home'); pause.remove('hidden');
+  const progress = P.createProgress({ pictures: 3, people: 4 }), cover = P.createLoading({ title: '進場中', first: 'now', steps: { now: { at: 0, next: .9, sec: 5, msg: '準備中…' } } });
+  P.createEnterCover({ element: cover.element, share: () => progress.value, onLift() {
+    cover.done(); playing = input.enabled = true; log.reach('遊戲中'); stats.event('start');
+    pause.remove('enter'); if (pause.paused) menu.open();            // 進場時切走了
+  } });
+  fetchMine(progress.report);
+}
 ```
 
 ### 從 meshmoor 拿
@@ -99,11 +119,11 @@ load.done(); log.reach('遊戲中'); stats.event('start'); stats.playing(true); 
 | 音效清單 | `src/street/sounds.js`、設定檔 | 同一聲不重複、換檔不改程式 | 低 | 2 | #79 |
 | 設定檔與玩家設定 | `src/lib/game/tuning.ts`、`look.ts`、`src/app/settings/` | 調數字不部署；存過的壞值不會弄壞遊戲 | 中，三套要合成一套 | 2 | #73 |
 | 回報欄位清理、斷線紀錄 | `src/lib/report/`、`src/app/lossRecord.ts` | 每款都不會漏掉個資 | 中，漏了就是外流 | 2 | #78 |
-| 選單與首頁 | `src/app/menu/` | 進度合併、進場遮罩、重新開始 | 中，首頁有人在改 | 3 | #72 |
+| 選單與首頁 | `src/app/menu/` | 進度合併、進場遮罩、重新開始 | 中，遊戲還沒接 | **已抽** `enter` | #72 |
 | 匿名數據與漏斗 | `src/app/playStats.ts` | 每款看得到在哪一步離開 | 中，統計正在改 | 3 | #77 |
 | 排行榜畫面 | `src/app/world/infection/InfectBoard.ts` | 填名字、手機鍵盤的坑只踩一次 | 低 | 3 | #81 |
 | 手機射擊按鈕排版 | `src/lib/game/phoneControls.ts` | 按鈕不互相蓋到 | 中，常被玩法單改 | 3 | #75 |
-| 新遊戲範本 | 還沒有 | 複製就能開工 | 低，但太早做會重寫 | 3 | #83 |
+| 新遊戲範本 | `template/`（本庫） | 複製就能開工 | 低 | **已做** | #83 |
 | 直拿也畫成橫的 | `src/app/sideways/` | 鎖直向的手機也能玩 | 高，改了瀏覽器內建的座標 | 4 | #76 |
 | 招式掛接 | `src/app/world/infection/` | 加一招只加一行 | 高，那邊正要拆 | 4 | #82 |
 
@@ -122,6 +142,7 @@ load.done(); log.reach('遊戲中'); stats.event('start'); stats.playing(true); 
 
 - `pace`（`src/control/pace.js`）：這一格要不要跑、蓋著面板時要不要畫、鎖幀時怎麼餵 `quality`。
 - `device`（`src/data/device.js`）：弱手機、中手機、電腦；門檻和每級的起始畫質可改。
+- `enter`（`src/perf/load/enter.js`）：幾樣下載合成一個進度、進場遮罩何時收、下次開啟做什麼。
 - `startlog`（`src/data/startlog.js`）：上次走到哪、是不是突然斷掉、連敗幾次、要不要用輕量畫面。
 - `assets`（`src/perf/load/assets.js`）：代號或路徑回網址清單，換檔、打包備份、遠近三級；不綁 three.js。測試 `test/assets.test.js`、`test/assets.mjs`；遊戲換用另開單。
 

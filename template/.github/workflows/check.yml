@@ -1,0 +1,19 @@
+# 每張 PR 的檢查，用 partmoor 共用的流程（說明在 partmoor 的 docs/tools.md「共用的 PR 檢查」）。分支保護要求 check 這一個就好。
+name: check
+on: { pull_request: { branches: [main] } }
+permissions: { contents: read, pull-requests: read }
+concurrency: { group: 'check-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  checks:
+    uses: sunososobro-hub/partmoor/.github/workflows/web-game-pr-check.yml@a83bcc45ed1deb211817200ac2c88f538c7190aa
+    with:
+      checks: >-
+        [{"name":"unit","run":"npm test"},
+         {"name":"play","run":"npx playwright install --with-deps --only-shell chromium && npm run test:play"}]
+  check:
+    needs: checks
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "${{ needs.checks.result }}" = success

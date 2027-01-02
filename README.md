@@ -18,7 +18,7 @@
 
 Small shared parts for browser games: screen shape, controls, buttons, loading screen, online settings, outdoor and indoor lighting, models from the shared library, pause, automatic picture quality, anonymous play counts, 3D sound, big animated armies, dust and spray, rain, water, the view under water, grass, online rooms, high scores, saves, repeatable chance, the main loop, captions, a corner panel for numbers, sharing, warming up the graphics card, frame timing, work spread over frames, a steady frame rate for phones, a note of how far the last start got. No framework. Code comments are in English; this page is in Traditional Chinese.
 
-**做遊戲的代理先看 [PARTS.md](PARTS.md)**：我要做什麼、用哪個零件、模型去哪找。開新遊戲看[最短清單](docs/shared-inventory.md#開新遊戲最短清單)。
+**做遊戲的代理先看 [PARTS.md](PARTS.md)**：我要做什麼、用哪個零件、模型去哪找。開新遊戲複製[範本](template/README.md)，清單在[這裡](docs/shared-inventory.md#開新遊戲最短清單)。
 
 網頁遊戲共用零件。每款遊戲都要、又跟玩法無關的東西放這裡，修一次，大家都用到。遊戲只拿自己要的那幾個檔。
 
@@ -30,6 +30,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `buttons` | 長按不會變成選字、按住／拖曳／放開、按鈕位置大小透明度；動作按鈕放在右手拇指的位置，避開瀏海、字幕和儀表 | 自己寫 |
 | `spots` | 按鈕版面表算出方框、互蓋和出畫面檢查、挑射擊鍵旁的動作、搖桿推到底放開繼續跑 | 從鐵皮末日搬來，自己寫；疊在 `buttons`、`input` 上 |
 | `loading` | 載入畫面：照真的進度走，載不到就出現重新整理 | 自己寫 |
+| `enter` | 首頁到進場：進度照比重合併、進場遮罩何時收何時放行、擋住按鍵和手指、下次開啟做什麼（只用一次） | 自己寫，做法來自鐵皮末日；搭 `loading` |
 | `config` | 讀線上設定檔，只收列出來的數字（可分組、清單），超出範圍夾回；成套風格疊上去 | 自己寫 |
 | `settings` | 玩家設定：照一張表檢查存過的值，不合回預設，改了通知 | 自己寫 |
 | `light` | 戶外打光：時辰（日月星、天空、霧、曝光）、電影色調、分層薄霧、跟著鏡頭的清楚影子、亮度倍率 | 自己寫，給 three.js |
@@ -53,7 +54,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `forest` | 整片山林：給範圍、地面高度、種子，長出疏密不一的樹和林下；近的有枝有葉，遠的是照片，換的時候不跳；葉子透光、隨風動；再遠直接在地面畫樹冠 | 自己寫，給 three.js r180 以上（WebGPU，不支援就自動退 WebGL 2） |
 | `ground` | 地面：幾張貼圖照雜訊混，接縫處高的先露出來；水泥地的格線、污漬、縫裡的草；`groundSoil` 給 `block` 和 `usageAt` 時鋪面整塊鋪或整塊不鋪、外圈缺塊缺角、泥土蓋到磚邊；一張貼圖鋪兩次看不出重複；`layerGround` 疊任意幾層並帶法線，還能蓋到路緣上。純 GLSL，另有 three.js 的接法；`groundNodes` 是同一套算式的 TSL 版（`WebGPURenderer`），多一個畫線；`snowNodes`、`addSnowLight` 是雪的表面：藍陰影、透光、閃光、風吹的紋路 | 自己寫，任何 WebGL 2 都能用 |
 | `grime` | 髒污：牆腳濺的泥、雨水往下流的痕、污漬、鋪面上的大塊濕斑和小斑；顏色、大小、泥的高度、每一種的強度都是參數，也能給 uniform 邊玩邊調；回傳一個乘在顏色上的值，哪面牆髒由遊戲用 `strength` 決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer` |
-| `concrete` | 舊水泥的風化。地面：邊緣不規則的水漬、乾掉的邊線、鹽漬、磨白、修補塊、補縫、低處積水；立面：黑水痕、青苔、模板線。回傳顏色倍率、粗糙度、坡度（給法線），哪裡是水泥、多舊、多濕由遊戲決定；遠處淡成平均色，不閃。`concreteClose`（選配）是鏡頭附近的立體：板縫有深度、崩邊、缺角、裂縫、板和板的高低差、石子起伏，走遠淡回原本的畫法。`soilNodes` 的 `soilClose`（選配）是土的近景，同一套引擎、同一張圖：踩實的土、鬆土塊、乾裂照比例混，積水在低處，草、踩痕、雪蓋到的地方自己收平 | 自己寫，TSL，給 three.js r180 以上的 `WebGPURenderer`；近景那層改寫自 [GroundsJS](https://github.com/maxliebscher/GroundsJS)（**Apache-2.0**） |
+| `concrete` | 舊水泥的風化。地面：邊緣不規則的水漬、乾掉的邊線、鹽漬、磨白、修補塊、補縫、低處積水；立面：黑水痕、青苔、模板線，選配整面的潮濕舊色（背光、靠水深而偏橄欖，向陽、牆頂淺而偏暖）。回傳顏色倍率、粗糙度、坡度（給法線），哪裡是水泥、多舊、多濕由遊戲決定；遠處淡成平均色，不閃。`concreteClose`（選配）是鏡頭附近的立體：板縫有深度、崩邊、缺角、裂縫、板和板的高低差、石子起伏，走遠淡回原本的畫法。`soilNodes` 的 `soilClose`（選配）是土的近景，同一套引擎、同一張圖：踩實的土、鬆土塊、乾裂照比例混，積水在低處，草、踩痕、雪蓋到的地方自己收平 | 自己寫，TSL，給 three.js r180 以上的 `WebGPURenderer`；近景那層改寫自 [GroundsJS](https://github.com/maxliebscher/GroundsJS)（**Apache-2.0**） |
 | `imprint` | 地面的踩痕：腳、輪胎、滑雪板、拖行蓋上去，記住壓多深、旁邊隆起多少、壓實多少，照每種地面自己的速度恢復；跟著玩家走的一塊，沒人踩就不畫也不佔記憶體；回傳高度差、法線、壓實程度給遊戲的材質 | TSL，給 three.js r180 以上的 `WebGPURenderer`；改寫自 [snowflow_demo](https://github.com/Noniv/snowflow_demo)（MIT） |
 | `bodylight` | 人身上的光：皮膚、布、頭髮在同一個材質裡各照各的方式受光，不多一次繪製；數字都能調，`strength` 0 等於原樣 | 自己寫，給 three.js（`WebGPURenderer`）；內建的 `MeshSSSNodeMaterial`、`sheen` 要換材質，也不能一個材質分三種 |
 | `lens` | 胸前小鏡頭看到的畫面：魚眼、色差、暗角、顆粒、銳化、動態模糊，每個強度都能調，也能給 uniform 邊玩邊調，全關等於原畫面；`createShake` 算走路、轉身、急停、開槍的晃動，`stepExposure` 算進出室內要適應一下的亮度；誰看得到、畫面上的字、著色器壞掉怎麼辦由遊戲決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer`；晃動和曝光只有數字 |
@@ -64,7 +65,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `pause` | 暫停原因、切到背景、聲音跟著停和恢復、時間不暴衝 | 自己寫 |
 | `menu` | 遊戲中的選單：暗化模糊的畫面、大標題、繼續、畫質切換、鍵帽說明、「更多」、底部連結、電腦寬版三欄；開著時暫停、不吃按鍵 | 自己寫；版型參考 [abyssal-garden](https://github.com/Noniv/abyssal-garden)（MIT） |
 | `modelist` | 首頁模式清單：直列大字、選中列斜切色塊加底線、副字、上下鍵和 Enter、鍵帽、左下自由一格、模式多時可捲、可分組收合 | 自己寫 |
-| `homepage` | 首頁版型：一份設定（可放 JSON）決定背景、標題、標語、分組的模式清單、左下和角落；代號對到遊戲的動作；電腦、直拿、橫拿各自排好 | 自己寫 |
+| `homepage` | 首頁版型：一份設定（可放 JSON）決定背景（可隨選到的模式換圖）、標題、標語、分組的模式清單、左下和角落；代號對到遊戲的動作；電腦、直拿、橫拿各自排好 | 自己寫 |
 | `drivepad` | 手機開車面板：方向滑桿和油門、煞車踏板，踏板可滑著換，煞停後再按才倒車；出 `drive` 吃的油門、方向、手煞車 | 從鐵皮末日搬來，自己寫；手指由 `buttons` 的 `press` 跟 |
 | `quality` | 太卡自動換輕一點的畫面，順了再換回來 | 自己寫 |
 | `budget` | 做不完的工作分幾格做：每格限定幾毫秒，近的先做，不要的可以抽掉 | 自己寫 |
@@ -124,7 +125,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | [會起伏的海](docs/sea.md) | `seawaves` |
 | [天光、室內燈、雨、煙塵、天氣狀態](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
 | [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
-| [畫質、預熱、載入](docs/perf.md) | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
+| [畫質、預熱、載入](docs/perf.md) | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` `assets` `enter` |
 | [房間、排行、統計、分享、斷線退單機](docs/net.md) | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` `weather` |
 | [工具與檢查](docs/tools.md) | 手指測試 `tools/fingers.mjs`、線上載入 `loader.js`、共用的 PR 檢查 |
 

@@ -1,0 +1,23 @@
+# 範例，放在這裡不會跑。要用時：
+#   1. Cloudflare 建一個 Pages 專案（Direct Upload），名字填到下面的 --project-name
+#   2. GitHub 倉庫設定 → Secrets 加 CLOUDFLARE_API_TOKEN、CLOUDFLARE_ACCOUNT_ID（值只放那裡，不要寫進檔案）
+#   3. 把這個檔移到 .github/workflows/deploy.yml
+name: deploy
+on:
+  push: { branches: [main], paths-ignore: ['**/*.md'] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: deploy, cancel-in-progress: false }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm test
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4 pages deploy site --project-name my-game --branch main
