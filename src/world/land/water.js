@@ -258,6 +258,11 @@ export const CLEAR_WATER = {
   reflection: 1, hill: '#2c3a34', bank: .1,   // share of the mirrored sky; colour and height (0..1) of the far bank in it. bank 0 = open sea
   calm: .45,                            // share of the water that lies smooth between the patches of wind
   strands: 1, strandSize: 17,           // white lines on the water, and metres one picture of them covers
+  // only where `slope` is above 0: water that comes down a hill. 0 = as ever: white water spread evenly over what is steep
+  rapids: 0,                            // 0..1: white water as threads that run with the current: tongues in the middle where it is fast, torn froth along the banks, clear water between them
+  rapidSlopes: [.2, .75],               // `slope` at which the first threads show, and at which there is as much white water as there gets
+rapidWidth: .4, rapidLength: 8,       // metres a thread is wide, and metres one picture of what sways and tears them covers
+  rapidBank: .9,                        // metres from the bank that the froth along it reaches
   roughness: .1, foamRoughness: .8,
   glow: .9,                             // only with waves.glow: how bright a crest is with the daylight behind it
   // only with waves.crest (seawaves made with `streaks`)
@@ -461,6 +466,18 @@ export function clearWaterNodes(TSL) {
     const edge = smoothstep(lap.mul(.5), lap, bank.sub(small.y.mul(.25))).oneMinus().mul(torn.mul(.75).add(.12)).mul(.65);
     const rapid = smoothstep(.12, .8, steep).mul(current).toVar(), wild = smoothstep(mix(1.02, .3, rapid), mix(1.3, .75, rapid), small.length().mul(.6).add(long.length().mul(.5))).mul(rapid.min(.25).mul(4)).mul(.85);
     let white = arcs.max(edge).max(wild);
+    if (o.rapids !== 0) {
+      // Threads that follow the banks: a noise looked up by how far it is to the bank, so it is long where the river is long and bends with it.
+      // A larger one that the current carries sways them, tears them and lets them go under. Three reads
+      const carried = layer(picture, rotate(p), t, rotate(stream), vec2(0), float(o.rapidLength), 2.3, .29), lump = mix(carried.a, carried.b, carried.turn).sub(.5).div(carried.even).toVar();
+      const line = texture(picture, vec2(bank.div(o.rapidWidth).mul(.2).add(lump.w.mul(.5)).add(patch.w), lump.z.mul(.35).add(patch.z.mul(2)))).toVar();
+      const thread = line.z.sub(.5).add(line.w.sub(.5).mul(.7)).add(line.x.sub(.5).mul(.25)).add(lump.x.add(lump.y).mul(.35)).toVar();
+      // the middle runs fastest, at the very edge the water breaks on the stones. Here more, there less: it gathers behind a step and clears in the pool after it
+      const fast = smoothstep(o.rapidSlopes[0], o.rapidSlopes[1], steep).mul(current).toVar(), middle = smoothstep(0, float(o.rapidBank).mul(1.6), bank).toVar(), rim = smoothstep(0, o.rapidBank, bank).oneMinus().mul(smoothstep(-.25, .25, lump.z)).toVar();
+      const need = mix(.36, .0, fast).sub(middle.mul(.05)).sub(rim.mul(fast).mul(.25)).sub(lump.z.mul(.3)).sub(patch.z.sub(.5).mul(.25)).toVar(), blur = smoothstep(.02, .6, pixel).mul(.2).add(.12);
+      const tongues = smoothstep(need, need.add(blur), thread).mul(torn.mul(.4).add(.6)).mul(smoothstep(0, .12, fast)).mul(.9);
+      white = mix(white, arcs.mul(fast.oneMinus()).max(edge).max(tongues), o.rapids);
+    }
     if (drawn && o.contact !== 0) {
       const near = standing(drawn, way, away, bank, torn, o).toVar();
       // it breathes, and is torn like the rest: pieces of a ring, not a painted circle
