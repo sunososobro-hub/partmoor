@@ -9,23 +9,15 @@ const page = `<!doctype html><meta name="viewport" content="width=device-width">
 import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';
 try {
 const q = new URLSearchParams(location.search), R = new THREE.WebGPURenderer({ forceWebGL: q.has('gl'), antialias: false }); await R.init(); R.setSize(160, 100); window.at = 'start'; R.backend.device?.lost.then(l => { window.lost = l.reason + ': ' + l.message; });
+// not into the canvas: on some machines the software card dies of that, with or without spray
 const HALF = q.get('tier') === 'full' ? .1 : .2;   // half a cell of the surf: no edge of the ground is known better
 // waves come from -z. A mole from z = 0 to 5, 3 metres high, water on both sides of it, and dry land from z = 14 on
 const TOP = 3, ground = (x, z) => z > 0 && z < 5 ? TOP : z > 14 ? 4 : z > 5 ? -2 : Math.max(-9, -2.1 + z * .05), CALM = { windSpeed: 2, swellHeight: .25, swellPeriod: 6 }, MIDDLE = { windSpeed: 5, swellHeight: .8, swellPeriod: 7 }, BIG = { windSpeed: 14, swellHeight: 3.2, swellPeriod: 8 };
 const sea = Partmoor.createSeaWaves(THREE, TSL, { renderer: R, tier: 'light', windFrom: 0, swellFrom: 0, shallowShare: .85, ...CALM }), surf = Partmoor.createSurf(THREE, TSL, { renderer: R, sea, ground, tier: q.get('tier') || 'phone', soak: 0 });
 const walls = [{ line: [[60, 0], [-60, 0]], top: TOP, thick: 5 }, { line: [[-60, 5], [60, 5]], top: TOP, thick: 5 }, { line: [[60, 16], [-60, 16]], top: 6 }];
-const spray = Partmoor.createSeaSpray(THREE, TSL, { renderer: R, surf, walls, ...CALM, windFrom: 0 }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1.6, .1, 500); scene.add(spray.object); let ox = 0; const px = 0, pz = -6;
+const spray = Partmoor.createSeaSpray(THREE, TSL, { renderer: R, surf, walls, ...CALM, windFrom: 0 }), rt = new THREE.RenderTarget(160, 100), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1.6, .1, 500); scene.add(spray.object); let ox = 0; const px = 0, pz = -6;
 const look = () => { camera.position.set(px + 6 - ox, 5, pz - 16); camera.lookAt(px - ox, 2, 0); }, done = () => R.backend.device?.queue.onSubmittedWorkDone(), all = [];
-const go = async (seconds, each) => { for (let i = 0; i < Math.round(seconds * 30); i++) { look(); sea.update(1 / 30, px - ox, pz); surf.update(1 / 30, px - ox, pz, i === 0); spray.update(1 / 30, camera); if (i % 5 === 0) R.render(scene, camera); if (i % 4 === 3) { await done(); await new Promise(r => setTimeout(r)); } all.push(...spray.takeHits()); window.at = (out?.calm ? 'later' : 'calm') + ', picture ' + i; if (each && i % 6 === 5) await each(); } await done(); };
-if (q.has('try')) {
-  const t = q.get('try'), real = R.render.bind(R), comp = R.compute.bind(R), names = t.startsWith('skip:') ? t.slice(5).split('+') : []; window.ran = [];
-  R.compute = l => { l = [].concat(l).filter(n => !names.includes(n.name)); if (l.length) comp(l); };
-  if (t === 'dom') document.body.append(R.domElement);
-  const rt = new THREE.RenderTarget(160, 100); let inUpdate = false; const up = spray.update.bind(spray);
-  R.render = (s, c) => { if (t === 'norender' || (t === 'nodensity' && inUpdate) || (t === 'nocanvas' && !inUpdate)) return; real(s, c); };
-  for (let i = 0; i < 8; i++) { window.ran.push(i); look(); sea.update(1 / 30, 0, pz); surf.update(1 / 30, 0, pz, i === 0); if (t !== 'nospray') { inUpdate = true; if (t === 'rt') R.setRenderTarget(rt); up(1 / 30, camera); inUpdate = false; } if (t === 'rt') R.setRenderTarget(rt); R.render(scene, camera); R.setRenderTarget(null); await done(); await new Promise(r => setTimeout(r, 30)); }
-  window.out = 'fine'; throw 'done';
-}
+const go = async (seconds, each) => { for (let i = 0; i < Math.round(seconds * 30); i++) { look(); sea.update(1 / 30, px - ox, pz); surf.update(1 / 30, px - ox, pz, i === 0); spray.update(1 / 30, camera); if (i % 5 === 0) { R.setRenderTarget(rt); R.render(scene, camera); R.setRenderTarget(null); } if (i % 4 === 3) { await done(); await new Promise(r => setTimeout(r)); } all.push(...spray.takeHits()); window.at = (out?.calm ? 'later' : 'calm') + ', picture ' + i; if (each && i % 6 === 5) await each(); } await done(); };
 const out = { webgpu: !!R.backend.isWebGPUBackend, tier: spray.tier };
 if (spray.tier === 'light') { await go(.5); out.hits = all.length; out.pieces = (await spray.pieces()).length; spray.set({ windSpeed: 3 }).place({ walls }); spray.setOrigin(5, 5); spray.dispose(); }
 else {
@@ -38,16 +30,12 @@ else {
   spray.place({}); await go(.4); all.length = 0; await go(full ? .2 : 5); out.none = { hits: all.length, pieces: (await spray.pieces()).length, active: spray.active };
 }
 out.ms = Math.round(performance.now()); window.out = out;
-} catch (e) { if (e === 'done') { window.out = 'fine'; } else { await new Promise(r => setTimeout(r, 300)); window.out = { error: (e.stack || String(e)) + ' | at ' + window.at + ' | card lost: ' + window.lost }; } }
+} catch (e) { await new Promise(r => setTimeout(r, 300)); window.out = { error: (e.stack || String(e)) + ' | at ' + window.at + ' | card lost: ' + window.lost }; }
 </script>`;
 const srv = http.createServer(async (q, s) => { const u = q.url.split('?')[0]; if (u === '/') return s.writeHead(200, { 'content-type': 'text/html' }).end(page); try { const f = await readFile(u.startsWith('/three/') ? path.join(dir, u.slice(7)) : new URL('.' + u, root)); s.writeHead(200, { 'content-type': u.endsWith('.html') ? 'text/html' : 'text/javascript' }).end(u.endsWith('.html') ? String(f).replaceAll('https://cdn.jsdelivr.net/npm/three@0.188.0/', '/three/') : f); } catch { s.writeHead(404).end(); } }).listen(0); await new Promise(r => srv.on('listening', r));
 const said = [], br = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=vulkan', '--disable-vulkan-surface', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], logger: { isEnabled: name => name === 'browser', log: (name, severity, message) => { said.push(String(message)); if (said.length > 60) said.shift(); } } });
 const phone = { isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, wide = { viewport: { width: 1000, height: 600 } }, tall = { viewport: { width: 390, height: 844 }, ...phone }, flat = { viewport: { width: 844, height: 390 }, ...phone };
 const open = async (shape, url, ready) => { const p = await br.newPage(shape), bad = []; p.setDefaultTimeout(400000); p.on('console', m => { if (['error', 'warning'].includes(m.type()) && !/404|powerPreference|GPU stall|Instance dropped in popErrorScope/.test(m.text())) bad.push(m.text().slice(0, 900)); }); p.on('pageerror', e => bad.push(e.message)); await p.goto(`http://127.0.0.1:${srv.address().port}/${url}`); await p.waitForFunction(ready, null, { timeout: 400000 }); return { p, bad }; };
-for (const t of ['none', 'nospray', 'norender', 'nodensity', 'nocanvas', 'rt', 'dom', 'skip:Sea spray pieces', 'skip:Sea spray foam', 'skip:Sea spray strikes', 'skip:Sea spray gather', 'skip:Sea spray count out', 'skip:Sea spray count+Sea spray gather+Sea spray pieces+Sea spray count out', 'skip:Sea spray strikes+Sea spray foam+Sea spray peaks', 'none']) {
-  const b = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=vulkan', '--disable-vulkan-surface', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage(); await p.goto(`http://127.0.0.1:${srv.address().port}/?try=${encodeURIComponent(t)}`); await p.waitForFunction('window.out', null, { timeout: 60000 }).catch(() => {}); console.log('TRY', t, '->', JSON.stringify(await p.evaluate('[window.out, window.ran?.length, window.lost]')).slice(0, 260)); await b.close();
-}
-{ const { cpus } = await import('node:os'); console.log('TRY cpu', cpus().length, cpus()[0].model); }
 try {
   for (const [name, how] of [['light', '?gl'], ['phone', '?'], ['full', '?tier=full']].filter(([n]) => !process.env.ONLY || n === process.env.ONLY)) {
     const { p, bad } = await open(wide, how, 'window.out'), o = await p.evaluate('window.out'); await p.close(); if (process.env.SHOW) console.log(name, JSON.stringify(o)); assert.ok(!o.error, `${name}: ${o.error}\n${bad.join('\n')}\nthe browser said:\n${said.join('\n').slice(-5000)}`);
