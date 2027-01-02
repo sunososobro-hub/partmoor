@@ -1,0 +1,22 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>partmoor 大地圖、找路範例</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#2b2f2a;color:#fff;font:16px/1.45 system-ui,sans-serif}canvas{position:fixed;inset:0;width:100%;height:100%}
+#note{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));top:calc(12px + env(safe-area-inset-top,0px));padding:6px 12px;border-radius:10px;background:#14161acc}
+#tools{position:fixed;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));display:flex;gap:8px}button{min-width:48px;height:48px;border:1px solid #fff5;border-radius:10px;background:#1e2024;color:#fff;font:700 18px system-ui}</style>
+<canvas></canvas><div id="note">點一個地方，帶你過去</div><div id="tools"><button id="in">＋</button><button id="out">－</button><button id="me">回到我</button></div>
+<script src="../dist/mapview.js"></script><script src="../dist/route.js"></script>
+<script>
+// A made-up town in meters, a river through it with two bridges. Tap: the way there along the streets
+const P = Partmoor, roads = [], at = { x: 130, z: 140 }, river = [560, 640];
+for (let i = 0; i <= 12; i++) for (const [a, b] of i === 3 || i === 9 ? [[0, 1200]] : [[0, river[0] - 20], [river[1] + 20, 1200]]) { const points = []; for (let x = a; x <= b; x += 20) points.push([x, i * 100]); roads.push({ points, cost: i % 3 ? 1.3 : 1 }); }
+for (let i = 0; i <= 12; i++) if (i !== 6) roads.push({ points: Array.from({ length: 61 }, (_, k) => [i * 100, k * 20]), oneway: i === 2 });
+const net = P.createRoadNet(); P.addRoads(net, 'town', roads);
+let route = null, to = null;
+const view = P.createMapView(document.querySelector('canvas'), { x: 300, y: 300, size: .8, least: long => long / 3000, most: long => long / 200, draw(c, view) {
+  c.fillStyle = '#2b2f2a'; c.fillRect(0, 0, view.width, view.height); c.save(); view.over(c); c.fillStyle = '#3f6f9a'; c.fillRect(river[0], -2000, river[1] - river[0], 6000); c.lineCap = c.lineJoin = 'round';
+  const line = (points, color, width) => { c.strokeStyle = color; c.lineWidth = width; c.beginPath(); points.forEach(([x, z]) => c.lineTo(x, z)); c.stroke(); };
+  roads.forEach(({ points, cost }) => line(points, '#e8e4d8', cost > 1 ? 7 : 12)); if (route) line(route.points, '#35a7ff', 6 / view.size); c.restore();
+  for (const [place, color] of [[at, '#ffd400'], [to, '#e0362c']]) if (place) { c.fillStyle = color; c.beginPath(); c.arc(...view.place(place.x, place.z), 9, 0, 7); c.fill(); }
+}, tap({ x, y }) { to = { x, z: y }; route = P.findRoute(net, at, to); document.getElementById('note').textContent = route ? `沿路 ${Math.round(route.length)} 公尺` : '沒有路到那裡'; view.ask(); } });
+document.getElementById('in').onclick = () => view.zoom(1.5); document.getElementById('out').onclick = () => view.zoom(1 / 1.5); document.getElementById('me').onclick = () => view.go(at.x, at.z);
+window.demo = { view, get route() { return route; }, at };
+</script>

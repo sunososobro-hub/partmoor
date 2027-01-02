@@ -32,6 +32,8 @@ export const SIGNS = {
   underwater: [/\b(?:function|const|class)\s+\w*(?:[Uu]nder[Ww]ater(?:Sound|Audio|Ambien)|[Bb]ubbles?Sound)\w*/g, '水下聲音'],
   rail: [/\b(?:function|class)\s+(?:(?:create|step|update|drive|place)\w*?(?:Tram|Train(?![a-z])|RailCar|Bogie)\w*|(?:Tram|Train(?![a-z]))(?:Controller|Motion|Physics)\w*)/g, '列車在軌道上跑'],
   bends: [/\b(?:function|class)\s+\w*(?:NextBend|BendAhead|CornerSpeed|CurveSpeed|RacingLine|(?:Ride|Drive|Corner)Assist)\w*/g, '前方的彎、建議時速、過彎輔助'],
+  route: [/\b(?:function|class)\s+(?:\w*(?:find|plan|compute)(?:Route|ShortestPath|WayAlong)\w*|\w*Dijkstra\w*|\w*RoadGraph\w*|aStar\w*)/gi, '沿著路找路、導航剩多遠'],
+  mapview: [/\b(?:function|class)\s+(?:create)?(?:Pan(?:And)?Zoom|BigMapView|MapCanvas)\w*/g, '能拖能縮放的大地圖'],
   assets: [/\br\/\$\{[^}\n]{1,60}\}\.json/g, '讀素材庫清單、備援和換檔'],
   drivepad: [/\b(?:function|class)\s+(?:\w*DrivePad\w*|\w*(?:Gas|Brake)Pedals?\w*|\w*Steer(?:ing)?Slider\w*)/g, '手機開車的方向滑桿和踏板'],
   spots: [/\b(?:function|const)\s+(?:locksRun|createRunLock|createRunLocker|findOverlaps|pickNear|pickBeside|spotBox|layoutBoxes)\b/g, '手機按鈕版面表、互蓋檢查、鎖定奔跑'],
