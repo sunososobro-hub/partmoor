@@ -199,8 +199,8 @@ color.mulAssign(f.color); color.mulAssign(mix(1, close.lit, 晴天 * .75));     
 | 1000×600 `low` | 267／333 | 283／316 | 986／1445 | 1432／1718 |
 | 390×844 直拿 `high` | 200／267 | 167／200 | 691／1123 | 674／883 |
 | 390×844 直拿 `low` | 150／200 | 134／167 | 562／739 | 556／706 |
-| 844×390 橫拿 `high` | 183／267 | 200／217 | 667／1011 | 964／1175 |
-| 844×390 橫拿 `low` | 150／200 | 167／200 | 535／750 | 1489／951 |
+| 844×390 橫拿 `high` | 183／267 | 200／217 | 667／1011 | 965／1158 |
+| 844×390 橫拿 `low` | 150／200 | 167／200 | 535／750 | 830／950 |
 - 看 `demo/concrete-close.html`（`?view=near|low|eye`、`?look=old|high|low`、`?wet=.6`、`?walk`）。左：沒有近景，中：這個，右：GroundsJS 原版。![三格](../demo/concrete-close-compare.jpg) 右欄由 GroundsJS 的程式算出（© 2026 [Max Liebscher](https://github.com/maxliebscher/GroundsJS)），未裁切。濕度 .45 和 1：![濕](../demo/concrete-close-wet.jpg) 手機直拿、橫拿（每對左 `high` 右 `low`）：![直拿](../demo/concrete-close-portrait.jpg) ![橫拿](../demo/concrete-close-landscape.jpg)
 - 改寫自 GroundsJS（Apache-2.0）。**它的衍生物，包括 `createConcreteGrit` 算出來的圖，不可以放進 meshmoor（整庫 CC0）。**
 
