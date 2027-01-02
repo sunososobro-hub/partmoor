@@ -5,7 +5,6 @@
 // sand of `cobblesSurface` of src/surfaces/cobbles.js, commit 8313d356eb0eb00d8fe7a4a8529641349895d24f. Changed: the stones lie where the picture the game has puts
 // them, nothing is baked, no mesh that sinks; how they lie and broken corners come out of slabs.js, as for concrete; colours are to multiply with, slopes say how it rises; a cheap one for phones.
 import { closeUp } from './closeup.js';
-import { pairOf } from './seams.js';
 import { slabsOf } from './slabs.js';
 import { poolsOf } from './water.js';
 
@@ -20,7 +19,7 @@ export const PAVING = {
   step: .009, uneven: .0015, crown: 0,                      // how much higher one stone may lie than the next; how much wider and narrower the joints get; how round the top is
   corner: .05, cornerSize: .026,                            // so many stones have lost a corner, about so large; sand lies there
   chip: 1, chipSize: .016, chipDepth: .005,                 // shells sprung off the edges, here and there, as far in and as deep as this
-  grain: 1, tone: .12, stoneColor: [1, .99, .98],         // sand and small stones in the face; how much one stone differs from the next; the faces
+  grain: 1, tone: .12, stoneColor: [1, .99, .98],           // sand and small stones in the face; how much one stone differs from the next; the faces
   drain: 45, shade: .75,                                    // as in CONCRETE.close
   puddle: 1, puddleEdge: .1, puddleColor: [.72, .68, .62], waterRoughness: .07,
 };
@@ -43,7 +42,7 @@ export const PAVING = {
  *             water     0..1, how much is under water
  */
 export function pavingNodes(TSL, { groundHash }) {
-  const { If, vec2, vec3, vec4, float, mix, smoothstep, fract, floor, select, dFdx, dFdy } = TSL, pair = pairOf(TSL, groundHash), ground = closeUp(TSL), poolOver = poolsOf(TSL);
+  const { If, vec2, vec3, vec4, float, mix, smoothstep, fract, floor, select, dFdx, dFdy } = TSL, ground = closeUp(TSL), poolOver = poolsOf(TSL);
   const three = v => Array.isArray(v) ? vec3(...v) : vec3(v), two = v => Array.isArray(v) ? vec2(...v) : vec2(v), on = v => v !== 0 && v !== undefined;
 
   const pavingClose = (place, look = {}) => {
@@ -79,7 +78,7 @@ export function pavingNodes(TSL, { groundHash }) {
           const down = (stepped ? slabs.down(p, w) : float(0)).toVar(), own = float(down).toVar(), lost = float(0).toVar(), e = a.sub(uneven ? w.dot(wide) : o.gap).toVar();
           if (uneven) e.addAssign(a.yx.mul(w.dot(lean)));
           if (n) e.addAssign(n.xy.sub(.5).mul(.0045));
-          if (chipped && n) { lost.assign(shell(e.x.min(e.y), n.z.mul(.55).add(broad.w.mul(.45)), n.w)); }
+          if (chipped && n) lost.assign(shell(e.x.min(e.y), n.z.mul(.55).add(broad.w.mul(.45)), n.w));
           // the shoulders go round the corners
           const r = bevel.mul(1.5).toVar(), edge = r.sub(vec2(r).sub(e).max(0).length()).toVar(), open = smoothstep(0, bevel, edge).oneMinus().toVar();
           if (corners) open.assign(open.max(smoothstep(-.004, .003, slabs.fault(a, w, o.cornerSize, float(o.cornerSize).mul(1.2)).add(n ? n.w.sub(.5).mul(.012) : 0)).oneMinus().mul(w.dot(broken))));
