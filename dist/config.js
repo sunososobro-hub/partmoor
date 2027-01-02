@@ -1,4 +1,4 @@
-/* partmoor 0.89.0 config | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.90.0 config | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';const LIST=Symbol.for('partmoor.numberList');const isGroup=v=>!!v&&typeof v==='object'&&[Object.prototype,null].includes(Object.getPrototypeOf(v));const within=(x,min,max)=>Math.max(min,Math.min(max,x));function numberList(min,max,{length,most=64}={}){return{[LIST]:{min,max,length,most}};}
 function cleanNumbers(raw,limits){const out={};if(raw&&typeof raw==='object')for(const k of Object.keys(limits)){if(k==='__proto__'||!Object.hasOwn(raw,k))continue;const rule=limits[k],v=raw[k],list=rule?.[LIST];if(list){const n=list.length;if(Array.isArray(v)&&(n===undefined||v.length===n)&&v.every(x=>Number.isFinite(x)))out[k]=v.slice(0,n??list.most).map(x=>within(x,list.min,list.max));}else if(isGroup(rule)){const group=isGroup(v)?cleanNumbers(v,rule):{};if(Object.keys(group).length)out[k]=group;}else if(typeof v==='number'&&Number.isFinite(v))out[k]=within(v,rule[0],rule[1]);}
 return out;}
@@ -7,4 +7,4 @@ return base;};function layStyle(base,...overs){return overs.filter(isGroup).redu
 function pickStyle(styles,name,usual='default'){const has=n=>isGroup(styles)&&typeof n==='string'&&Object.hasOwn(styles,n)&&isGroup(styles[n]);const chosen=has(name)?name:has(usual)?usual:null;return chosen===null?{}:copy(styles[chosen]);}
 async function loadConfig({files,section,limits,timeoutMs=20000}){const read=async url=>{let t=0;try{const stop=new AbortController();t=setTimeout(()=>stop.abort(),timeoutMs);const r=await fetch(url,{signal:stop.signal,cache:'no-cache'});if(!r.ok)throw new Error(r.status);return await r.json();}
 catch(e){console.warn(`config ${url}: ${e.message}`);return null;}finally{clearTimeout(t);}};const all=await Promise.all(files.filter(Boolean).map(read));return layStyle({},...all.map(f=>cleanNumbers(f?.[section],limits)));}
-const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{numberList,cleanNumbers,layStyle,pickStyle,loadConfig});P.parts.config='0.89.0';})();
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{numberList,cleanNumbers,layStyle,pickStyle,loadConfig});P.parts.config='0.90.0';})();
