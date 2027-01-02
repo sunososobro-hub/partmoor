@@ -8,6 +8,7 @@
  * Nothing is imported here: TSL and the noise (groundNodes of `ground`) are handed in. */
 import { pairOf, seamLines, bayCrack } from './seams.js';
 import { CLOSE, closeNodes } from './close.js';
+import { standing } from './water.js';
 import { PATINA, wallPatina } from './patina.js';
 
 /** Somewhere to start from: middling old concrete, not the numbers of any one place. Colours: what clean white turns into, in the colour space the
@@ -78,7 +79,7 @@ export const CONCRETE = {
  *   water: 0..1, how much is under water: a picture's own bumps should go by as much. moss: 0..1, the same for moss. film: 0..1, how much of the dark of `damp`
  */
 export function concreteNodes(TSL, { groundHash, paintLine }) {
-  const { float, vec2, vec3, If, mix, smoothstep, floor, fract, select } = TSL, pair = pairOf(TSL, groundHash), noise = { pair, groundHash };
+  const { float, vec2, vec3, If, mix, smoothstep, floor, fract, select } = TSL, pair = pairOf(TSL, groundHash), pond = standing(TSL), noise = { pair, groundHash };
   const three = v => Array.isArray(v) ? vec3(...v) : vec3(v), fade = (from, to, pixel) => smoothstep(from, to, pixel).oneMinus(), one = vec3(1), on = v => v !== 0;
   /** Noise of several sizes, each turned against the one before so that no grid shows; a size finer than the pixels is its average, 0 */
   const rough = (p, size, pixel, sizes, keep = .5) => {
@@ -187,13 +188,9 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
     if (close) { color.mulAssign(close.color); roughness.assign(roughness.add(close.roughness).clamp(.05, 1)); slope.assign(slope.mul(close.near.oneMinus()).add(close.slope)); }
     if (wet) damp(color, roughness, float(wetness).clamp(0, 1), o);
     if (stands) {
-      // the same sum as in the tracks of a wet road: the lowest places fill first, a flat one not before .65
-      // (close by, joints and broken places are low as well)
+      // close by, joints and broken places are low as well
       const basin = low === undefined ? smoothstep(-.06, .42, deep) : float(low).clamp(0, 1), lowest = close ? basin.add(close.low).min(1).toVar() : basin, full = float(wetness).max(float(o.standing)).toVar();
-      const shore = full.sub(lowest.oneMinus().mul(.65)).toVar(), edge = float(o.puddleEdge).add(pixel.div(float(o.stainSize)).mul(.6));
-      water.assign(smoothstep(0, edge, shore).mul(smoothstep(0, .05, lowest)).mul(smoothstep(0, .1, full)).mul(o.puddle).min(1));
-      // the ground drinks some of it: a dark hem round the water
-      const hem = smoothstep(-.12, .02, shore).mul(smoothstep(0, .05, lowest)).mul(smoothstep(0, .1, full)).mul(o.puddle).min(1);
+      const stands = pond({ full, lowest, edge: float(o.puddleEdge).add(pixel.div(float(o.stainSize)).mul(.6)), much: o.puddle }), { hem } = stands; water.assign(stands.water);
       color.mulAssign(mix(one, three(o.puddleColor), water.mul(.55).add(hem.mul(.45)))); roughness.assign(mix(mix(roughness, roughness.mul(o.wetRoughness), hem), float(o.waterRoughness), water));
       slope.mulAssign(water.oneMinus());
     }

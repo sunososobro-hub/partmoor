@@ -20,7 +20,7 @@ test('a file of src/ under another licence says so at its top, what was changed,
     assert.ok(text.includes(`// SPDX-FileCopyrightText: ${n.who.replace('Copyright ', '')}\n`), `src/${f}: whose`); assert.match(text, /^\/\/ Modified for partmoor .+\n(\/\/ .*\n)*\/\/ .*\b[0-9a-f]{40}\b/m, `src/${f}: changed from what`); assert.match(text, /Changed: /);
     const part = (ownerOf(f) ?? f).split('/').pop(); assert.ok(head(part).some(l => l.includes(spdx)), part);
   }
-  assert.ok(seen >= 2, String(seen));
+  assert.ok(seen >= 4, String(seen));
 });
 test('a wrong licence, a missing text or the wrong text stops the build', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'notices-'));
