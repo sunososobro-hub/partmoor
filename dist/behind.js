@@ -1,4 +1,4 @@
-/* partmoor 0.81.0 behind | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.83.0 behind | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';const BEHIND_DEFAULTS={afterMs:30000,smallest:256*256,};const has=data=>!!data&&(data.byteLength??data.length)>0;function isHere(image){if(!image)return false;if('data'in image)return has(image.data);if('complete'in image)return image.complete&&image.naturalWidth>0;return image.width>0&&(typeof image.close==='function'||typeof image.getContext==='function');}
 function canSendAgain(texture){if(!texture?.isTexture||!(texture.version>0))return false;if(['isRenderTargetTexture','isDepthTexture','isFramebufferTexture','isStorageTexture','isStorageArrayTexture','isStorage3DTexture','isVideoTexture','isExternalTexture'].some(kind=>texture[kind]))return false;if(texture.mipmaps?.length)return texture.mipmaps.every(level=>has(level?.data));const images=Array.isArray(texture.image)?texture.image:[texture.image];return images.length>0&&images.every(image=>isHere(image?.isTexture?image.image:image));}
 function pixels(texture){const image=Array.isArray(texture.image)?texture.image[0]:texture.image;return(image?.width||0)*(image?.height||0)*(Array.isArray(texture.image)?6:image?.depth||1);}
@@ -11,4 +11,4 @@ freed=freePictures(renderer,{smallest:o.smallest,keep:o.keep,targets:o.targets?.
 function change(){clearTimeout(timer);timer=0;if(doc.hidden){since=now();timer=setTimeout(free,o.afterMs);return;}
 if(!freed)return;const{textures}=freed;freed=null;textures.forEach(forgetChanges);o.onBack?.((now()-since)/1000);}
 doc.addEventListener('visibilitychange',change);if(doc.hidden)change();return{get isFree(){return!!freed;},destroy(){clearTimeout(timer);timer=0;doc.removeEventListener('visibilitychange',change);},};}
-const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{BEHIND_DEFAULTS,canSendAgain,freePictures,createBehind});P.parts.behind='0.81.0';})();
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{BEHIND_DEFAULTS,canSendAgain,freePictures,createBehind});P.parts.behind='0.83.0';})();

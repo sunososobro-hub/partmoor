@@ -1,4 +1,4 @@
-/* partmoor 0.81.0 modelist | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.83.0 modelist | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';const MODE_LIST_DEFAULTS={colors:{accent:'#c8372d',accentText:'#fff',text:'#fff',tag:'#ffd27a'},hints:[['↑↓','選擇'],['Enter','進入']],label:'模式',selected:null,open:null,keyboard:true,};const CSS=`
 .pm-modes{display:flex;flex-direction:column;align-items:flex-start;gap:8px;box-sizing:border-box;min-width:0;min-height:0;width:100%;height:100%;
 color:var(--pm-text);font:900 28px/1.15 system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
@@ -41,4 +41,4 @@ fold();const ids=shown();if(!ids.includes(chosen))chosen=[rows.get(chosen)?.grou
 function key(e){const t=e.target,own=list.contains(t),free=!t||t===doc.body||t===doc.documentElement;if(!(own||free)||e.altKey||e.ctrlKey||e.metaKey)return false;if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();select(nextMode(shown(),chosen,e.key==='ArrowUp'?-1:1));rows.get(chosen)?.button.focus({preventScroll:true});return true;}
 if(e.key!=='Enter'||e.repeat||!chosen)return false;if(own)return true;e.preventDefault();rows.get(chosen).button.click();return true;}
 const onKey=e=>{if(root.isConnected&&root.getClientRects().length)key(e);};if(o.keyboard)win.addEventListener('keydown',onKey);root.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'&&!fingers){fingers=true;keys.hidden=true;}},{capture:true,passive:true});const watch=win.ResizeObserver?new win.ResizeObserver(()=>reveal()):null;watch?.observe(list);draw();return{element:root,footer,get selected(){return chosen;},get open(){return open;},select,toggle,key,update(next){o={...o,...next,colors:{...o.colors,...next?.colors}};draw();},refresh:draw,destroy(){win.removeEventListener('keydown',onKey);watch?.disconnect();root.remove();style.remove();},};}
-const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{MODE_LIST_DEFAULTS,nextMode,createModeList});P.parts.modelist='0.81.0';})();
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{MODE_LIST_DEFAULTS,nextMode,createModeList});P.parts.modelist='0.83.0';})();
