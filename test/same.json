@@ -18,6 +18,7 @@
     "drive": "createDriveCamera createDriveState findVehicle getChaseCamera getDistanceToVehicle getDriveInput getDriverEye getExitSpot getFootprint getForwardYaw getVehiclePoint stepDrive stepDriveCamera",
     "drivepad": "DRIVEPAD_DEFAULTS createDrivePad createPedals slidePedal sliderSteer",
     "engine": "mixEngineLoops stepCvtEngine stepGearedEngine",
+    "enter": "ENTER_COVER_DEFAULTS createEnterCover createNextStart createProgress",
     "follow": "FOLLOW_DEFAULTS createFollower createSender",
     "forest": "BANK_PLANTS BANK_STONES FOREST_DEFAULTS FOREST_DISTANT FOREST_KINDS bankRules createForest createForestAround createForestGround forestCanopy forestLevels forestRules loadForestPlants",
     "grass": "GRASS_DEFAULTS createGrass placeRandom shareAt sowChunk tuftGeometry",

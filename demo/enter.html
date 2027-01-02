@@ -1,0 +1,54 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>partmoor 首頁到進場</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;color:#fff;font:16px/1.5 system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+#game{position:fixed;inset:0;background:linear-gradient(#5b8bb0,#e0b98a 54%,#4a6a3c 55%,#1d2a18);touch-action:none}
+#game i{position:absolute;bottom:38%;width:15%;height:var(--h);left:var(--x);background:#3d4650;box-shadow:inset 0 10px #0003,inset 0 -30px #0002;transform:scaleY(0);transform-origin:bottom;transition:transform .4s}#game i.up{transform:none}
+#say{position:absolute;left:calc(16px + env(safe-area-inset-left));top:12px;white-space:pre-line;text-shadow:0 1px 3px #000}
+button{min-height:46px;padding:0 20px;border:0;border-radius:8px;background:#ffd76a;color:#222;font:bold 16px/1 system-ui,sans-serif;touch-action:manipulation}
+#bar{position:absolute;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;gap:10px}
+#home{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#1b232c;text-align:center;padding:16px;box-sizing:border-box}#home[hidden]{display:none}#home h1{margin:0;font-size:30px}
+#home div{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}#come{opacity:.8}</style>
+<div id="game"><div id="say"></div><div id="bar"><button id="again">重新開始</button><button id="back">回首頁</button></div></div>
+<div id="home"><h1>首頁到進場</h1><span id="come"></span><div><button id="go">開始</button><button id="lost">開始，但有一樣抓不到</button></div></div>
+<script src="../dist/loading.js"></script>
+<script src="../dist/enter.js"></script>
+<script>
+const P = Partmoor, $ = id => document.getElementById(id), query = new URLSearchParams(location.search);
+// ?by=hand: nothing comes by itself, the test says what has come
+const byHand = query.get('by') === 'hand', heard = [], seen = { lifted: null, heard };
+const houses = [[4, 30], [22, 44], [42, 26], [60, 38], [80, 48]].map(([x, h]) => { const e = document.createElement('i'); e.style.cssText = `--x:${x}%;--h:${h}%`; $('game').prepend(e); return e; });
+
+// 1. several things on their way, one number
+const progress = P.createProgress({ pictures: 3, engine: 3, people: 4 });
+progress.listen(v => { $('come').textContent = `先載 ${Math.round(v * 100)}%`; });
+const bring = (name, ms) => { const from = performance.now(), t = setInterval(() => { const k = (performance.now() - from) / ms; progress.report(name, k); if (k >= 1) clearInterval(t); }, 60); };
+
+// 2. the cover from the press until the street stands
+const next = P.createNextStart('partmoor-demo-next');
+let cover = null, built = 0;
+function start({ lost = false } = {}) {
+  $('home').hidden = true;
+  const steps = { now: { at: 0, next: .15, sec: 3, msg: '準備中…' } }, load = P.createLoading({ title: '進場中', first: 'now', steps, text: { reload: '重新整理' }, slowMs: 1e6 });
+  cover = P.createEnterCover({
+    element: load.element, share: () => progress.value * .5 + built / houses.length * .5, settleMs: 600, stuckMs: 4000, mostMs: 60000,
+    onShare(k) { steps.now = { at: k, next: Math.min(k + .15, .99), sec: 3, msg: built ? '蓋房子…' : '準備中…' }; load.step('now'); },
+    onLift(how) { seen.lifted = how; load.done(); tell(); },
+  });
+  seen.cover = cover; seen.load = load;
+  if (byHand) return;
+  const t = setInterval(() => { if (progress.value < 1) return; build(); if (built >= houses.length - (lost ? 1 : 0)) clearInterval(t); }, 350);
+}
+const build = (n = built + 1) => { built = n; houses.forEach((h, i) => h.classList.toggle('up', i < n)); };
+
+// 3. what the next load does
+const reload = what => { next.set(what); location.reload(); };
+$('again').onclick = () => reload({ start: true }); $('back').onclick = () => reload(null);
+$('go').onclick = () => start(); $('lost').onclick = () => start({ lost: true });
+
+// the game: it writes down every key and finger that reaches it
+const tell = () => { const how = seen.lifted; $('say').textContent = (how ? { ready: '好了才收', stuck: '等太久，先放行', late: '到上限，先放行', asked: '遊戲自己收' }[how.why] + `（${how.seconds.toFixed(1)} 秒）\n` : '') + `遊戲收到 ${heard.length} 次按鍵和手指`; };
+for (const type of ['keydown', 'keyup', 'pointerdown', 'pointermove', 'pointerup', 'mousedown', 'mouseup', 'click', 'touchstart', 'touchmove', 'touchend', 'wheel']) addEventListener(type, () => { heard.push(type); tell(); }, { passive: true });
+tell();
+if (!byHand) { bring('pictures', 500); bring('engine', 900); bring('people', 1500); }
+const asked = next.take(); if (asked?.start) start();
+window.demo = { seen, heard, progress, next, build, start, asked };
+</script></html>
