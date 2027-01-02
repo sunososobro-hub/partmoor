@@ -1,6 +1,6 @@
-# 天光、室內燈、雨、煙塵、天氣狀態（`src/world/sky/`）
+# 天光、室內燈、預烤光照、雨、煙塵、天氣狀態（`src/world/sky/`）
 
-零件：`light` `outdoor` `indoor` `rain` `particles` `weatherstate`
+零件：`light` `outdoor` `indoor` `bakedlight` `rain` `particles` `weatherstate`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -22,6 +22,50 @@ day.apply(el, dir); shadow(); Partmoor.scaleLight({ renderer, sun, hemi }, { exp
 ## 室內燈光（`indoor`）
 
 範例和模型庫、批次寫在同一段：[perf.md 的「模型、批次、室內燈光」](perf.md#模型批次室內燈光)。
+
+## 預烤光照（`bakedlight`，WebGPU）
+
+不會動的場景，影子和牆面互相反光先算好存成貼圖，遊戲裡只讀圖：不加即時燈、不多畫一次。要 three.js r188 以上、`WebGPURenderer`（含 WebGL 2 後備）；更舊的會提醒，畫面照舊。
+
+```js
+const room = (await loader.loadAsync(網址 + 'light_room.glb')).scene, data = Partmoor.bakedLightData(room);      // 烘焙工具寫在 glb 裡的：有哪幾組光、圖檔名、倍率
+const textures = await Partmoor.loadBakedLight(THREE, data, { url: f => 網址 + f });                            // sets: ['day'] 只拿一組
+const baked = Partmoor.createBakedLight(THREE, TSL, { data, textures, lights: [] });
+baked.apply(room);                                                                                              // 有烤過的網格才會換；材質是複製的
+baked.set({ day: .1, night: { weight: 1, tint: [1, .9, .8] } });                                                // 每格叫都行，只改數字；沒寫到的照舊
+```
+
+- **圖怎麼來**：meshmoor 的 `tools/light_bake.py`，吃一個 glb 和一份燈光設定，寫出帶第二組 UV 的 glb 和每組光一張 webp。設定、單位、坑在那邊的 `docs/light-bake.md`。組數、名字不限（`day`、`night` 只是例子，也可以「主燈」「緊急燈」）。
+- **日夜是相加，不是二選一**：每組光各有 `weight` 和 `tint`。傍晚就是天光剩一點、調暖，燈同時亮。要淡入淡出就每格給新的 `weight`。`weight` 0 的那張不讀。
+- **`lights`**：場景原本的燈還照不照到烤過的東西。`[]` 都不照（太陽、天光已經在圖裡，再照一次會太亮；也省掉那些燈的成本）；`[手電筒]` 只有它照；不給就是全部照舊。會動的人和東西沒有烤，照舊吃即時燈。
+- **接 `outdoor`**：烤過的用 `lights: []`，就不吃它的太陽和 `fill`；天空、霧、色調照常。**接 `indoor`**：`createLampLight` 乘進頂點顏色的不要再用在同一件；`roomReflection` 給金屬反光可以用，但它也會把整體打亮一點，`environmentIntensity` 調低。
+- 單位跟 three.js 的燈一樣（照度），所以 `power`、`tint`、曝光可以跟即時燈對著調。`floor` 是再暗也有的底光。
+- 自己的材質：`material.lightMapNode = baked.node`，網格要有 `userData.bakedRect`（`Vector4`）。`baked.remove(room)` 換回原本的材質，`baked.dispose()` 連圖一起放掉。
+- 只有 `WebGLRenderer` 的遊戲不用這個零件：把其中一張放進材質的 `lightMap`（`channel = 1`、`flipY = false`、sRGB、不要縮圖），`lightMapIntensity` 填那組的 `scale`；只能用一組，而且那張 glb 的網格不能重複使用。
+- **做不到**：移動的東西不會在烤過的地上留影子；會動的東西不吃烤出來的光；鏡面反光不在圖裡。
+
+### 成本
+
+示範房間 4.8×4 公尺，4,868 個三角形、8 次繪製，每公尺 26 格：
+
+| | 下載 | 顯示記憶體 |
+|---|---|---|
+| 日 512×512 | 59 KB | 1 MB |
+| 夜 512×512 | 64 KB | 1 MB |
+| 第二組 UV | 示範房間約多 29 KB | 同左 |
+
+每格毫秒（**軟體繪圖，只能互相比；真手機、真顯示卡未實測**。WebGL 2 的數字一階約 17 毫秒，差一階以內當作一樣）：
+
+| | 四盞即時燈，沒有影子 | 預烤，一組 | 預烤，兩組同時 | 四盞即時燈，有影子 |
+|---|---|---|---|---|
+| WebGPU 1000×600 | 263 | 97 | 111 | 503 |
+| WebGPU 390×844 | 114 | 45 | 52 | 241 |
+| WebGPU 844×390 | 133 | 56 | 60 | 272 |
+| WebGL 2 1000×600 | 64 | 50 | 50 | 167 |
+| WebGL 2 390×844 | 33 | 33 | 33 | 83 |
+| WebGL 2 844×390 | 33 | 33 | 33 | 100 |
+
+同機位，左：一般即時燈、沒有影子，右：預烤；上：白天，下：晚上：![預烤光照](../demo/bakedlight-compare.jpg) 單張：[關](../demo/bakedlight-without.jpg)、[開](../demo/bakedlight-with.jpg)。手機直拿、橫拿：![手機](../demo/bakedlight-phone.jpg) 示範頁 `demo/bakedlight.html`，天光和燈各有一條拉桿。
 
 ## 煙塵、雨
 
@@ -95,8 +139,12 @@ finish.set({ contact: true, bounce: true, beams: true, glare: true }); finish.re
 
 - **天氣狀態自己寫**，想法來自 [AllWeatherJS](https://github.com/maxliebscher/AllWeatherJS)（MIT）：表面各自的乾濕、天氣種類表。不整包用：天空、體積雲、聲音跟 `outdoor`、`sound` 重複；它的乾濕跟每格時間長短有關，閃電落在每個觀察者四周，多人對不上；風向是「往哪去」。
 
+- **預烤光照自己寫薄薄一層**：讀圖和混進材質用 three.js 自己的 `lightMapNode`；它內建的 `lightMap` 一個材質只能有一張圖、一個強度，日夜不能相加，同一個網格放好幾份也不能各讀各的位置。烘焙不用 Blender 或網頁上的烘焙套件：要能在命令列跑、每次結果一樣、單位跟 three.js 對得上。
+
 ## 已經踩過的坑
 
+- 預烤的圖在反鋸齒的邊緣冒亮點：邊上的像素會讀到三角形外面一點點，那裡是圖上另一塊。第二組 UV 用 centroid 取值（`test/bakedlight.mjs` 的 `sparkle`；拿掉會紅）。也因此不能有縮小的圖（mipmap）。
+- 烤過的材質如果還吃即時的太陽，同一道光會算兩次：給 `lights`。
 - 雨的顏色在 `WebGPURenderer` 會跟整個畫面一起過曝光和色調：白天剛好的灰，夜裡會發亮，所以 `uniforms.uColor` 要跟著天色調暗（`rain`）。
 - 乾濕、閃電每格照 `dt` 算，60 和 120 Hz 結果就不同，閃電更是每台都不一樣：`weatherstate` 固定每 0.25 秒算一步，畫面在兩步之間取值。
 - 風向「從哪來」和「往哪去」差 180 度：對外一律「從哪來」，只有 `wind` 這對數字是往哪走；四個方位有測試釘住。

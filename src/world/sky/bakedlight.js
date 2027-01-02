@@ -1,6 +1,6 @@
 /* Light worked out beforehand for what stands still: soft shadows, daylight from a window, light thrown back by a coloured wall, at the price of looking at one picture. No lamp is added to the scene and
  * nothing is drawn twice. Several pictures, one per set of lights (day, night, lamps on ...), are added up, each as strong and as tinted as the game says at the moment; light adds up, so dusk with the
- * lamps on is right and not a cross-fade of two photos. For WebGPURenderer (three.js r183 or newer) and its WebGL 2 fallback. Nothing is imported: THREE and TSL are handed in.
+ * lamps on is right and not a cross-fade of two photos. For WebGPURenderer (three.js r188 or newer) and its WebGL 2 fallback. Nothing is imported: THREE and TSL are handed in.
  * The pictures, the second UV and the numbers come from meshmoor's tools/light_bake.py (docs/light-bake.md there); how to use it: docs/sky.md. */
 
 /** What tools/light_bake.py wrote into a file, found in a loaded glTF: { size, perMetre, sets: { day: { file, scale } } }, or null */
@@ -40,7 +40,7 @@ export async function loadBakedLight(THREE, data, { url = f => f, sets = Object.
 export function createBakedLight(THREE, TSL, { data, textures, start, lights, uv: channel = 1, power = 1, floor = [0, 0, 0] } = {}) {
   const names = Object.keys(textures ?? {}), able = !!TSL && 'lightMapNode' in (THREE.MeshStandardNodeMaterial ? new THREE.MeshStandardNodeMaterial() : {});
   for (const n of names) if (!data?.sets?.[n]) throw new Error(`bakedlight: no set ${n}`);
-  if (!able) console.warn('bakedlight: needs WebGPURenderer and three.js r183 or newer; everything stays as it was');
+  if (!able) console.warn('bakedlight: needs WebGPURenderer and three.js r188 or newer; everything stays as it was');
   const strength = Object.fromEntries(names.map((n, i) => [n, { weight: start ? start[n] ?? 0 : +!i, tint: [1, 1, 1] }])), dressed = new Map(), worn = new Map();
   let U = null, node = null;
 

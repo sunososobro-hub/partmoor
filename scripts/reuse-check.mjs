@@ -15,6 +15,7 @@ export const SIGNS = {
   crowd: [/\bnew\s+(?:THREE\.)?AnimationMixer\b/g, '會動的人（crowd 或 horde）'],
   save: [/\blocalStorage\s*\.\s*setItem\s*\(/g, '存檔'],
   imprint: [/\b(?:function|class)\s+\w*(?:[Ff]ootprint(?:Map|Field|Texture)|[Ss]now(?:Trail|Track|Deform)|[Tt](?:yre|ire)(?:Track|Trail)|DeformationField)\w*/g, '踩過留下的痕跡（腳印、輪胎痕）'],
+  bakedlight: [/\blightMapNode\s*=(?!=)|\b(?:function|class)\s+\w*(?:[Ll]ightmap|[Bb]aked[Ll]ight)\w*/g, '套用預烤光照'],
   detail: [/\b(?:function|class)\s+\w*(?:[Dd]etail(?:Normal|Map|Texture|Layer|Noise)|[Tt]riplanar)\w*/g, '近看才出現的細節紋理'],
   underwaterview: [/\b(?:function|fn)\s+\w*[Cc]austics?\w*\s*\(/g, '水下光紋和水下畫面'],
   random: [/0x6D2B79F5|\b1831565813\b/gi, '有種子的亂數'],

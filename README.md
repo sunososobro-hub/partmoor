@@ -64,6 +64,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `sound` | 聲音：點一下解鎖、遠近左右、遠的比較慢到也比較悶、同時太多會擋、音量（總的和分組）和靜音、整體悶住（`muffle`，接在 `direct` 的聲音不悶）；放檔案或現場合成 | 自己寫，用瀏覽器的 WebAudio |
 | `soundlist` | 音效清單：代號 → 檔案（可多個）、音量、距離；設定換檔；搭 `assets` 抓素材庫和打包備份；放的還是 `sound` | 自己寫，從鐵皮末日搬來 |
 | `underwater` | 水下聲音：悶響、水面聲（越淺越大）、划水（跟著游速）、氣泡；鐘聲、長音、鯨魚各自可開，預設關。走 `sound` 的總音量、點擊啟動和暫停；在水上什麼都不跑 | 移植改寫自 [abyssal-garden](https://github.com/Noniv/abyssal-garden) 的 `audio.js`（MIT） |
+| `bakedlight` | 靜態場景的預烤光照：柔和的影子、窗光、彩色牆面反過來的光，都先算進貼圖；日、夜各一張可以照比例相加，不加即時燈、不多畫一次 | 自己寫，給 three.js（`WebGPURenderer`，r188 以上）；圖用 meshmoor 的 `tools/light_bake.py` 烤 |
 | `indoor` | 室內燈光開場先算好、乘進零件，不用即時燈；給金屬和大理石一個能反光的房間 | 自己寫 |
 | `pause` | 暫停原因、切到背景、聲音跟著停和恢復、時間不暴衝 | 自己寫 |
 | `menu` | 遊戲中的選單：暗化模糊的畫面、大標題、繼續、畫質切換、鍵帽說明、「更多」、底部連結、電腦寬版三欄；開著時暫停、不吃按鍵 | 自己寫；版型參考 [abyssal-garden](https://github.com/Noniv/abyssal-garden)（MIT） |
@@ -134,7 +135,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `concrete` `water` `batch` `shoal` `underwaterview` `cables` `imprint` |
 | [模型的表面](docs/surface.md) | `detail` |
 | [會起伏的海、拍岸的浪、撞上硬東西的水花](docs/sea.md) | `seawaves` `surf` `seaspray` |
-| [天光、室內燈、雨、煙塵、天氣狀態](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
+| [天光、室內燈、雨、煙塵、天氣狀態](docs/sky.md) | `light` `outdoor` `indoor` `bakedlight` `rain` `particles` `weatherstate` |
 | [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` `frontcam` `cutout` `portrait` `photo` `phoneturn` |
 | [畫質、預熱、載入](docs/perf.md) | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` `assets` `enter` `behind` |
 | [房間、排行、統計、分享、斷線退單機](docs/net.md) | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` `weather` |
