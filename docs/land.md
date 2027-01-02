@@ -181,7 +181,7 @@ const w = concreteWall({ at: vec2(沿牆幾公尺, 高度), pixel, wetness, abov
 const w = concreteWall({ at, pixel, wetness, above, below, damp: .9, facing: 牆面朝外的世界法線 }, { sunSide: [0, 1] });   // 其他參數照舊
 ```
 
-- **`damp`**：0 到 1，這面牆待的地方有多潮。起點：海堤、碼頭直牆 .9，水溝壁 .8，靠山的擋土牆 .5，內陸乾的矮牆 .25。可以給 uniform，降到 0 就完全沒有。
+- **`damp`**：0 到 1，這面牆待的地方有多潮。起點：海堤、碼頭直牆 .9，水溝壁 .8，擋土牆 .7。.5 以下背光面是灰綠相間的一塊一塊，內陸乾的牆先看過再開，或不給。可以給 uniform，降到 0 就完全沒有。
 - **朝向二選一**：`facing` 給世界法線，配 `sunSide`（太陽大多在哪一邊，世界的 x、z；北半球就是南方，預設 +z 是南）；或自己算好給 `sunny`（0 背光、1 整天曬）。朝東朝西算曬得到一半以上，往後仰的斜面多曬一點。兩個都不給當 .5。
 - **`above`、`below`** 就是原本那兩個：越靠水越深（`patinaReach` 公尺內），牆頂被風和太陽弄乾（`patinaTop` 公尺內）。
 - 一起調的：`patina` 強度、`patinaColor` 薄的地方、`patinaDeep` 最潮的地方、`patinaDry` 曬白的地方、`patinaSize` 一塊深色大約幾公尺。回傳多一個 `film`（0 到 1，這裡有多少舊色）。
