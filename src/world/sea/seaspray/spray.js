@@ -30,7 +30,7 @@ export function createSeaSpray(THREE, TSL, { renderer = null, surf, walls = [], 
     const i = instanceIndex, a = site(i, 0).toVar(), b = site(i, 1).toVar(), c = site(i, 2).toVar(), slot = i.mul(uint(SLOTS)).add(uint(time.mul(RATE)).mod(uint(SLOTS))), old = events.element(slot).toVar(), now = vec4(0).toVar();
     If(c.y.greaterThan(0), () => {
       const near = probe.read(a.xy.add(a.zw.mul(probe.cell * .8 + .1)), turn), feed = probe.read(a.xy.add(a.zw.mul(probe.cell * .8 + 1.3)), turn);
-      now.assign(strike(near.water, feed.water, near.air.w, a.zw, b.x));
+      now.assign(strike(near.water, feed.water, near.air.w, a.zw, b.x, probe.way));
     });
     const top = peaks.element(i).toVar(); peaks.element(i).assign(vec4(now.x, now.y, now.w, 0).mul(now.y.greaterThan(top.y).select(1, 0)).add(top.mul(now.y.greaterThan(top.y).select(0, 1))));
     If(old.z.lessThanEqual(0).or(old.x.mul(RATE).floor().notEqual(time.mul(RATE).floor())), () => {

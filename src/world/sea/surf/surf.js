@@ -60,8 +60,8 @@ export function createSurf(THREE, TSL, { renderer = null, sea, ground, tier = 'a
     waves: water.waves, ground: water.ground,
     /** For a part that reads this water in shaders of its own (`seaspray`). read(at, turn): the cell at a place of the game, in a compute shader or a vertex: water = depth, depth x speed along x and z,
      *  ground over the still water; air.w = tumbling right now. `turn`, 0 or 1, says which of the two sets is the last one: make a shader for each. The ground is the same in both.
-     *  middle: where the square lies round, x and z; radius: metres that count; cell: metres */
-    probe: { get turn() { return field.turn; }, cell: field.dx, radius: field.half - 1.2, get middle() { return [middle.value.x, middle.value.y]; }, read: field.read },
+     *  way: where the waves go, a node; middle: where the square lies round, x and z; radius: metres that count; cell: metres */
+    probe: { get turn() { return field.turn; }, cell: field.dx, radius: field.half - 1.2, get middle() { return [middle.value.x, middle.value.y]; }, read: field.read, way: field.way },
     dispose() { flying.dispose(); field.dispose(); pictures.dispose(); group.removeFromParent(); },
   };
   return surf.set({});

@@ -24,6 +24,15 @@ export function sprayCloud(THREE, TSL, { piece, indirect, seed, split, sun, sunC
   let v=f[1]-delta*(dot(f[1],cam[2].xyz)*projection[2].w/z);
   let speed=vec2f(dot(v,cam[0].xyz),dot(v,cam[1].xyz));
   let pixel=2.*mix(1.,z,-projection[2].w)/(size.y*projection[1].y);
+  if(f[2].x<0.){
+    // a thread of water on a face: as long as it goes in an eighth of a second
+    let wide=sqrt(f[2].x*f[2].x+.3*pixel*pixel);
+    let long=.16+.17*length(f[1]);
+    let down=vec2f(cam[0].y,cam[1].y);
+    let way=normalize(select(vec2f(0.,1.),-down,dot(down,down)>.0001));
+    let to=wide*q.x*vec2f(way.y,-way.x)+long*max(.05,length(down))*q.y*way;
+    return mat3x3f(f[0]+cam[0].xyz*to.x+cam[1].xyz*to.y,vec3f(f[2].y*-f[2].x/wide,z,9.),vec3f(0.));
+  }
   let r=min(f[2].x,z*.09);
   // a small drop draws the way it goes while the shutter is open; a larger piece is pulled long by the air it flies through
   let wind=unpack2x16float(bitcast<u32>(f[2].z));

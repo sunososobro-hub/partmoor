@@ -70,23 +70,23 @@ export const heightOf = (power, height = 1) => reachOf((4.1 + 9.3 * power) * .9 
 /** 0..1 for a loudness */
 export const loudOf = power => Math.min(1, Math.max(0, (power - .1) / .8)) ** .7;
 
-/** Makes single strikes out of places that go on being hit while a wave runs along the wall. near: metres, quiet: seconds without a report until the same stretch can be told again */
-export function strikes({ near = 6, quiet = .6 } = {}) {
+/** Makes single strikes out of places that go on being hit while a wave runs along the wall. near: metres, quiet: seconds without a report until the same stretch can be told again, wait: a wave is told
+ *  when it grows no more, but no later than this many seconds after it was first seen */
+export function strikes({ near = 6, quiet = .6, wait = .3 } = {}) {
   let live = [], fresh = [];
+  const tell = h => { h.told = true; fresh.push({ x: h.x, y: h.y, z: h.z, power: h.power, force: h.force, height: heightOf(h.power, h.high), loud: loudOf(h.power) }); };
   return {
     /** reports: [{ x, y, z, power, force }], now: seconds */
-    report(reports, now, height = 1) {
-      live = live.filter(h => now - h.last < quiet);
+    report(reports, now, high = 1) {
       for (const r of [...reports].sort((a, b) => b.power - a.power)) {
-        const known = live.find(h => Math.hypot(h.x - r.x, h.z - r.z) < near);
-        // the same wave, still growing: told once, but as strong as it was at its first report at least
-        if (known) { known.last = now; if (known.hit && r.power > known.hit.power) Object.assign(known.hit, told(r, height)); continue; }
-        const hit = told(r, height); live.push({ x: r.x, z: r.z, last: now, hit }); fresh.push(hit);
+        const h = live.find(h => Math.hypot(h.x - r.x, h.z - r.z) < near); if (!h) { live.push({ ...r, high, since: now, last: now, grew: now, told: false }); continue; }
+        h.last = now; if (!h.told && r.power > h.power) { Object.assign(h, { x: r.x, y: r.y, z: r.z, power: r.power, force: r.force, grew: now }); }
       }
+      for (const h of live) if (!h.told && (h.grew < now || now - h.since >= wait)) tell(h);
+      live = live.filter(h => now - h.last < quiet);
     },
-    take() { const got = fresh; fresh = []; for (const h of live) h.hit = null; return got; },
+    take() { const got = fresh; fresh = []; return got; },
     /** the game's [0, 0] has moved */
     shift(dx, dz) { for (const h of [...live, ...fresh]) { h.x += dx; h.z += dz; } },
   };
 }
-const told = (r, height) => ({ x: r.x, y: r.y, z: r.z, power: r.power, force: r.force, height: heightOf(r.power, height), loud: loudOf(r.power) });

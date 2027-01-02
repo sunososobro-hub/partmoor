@@ -14,15 +14,19 @@ import { LIFE, RATE } from './numbers.js';
 const f = v => { const s = String(+v.toPrecision(9)); return /[.e]/.test(s) ? s : s + '.'; };
 
 /** How hard a place is hit right now. c: the cell at the foot of the face, feed: one 1.2 m further out (depth, depth x speed along x and z, ground), churn: water tumbling there, away: from the face
- *  over the water. -> (height of the water, strength 0..1.26, speed along the face, speed squared x depth). Water that runs past the face, or away from it, does not count */
-export const strikeOf = TSL => TSL.wgslFn(`fn sprayStrike(c:vec4f,feed:vec4f,churn:f32,away:vec2f,top:f32)->vec4f{
+ *  over the water, way: where the waves go. -> (height of the water, strength 0..1.26, speed along the face, speed squared x depth). Water that runs past the face, or away from it, does not count.
+ *  In front of a wall a wave that has not broken stands still: what came in and what is thrown back cancel out. So the speed it came in with is also read from how high the water stands, while it rises */
+export const strikeOf = TSL => TSL.wgslFn(`fn sprayStrike(c:vec4f,feed:vec4f,churn:f32,away:vec2f,top:f32,way:vec2f)->vec4f{
   let stage=c.w+c.x;
   let incoming=-dot(feed.yz,away)/max(.06,feed.x);
   let toe=-dot(c.yz,away)/max(.06,c.x);
   let head=max(0.,stage-feed.x-feed.w);
-  let load=max(max(toe,incoming),sqrt(19.62*head)*saturate(churn));
+  let facing=saturate(-dot(way,away)*1.15);
+  let rising=smoothstep(.06,.42,incoming);
+  let swell=facing*rising*(incoming+max(0.,stage)*sqrt(9.81/max(.9,-c.w)));
+  let load=max(max(max(toe,incoming),sqrt(19.62*head)*saturate(churn)),swell);
   let wet=smoothstep(.055,.33,c.x)*smoothstep(.05,.52,max(c.x,feed.x));
-  let jet=smoothstep(2.4,3.32,stage)*smoothstep(1.56,3.24,load);
+  let jet=smoothstep(1.7,2.8,stage)*smoothstep(1.56,3.24,load);
   let under=smoothstep(-1.1,.3,top-stage);
   let power=wet*under*smoothstep(.83,4.26,load)*(.88+.12*saturate(churn))*(1.+.26*jet);
   let along=dot(feed.yz,vec2f(away.y,-away.x))/max(.06,feed.x);
@@ -47,7 +51,8 @@ fn sprayApex(y:f32,v:f32,k:f32)->f32{
 }`);
 
 /** One piece. id: which, for good; k: its number in the strike; h: the strike (time, height of the water, strength, speed along the face); a: the place (x, z, away from the face); b: top, slope,
- *  rough, thick; c: since when the slot holds this place, metres to the next one. -> centre, speed, (radius, how much water it is, wind it feels packed in 32 bits) */
+ *  rough, thick; c: since when the slot holds this place, metres to the next one. -> centre, speed, (radius, how much water it is, wind it feels packed in 32 bits). A radius below 0 is a thread
+ *  that hangs down a face */
 export const pathOf = TSL => TSL.wgslFn(`fn sprayPath(id:u32,k:u32,h:vec4f,a:vec4f,b:vec4f,c:vec2f,shift:vec2f,t:f32,wind:vec2f,coarse:f32,high:f32)->mat3x3f{
   let elapsed=t-h.x;
   if(h.z<=0.||elapsed<0.||elapsed>=${f(LIFE)}||h.x<c.x){return mat3x3f();}
@@ -76,8 +81,8 @@ export const pathOf = TSL => TSL.wgslFn(`fn sprayPath(id:u32,k:u32,h:vec4f,a:vec
     let low=smoothstep(h.y-1.1,h.y-.6,y);
     let line=s+(group.w-.5)*c.y*1.1+.05*sin(3.*y+9.*group.x)+.035*(r.y-.5);
     let xz=a.xy+tangent*(line-s)+away*(.05+.04*r.w)-away*b.y*clamp(y-h.y,0.,max(0.,b.x-h.y));
-    let size=(.022+.034*r.z)*sqrt(coarse);
-    return mat3x3f(vec3f(xz.x,y,xz.y),vec3f(0.,-.7-3.*go,0.),vec3f(size,1.15*low*smoothstep(0.,.1,go)*(1.-.7*rough),bitcast<f32>(pack2x16float(vec2f(0.)))));
+    let size=(.008+.017*r.z*r.z)*sqrt(sqrt(coarse));
+    return mat3x3f(vec3f(xz.x,y,xz.y),vec3f(0.,-.7-3.*go,0.),vec3f(-size,(.16+.95*r.y*r.y)*low*smoothstep(0.,.12,go)*(1.-smoothstep(.9,1.7,go))*(1.-.7*rough),0.));
   }
   let thick=part==2u;
   let mist=part==0u||part==6u;
