@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { execFile, execFileSync } from 'node:child_process';
 import http from 'node:http'; import { tmpdir } from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { layout } from '../scripts/layout.mjs'; import { libraryFiles, missing, missingBeside } from '../scripts/needs-check.mjs';
-import { FOREST_KINDS } from '../src/world/land/forest/kinds.js'; import { BANK_PLANTS, BANK_STONES } from '../src/world/land/forest/bank.js';
+import { FOREST_KINDS, FOREST_SETS } from '../src/world/land/forest/kinds.js'; import { BANK_PLANTS, BANK_STONES } from '../src/world/land/forest/bank.js';
 
 const root = new URL('../', import.meta.url), needs = JSON.parse(readFileSync(new URL('needs.json', root), 'utf8')).parts;
 const NATURE = 'styles/modern/realistic/nature/', library = fileURLToPath(new URL('../meshmoor/', root)), here = existsSync(library + '.git') ? false : 'no model library here';
@@ -18,7 +18,7 @@ test('needs.json names real parts, with sorted paths and no doubles', () => {
 
 test('forest: every plant and stone it can grow is listed, near, middle and far', () => {
   const names = new Set([...Object.keys(FOREST_KINDS), ...BANK_PLANTS, ...BANK_STONES]);
-  const folder = n => n === 'silvergrass' ? '' : n.startsWith('bank_') ? 'bank/' : 'forest/';
+  const folder = n => n === 'silvergrass' ? '' : n.startsWith('bank_') ? 'bank/' : FOREST_SETS.forest_trees.includes(n) ? 'forest_trees/' : 'forest/';
   const want = [...names].flatMap(n => ['', '_mid', '_far'].map(s => NATURE + folder(n) + n + s + '.glb'));
   assert.deepEqual(needs.forest.filter(f => f.endsWith('.glb')), want.sort());
 });

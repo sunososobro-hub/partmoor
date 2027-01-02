@@ -22,7 +22,7 @@
     "engine": "mixEngineLoops stepCvtEngine stepGearedEngine",
     "enter": "ENTER_COVER_DEFAULTS createEnterCover createNextStart createProgress",
     "follow": "FOLLOW_DEFAULTS createFollower createSender",
-    "forest": "BANK_PLANTS BANK_STONES FOREST_DEFAULTS FOREST_DISTANT FOREST_KINDS bankRules createForest createForestAround createForestGround forestCanopy forestLevels forestRules loadForestPlants",
+    "forest": "BANK_PLANTS BANK_STONES FOREST_DEFAULTS FOREST_DISTANT FOREST_KINDS FOREST_SETS bankRules createForest createForestAround createForestGround forestCanopy forestLevels forestRules loadForestPlants",
     "frontcam": "cameraTrouble createFrontCam isInsideApp readRefusal",
     "grass": "GRASS_DEFAULTS createGrass placeRandom shareAt sowChunk tuftGeometry",
     "grime": "GRIME grimeNodes",
