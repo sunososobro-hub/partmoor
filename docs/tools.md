@@ -92,10 +92,11 @@ const P = await loadPartmoor('my-game', { parts: ['input', 'quality', 'stats'], 
 
 ## 瀏覽器測試怎麼跑
 
-本機 `npm run test:browser` 照舊跑全部；`node test/run.mjs water grass` 只跑點名的。GitHub 上把同一批測試照秒數分成 7 個平行工作：
+本機 `npm run test:browser` 照舊跑全部；`node test/run.mjs water grass` 只跑點名的。GitHub 上把同一批測試照秒數分成 3 個平行工作：
 
 - **PR 按改到的檔挑**：每支測試會用到哪些檔，由 `test/run.mjs` 從程式裡的引用自動算（測試檔 → 展示頁 → `dist/` → `src/`）。再加一組每次都跑的 smoke：`loader`、`dash`、`webgpu`。
-- **一律跑全部**：`src/base/`、`tools/`、`.github/`、`loader.js`、`package.json`、打包程式、認不得的檔，還有推到 `main`。加了新版號就會動到 `package.json`，所以也是全部。
+- **一律跑全部**：`src/base/`、`tools/`、`.github/`、`loader.js`、認不得的檔，還有每天 03:53 一次（紅了自動開單）。合進 `main` 不重跑。
+- **換版號、登記新測試不算改到**：版號會寫進每個 `dist/` 檔，只差版號的不算；打包程式看它產生的 `dist/` 有沒有變。
 - **`test` 是總結工作**，合併只看它：任何一批紅、被取消或沒跑，它都紅。
 
 加一支瀏覽器測試：放 `test/<名字>.mjs`，在 `test/run.mjs` 的 `TESTS` 加名字和秒數；漏了 `npm test` 會紅。批數要改就改 `BATCHES` 和 `test.yml` 兩處，不一致也會紅。

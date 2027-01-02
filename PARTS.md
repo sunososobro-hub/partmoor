@@ -33,6 +33,7 @@
 | `src/av/selfie/` | 自拍和拍照 | `frontcam` `cutout` `portrait` `photo` `phoneturn` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
 | `src/perf/load/` | 素材在哪、抓不到怎麼辦；首頁到進場 | `assets` `enter` |
+| `src/perf/frame/` | 看一格還剩多少時間調畫面 | `resolution` |
 | `src/perf/card/` | 占多少顯示卡記憶體 | `behind` |
 | `src/net/` | 房間、排行、統計、分享、斷線退單機 | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` `weather` |
 
@@ -144,6 +145,7 @@
 | 轉手機，畫面跟著轉（陀螺儀）：自拍時背景像真的站在那裡 | `phoneturn`（只算角度，鏡頭由遊戲轉） |
 | 暫停、切到背景、每格時間 | `pause` |
 | 手機太卡自動降畫質（分得出程式慢還是顯卡慢） | `quality` |
+| 手機跑得動就畫細一點（解析度自己加，晚到先退；不動其他畫質項目） | `resolution` |
 | 多少人玩（分得出同一台裝置）、玩多久、有沒有玩完 | `stats` 加 `server/stats.js`（`auto: true` 就不用在遊戲裡叫它；多款收在一起用 `overview`） |
 | 漏斗：停在哪一步、每步幾秒、首頁停多久；測試不算玩家 | `stats` 的 `step`、`stay`、`watch`、`hosts`，查詢在 [net.md](docs/net.md) |
 | 多人連線、房號、斷線重連 | `room` 加 `server/room.js` |

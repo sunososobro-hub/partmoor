@@ -1,9 +1,13 @@
-# The browser tests run in parallel batches, and a pull request runs only those its files can touch: docs/tools.md.
+# The browser tests run in parallel batches. A pull request runs only those its files can touch, and once a day all of them run: docs/tools.md.
 name: test
 on:
-  push: { branches: [main] }
   pull_request:
+  schedule:
+    - cron: '53 19 * * *' # 03:53 in Taiwan
+  workflow_dispatch:
 permissions: { contents: read }
+# A newer push to a pull request stops the older run
+concurrency: { group: 'test-${{ github.ref }}', cancel-in-progress: true }
 env: { PLAYWRIGHT: 1.63.0 }
 jobs:
   unit:
@@ -16,10 +20,10 @@ jobs:
       - run: npm test
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { batch: [1, 2, 3, 4, 5, 6, 7] }
+      matrix: { batch: [1, 2, 3] }
     steps:
       # A pull request is checked out merged into its base: HEAD^1 is the base, so HEAD^1 to HEAD is just the pull request
       - uses: actions/checkout@v4
@@ -29,7 +33,7 @@ jobs:
       - name: Which tests
         id: pick
         run: |
-          tests=$(node test/run.mjs --pick ${{ matrix.batch }}/7 ${{ github.event_name == 'pull_request' && '--since HEAD^1' || '' }})
+          tests=$(node test/run.mjs --pick ${{ matrix.batch }}/3 ${{ github.event_name == 'pull_request' && '--since HEAD^1' || '' }})
           echo "tests: ${tests:-none, this change does not need this batch}"
           echo "tests=$tests" >> "$GITHUB_OUTPUT"
           echo "image=$ImageOS" >> "$GITHUB_OUTPUT"
@@ -60,6 +64,13 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions: { issues: write }
     steps:
       - run: test "${{ needs.unit.result }}" = success
       - run: test "${{ needs.browser.result }}" = success
+      # Nobody waits for the daily run: a red one says so itself, once
+      - if: failure() && github.event_name == 'schedule'
+        env: { GH_TOKEN: '${{ github.token }}', TITLE: 每天的全套測試有紅 }
+        run: |
+          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D" --jq '[.[]|select(.title==env.TITLE).number][0]//empty')
+          [ -n "$open" ] || gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -f body="看 $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID 。修好就關這張。"
