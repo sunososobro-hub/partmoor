@@ -30,6 +30,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `buttons` | 長按不會變成選字、按住／拖曳／放開、按鈕位置大小透明度；動作按鈕放在右手拇指的位置，避開瀏海、字幕和儀表 | 自己寫 |
 | `spots` | 按鈕版面表算出方框、互蓋和出畫面檢查、挑射擊鍵旁的動作、搖桿推到底放開繼續跑 | 從鐵皮末日搬來，自己寫；疊在 `buttons`、`input` 上 |
 | `loading` | 載入畫面：照真的進度走，載不到就出現重新整理 | 自己寫 |
+| `enter` | 首頁到進場：進度照比重合併、進場遮罩何時收何時放行、擋住按鍵和手指、下次開啟做什麼（只用一次） | 自己寫，做法來自鐵皮末日；搭 `loading` |
 | `config` | 讀線上設定檔，只收列出來的數字（可分組、清單），超出範圍夾回；成套風格疊上去 | 自己寫 |
 | `settings` | 玩家設定：照一張表檢查存過的值，不合回預設，改了通知 | 自己寫 |
 | `light` | 戶外打光：時辰（日月星、天空、霧、曝光）、電影色調、分層薄霧、跟著鏡頭的清楚影子、亮度倍率 | 自己寫，給 three.js |
@@ -124,7 +125,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | [會起伏的海](docs/sea.md) | `seawaves` |
 | [天光、室內燈、雨、煙塵、天氣狀態](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
 | [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
-| [畫質、預熱、載入](docs/perf.md) | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
+| [畫質、預熱、載入](docs/perf.md) | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` `assets` `enter` |
 | [房間、排行、統計、分享、斷線退單機](docs/net.md) | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` `weather` |
 | [工具與檢查](docs/tools.md) | 手指測試 `tools/fingers.mjs`、線上載入 `loader.js`、共用的 PR 檢查 |
 

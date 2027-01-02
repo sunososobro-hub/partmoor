@@ -30,7 +30,7 @@
 | `src/world/sky/` | 天光、室內燈、雨、煙塵、天氣狀態 | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
 | `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
-| `src/perf/load/` | 素材在哪、抓不到怎麼辦 | `assets` |
+| `src/perf/load/` | 素材在哪、抓不到怎麼辦；首頁到進場 | `assets` `enter` |
 | `src/net/` | 房間、排行、統計、分享、斷線退單機 | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` `weather` |
 
 `src/base/` 不是零件，是零件之間唯一可以共用的小函式（沒有狀態、不碰 three.js 和 DOM；現在有 `math.js`）。零件寫 `import { smoothBetween } from '<相對路徑>/base/math.js'`（可以用 `as` 改名），`npm run build` 把用到的那幾個內嵌進 `dist/<零件>.js`。只有算出來逐位元相同的才合併；著色器字串不合併。零件裡另外從 `TSL` 取同名節點時，引入要改名。
@@ -49,6 +49,7 @@
 | 分電腦、手機直拿、手機橫拿，轉向時調版面和視角 | `screen` |
 | 手機鎖直向或在別的 app 裡轉不過來：直的網頁也畫成橫的（座標、大小、樣式一起換），哪一頁要直的由遊戲說；全螢幕、鎖橫向 | `sideways` |
 | 載入畫面、進度條 | `loading` |
+| 首頁到進場：幾樣下載照比重合成一個進度、蓋住畫面直到場景好了（太久就放行、按鍵和手指不穿過去）、重新載入後直接進遊戲或回首頁 | `enter`（畫面用 `loading` 或遊戲自己的；秒數由遊戲給） |
 | 載入太久：先用小圖讓玩家進場，大圖和模型在背景補 | `stream` 加 `tools/small.py` |
 | 不部署就能調的數字（可分組、清單、成套風格） | `config` |
 | 玩家自己改的設定：畫質、音量、開關，存的壞值回預設、改了通知 | `settings` |
