@@ -1,0 +1,73 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>partmoor 農田和沙土路近景</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:16px system-ui,sans-serif}canvas{display:block;touch-action:none}#bar{position:fixed;left:8px;right:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;text-shadow:0 1px 3px #000}button{font:inherit;min-height:44px;padding:0 14px;border:0;border-radius:8px;background:#e6e8ea;color:#1d2429}button.on{background:#ffb83d}input{width:120px;height:44px}#n{font-size:13px}</style>
+<div id="bar"><button data-view="near">近</button><button data-view="low">斜</button><button data-view="eye">走路</button><button data-kind="a">農田甲</button><button data-kind="b">農田乙</button><button data-kind="c">農田丙</button><button data-kind="track">沙土路</button><button data-look="old">沒有近景</button><button data-look="high">電腦</button><button data-look="low">手機</button><label>濕 <input id="wet" type="range" min="0" max="1" step=".01"></label><span id="n"></span></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js"}}</script>
+<script type="module">
+// 網址參數：?gl=1 走 WebGL 2、?view=near|low|eye、?kind=a|b|c|track、?look=old|high|low（old：只有遊戲現在的貼圖）、?wet=0..1、?cover=0..1 被別的東西蓋住、
+// ?marks 踩痕、?walk 自己往前走、?still 只畫一張、?field={…} 改 FIELD、TRACK、SOIL 的數字、?lib=素材庫網址
+import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';
+import { groundNodes, fieldNodes, createConcreteGrit, createImprint, IMPRINT_SURFACES } from '../src/index.js';
+const q = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches, LIB = q.get('lib') || 'https://raw.githubusercontent.com/sunososobro-hub/meshmoor/main/';
+const { Fn, vec2, vec3, vec4, mix, smoothstep, uniform, property, positionWorld, cameraPosition, cameraViewMatrix } = TSL;
+const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: q.has('gl') }); await renderer.init(); document.body.prepend(renderer.domElement); renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.25; renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, .03, 3000); scene.fog = new THREE.Fog('#c3ccd4', 120, 900);
+const dome = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, fog: false })); dome.material.colorNode = Fn(() => { const up = TSL.positionLocal.normalize().y; return mix(vec3(.62, .68, .74), vec3(.2, .36, .62), smoothstep(0, .6, up)).mul(smoothstep(-.2, 0, up)); })(); scene.add(dome);
+{ const sky = new THREE.Scene(); sky.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), dome.material)); scene.environment = new THREE.PMREMGenerator(renderer).fromScene(sky, 0, .1, 100).texture; scene.environmentIntensity = .75; }
+const sun = new THREE.DirectionalLight('#fff1da', 3.2), SUN = new THREE.Vector3(-38, 30, -24).normalize(); sun.position.copy(SUN).multiplyScalar(60); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = .02; Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 160 }); scene.add(sun, sun.target);
+
+// 遊戲的農田和沙土路貼圖。農田一張鋪 50 個圖磚單位（台灣約 45.9 公尺），rows：一張裡有幾條，top：最高處在第幾條；沙土路一張就是路寬
+const SIZE = 50 * .917, picture = async (f, color) => { const t = new THREE.Texture(await createImageBitmap(await (await fetch(LIB + 'base/textures/' + f + '.webp')).blob(), { imageOrientation: 'flipY' })); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (color) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
+const KINDS = {
+  a: { file: 'field/farmland0', rows: 28, top: .223, look: { spacing: SIZE / 28, depth: .1, bed: .3, drills: 4, drillDepth: .04 } },
+  b: { file: 'field/farmland1', rows: 20, top: .23, look: { spacing: SIZE / 20, depth: .04, bed: .3, drills: 6, drillDepth: .06 } },
+  c: { file: 'field/farmland2', rows: 10, top: .241, look: { spacing: SIZE / 10, depth: .13, bed: .5, drills: 8, drillDepth: .035 } },
+  track: { file: 'terrain/sand_road', wide: 4.2, look: {} },
+};
+const shownKinds = (q.get('kinds') || 'a,b,c,track').split(','); for (const k of shownKinds) Object.assign(KINDS[k], { color: await picture(KINDS[k].file + '_c', true), normal: await picture(KINDS[k].file + '_n') });
+const wet = uniform(+(q.get('wet') ?? 0)), sunny = uniform(SUN), covered = uniform(+(q.get('cover') ?? 0)), kit = groundNodes(TSL), { groundPlace } = kit, { fieldClose, trackClose } = fieldNodes(TSL, kit), began = performance.now(), grits = { high: createConcreteGrit(THREE, { size: 512 }), low: createConcreteGrit(THREE, { size: 256, quick: true }) }, gritMs = performance.now() - began;
+const lab = JSON.parse(q.get('field') || '{}'), TURN = +(q.get('turn') ?? .3);
+const marks = q.has('marks') ? createImprint(THREE, TSL, { quality: touch ? 'low' : 'high', surfaces: { mud: { ...IMPRINT_SURFACES.sand, heal: 1e6 } } }) : null;
+const makeFloor = (look, kind) => {
+  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0 }), rough = property('float'), face = property('vec3'), quality = look === 'low' ? 'low' : 'high';
+  const { rows, top, wide, color: seen, normal: bumps, look: how } = KINDS[kind], spacing = how.spacing;
+  m.colorNode = Fn(() => {
+    const ground = groundPlace(positionWorld.xz.toVar()), up = vec3(0, 1, 0), mark = marks?.read(ground.at, { pixel: ground.pixel, normal: up }), c = Math.cos(TURN), s = Math.sin(TURN);
+    // 遊戲給的是貼圖座標：橫過條、順著條，兩個都換成公尺，0 在土壟頂（路是路中間）
+    const run = vec2(ground.at.x.mul(c).add(ground.at.y.mul(s)), ground.at.y.mul(c).sub(ground.at.x.mul(s))).toVar(), onto = r => rows ? vec2(r.x.div(spacing).add(top).div(rows), r.y.div(SIZE)) : vec2(r.x.div(wide).add(.5), r.y.div(wide));
+    const dx = TSL.dFdx(onto(run)).toVar(), dy = TSL.dFdy(onto(run)).toVar(), draw = (t, r) => TSL.texture(t, onto(r)).grad(dx, dy); let here = run, close;
+    // 貼圖上綠的地方是作物：土塊收平一點
+    const plain = draw(seen, run).toVar(), green = rows ? smoothstep(0, .02, plain.g.sub(plain.r)).toVar() : 0;
+    if (look !== 'old') {
+      close = (rows ? fieldClose : trackClose)({ ...ground, run, grit: grits[quality], view: cameraPosition.sub(positionWorld).normalize(), sun: sunny, wetness: q.has('wet') || !q.has('still') ? wet : 0, ...(rows && kind !== 'b' ? { grass: green.mul(.6) } : {}), ...(mark ? { pressed: mark.packed } : {}), ...(q.has('cover') ? { cover: covered } : {}) }, { quality, ...how, ...lab });
+      here = close.run;
+    }
+    const color = draw(seen, here).rgb.toVar(), b = draw(bumps, here).xy.mul(2).sub(1).mul(rows ? .6 : 1).toVar(); rough.assign(.92);
+    // 近處的起伏由近景畫，貼圖自己的條紋法線收掉
+    if (close) { color.mulAssign(close.color); color.mulAssign(mix(1, close.lit, .75)); b.mulAssign(rows ? close.near.oneMinus() : close.water.oneMinus().mul(close.near.mul(-.6).add(1))); rough.assign(mix(rough.add(close.roughness), .07, close.water)); }
+    face.assign(vec3(b.x.mul(c).sub(b.y.mul(s)), 1, b.x.mul(s).add(b.y.mul(c)))); if (close) face.assign(vec3(face.x.sub(close.slope.x), 1, face.z.sub(close.slope.y))); if (mark) { face.assign(vec3(face.x.sub(mark.slope.x), face.y, face.z.sub(mark.slope.y))); color.mulAssign(mark.packed.mul(-.25).add(1)); } face.assign(face.normalize());
+    return vec4(color, 1);
+  })();
+  m.roughnessNode = rough; m.normalNode = cameraViewMatrix.mul(vec4(face, 0)).xyz.normalize(); return m;
+};
+const floors = {}; for (const kind of shownKinds) for (const look of (q.get('looks') || 'old,high,low').split(',')) { const g = floors[kind + look] = new THREE.Mesh(new THREE.PlaneGeometry(400, 400, 40, 40).rotateX(-Math.PI / 2), makeFloor(look, kind)); g.receiveShadow = true; g.visible = false; scene.add(g); }
+if (marks) { const size = { width: .11, length: .29, surface: 'mud', press: 1.2 }; for (let i = 0; i < 7; i++) marks.stamp({ x: .1 + (i % 2 ? .1 : -.1), z: .55 - i * .36, yaw: Math.PI + (i % 2 ? -.1 : .1), ...size }); for (let z = .9, was; z > -4; z -= .12) { const x = -.55 + Math.sin(z) * .1; marks.stamp({ x, z, from: was, width: .2, surface: 'mud' }); was = [x, z]; } marks.update(renderer, 1 / 60, new THREE.Vector3()); }
+// 幾個臨時形狀，只為了看大小、影子和有沒有浮起來
+const put = (g, color, x, y, z, turn = 0) => { const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: .8 })); o.position.set(x, y, z); o.rotation.y = turn; o.castShadow = o.receiveShadow = true; scene.add(o); };
+put(new THREE.BoxGeometry(.6, .45, .4), '#5b6f78', 1.5, .225, -1.9, .4); put(new THREE.CylinderGeometry(.16, .2, .42, 20), '#2b2b2a', -1.5, .21, -2.6); put(new THREE.BoxGeometry(1.2, 1, .8), '#6b5a48', 4.2, .5, -9, .3);
+
+const VIEWS = { near: { eye: [.35, .95, .75], to: [.02, 0, -.12] }, low: { eye: [.5, .42, 1.25], to: [-.1, 0, -.35] }, eye: { eye: [.9, 1.65, 2.2], to: [0, .2, -3.2] }, ...JSON.parse(q.get('views') || '{}') };
+let view = q.get('view') || 'near', kind = q.get('kind') || shownKinds[0], look = q.get('look') || (touch ? 'low' : 'high'), yaw = 0, pitch = 0, gone = 0;
+const choose = () => { for (const [k, g] of Object.entries(floors)) g.visible = k === kind + look; for (const [k, v] of Object.entries({ view, look, kind })) for (const e of document.querySelectorAll(`[data-${k}]`)) e.classList.toggle('on', e.dataset[k] === v); };
+const aim = (move = 0) => { const { eye, to } = VIEWS[view], turn = new THREE.Spherical().setFromVector3(new THREE.Vector3(...to).sub(new THREE.Vector3(...eye))); turn.theta += yaw; turn.phi = Math.max(.02, Math.min(2.8, turn.phi + pitch)); camera.position.set(eye[0], eye[1], eye[2] - move); camera.lookAt(camera.position.clone().add(new THREE.Vector3().setFromSpherical(turn))); };
+for (const e of document.querySelectorAll('[data-view]')) e.onclick = () => { view = e.dataset.view; yaw = pitch = gone = 0; choose(); }; for (const e of document.querySelectorAll('[data-look]')) e.onclick = () => { look = e.dataset.look; choose(); }; for (const e of document.querySelectorAll('[data-kind]')) e.onclick = () => { kind = e.dataset.kind; choose(); };
+const slider = document.getElementById('wet'); slider.value = wet.value; slider.oninput = () => { wet.value = +slider.value; };
+let drag = null; const el = renderer.domElement; el.onpointerdown = e => { drag = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); }; el.onpointerup = el.onpointercancel = () => { drag = null; };
+el.onpointermove = e => { if (!drag) return; yaw += (e.clientX - drag[0]) * .004; pitch -= (e.clientY - drag[1]) * .004; drag = [e.clientX, e.clientY]; };
+const resize = () => { renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 68 : 50; camera.updateProjectionMatrix(); }; addEventListener('resize', resize); resize(); choose();
+if (q.has('still')) {
+  document.getElementById('bar').style.display = 'none'; window.demo = { THREE, TSL, renderer, scene, camera, floors, wet, covered, gritMs, VIEWS, show: async (v, k, l, w = 0, move = 0) => { view = v; kind = k; look = l; wet.value = w; choose(); aim(move); await renderer.renderAsync?.(scene, camera) ?? renderer.render(scene, camera); } }; await demo.show(view, kind, look, wet.value); window.done = { webgpu: !!renderer.backend.isWebGPUBackend };
+} else {
+  let was = 0, mean = 0; const n = document.getElementById('n');
+  renderer.setAnimationLoop(t => { const ms = Math.min(1000, t - was); mean += (ms - mean) * .05; was = t; if (q.has('walk')) gone = (gone + ms * .0012) % 60; aim(gone); renderer.render(scene, camera); n.textContent = `${renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'}，每格 ${mean.toFixed(0)} 毫秒`; });
+}
+</script>

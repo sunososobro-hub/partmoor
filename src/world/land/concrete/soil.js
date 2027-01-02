@@ -86,7 +86,7 @@ export function soilNodes(TSL, { groundHash }) {
       // bent so that a quarter asked for is a quarter of the ground, and 0 and 1 are none and all of it
       const share = (much, n) => { const t = float(much).sub(.5).toVar(), t2 = t.mul(t); return smoothstep(-.12, .12, n.add(t.mul(t2.mul(t2).mul(19).add(.55)))); };
       const loose = lumpy ? share(o.clods, patch.x).toVar() : float(0), dry = cracks ? share(o.cracked, patch.y).mul(loose.oneMinus()).toVar() : float(0), firm = loose.add(dry).oneMinus().clamp(0, 1).toVar();
-      const lie = form?.({ run, pixel, high, pair, broad }), crumbly = there => there ? loose.mul(there.soft).toVar() : loose, trod = (there, soft) => there ? soft.add(dry).oneMinus().clamp(0, 1).toVar() : firm;
+      const lie = form?.({ run, pixel, high, pair, broad }), crumb = lie && !high ? read(0, uv, 1.3).toVar() : null, crumbly = there => there ? loose.mul(there.soft).toVar() : loose, trod = (there, soft) => there ? soft.add(dry).oneMinus().clamp(0, 1).toVar() : firm;
 
       const blur = pixel.mul(.5).toVar(), none = float(0);
       const clod = float(o.clodSize), clodDepth = float(o.clodDepth), crackDepth = float(o.crackDepth), curl = float(o.curl), bend = !high ? broad.yz.sub(.5).mul(.7) : lumpy || cracks || crazed ? pair(run.div(.38).add(17)).toVar() : null;
@@ -109,8 +109,8 @@ export function soilNodes(TSL, { groundHash }) {
         const there = lie?.at(vec2(0)), loose = crumbly(there), firm = trod(there, loose);
         if (lumpy) If(loose.greaterThan(0), () => {
           // crumbs make their outlines ragged; how steep those are is left to the picture the game lays there
-          const big = lumps(run.add(bend.mul(.13)).div(clod)).toVar(), crumbs = broad.x.sub(.542).mul(.022).add(broad.w.sub(.514).mul(.012));
-          rise.assign(big.yz.mul(.85 * 1.2).mul(loose)); rise.mulAssign(float(1.1).div(rise.length().max(1e-4)).min(1));
+          const big = lumps((crumb ? run.add(bend.mul(.13)).add(crumb.yz.sub(.5).mul(.05)) : run.add(bend.mul(.13))).div(clod)).toVar(), crumbs = broad.x.sub(.542).mul(.022).add(broad.w.sub(.514).mul(.012));
+          rise.assign(big.yz.mul(.85 * (lie ? .75 : 1.2)).mul(loose)); rise.mulAssign(float(1.1).div(rise.length().max(1e-4)).min(1));
           heap.assign(big.x.mul(.85).mul(clod).add(crumbs.add(.006)).div(clodDepth).sub(.05).clamp(0, 1)); down.addAssign(heap.oneMinus().mul(clodDepth).mul(loose));
         });
         if (cracks) If(dry.greaterThan(0), () => {
@@ -163,8 +163,8 @@ export function soilNodes(TSL, { groundHash }) {
             if (high) { const sand = read(0, p, 3.3, .38, .925).toVar(); bump.addAssign(turn(sand.yz.sub(.5), .38, -.925).mul(.6)); color.mulAssign(sand.x.sub(.385).mul(.9).mul(o.grain).add(1)); }
             slope.addAssign(bump.mul(o.grain)); roughness.addAssign(shown.mul(-.12).mul(o.grain));
           };
-          // for phones only on trodden earth: on lumps and plates the picture the game lays there is grain enough
-          if (grains) { if (high) grit(); else if (trodden) If(firm.greaterThan(.2), grit); }
+          // for phones only on trodden earth: on lumps and plates the picture the game lays there is grain enough. A picture of a whole field (form) has none: one look for all of it
+          if (grains) { if (high) grit(); else if (crumb) { slope.addAssign(crumb.yz.sub(.5).mul(1.3).mul(o.grain)); color.mulAssign(crumb.x.sub(.385).mul(.9).mul(o.grain).add(1)); } else if (trodden) If(firm.greaterThan(.2), grit); }
           // (a crack is narrow and has nowhere to drain to: it fills sooner than as deep a hollow between lumps)
           return { open, low: deep.add(open.mul(.014).mul(hold)) };
         },
