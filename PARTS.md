@@ -1,6 +1,6 @@
 # 開工先看這頁：有現成的就不要重寫
 
-給所有做遊戲的代理。**開新遊戲**先看[最短清單](docs/shared-inventory.md#開新遊戲最短清單)，兩個倉庫各拿什麼都在那裡。順序固定，照做：
+給所有做遊戲的代理。**開新遊戲**先複製[範本 `template/`](template/README.md)，要接哪些零件看[最短清單](docs/shared-inventory.md#開新遊戲最短清單)，兩個倉庫各拿什麼都在那裡。順序固定，照做：
 
 1. **找**：下面兩張表。程式零件在這裡（partmoor），模型、貼圖、音效在 [meshmoor](https://github.com/sunososobro-hub/meshmoor)。
 2. **有就用。** 參數寫在零件檔最上面（在哪個資料夾看 [src/ 目錄](#src-目錄)；拆過的零件看同名資料夾裡），用法在那一類的分冊 `docs/<分類>.md`（[分冊表](README.md#說明書)）。
