@@ -1,7 +1,8 @@
 // GroundsJS, https://github.com/maxliebscher/GroundsJS
 // SPDX-FileCopyrightText: 2026 Max Liebscher
 // SPDX-License-Identifier: Apache-2.0
-// Modified for partmoor (2027): rewritten in TSL from `wave` and the finish of src/surfaces/sand.js, commit 8313d356eb0eb00d8fe7a4a8529641349895d24f.
+// Modified for partmoor (2027): rewritten in TSL from `wave` and the finish of src/surfaces/sand.js,
+// commit 8313d356eb0eb00d8fe7a4a8529641349895d24f.
 // Changed: how the ripples run is worked out once at the pixel and taken on in a straight line from there, so that a step of the search costs two sines; they lie in patches,
 // die down where waves and feet have been; colours are to multiply with, slopes say how it rises; the grains come out of the picture all grounds share; a cheap one for phones.
 import { closeUp } from './closeup.js';

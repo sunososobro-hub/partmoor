@@ -300,6 +300,46 @@ picture = mix(picture, 這張貼圖的平均色, wood.bare);                    
 
   手機多 −1% 到 9%。螢幕密、真的用兩倍解析度畫的手機，沙粒看得到就會畫，低頭時沙地會到一成一；超過就把 `grain` 給 0。電腦的樹林最壞是 2.1 倍：要省先關 `thin`，再把 `leaves` 給 0。第一次編譯加畫一張（毫秒，沒有／`low`／`high`）：沙 WebGL 2 55／84／115、WebGPU 157／347／472；樹林 WebGL 2 198／147／259（第一個數字含上傳貼圖）、WebGPU 553／589／1124。電腦版要排進預熱。
 - 看 `demo/sand-close.html`（`?kind=sand|shore|wood`、`?view=near|low|eye`、`?look=old|high|low`、`?wet=.5`、`?marks`、`?snow=.5`、`?walk`）。左：現在的貼圖，中：這個，右：GroundsJS 原版。![三格](../demo/sand-close-compare.jpg) 右欄由 GroundsJS 的程式算出（© 2026 [Max Liebscher](https://github.com/maxliebscher/GroundsJS)），未裁切。水邊、積水、踩痕：![一起開](../demo/sand-close-with.jpg) 手機直拿、橫拿（`low`，左邊沒有近景）：![手機](../demo/sand-close-phone.jpg)
+### 農田和車痕的近景（`fieldClose`、`trackClose`，選配）
+
+鏡頭附近的田：一條一條的犁溝或平頂的畦，溝頂有土塊、溝底細而濕；沙土路：兩條壓實的車痕，邊上堆起鬆土，中間鬆。它們只決定「底下的形狀」，土塊、石子、積水、踩痕、遠近淡出全部是 `soilClose` 那一份。走遠淡回遊戲原本的貼圖。不呼叫就不進著色器。
+
+```js
+const { fieldClose, trackClose } = Partmoor.fieldNodes(TSL, kit);                        // kit、grit、view、sun 跟 soilClose 一樣
+// run：這一點在田裡的公尺座標，x 橫過條（0 在土壟頂），y 順著條。從貼圖座標換算，近景的條就跟貼圖的條在同一個地方
+const run = vec2(uv.x.mul(幾條).sub(最高處在第幾條).mul(spacing), uv.y.mul(一張貼圖幾公尺));
+const close = fieldClose({ ...ground, run, grit, view, sun, wetness, grass, pressed, cover }, { quality, spacing, depth, bed, drills, drillDepth });
+const color = 田的貼圖(close.run 換回 uv);                                                // 梯度（dFdx、dFdy）用推之前的 uv 先算好
+color.mulAssign(close.color); color.mulAssign(mix(1, close.lit, 晴天 * .75));
+貼圖法線.mulAssign(close.near.oneMinus());                                               // 貼圖自己的條紋法線近處收掉，不然起伏算兩次；near 是 1 的地方可以連讀都不讀
+normal = 再往 -close.slope 倒；roughness = mix(原本.add(close.roughness), Partmoor.SOIL.waterRoughness, close.water);
+// 路：run.x 是離路中間幾公尺（uv.x 0 到 1 就是 uv.x.sub(.5).mul(路寬)），run.y 順著路
+const track = trackClose({ ...ground, run, grit, view, sun, wetness }, { quality, gauge: 1.5 });
+```
+
+- **方向不用給**：從 `run` 和 `at` 在螢幕上怎麼變自己算。兩個要同一個手性（左右不能翻），鏡射了就把 `run.y` 變號。`at` 離原點很遠時 `dx`、`dy` 用相對鏡頭的位置算再給。沒有貼圖座標就不給 `run`，改給 `turn`（弧度）：條垂直於 `at` 轉 `turn` 之後的 x。
+- **數字在 `Partmoor.FIELD`、`Partmoor.TRACK`**，沒列的照 `SOIL`。田：`spacing`（條距）、`depth`（溝深）、`bed`（0 是波浪，.8 是平頂加窄溝）、`drills` `drillDepth`（一條上再犁幾道小溝；寫死 0 就不進著色器）、`ragged`（犁得多不整齊）。路：`gauge`（兩條車痕中間到中間）、`rut` `rutDepth`（寬、深）、`rim`（邊上堆多高）、`wander`（左右晃多少）。
+- **條距不要小於 15 公分左右**：`fade` 預設淡到一個像素 5 公分，再密就剩不到三個像素一條，會有摩爾紋；要更密就把 `fade` 調小。
+- **作物**：這裡只管土。貼圖上綠的地方給 `grass`（.6 左右），土塊收平一點。
+- **水**：先積在犁溝和車痕，再來才是土塊之間；`drain` 比土小，溝深，不然一點雨就淹過土壟。
+- **地面網格還是平的**：最高點跟網格一樣高，溝底看起來低 `depth` 加 `drillDepth`；腳站在溝裡會懸空那麼多，在意就調淺。
+- **手機**：`quality: 'low'` 每個像素只讀 1 次圖（土塊是那張圖的石子放大），沒有視線搜尋和影子。圖用 `createConcreteGrit(THREE, { size: 256, quick: true })`。
+- **代價**（軟體繪圖，只能互相比；**真手機、真顯示卡未實測**）。讀圖次數：電腦每像素最多 20 次左右，手機 1 次。顯示卡記憶體：跟水泥、土共用一張，沒有多的。每格毫秒，沒有／有近景；「低頭」整個畫面都是地（最壞），「走路」站著往前看：
+
+| | 農田甲 | 農田乙 | 沙土路 |
+|---|---|---|---|
+| 390×844 `low` WebGL 2 低頭 | 111／121 | 119／122 | 115／127 |
+| 390×844 `low` WebGL 2 走路 | 99／105 | 103／109 | 107／114 |
+| 844×390 `low` WebGL 2 低頭 | 130／140 | 130／140 | 130／143 |
+| 844×390 `low` WebGL 2 走路 | 143／149 | 143／149 | 148／155 |
+| 390×844 `low` WebGPU 低頭 | 423／419 | 416／411 | 408／429 |
+| 390×844 `low` WebGPU 走路 | 480／499 | 478／492 | 485／506 |
+| 1000×600 `high` WebGL 2 低頭 | 228／758 | 228／749 | 231／742 |
+| 1000×600 `high` WebGL 2 走路 | 242／531 | 241／521 | 244／512 |
+| 1000×600 `high` WebGPU 走路 | 沒量 | 1125／2472 | 1105／2442 |
+
+  手機多一成以內。**電腦版不便宜**（走路約 2.2 倍，低頭整片都是田 3.3 倍；比的是只有一張貼圖的地面，遊戲裡比例會小）：先在弱的內顯量過；要省就 `drills: 0`、`fade` 調小，或直接用 `low`。第一次編譯加畫一張（毫秒，WebGL 2）：沒有近景 130 到 250、`low` 190 到 360、`high` 約 1180；WebGPU `high` 約 2800。電腦版要排進預熱。
+- 看 `demo/field-close.html`（`?kind=a|b|c|track`、`?view=near|low|eye`、`?look=old|high|low`、`?wet=.5`、`?marks`、`?turn=.3`、`?walk`）。左：遊戲現在的貼圖，中：這個，右：GroundsJS 原版。![三格](../demo/field-close-compare.jpg) 右欄由 GroundsJS 的程式算出（© 2026 [Max Liebscher](https://github.com/maxliebscher/GroundsJS)），未裁切。積水、踩痕、三種田：![一起開](../demo/field-close-with.jpg) 手機直拿、橫拿（`low`，左邊沒有近景）：![直拿](../demo/field-close-portrait.jpg) ![橫拿](../demo/field-close-landscape.jpg)
 - 改寫自 GroundsJS（Apache-2.0），規矩跟水泥近景一樣：衍生物不可以放進 meshmoor。
 
 ### 怎麼加一種新地面（近景）
@@ -325,6 +365,7 @@ const gravelClose = (place, look = {}) => { const o = { ...GRAVEL, ...look }; re
    - 有東西高出網格（樹根）：給 `lift`，最高點比網格高幾公尺；可以一個像素一個值，附近沒有的地方給小一點，找得更細（`woodland.js`）。
    - 找的時候不用看小東西：另外給一個粗的 `rough` 和步數 `steps`，最後一步才用 `below`。
    - 鬆土塊：`lumps.js` 的 `lumpsOf(TSL, groundHash)` 給一個 `soilLumps(p)`，一個單位一坨，回傳 `vec3`：多高（0 到約 .36）、往 x 和 y 各多陡。位置除以最大土塊多寬再問，回來的高度乘回去；疊兩三種大小才像土（`soil.js`）。
+   - 一樣是土、只是底下有形狀（溝、車痕、土堆）：不要另寫配方，給 `soilClose` 第三個參數，一個回傳「這裡低多少、多鬆、什麼顏色」的函式（`field.js`）。
    - 裂縫、磚縫這種線：在配方裡算一次最近的幾塊，`below` 裡只做加減（`plates.js`、`close.js` 的 `seamLines`），不要每次重找。
    - 裂片：`plates.js` 的 `const { plates, plateHere, gapOf } = platesOf(TSL, groundHash)`（龜裂、乾泥、不規則石板）。長度以「片」計：公尺先除以一片多寬，`edge` 再乘回來。`plates(p, 哪裡要)` 每個像素問一次，回傳 `q => ({ edge, number })`：離最近的裂縫多遠、第幾片（0 到 1），`below` 裡隨便叫。`plateHere(p)` 是手機版，只答這一點，放在 `If()` 裡。`gapOf(半個像素)(edge 公尺, 半條縫寬)`：縫開多少，0 到 1。
    - 積水用 `water.js` 的 `poolsOf(TSL)`：配方最後一行 `return poolOver(close, place, o)`，吃 `wetness`、`low` 和 `puddle` `puddleEdge` `puddleColor`，不要另寫算式。
@@ -427,6 +468,7 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - 水泥近景（2027-01）：改寫 [GroundsJS](https://github.com/maxliebscher/GroundsJS)（Apache-2.0，commit `8313d356`）的板縫、崩邊、缺角、石子和視差搜尋。不整包引入：它先把一塊約 40 公尺的地烘成圖、把網格壓低，不能無限延伸；node 版還是實驗，沒有手機數據。這裡每個像素照公尺現算，縫用 `concrete` 原本的縫。
 - 土近景（2027-01）：同一個來源的 `tilth`、`rammedEarth`、`crackedClay`。它的乾裂泥片是烘出來的圖加上翹起的網格，散落的石子是模型；這裡泥片每個像素現算，只收得到畫面裡的起伏，整塊掀起來的泥片和石子模型沒有搬。
 - 沙、樹林近景（2027-01）：同一個來源的 `sand`、`forestFloor`、`forestRoots`。它的樹根是一條一條先排好、烘成圖加上隆起的網格，只能做 64 公尺；這裡順著柔和雜訊的等值線走，沒有邊界、每個像素現算，但不會從樹幹往外長。它的青苔、松針、枯枝、毬果是模型，沒有搬。
+- 農田和車痕近景（2027-01）：同一個來源 `country.js` 的 `field`、兩條輪溝和 `cart-track.js`。它的犁溝是真的把網格壓低、土塊是一顆顆模型；這裡只在像素上算，沒有模型。遠處不用它的 `furrows.js`：遊戲的貼圖已經有條紋。
 
 ## 已經踩過的坑
 
@@ -471,3 +513,6 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - 雪的風紋離原點幾公里就不見了，近看一片平：方向和寬窄是拿座標去轉、去拉長的，離原點越遠轉動越多，紋路擠到比一個像素還細（tin-apocalypse#1292）。改成把位置往旁邊推幾公尺，推多少跟離原點多遠無關。
 - 雪的閃光照原作的做法，遠一點就一閃一閃：原作靠 TAA 壓。閃光點不可以畫得比一個像素小，變大就照面積變暗，再遠就沒有（`ground` 的 `snowNodes`）。
 - 測試用幾公里的大平面只切兩個三角形，WebGPU 上連純白地面都會微微變動，像是閃爍：地面切細再比，並且拿純白的當對照。
+- 田的貼圖已經有條紋，近景自己再畫一套條距，走近條會跳位、兩套疊在一起：近景吃遊戲給的 `run`，條距和最高處照貼圖量（`fieldClose`）。
+- 溝深以後還用土的 `drain`，一點雨就把土壟頂一起淹掉：越深 `drain` 要越小（`fieldClose`）。
+- 手機上幾個 `sin` 就佔掉畫格的半成，一次讀圖約 7%：大片的起伏改用折線做的波，土塊改讀現成的圖（`fieldClose` 的 `low`）。
