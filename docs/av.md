@@ -1,6 +1,6 @@
 # 聲音、鏡頭、字幕、儀表（`src/av/`）
 
-零件：`sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` `frontcam` `cutout` `photo` `phoneturn`
+零件：`sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` `frontcam` `cutout` `portrait` `photo` `phoneturn`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -95,9 +95,9 @@ renderer.autoClear = false; quad.render(renderer);                              
 - **音效清單：自己寫。** 現成的聲音函式庫有多版本寫法的都綁自己的播放器；這裡只要一張表接 `sound` 和 `assets`，寫法從鐵皮末日的音效表搬來。
 - **水下聲音：移植 [abyssal-garden](https://github.com/Noniv/abyssal-garden)（MIT）的 `audio.js` 改寫。** 音層和數值沿用；原版自己開 AudioContext、綁它的鏡頭、聲音一直開著，這裡改接 `sound`、由遊戲傳深度和游速、離水就拆掉。
 
-## 拍照和自拍（`photo` `frontcam` `cutout` `phoneturn`）
+## 拍照和自拍（`photo` `frontcam` `cutout` `portrait` `phoneturn`）
 
-四個各自獨立，只拍風景就只要 `photo`。範例：`demo/selfie.html`（`?fake` 不抓模型）。
+五個各自獨立，只拍風景就只要 `photo`。範例：`demo/selfie.html`（`?fake` 不抓模型）。
 
 ```js
 // 拍風景：要在畫好那一格的同一段程式裡存，不然是黑圖
@@ -127,14 +127,41 @@ Partmoor.composePhoto(canvas, { layers: [(g, w, h) => figure.draw(g, w, h, cutou
 - `cutout.look = Partmoor.sceneTone(canvas)` 讓人的亮度和色調靠近風景；`bright`、`smooth`（柔膚）、`tint` 也可以自己給。
 - 跑不動時 `cutout` 自己降一級（輸入、輸出、每秒幾次一起降），現在第幾級看 `level`、每秒幾次看 `rate`。
 
+預覽的邊緣（`cutout`，新參數，預設跟以前一樣）：
+
+- `createCutout({ trim: 4, low: 0.4, high: 0.8, feather: [1, 1, 1], inset: [2, 1, 1], smear: 8 })`：邊緣移到畫面本身有變化的地方（guided filter），往外抹的顏色縮到貼著人。合成那一步比預設還快（抹的次數少）。
+- `trim` 邊緣最多移幾 px、`trimBy` 多淡的邊也算、`smear` 抹出去的顏色有多粗（越小抹得越近）。
+- `cutout.look = { calm: 1 }`：人臉亮到快沒細節時，把亮部收回來；光線正常的人不動（看 `glare`，0～1）。開了 `calm`，`bright` 調再高也不會變成一片白。
+
+出圖用的去背（`portrait`）：
+
+```js
+if (!Partmoor.portraitTrouble()) portrait.load().catch(() => {});       // 預覽好了再背景下載；'saving' 省流量、'memory' 裝置說記憶體不到 4 GB、'missing' 瀏覽器做不到
+// 快門：當下那一格鏡頭，加上同一刻的預覽當底
+const rough = cutout.picture, person = portrait.loaded ? await portrait.cut(cam.video, { guard: rough }).then(cutout.dress, () => rough) : rough;
+// 鏡頭關掉：portrait.release()
+```
+
+- 下載約 13.7 MB（模型 11.8、執行檔 1.8，壓縮後），瀏覽器會留著。鏡頭開大一點才有細節：`cam.open({ width: 1280, height: 960 })`（`height` 是新的，不給就照舊）。
+- 在背景執行緒跑，畫面不停。雲端機器單執行緒：短邊 448 約 1.4 秒、384 約 0.9、512 約 1.5～1.7（`size`）。**真手機未實測。**
+- 一次只切一張。切不出來會丟錯誤，`why` 是 `early` 還沒好、`busy`、`slow` 超過 `timeout`（5 秒）、`released`、`failed`。超時或壞掉就把執行緒和記憶體收掉，要再用得重新 `load()`。
+- `guard` 給同一刻的粗略去背：人身中間不會破洞，房間裡別的東西不會留下。
+- 回來的是原本的亮度；`cutout.dress(canvas)` 套上跟預覽一樣的 `look`。
+- 測試或換別的做法：`loader`；自己放檔案：`files`。
+
 用現成還是自己寫：
 
+- **出圖的去背：用現成。** MODNet（ZHKKKe/MODNet，Apache-2.0）的 ONNX 檔，來源是 Hugging Face `Xenova/modnet` 的 `model_fp16.onnx`，雜湊相同，從 npm `@newbiecheng/no996-models-vision` 0.2.0 抓（附授權全文）。同一來源的量化版只有一半大，但淺色皮膚和白髮會破洞，不用。執行用 `onnxruntime-web` 1.22.0（MIT）：1.31.1 速度一樣、下載多 1.4 MB。邊緣的顏色（把透過來的牆減掉）自己寫。
 - **找出人在哪：用現成。** `@mediapipe/selfie_segmentation` 0.1.1675465747（Google 官方 npm，Apache-2.0），程式和模型在同一個套件，版本鎖死、逐檔比對雜湊，對不上就不執行。較新的 `tasks-vision` 要另外從 Google 的網址抓模型；1.x 版會回報使用數據。要自己放檔案就給 `files: { roots: [你的網址], hashes: CUTOUT_FILES.hashes }`。
 - **邊緣、拖拉、合成、開關鏡頭、轉手機：自己寫。** 現成的多半綁視訊會議或整套相機介面。
 - 沒在真的手機上量過速度；軟體繪圖的機器每秒 8～10 次。
 
 踩過的坑：
 
+- ONNX Runtime 的 `bundle` 版放在 `blob:` 網址的執行緒裡會去找旁邊的檔而失敗：用沒打包的版本，把膠水檔和執行檔的網址都給它（`portrait`）。
+- 執行緒裡沒人接的錯誤不會傳回來，頁面會一直等：接 `unhandledrejection` 再回報（`portrait`，`test/selfie.mjs` 會抓）。
+- 交給執行緒的函式是用文字送過去的，不能用到外面的東西：`finishPortrait` 全部寫在自己裡面，有測試。
+- 用粗略去背把「遠處」清掉，會把它沒看到的手臂也切掉：改成跟人連在一起的都留（`portrait`）。
 - 邊緣的顏色有一半是原本的房間，直接用柔邊去切會有一圈白邊：顏色改從人身內側往外推（`cutout`，`test/selfie.mjs` 會抓）。
 - 肩膀超出鏡頭會被切成一條直線：左右兩側淡出（`cutout` 的 `sides`）。
 - 找人是非同步的，等遮罩回來鏡頭已經往前走，邊緣會拖在動的人後面：用送去找的那一格來切（`cutout`）。

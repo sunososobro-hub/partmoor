@@ -29,7 +29,7 @@
 | `src/world/land/mark/` | 地上留下的痕跡 | `imprint` |
 | `src/world/sky/` | 天光、室內燈、雨、煙塵、天氣狀態 | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
 | `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
-| `src/av/selfie/` | 自拍和拍照 | `frontcam` `cutout` `photo` `phoneturn` |
+| `src/av/selfie/` | 自拍和拍照 | `frontcam` `cutout` `portrait` `photo` `phoneturn` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
 | `src/perf/load/` | 素材在哪、抓不到怎麼辦；首頁到進場 | `assets` `enter` |
 | `src/perf/card/` | 占多少顯示卡記憶體 | `behind` |
@@ -134,6 +134,7 @@
 | 拍照：把畫好的那一格存成圖、角落放小字、出檔案、下載；圖上疊一個可以拖、兩指縮放、左右翻的圖層（人像、貼紙） | `photo`（分享用 `share`；字由遊戲給） |
 | 開前鏡頭，而且保證會關（關閉、切到背景、離開頁面、被系統收走）；開不了時說得出原因：沒有鏡頭、不給權限、在別的 app 的瀏覽器裡、被嵌在別站 | `frontcam` |
 | 把人從自己的背景裡切出來，即時、全在裝置上；柔邊、邊緣不留白邊；跑不動自己降級；沒叫它之前什麼都不下載 | `cutout`（MediaPipe，固定版本、逐檔驗證） |
+| 按快門那一張的人像去背：髮絲清楚、邊緣沒有原本房間的顏色；在背景執行緒跑一兩秒，超時或失敗就用 `cutout` 那張 | `portrait`（MODNet 加 ONNX Runtime Web，固定版本、逐檔驗證，約 14 MB，叫它才下載） |
 | 轉手機，畫面跟著轉（陀螺儀）：自拍時背景像真的站在那裡 | `phoneturn`（只算角度，鏡頭由遊戲轉） |
 | 暫停、切到背景、每格時間 | `pause` |
 | 手機太卡自動降畫質（分得出程式慢還是顯卡慢） | `quality` |
