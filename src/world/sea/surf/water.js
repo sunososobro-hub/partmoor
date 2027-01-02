@@ -27,22 +27,43 @@ export function surfWater(THREE, TSL, { field, sea, pictures, share, middle, sun
   let clump=textureSampleGrad(froth,smp,.27*label.yx+.11*eddy,.27*dx.yx,.27*dy.yx).rg-.5;
   let q=(label+.046*island+.009*eddy)*.404;
   let holes=textureSampleGrad(cells,linear,q,.292*dx,.292*dy);
-  let up=textureSampleGrad(cells,linear,q+.0056*sun,.354*dx,.354*dy);
   let turn=mat2x2f(.8,.6,-.6,.8)*.786;
   let beads=textureSampleGrad(cells,linear,turn*(label+.03*clump),.69*turn*dx,.69*turn*dy);
   let voids=dot(holes.rg,vec2f(.48,.28))+dot(beads.rg,vec2f(.21,.1));
   let pore=.56-holes.b+.82*(holes.a-.21);
   let rim=.55-beads.b+.79*(beads.a-.23);
-  let relief=dot(up.rg-holes.rg,vec2f(.47,.28))+.56*pore+.53*rim+.46*eddy.x+.6*clump.y;
   let film=smoothstep(.027,.19,h);
   let wake=(1.24*load+1.1*load*(clump.x+island.y))*mix(.5,1.,film);
   let noise=.81*island.x+.49*eddy.y+.24*pore+.17*rim;
   let height=max(wake+.52*surge*film,.99*lip)+noise-voids-.27;
+  // Foam thins out towards its edge and lets the water through there: first between the bubbles, then altogether. Where a wave has just broken it is thick right to the edge
+  let firm=smoothstep(.3,.85,surge);
+  let loose=1.-firm;
   let aa=.022+min(.27,3.8*pixel);
-  let thin=mix(.61+.33*pore+.26*rim,1.,film);
-  let cover=thin*smoothstep(-aa,aa,height)*smoothstep(.021,.175,load+surge+lip)*smoothstep(.002,.012,h);
+  if(height<-.16*loose-aa){return vec2f(0.,1.);}
+  let body=smoothstep(-.16*loose-aa,.42*loose+aa,height);
+  let lacy=1.-loose*(1.-body)*saturate(.28-.85*pore-.95*rim);
+  let thin=mix(.61+.33*pore+.26*rim,1.,film)*lacy;
+  let cover=thin*body*smoothstep(.021,.175,load+surge+lip)*smoothstep(.002,.012,h);
+  let up=textureSampleGrad(cells,linear,q+.0056*sun,.354*dx,.354*dy);
+  let relief=dot(up.rg-holes.rg,vec2f(.47,.28))+.56*pore+.53*rim+.46*eddy.x+.6*clump.y;
   let shelter=saturate(.67*(holes.r-up.r));
-  return vec2f(saturate(cover),clamp(1.1+.62*relief+.34*clamp(height,-.34,.27)-.3*shelter,.5,1.5));
+  return vec2f(saturate(cover),clamp(1.1-.08*loose+(.62+.23*loose)*relief+.34*clamp(height,-.34,.27)-.3*shelter,.5,1.5));
+}`);
+  // What lies on the sand. Three layers, each turned and of a size that does not go into the others, and the broad one pushes the finer ones about: no row of the same patches
+  const residue = wgslFn(`fn surfResidue(p:vec2f,left:f32,froth:texture_2d<f32>,smp:sampler,cells:texture_2d<f32>,linear:sampler)->f32{
+  let dx=dpdx(p);
+  let dy=dpdy(p);
+  if(left<.02){return 0.;}
+  let one=mat2x2f(.921,.39,-.39,.921)*.071;
+  let two=mat2x2f(.545,-.839,.839,.545)*.293;
+  let three=mat2x2f(.259,.966,-.966,.259)*.467;
+  let broad=textureSampleGrad(froth,smp,one*p,one*dx,one*dy).rg-.5;
+  let mid=textureSampleGrad(froth,smp,two*p+.9*broad,two*dx,two*dy).rg-.5;
+  let holes=textureSampleGrad(cells,linear,three*p+.7*broad+.12*mid,three*dx,three*dy);
+  let pixel=max(length(dx),length(dy));
+  let high=left*1.15+1.3*broad.x+1.1*mid.y-.62*holes.r-.5*holes.g+.3*(holes.a-holes.b)-.14;
+  return smoothstep(-.06,.55+min(.3,4.*pixel),high)*smoothstep(.02,.3,left);
 }`);
   const glass = wgslFn(`fn surfGlow(slope:vec2f,a:f32,h:f32,high:f32,lip:f32,toEye:vec3f,sun:vec3f)->f32{
   let steep=smoothstep(.16,.62,length(slope))*smoothstep(.18,.55,h);
@@ -77,13 +98,14 @@ export function surfWater(THREE, TSL, { field, sea, pictures, share, middle, sun
       through: depth.max(0).mul(-clearness).div(cameraPosition.sub(positionWorld).normalize().y.mul(.75).add(.25).max(.25)).exp(),
     };
   };
-  /** For the material of the beach. wet: 0..1, film: 0..1 a layer of water so thin that it only shines, bubbles: 0..1 foam left lying, depth: metres of water over it */
+  /** For the material of the beach. wet: 0..1, film: 0..1 a layer of water so thin that it only shines, bubbles: 0..1 foam left lying, depth: metres of water over it,
+   *  lace: 0..1 the same foam as it is to be drawn: patches with holes in them that do not repeat from metre to metre. It is only worked out where it is used, and only in a fragment */
   const ground = at => {
     const p = vec2(at), got = Fn(() => {
       const uv = spot(p).toVar(), r = read(rest, uv).toVar(), m = read(moved, uv).w.toVar(), l = read(look, uv).toVar(), s = near(p).toVar(), depth = m.max(0), bare = smoothstep(.002, .025, depth).oneMinus();
       return vec4(r.z.mul(s), smoothstep(.45, 1, r.z).mul(bare).mul(s), l.z.mul(bare).mul(s), depth.mul(s));
     })().toVar();
-    return { wet: got.x, film: got.y, bubbles: got.z, depth: got.w };
+    return { wet: got.x, film: got.y, bubbles: got.z, depth: got.w, get lace() { return residue(p.add(shift), got.z, texture(pictures.froth), texture(pictures.froth), texture(pictures.holes), texture(pictures.holes)); } };
   };
   return { waves, ground, time };
 }
