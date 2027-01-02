@@ -3,6 +3,7 @@
     "actors": "createActors",
     "assets": "createAssets",
     "batch": "createBatch",
+    "behind": "BEHIND_DEFAULTS canSendAgain createBehind freePictures",
     "board": "createBoard",
     "boardview": "BOARD_VIEW_DEFAULTS createBoardView",
     "bodylight": "BODY_LIGHT addBodyLight",
