@@ -222,7 +222,7 @@ spray.set(weather.values);                                                      
 
 ![並排](../demo/seaspray-compare.jpg)
 
-消波塊和礁石：![消波塊和礁石](../demo/seaspray-places.jpg) 平靜、中浪、大浪：![三種海況](../demo/seaspray-three.jpg) 手機直拿、橫拿（`phone`）：![手機](../demo/seaspray-phone.jpg)
+左邊原作，中間消波塊，右邊礁石（`full`）：![消波塊和礁石](../demo/seaspray-places.jpg) 平靜（不噴）、中浪、大浪（`phone`）：![三種海況](../demo/seaspray-three.jpg) 手機直拿、橫拿（`phone`）：![手機](../demo/seaspray-phone.jpg)
 
 **每格時間**（軟體繪圖，只能互相比；**真的電腦和手機都未實測**）。同一頁、同一片浪，量的是大浪正打在整排堤防上、水花最多的那幾格。算＝更新和水花那張圖，畫＝整個畫面：
 
