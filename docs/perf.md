@@ -1,6 +1,6 @@
 # 畫質、預熱、載入（`src/perf/`）
 
-零件：`quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` `assets` `enter`
+零件：`quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` `assets` `enter` `behind`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -79,6 +79,25 @@ Partmoor.keepShaders(renderer);
 
 中途改了畫質、影子或燈的數量，材質要重做：`warmup.reset()` 再 `run()` 一次。操作範例：`demo/basics.html`。
 
+## 分頁在背景時放掉貼圖（`behind`）
+
+切到別的分頁，畫面停了，貼圖還全部占在顯示卡上；同一個瀏覽器的分頁共用一個 GPU 程序，開三份就是三倍（一款遊戲每份約 0.5 GB）。
+
+```js
+await renderer.init();
+const behind = Partmoor.createBehind({
+  renderer: () => isReady ? renderer : null,
+  targets: () => [townTarget],             // 每格都重畫的離屏圖，選配
+  keep: texture => texture === footprints, // 送上去之後在顯示卡上被改過的，不能放
+  onBack: seconds => { redrawShadows(); }, // 回來後第一格之前；放掉的離屏圖不是每格畫的，在這裡排重畫
+});
+```
+
+- 在背景滿 `afterMs`（30 秒）才放，短暫切換什麼都不做。切回來第一格 three.js 自己再送一次：那一格會慢，畫面停在離開時那一張，不會閃，也不重載；連線、進度都不動。
+- 只放網頁自己手上還有整份的：有 `image.data` 的、沒關掉的 `ImageBitmap`、`<img>`、畫布、壓縮貼圖。離屏圖、深度、關掉的圖不碰。網頁手上那份（JS 記憶體）還在，那是馬上能回來的代價。
+- 馬上放一次：`Partmoor.freePictures(renderer)`，回傳放了哪些；three.js 內部對不上回 `null`，什麼都沒動。
+- 手機切到別的 App，網頁常常整個停住，計時器不會跑：那時由系統自己收，這個零件幫不上。
+
 ## 一格做不完的工作
 
 ```js
@@ -110,6 +129,7 @@ batch.set(id, { tilt: .03 });                                            // 晃�
 ## 用現成還是自己寫（2026-12）
 
 - **不重送資料、留住著色器：自己寫。** three.js 沒有開關可以關掉這兩件事，只能包它內部的函式（r188 看過）；內部變了就原樣照跑。
+- **背景放貼圖：自己寫。** three.js 的 `dispose()` 只管一張，沒有「全部先拿掉、之後自己回來」；瀏覽器也不會替背景分頁放顯示記憶體。
 - **首頁到進場：自己寫。** 進度條套件（NProgress 一類）只有一條線，不管比重、不判斷場景好了沒、也不擋按鍵；three.js 的 `LoadingManager` 只數檔案個數。
 - **模型和批次：用 three.js 內建的**（GLTFLoader、InstancedMesh），這裡只補「版本從哪來、抓不到怎麼辦、先方塊後模型」。
 - **自動畫質：自己寫。** drei 的 PerformanceMonitor 做法接近，但要 React。detect-gpu 是用顯示卡型號猜起點，不會隨發燙調整。
@@ -131,6 +151,8 @@ batch.set(id, { tilt: .03 });                                            // 晃�
 - 在卡與不卡之間來回跳：升回去又變慢，下次等待加倍。
 - iPhone 低耗電模式鎖 30 fps，降畫質也沒用：認出來就還原。
 - `sendless` 只送改到的那一段之後，手上留的副本是舊的：要丟掉，不然值改回原樣時不會送，顯示卡停在舊值。
+- 貼圖 `dispose()` 了，GPU 程序的記憶體一點都沒少：背景分頁不再送指令，瀏覽器就不會真的釋放。`behind` 放完再送一次空的。
+- 陣列貼圖放掉之後只補「改過的那幾層」，其他層是黑的：`behind` 放掉時和回來前都清掉層的紀錄，整張重送。
 - 熱身時把藏著的燈也打開，燈數變了，做好的材質全部不能用：`warmup` 不動燈。
 - `WebGPURenderer` 的影子圖，只有畫到「會被影子照到的東西」才會重畫，而且瀏覽器一格只畫一次：`warmup` 熱影子時旁邊放一個接影子的，一格一個。
 - `InstancedMesh` 的數量寫在 WebGPU 的著色器裡，熱身時畫 1 個，正式出場又編一次：`warmup` 用滿的數量編。

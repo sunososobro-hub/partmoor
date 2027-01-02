@@ -1,4 +1,4 @@
-/* partmoor 0.79.0 pictures | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.80.0 pictures | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';function fitPicture(width,height,widest){const scale=Math.min(1,widest/width);return{width:Math.max(1,Math.round(width*scale)),height:Math.max(1,Math.round(height*scale))};}
 async function shrinkPicture(blob,options,widest){const full=await createImageBitmap(blob,options),scale=Math.min(1,widest/full.width);const width=Math.max(1,Math.round(full.width*scale)),height=Math.max(1,Math.round(full.height*scale));if(width===full.width)return full;const small=await createImageBitmap(full,{...options,resizeWidth:width,resizeHeight:height,resizeQuality:'high'});full.close();return small;}
 const PICTURES_WORK=`
@@ -20,4 +20,4 @@ function helper(){if(worker||broken)return worker;try{if(typeof Worker==='undefi
 return worker;}
 const ask=job=>new Promise(done=>{const w=helper();if(!w)return done(null);const id=++count;waiting.set(id,done);w.postMessage({...job,id});});return{read(url,size,flipped=false){let full=url;try{full=new URL(url,globalThis.location?.href).href;}catch{}
 return ask({url:full,size,flipped});},async open(blob,options={},widest=Infinity){return(Number.isFinite(widest)?await ask({blob,options,widest}):null)??shrinkPicture(blob,options,widest);},};}
-const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{fitPicture,shrinkPicture,createPictures});P.parts.pictures='0.79.0';})();
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{fitPicture,shrinkPicture,createPictures});P.parts.pictures='0.80.0';})();

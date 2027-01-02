@@ -32,6 +32,7 @@
 | `src/av/selfie/` | 自拍和拍照 | `frontcam` `cutout` `photo` `phoneturn` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
 | `src/perf/load/` | 素材在哪、抓不到怎麼辦；首頁到進場 | `assets` `enter` |
+| `src/perf/card/` | 占多少顯示卡記憶體 | `behind` |
 | `src/net/` | 房間、排行、統計、分享、斷線退單機 | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` `weather` |
 
 `src/base/` 不是零件，是零件之間唯一可以共用的小函式（沒有狀態、不碰 three.js 和 DOM；現在有 `math.js`）。零件寫 `import { smoothBetween } from '<相對路徑>/base/math.js'`（可以用 `as` 改名），`npm run build` 把用到的那幾個內嵌進 `dist/<零件>.js`。只有算出來逐位元相同的才合併；著色器字串不合併。零件裡另外從 `TSL` 取同名節點時，引入要改名。
@@ -89,6 +90,7 @@
 | 開場先熱身，中途出現新東西不會頓 | `warmup`（`WebGLRenderer`、`WebGPURenderer` 都行） |
 | 邊走邊載：大塊的工作切成小步，每格只花幾毫秒 | `budget` |
 | 站著不動也一直重送資料給顯示卡（`WebGPURenderer`） | `sendless` |
+| 分頁切到背景還占著幾百 MB 顯示記憶體，開兩三份就不夠用（`WebGPURenderer`） | `behind` |
 | 走到新地方、開門才現編著色器而頓一下；好幾種新東西同一格出現卡一秒（`WebGPURenderer`） | `keepshaders` |
 | 圖片在旁邊的執行緒開和縮，不卡主畫面 | `pictures` |
 | 抓哪裡在卡，讓玩家一鍵複製效能紀錄 | `timing` |
@@ -142,7 +144,7 @@
 | 真實天氣：某片海現在的風和浪、山上的氣溫和積雪；抓不到就用遊戲的預設值並標明不是即時（非商用，畫面要標來源） | `weather` 加 `server/weather.js`（接在 `guard` 後面；地點和預設值由遊戲給） |
 | 回報送出前清掉網址參數、座標、信箱、長數字，只留列出的欄位（頁面和伺服器同一份） | `scrub` |
 
-除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`underwaterview`、`grass`、`grime`、`concrete`、`imprint`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders`、`bodylight`、`shoal`、`rail`、`seawaves` 要 three.js，其他任何網頁遊戲都能用。
+除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`underwaterview`、`grass`、`grime`、`concrete`、`imprint`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders`、`behind`、`bodylight`、`shoal`、`rail`、`seawaves` 要 three.js，其他任何網頁遊戲都能用。
 
 ## 會連到伺服器的，先看這頁
 
