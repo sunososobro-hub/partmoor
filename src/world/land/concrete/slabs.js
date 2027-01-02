@@ -1,8 +1,8 @@
 // GroundsJS, https://github.com/maxliebscher/GroundsJS
 // SPDX-FileCopyrightText: 2026 Max Liebscher
 // SPDX-License-Identifier: Apache-2.0
-// Modified for partmoor (2027): rewritten in TSL from `cornerFault` and `slabLevel` of src/surfaces/cast.js, commit 8313d356eb0eb00d8fe7a4a8529641349895d24f.
-// Changed: the four slabs round a crossing of joints at once, in metres at the pixel; a slab does not end like a knife; slopes say how it rises.
+// Modified for partmoor (2027): rewritten in TSL from `cornerFault` and `slabLevel` of src/surfaces/cast.js,
+// commit 8313d356eb0eb00d8fe7a4a8529641349895d24f. Changed: the four slabs round a crossing of joints at once, in metres at the pixel; a slab does not end like a knife; slopes say how it rises.
 
 /**
  * Slabs that do not lie level, and some with a corner broken off: concrete (close.js) and paving ask here. Inside the recipe, once a pixel; what it gives may be asked in `below`.
