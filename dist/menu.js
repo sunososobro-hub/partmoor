@@ -1,4 +1,4 @@
-/* partmoor 0.99.0 menu | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.101.0 menu | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 /* with work of others, MIT: Copyright (c) 2026 Maksymilian Dendura. Full text: NOTICE in that repository */
 (()=>{'use strict';const MENU_DEFAULTS={resumeLabel:'繼續',moreLabel:'更多',lessLabel:'收起',zIndex:800,blur:8,escape:true,pauseReason:'menu',colors:{accent:'#e8fbff',accentText:'#101418',text:'#fff',panel:'rgba(20,22,26,.78)',shade:'rgba(0,0,0,.6)'},panels:null,};const PANELS={minWidth:960,minHeight:560,nav:{title:'位置與導航',placesTitle:'常用地點',marks:['北','東','南','西']},menu:{title:'操作與選單'},help:{title:'按鍵說明',buttons:{left:'左鍵',right:'右鍵',wheel:'滾輪',move:'移動'}},};const CSS=`
 .pm-menu{position:fixed;inset:0;box-sizing:border-box;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;display:flex;
@@ -76,4 +76,4 @@ const inner=e=>e.stopPropagation();for(const type of['keydown','pointerdown','to
 win.addEventListener('keydown',key,true);draw();(fingers?root:resume).focus({preventScroll:true});o.onOpen?.();}
 function close(){if(!open)return;open=false;if(root.contains(doc.activeElement))doc.activeElement.blur();root.hidden=true;win.removeEventListener('keydown',key,true);o.pause?.remove(o.pauseReason);if(o.input)o.input.enabled=inputWas;o.onClose?.();}
 resume.addEventListener('click',close);moreButton.addEventListener('click',()=>{if(desk)folded=!folded;else unfolded=!unfolded;draw();});return{element:root,get isOpen(){return open;},open:show,close,toggle(){open?close():show();},update(next){o={...o,...next,colors:{...o.colors,...next?.colors}};if(open)draw();},refresh(){if(open)draw();},destroy(){close();watch?.disconnect();root.remove();style.remove();},};}
-const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{MENU_DEFAULTS,createMenu});P.parts.menu='0.99.0';})();
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{MENU_DEFAULTS,createMenu});P.parts.menu='0.101.0';})();
