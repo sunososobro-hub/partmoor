@@ -3,7 +3,7 @@
  * the carried patches of the original, and the light in a crest from src/coast/shade.ts: MIT License, Copyright (c) 2026 three-waterworks contributors, full text in NOTICE and, in short,
  * at the top of field.js. */
 
-export function surfWater(THREE, TSL, { field, sea, pictures, share, middle, sun, foamAmount, fade, clearness = .9 }) {
+export function surfWater(THREE, TSL, { field, sea, pictures, share, middle, sun, foamAmount, fade, clearness = 2.4 }) {
   const { Fn, float, vec2, vec3, vec4, mix, smoothstep, texture, varyingProperty, positionWorld, cameraPosition, fwidth, wgslFn } = TSL;
   const { N, dx, half, corner, shift, way, time, moved, look, rest } = field, reach = half - 1.2;
   // the square's first cell lies in some slot; the pictures go round
@@ -35,7 +35,7 @@ export function surfWater(THREE, TSL, { field, sea, pictures, share, middle, sun
   let rim=.55-beads.b+.79*(beads.a-.23);
   let relief=dot(up.rg-holes.rg,vec2f(.47,.28))+.56*pore+.53*rim+.46*eddy.x+.6*clump.y;
   let film=smoothstep(.027,.19,h);
-  let wake=(1.02*load+.5*load*(clump.x+island.y))*mix(.5,1.,film);
+  let wake=(1.24*load+1.1*load*(clump.x+island.y))*mix(.5,1.,film);
   let noise=.81*island.x+.49*eddy.y+.24*pore+.17*rim;
   let height=max(wake+.52*surge*film,.99*lip)+noise-voids-.27;
   let aa=.022+min(.27,3.8*pixel);

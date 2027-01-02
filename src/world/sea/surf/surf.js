@@ -56,7 +56,7 @@ export function createSurf(THREE, TSL, { renderer = null, sea, ground, tier = 'a
     groundChanged() { field.reread(); },
     /** Where waves have hit the shore since the last call, a few frames late: [{ x, z, force: kN on a metre of shore, loud: 0..1 }]. A wave is told once where it comes ashore */
     takeHits() { return hits.take(); },
-    waves: water.waves, ground: water.ground, field,
+    waves: water.waves, ground: water.ground, inside: { field, sea, pictures, share, middle, sun, foamAmount, fade: o.fade, clearness: o.clearness },
     dispose() { flying.dispose(); field.dispose(); pictures.dispose(); group.removeFromParent(); },
   };
   return surf.set({});

@@ -89,7 +89,7 @@ fn surfFlux(c:vec4f,b:vec4f,n:vec2f)->vec3f{
   let source=max(bore,impact)*smoothstep(.012,.074,c.x);
   let roller=max(old.w*${f(.977 ** (dt * 120))},source);
   let live=smoothstep(.001,.009,c.x);
-  let wake=max(old.x*${f(.995 ** (dt * 120))},a.x*${f(.989 ** (dt * 120))});
+  let wake=max(old.x*${f(.9974 ** (dt * 120))},a.x*${f(.995 ** (dt * 120))});
   let uphill=dot(v,vec2f(e.w-w.w,s.w-n.w))*${f(.5 / dx)};
   let rim=smoothstep(.018,.14,uphill)*(1.-smoothstep(.03,.089,c.x));
   let bubbles=mix(a.x*${f(.992 ** (dt * 120))},mix(wake,1.,min(1.,max(roller*.14,rim*.054)*${f(dt * 120)})),live);

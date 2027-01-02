@@ -22,7 +22,7 @@ const sandAt = (x, z) => { const u = z - lineAt(x); return u < 0 ? Math.max(u * 
 const groundAt = (x, z) => { let h = sandAt(x, z); for (const [a, b, r, t] of ROCKS) { const d = ((x - a) / r) ** 2 + ((z - b) / (r * .8)) ** 2; if (d < 4) h = Math.max(h, t - 2.1 * d + .35 * Math.sin(x * 2.1 + z) * Math.cos(z * 1.7 - x * .6)); } return h; };
 const depthNode = p => { const u = p.y.sub(lineNode(p.x)).toVar(); return u.lessThan(0).select(u.mul(-.149).min(u.lessThan(-22).select(u.negate().sub(22).mul(.05).add(3.28), 99)).min(25), u.mul(-.162)); };
 
-const SEAS = [{ windSpeed: 2, swellHeight: .25, swellPeriod: 6 }, { windSpeed: 5, swellHeight: 1.1, swellPeriod: 6.5 }, { windSpeed: 12, swellHeight: 3, swellPeriod: 10 }], FROM = { windFrom: 20, swellFrom: 340 };
+const SEAS = [{ windSpeed: 2, swellHeight: .25, swellPeriod: 6 }, { windSpeed: 6, swellHeight: 1.5, swellPeriod: 6.2 }, { windSpeed: 12, swellHeight: 3, swellPeriod: 10 }], FROM = { windFrom: 340, swellFrom: 20 };
 const tier = q.get('tier') || (phone ? 'phone' : 'auto'), sea = createSeaWaves(THREE, TSL, { renderer, tier: tier === 'phone' ? 'light' : 'auto', ...FROM, ...SEAS[+(q.get('sea') || 1)] });
 const surf = createSurf(THREE, TSL, { renderer, sea, ground: groundAt, tier, sun: toSun.toArray() }); scene.add(surf.object);
 
@@ -46,19 +46,21 @@ const laySand = x => { const at = Math.round(x / 20) * 20; if (at === sandLaid) 
 // 水面：surf 在就用 surfSheet 一張網格從沙灘鋪到天邊；沒有就用 seaSheet
 const whole = surf.tier !== 'light', sheet = whole ? surfSheet({ tier: surf.tier, far: 5000, rim: surf.tier === 'phone' ? 36 : 56 }) : seaSheet({ around: phone ? 96 : 160, far: 5000, near: .5 }), g = new THREE.BufferGeometry();
 g.setAttribute('position', new THREE.BufferAttribute(sheet.position, 3)); g.setAttribute('spacing', new THREE.BufferAttribute(sheet.spacing, 1)); g.setIndex(new THREE.BufferAttribute(sheet.index, 1));
-const center = uniform(new THREE.Vector2()), water = clearWaterNodes(TSL), m = new THREE.MeshStandardNodeMaterial({ transparent: true });
-{
-  const at = positionGeometry.xz.add(center), waves = surf.waves({ at, waterDepth: depthNode(at), spacing: attribute('spacing', 'float') }), light = property('vec3', 'waterLight'), rough = property('float', 'waterRough'), normal = property('vec3', 'waterNormal');
+const center = uniform(new THREE.Vector2()), water = clearWaterNodes(TSL);
+// 水色、倒影、波紋是 clearWaterNodes 的；浪的形狀、泡沫、透明是 surf 的
+const LOOK = { shallow: '#2c9a86', middle: '#0f6268', deep: '#0c3156', shelf: 4, depthAt: 26, bank: 0, strands: 0, drift: [.3, .4], reflection: .5, heights: [.14, .34, .34] };
+const makeWater = (look = {}, strength = 1.3, nodes = water) => {
+  const m = new THREE.MeshStandardNodeMaterial({ transparent: true }), at = positionGeometry.xz.add(center), waves = surf.waves({ at, waterDepth: depthNode(at), spacing: attribute('spacing', 'float') }), light = property('vec3', 'waterLight'), rough = property('float', 'waterRough'), normal = property('vec3', 'waterNormal');
   m.positionNode = vec3(at.x, 0, at.y).add(waves.offset);
   m.colorNode = Fn(() => {
     TSL.Discard(waves.edge.lessThan(.004));
-    const s = water.surface({ picture, at: positionWorld.xz, time, toEye: cameraPosition.sub(positionWorld), sky, shore: waves.depth.mul(6).add(.5), waves, clip: false, strength: .6 }, { shallow: '#4fb3a6', middle: '#1c7488', deep: '#124a6b', shelf: 5, depthAt: 26, bank: 0, strands: 0, drift: [.3, .4] });
+    const s = nodes.surface({ picture, at: positionWorld.xz, time, toEye: cameraPosition.sub(positionWorld), sky, shore: waves.depth.mul(6).add(.5), waves, clip: false, strength }, { ...LOOK, ...look });
     light.assign(s.light); rough.assign(s.roughness); normal.assign(s.normal);
-    return vec4(s.color.pow(2.2), waves.edge.mul(waves.through.mul(s.foam.oneMinus()).oneMinus()));
+    return vec4(s.color.pow(2.2), waves.edge.mul(s.opacity));
   })();
-  m.emissiveNode = light; m.roughnessNode = rough; m.metalnessNode = float(0); m.normalNode = cameraViewMatrix.mul(vec4(normal, 0)).xyz.normalize();
-}
-const sheetMesh = new THREE.Mesh(g, m); sheetMesh.frustumCulled = false; scene.add(sheetMesh);
+  m.emissiveNode = light; m.roughnessNode = rough; m.metalnessNode = float(0); m.normalNode = cameraViewMatrix.mul(vec4(normal, 0)).xyz.normalize(); return m;
+};
+const sheetMesh = new THREE.Mesh(g, makeWater()); sheetMesh.frustumCulled = false; scene.add(sheetMesh);
 
 const buttons = [...document.querySelectorAll('button[data-p]')], mark = i => buttons.forEach((b, j) => b.classList.toggle('on', i === j)); mark(+(q.get('sea') || 1));
 buttons.forEach((b, i) => { b.onclick = () => { sea.set(SEAS[i]); mark(i); }; });
@@ -83,7 +85,7 @@ function step(dt) {
   const [x, z] = whole ? surfSheetAt(focus.x, focus.z, { tier: surf.tier }) : [camera.position.x, camera.position.z]; center.value.set(x, z); for (const h of surf.takeHits()) { hits.push(h); if (hits.length > 50) hits.shift(); }
 }
 const draw = () => renderer.render(scene, camera), done = () => renderer.backend.device?.queue.onSubmittedWorkDone();
-window.demo = { THREE, renderer, scene, camera, sea, surf, sheetMesh, sandMesh, hits, step, draw, groundAt, get along() { return along; }, set along(v) { along = v; }, set view(v) { view = v; yaw = pitch = 0; },
+window.demo = { THREE, TSL, makeWater, renderer, scene, camera, sea, surf, sheetMesh, sandMesh, hits, step, draw, groundAt, get along() { return along; }, set along(v) { along = v; }, set view(v) { view = v; yaw = pitch = 0; },
   /** 往前算幾秒，不畫 */ async go(seconds, dt = 1 / 60) { for (let i = 0, n = Math.round(seconds / dt); i < n; i++) { step(dt); if (i % 4 === 3) await done(); } await done(); },
   async shot() { place(); draw(); return renderer.domElement.toDataURL('image/png'); } };
 const n = document.getElementById('n'); let last = performance.now(), slow = 16;

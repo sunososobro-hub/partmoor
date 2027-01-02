@@ -39,6 +39,7 @@ export const SIGNS = {
   boardview: [/\b(?:function|class)\s+(?:(?:create|show|render)\w*(?:Leader|Score|Rank)\w*(?:Board|List|Table|Dialog|View)\w*|Leaderboard(?:View|Dialog|Screen|Panel)\w*)/g, '排行榜畫面'],
   sideways: [/\bdefineProperty\s*\(\s*window\s*,\s*['"]inner(?:Width|Height)['"]|\borientation\s*\??\.\s*lock\s*(?:\?\.)?\(|\b(?:function|class)\s+\w*(?:[Ff]orce[Ll]andscape|[Ss]ideways)\w*/g, '直拿也畫成橫的、鎖橫向'],
   seawaves: [/\b(?:function|fn|class)\s+\w*(?:[Gg]erstner|[Jj]onswap|[Oo]cean(?:FFT|Waves?|Spectrum)|[Ss]eaWaves?)\w*/g, '會起伏的海浪'],
+  surf: [/\b(?:function|fn|class)\s+\w*(?:[Ss]hallowWater|[Ss]aintVenant|[Ss]wash|[Ss]horebreak|[Bb]reakingWaves?|[Ss]urfZone)\w*/g, '拍岸的浪（碎浪、沖上沙灘、濕沙）'],
   weatherstate: [/\b(?:function|class)\s+(?:(?:create|make)Weather(?:State|System|Controller|Machine)?|(?:step|update)(?:Weather|Wetness|SnowCover)|Weather(?:State|System|Controller|Machine))\b/g, '天氣狀態（慢慢變、地濕、積雪、閃電）'],
   weather: [/\bopen-meteo\.com\/v1\//g, '真實天氣和海浪資料（server/weather.js 加 weather）'],
   guard: [/\bfunction\s+(?:rateLimit|isRateLimited|checkRate(?:Limit)?)\s*\(/g, '後端限速、每日上限（server/guard.js）'],
