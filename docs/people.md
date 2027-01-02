@@ -1,6 +1,6 @@
 # 人、動作、載具、人群（`src/people/`）
 
-零件：`people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `unstuck` `bodylight` `rail`
+零件：`people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `unstuck` `bodylight` `rail` `bends`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -54,6 +54,25 @@ const moto = { ...spec, maxSpeed: 33, grip: 9.5, turnRadius: 3.4, steerRate: 2.5
 - 出了路面抓地變差：遊戲傳 `{ ...moto, grip: moto.grip * .6 }` 進 `stepDrive`。
 - `depth` 要說得出「多深」，反彈方向才準；只會回答有沒有撞到的，就照原路彈回去。
 - 撞多大力算摔車、扣多少體力由遊戲決定，這裡只回報力道和方向。
+
+## 前方的彎和過彎輔助
+
+`bends` 也只算數字，跟 `drive` 一起用。遊戲給路的中心線（可以是一段一段、被圖磚切斷的），每格：
+
+```js
+// 沿路往前接 150 公尺。不用每格做，每 0.2 秒一次就夠
+if (time > next) { road = traceRoad(roads, state.x, state.z, state.heading, { scale }); next = time + .2; }   // roads：[{points: [[x, z]…], half, oneway}]
+const place = road && findOnRoad(road, state.x, state.z, state.heading);      // {at, aside（中線右邊幾公尺）, askew, half}
+const input = helpRide(help, asked, state, spec, road, place, { slow: { hold: 5, brake: 4 }, follow: 1 }, seconds);   // help = createRideHelp()
+stepDrive(state, input, spec, seconds, scale, depth);
+const bend = road && getNextBend(road, place, { hold: 5, below: 22 });        // {distance, way（1 右、-1 左）, speed（公尺每秒）, …}：畫箭頭和建議時速
+```
+
+- `hold` 是彎裡用掉多少側向力，越小留越多餘裕；要比車的 `grip` 小不少，輔助才只會讓人不摔，不會讓人更快。
+- `slow` 不寫就不自動減速，`follow` 是 0 就不跟路。玩家有按方向就完全聽玩家的；手煞車、倒車、逆著路、離路太遠時什麼都不做。
+- 直路不管，油門原樣傳回去。路口挑最直的那條接。
+- 每個鏡頭、每種裝置都一樣（不碰畫面和按鈕）；箭頭畫在哪由遊戲決定。
+- 範例 `demo/bends.html`（從上面看的彎路，電腦、手機直拿橫拿都能騎）。
 
 ## 列車在軌道上跑
 
@@ -219,6 +238,7 @@ const f = free.step({ depth, pitch, dive, up, forward }, seconds);       // forw
 - 上坡起步被坡度往後拉一點點，就被當成「正在倒車」一直踩煞車，永遠起不了步：引擎直接跟坡度對拉，煞車和阻力才是先拉再擋（`drive` 的 `feel`）。
 - 重機用「方向直接決定轉多少、傾角跟著側向力走」（`bank`），鍵盤一按一放每下都扭一次車頭：改成方向決定壓車、壓車決定轉彎（`tilt`），同一條山路車頭的抖動剩十分之一。
 - 騎士飛出去以後車一直滑，鑽進護欄和樹叢裡，玩家以為車不見了；一格拉長時一步就跳過薄薄的護欄：`stepFallen` 最多每 25 公分問一次能不能躺在那裡（tin-apocalypse#1401）。
+- 彎道中間稍微直一點，就被當成兩個彎，第二個又太短不算，彎還沒過完提示就不見、玩家補油門衝出去：同方向、還有四成彎度就算同一個彎（`bends`）。
 - 倒地的人剛好碰到路緣或樓梯邊，一步之內被推出十幾公分，等於用槍打出去：推出的速度要有上限，畫面上另外把整個人抬到地面上（`ragdoll`）。
 - 倒地的人卡在樓梯邊一直抖，永遠不算停：除了看速度，也要看一秒內有沒有真的移動（`ragdoll`）。
 - 爬起來時每格把 `man.x` 改成屁股的位置，`motion` 就以為他在走，越走越遠：人的位置定在要站的地方，只動骨頭（`ragdoll`）。

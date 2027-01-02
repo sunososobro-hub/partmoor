@@ -1,7 +1,7 @@
-/* partmoor 0.88.0 sendless | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.90.0 sendless | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';function sendChangedAttributes(backend){if(typeof backend?.updateAttribute!=='function'||typeof backend.getBufferAttribute!=='function')return false;const send=backend.updateAttribute,sent=new WeakMap();backend.updateAttribute=function(attribute){const buffer=this.getBufferAttribute(attribute);if(buffer.version===undefined||sent.get(buffer)!==buffer.version){send.call(this,attribute);sent.set(buffer,buffer.version);}};return true;}
 const isSame=(a,b)=>{if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true;};function sendChangedNumbers(backend){if(!backend?.isWebGPUBackend||typeof backend.updateBinding!=='function')return false;const send=backend.updateBinding,sent=new WeakMap();backend.updateBinding=function(binding){const{buffer:numbers,updateRanges}=binding,card=this.get(binding).buffer;if(!(numbers instanceof Float32Array)||!card)return send.call(this,binding);if(updateRanges.length>0){let start=Infinity,end=0;for(const r of updateRanges){start=Math.min(start,r.start);end=Math.max(end,r.start+r.count);}
 this.device.queue.writeBuffer(card,start*numbers.BYTES_PER_ELEMENT,numbers,start,end-start);sent.delete(binding);return;}
 const last=sent.get(binding);if(last?.card===card&&isSame(last.numbers,numbers))return;send.call(this,binding);if(last?.numbers.length===numbers.length){last.card=card;last.numbers.set(numbers);}
 else sent.set(binding,{card,numbers:numbers.slice()});};return true;}
-const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{sendChangedAttributes,sendChangedNumbers});P.parts.sendless='0.88.0';})();
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{sendChangedAttributes,sendChangedNumbers});P.parts.sendless='0.90.0';})();
