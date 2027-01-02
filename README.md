@@ -71,6 +71,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `homepage` | 首頁版型：一份設定（可放 JSON）決定背景（可隨選到的模式換圖）、標題、標語、分組的模式清單、左下和角落；代號對到遊戲的動作；電腦、直拿、橫拿各自排好 | 自己寫 |
 | `drivepad` | 手機開車面板：方向滑桿和油門、煞車踏板，踏板可滑著換，煞停後再按才倒車；出 `drive` 吃的油門、方向、手煞車 | 從鐵皮末日搬來，自己寫；手指由 `buttons` 的 `press` 跟 |
 | `quality` | 太卡自動換輕一點的畫面，順了再換回來 | 自己寫 |
+| `resolution` | 有餘裕就把畫得細一點，一晚到先退回去；跟畫質分級各管各的 | 自己寫 |
 | `budget` | 做不完的工作分幾格做：每格限定幾毫秒，近的先做，不要的可以抽掉 | 自己寫 |
 | `stats` + `server/stats.js` | 匿名統計：造訪、幾個人（瀏覽器裡的亂數裝置代號）、有玩、玩完、停留、回訪、來源、在哪一步離開（`steps`）、首頁停多久、測試流量分開 | 自己寫 |
 | `room` + `server/room.js` | 連線房間：四碼房號、滿房、斷線自己接回原位、換房主、踢人、對時、限速 | 自己寫，跑在 Cloudflare Durable Objects |
@@ -136,7 +137,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | [會起伏的海、拍岸的浪、撞上硬東西的水花](docs/sea.md) | `seawaves` `surf` `seaspray` |
 | [天光、室內燈、雨、煙塵、天氣狀態](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
 | [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` `frontcam` `cutout` `portrait` `photo` `phoneturn` |
-| [畫質、預熱、載入](docs/perf.md) | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` `assets` `enter` `behind` |
+| [畫質、預熱、載入](docs/perf.md) | `quality` `resolution` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` `assets` `enter` `behind` |
 | [房間、排行、統計、分享、斷線退單機](docs/net.md) | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` `weather` |
 | [工具與檢查](docs/tools.md) | 手指測試 `tools/fingers.mjs`、線上載入 `loader.js`、共用的 PR 檢查 |
 

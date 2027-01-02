@@ -1,6 +1,6 @@
 # 畫質、預熱、載入（`src/perf/`）
 
-零件：`quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` `assets` `enter` `behind`
+零件：`quality` `resolution` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` `assets` `enter` `behind`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -126,6 +126,21 @@ batch.set(id, { tilt: .03 });                                            // 晃�
 
 遊戲要自己載入 three.js 和 `GLTFLoader`。在 meshmoor 的 `games/<遊戲>/version.json` 決定用哪一版。在 three.js r128 上測過。
 
+## 有餘裕就畫細一點（`resolution`）
+
+手機鎖 30 或 60 格時，`quality` 看的是「這格有沒有準時、工作量遠不遠低於一格」，門檻很高：60 格時一格超過約 9 毫秒就永遠不升。`resolution` 只管解析度：顯示卡裝得下就一步一步加，晚到或顯示卡太滿先退。其他畫質項目照 `quality`。
+
+```js
+const sharp = Partmoor.createResolution({ base: level.pixels, max: .85, blindMax: .75 });
+sharp.setBase(level.pixels);                        // 畫質換級時
+if (sharp.tick(now, { gap, beat, code, card, skip: building })) resize();   // 每畫一格
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5) * sharp.pixels);
+```
+
+- `card` 是顯示卡一格花幾毫秒，瀏覽器不肯說就給 `null`：只能靠「加了之後有沒有晚到」判斷，上限改用 `blindMax`，失敗 `tries` 次就不再試。
+- 跟 `quality` 一起用時：給 `quality` 的 `load` 要把顯示卡時間換算回沒加之前的解析度（乘 `(base / pixels) ** 2`），不然多畫的像素會讓它不升級；`resolution` 回 `-1` 或 `1` 時叫一次 `quality.resumeAuto()`（手動畫質就不用這個零件），讓它重新安定，不要在試探那幾秒降級。
+- 參數和預設值見 `RESOLUTION_DEFAULTS`。
+
 ## 用現成還是自己寫（2026-12）
 
 - **不重送資料、留住著色器：自己寫。** three.js 沒有開關可以關掉這兩件事，只能包它內部的函式（r188 看過）；內部變了就原樣照跑。
@@ -133,6 +148,7 @@ batch.set(id, { tilt: .03 });                                            // 晃�
 - **首頁到進場：自己寫。** 進度條套件（NProgress 一類）只有一條線，不管比重、不判斷場景好了沒、也不擋按鍵；three.js 的 `LoadingManager` 只數檔案個數。
 - **模型和批次：用 three.js 內建的**（GLTFLoader、InstancedMesh），這裡只補「版本從哪來、抓不到怎麼辦、先方塊後模型」。
 - **自動畫質：自己寫。** drei 的 PerformanceMonitor 做法接近，但要 React。detect-gpu 是用顯示卡型號猜起點，不會隨發燙調整。
+- **有餘裕就加解析度：自己寫。** drei 的 `AdaptiveDpr`、`PerformanceMonitor` 要 React，而且只看每秒幾格；鎖格的手機每秒幾格永遠一樣，看不出還剩多少。
 - **熱身：自己寫。** three.js 的 `compile()` 不管藏著的燈和陰影用的材質，也不會上傳貼圖；真的畫一次才保險。
 - **效能紀錄：自己寫。** stats.js 只給一個即時數字，看不到「卡的那一下在做什麼」，玩家也不能複製給你。
 
@@ -161,6 +177,7 @@ batch.set(id, { tilt: .03 });                                            // 晃�
 - 圖片越慢、一格補越多張，結果更慢：用 `budget` 限時間，不要照經過的時間算張數。
 - 最輕的畫面剛好跑 30 格，被當成省電模式，跳回最重的就不動了：`quality` 跳回去後看到更慢，就知道不是限速。
 - 用文字做的 worker 沒有自己的網址，相對路徑抓不到東西：`pictures` 先換成完整網址再送過去。
+- 鎖 30 或 60 格的手機每格都準時，光看每秒幾格分不出「剛好跑得動」和「很有餘裕」：`resolution` 看顯示卡時間，量不到才靠試。
 - 畫面轉 90 度畫時 `vw` 仍照直的網頁算：`loading` 的進度條改讀 `--pm-vw`。
 
 ### 3D 遊戲在手機上會頓（2026-12 真機紀錄抓到的）
