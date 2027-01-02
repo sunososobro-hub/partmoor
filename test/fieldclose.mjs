@@ -45,7 +45,7 @@ window.out = out;
 } catch (e) { window.out = { error: e.stack || String(e) }; }
 </script>`;
 // What soilClose is drawn with. A change here is a change of how bare earth looks close by, or of three.js: compare pictures before writing new ones down
-const EARTH = { '188 WebGPU': ['1fd8d00fd7822f44', '0d84b16be71584e1'] };
+const EARTH = { '188 WebGPU': ['1fd8d00fd7822f44', '0d84b16be71584e1'], '188 WebGL 2': ['6455491ba27fb1ba', '21b0917a706687cb'] };
 const srv = http.createServer(async (q, s) => { const u = q.url.split('?')[0]; if (u === '/') return s.writeHead(200, { 'content-type': 'text/html' }).end(page); try { const f = await readFile(u.startsWith('/three/') ? path.join(dir, u.slice(7)) : new URL('.' + u, root)); s.writeHead(200, { 'content-type': 'text/javascript' }).end(f); } catch { s.writeHead(404).end(); } }).listen(0); await new Promise(r => srv.once('listening', r));
 const br = await chromium.launch({ args: ['--no-sandbox', '--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan', '--use-vulkan=swiftshader', '--use-angle=vulkan', '--disable-vulkan-surface', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const phone = { isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, RUNS = [['desktop', '', { viewport: { width: 1000, height: 640 } }], ['desktop-gl', '?gl', { viewport: { width: 1000, height: 640 } }], ['upright', '?gl', { viewport: { width: 390, height: 844 }, ...phone }], ['sideways', '?gl', { viewport: { width: 844, height: 390 }, ...phone }]];

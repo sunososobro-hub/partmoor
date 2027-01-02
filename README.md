@@ -49,12 +49,13 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `water`（`clearWaterNodes`） | 清楚的河面：深淺水色、菲涅耳天空反射、三層會重新長出來的波紋、風斑、斷續泡沫，沿流向走。不用倒影相機、不多畫一次場景，一格一格的地圖也能用；回傳顏色、反射光、粗糙度、法線給遊戲的材質。可選：石頭邊泡沫、倒映畫面上岸邊的東西 | 從 [Cozywater](https://github.com/LeanEntropy/cozywater) 0.4.4（MIT）移植畫法；倒影走光線的做法參考 three.js 的 SSRNode（MIT）。不整包用：它自己管一片有邊界的水、深度圖和倒影相機，接不上圖磚 |
 | `grass` | 鏡頭周圍的草：同一個地方永遠長同一叢，遠處慢慢變少，會隨風擺；可換成 meshmoor 的草；`WebGPURenderer` 也能用，人走過會撥開 | 自己寫，給 three.js |
 | `seawaves` | 會起伏的海：風速、吹送距離、湧浪高度和週期算出來的浪，給頂點位移、法線、浪花；照水深收到 0；查某點水面高度。完整版用運算著色器做 FFT，輕量版 16 道波相加 | 頻譜和 FFT 移植自 [web-ocean](https://github.com/Noniv/web-ocean)（MIT）；給 three.js r180 以上的 `WebGPURenderer`，完整版要 r183 |
+| `surf` | 拍岸的浪：玩家四周 64 公尺見方用淺水方程一格一格算，會碎、會沖上沙灘再退回，留下泡沫和濕沙；跟著玩家搬，外面接 `seawaves`；回報哪裡剛被浪打到、多大力。電腦 20 公分一格，手機 40 公分 | 解法、泡沫、白頭、水花移植自 [three-waterworks](https://github.com/voyager-so/three-waterworks)（MIT）；要 WebGPU 和 three.js r183 以上，不然就是原本的海 |
 | `shoal` | 魚群和魟魚自己游：繞圈、擺尾、拍翅、轉彎傾斜，避開玩家再聚回來；一種一次畫完，每格不逐隻算 | 游法改寫自 Abyssal Garden（MIT），避開是自己寫；給 three.js r180 以上的 `WebGPURenderer` |
 | `cables` | 纜繩：主纜的弧度、吊索的位置、斜纜落地的地方、每段桿子怎麼擺；吊橋、繩橋、電線都能用。只算數字 | 自己寫（拋物線和一個擺桿子的矩陣，沒有值得包的套件） |
 | `forest` | 整片山林：給範圍、地面高度、種子，長出疏密不一的樹和林下；近的有枝有葉，遠的是照片，換的時候不跳；葉子透光、隨風動；再遠直接在地面畫樹冠 | 自己寫，給 three.js r180 以上（WebGPU，不支援就自動退 WebGL 2） |
 | `ground` | 地面：幾張貼圖照雜訊混，接縫處高的先露出來；水泥地的格線、污漬、縫裡的草；`groundSoil` 給 `block` 和 `usageAt` 時鋪面整塊鋪或整塊不鋪、外圈缺塊缺角、泥土蓋到磚邊；一張貼圖鋪兩次看不出重複；`layerGround` 疊任意幾層並帶法線，還能蓋到路緣上。純 GLSL，另有 three.js 的接法；`groundNodes` 是同一套算式的 TSL 版（`WebGPURenderer`），多一個畫線；`snowNodes`、`addSnowLight` 是雪的表面：藍陰影、透光、閃光、風吹的紋路 | 自己寫，任何 WebGL 2 都能用 |
 | `grime` | 髒污：牆腳濺的泥、雨水往下流的痕、污漬、鋪面上的大塊濕斑和小斑；顏色、大小、泥的高度、每一種的強度都是參數，也能給 uniform 邊玩邊調；回傳一個乘在顏色上的值，哪面牆髒由遊戲用 `strength` 決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer` |
-| `concrete` | 舊水泥的風化。地面：邊緣不規則的水漬、乾掉的邊線、鹽漬、磨白、修補塊、補縫、低處積水；立面：黑水痕、青苔、模板線，選配整面的潮濕舊色（背光、靠水深而偏橄欖，向陽、牆頂淺而偏暖）。回傳顏色倍率、粗糙度、坡度（給法線），哪裡是水泥、多舊、多濕由遊戲決定；遠處淡成平均色，不閃。`concreteClose`（選配）是鏡頭附近的立體：板縫有深度、崩邊、缺角、裂縫、板和板的高低差、石子起伏，走遠淡回原本的畫法。`soilNodes` 的 `soilClose`（選配）是土的近景，同一套引擎、同一張圖：踩實的土、鬆土塊、乾裂照比例混，積水在低處，草、踩痕、雪蓋到的地方自己收平 | 自己寫，TSL，給 three.js r180 以上的 `WebGPURenderer`；近景那層改寫自 [GroundsJS](https://github.com/maxliebscher/GroundsJS)（**Apache-2.0**） |
+| `concrete` | 舊水泥的風化。地面：邊緣不規則的水漬、乾掉的邊線、鹽漬、磨白、修補塊、補縫、低處積水；立面：黑水痕、青苔、模板線，選配整面的潮濕舊色（背光、靠水深而偏橄欖，向陽、牆頂淺而偏暖）。回傳顏色倍率、粗糙度、坡度（給法線），哪裡是水泥、多舊、多濕由遊戲決定；遠處淡成平均色，不閃。`concreteClose`（選配）是鏡頭附近的立體：板縫有深度、崩邊、缺角、裂縫、板和板的高低差、石子起伏，走遠淡回原本的畫法。`soilNodes` 的 `soilClose`（選配）是土的近景，同一套引擎、同一張圖：踩實的土、鬆土塊、乾裂照比例混，積水在低處，草、踩痕、雪蓋到的地方自己收平。`fieldNodes` 的 `fieldClose`、`trackClose`（選配）是農田的犁溝和畦、沙土路的兩條車痕，吃同一份土，對齊遊戲貼圖的條 | 自己寫，TSL，給 three.js r180 以上的 `WebGPURenderer`；近景那層改寫自 [GroundsJS](https://github.com/maxliebscher/GroundsJS)（**Apache-2.0**） |
 | `imprint` | 地面的踩痕：腳、輪胎、滑雪板、拖行蓋上去，記住壓多深、旁邊隆起多少、壓實多少，照每種地面自己的速度恢復；跟著玩家走的一塊，沒人踩就不畫也不佔記憶體；回傳高度差、法線、壓實程度給遊戲的材質 | TSL，給 three.js r180 以上的 `WebGPURenderer`；改寫自 [snowflow_demo](https://github.com/Noniv/snowflow_demo)（MIT） |
 | `bodylight` | 人身上的光：皮膚、布、頭髮在同一個材質裡各照各的方式受光，不多一次繪製；數字都能調，`strength` 0 等於原樣 | 自己寫，給 three.js（`WebGPURenderer`）；內建的 `MeshSSSNodeMaterial`、`sheen` 要換材質，也不能一個材質分三種 |
 | `lens` | 胸前小鏡頭看到的畫面：魚眼、色差、暗角、顆粒、銳化、動態模糊，每個強度都能調，也能給 uniform 邊玩邊調，全關等於原畫面；`createShake` 算走路、轉身、急停、開槍的晃動，`stepExposure` 算進出室內要適應一下的亮度；誰看得到、畫面上的字、著色器壞掉怎麼辦由遊戲決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer`；晃動和曝光只有數字 |
@@ -127,7 +128,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | [存檔、亂數、線上數字、裝置](docs/data.md) | `save` `random` `config` `settings` `startlog` `device` `lossrecord` |
 | [人、動作、載具、人群](docs/people.md) | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `unstuck` `rail` `bodylight` |
 | [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `concrete` `water` `batch` `shoal` `underwaterview` `cables` `imprint` |
-| [會起伏的海](docs/sea.md) | `seawaves` |
+| [會起伏的海、拍岸的浪](docs/sea.md) | `seawaves` `surf` |
 | [天光、室內燈、雨、煙塵、天氣狀態](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
 | [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` `frontcam` `cutout` `photo` `phoneturn` |
 | [畫質、預熱、載入](docs/perf.md) | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` `assets` `enter` `behind` |
@@ -174,4 +175,4 @@ git commit -am "Release" && git push
 
 ## 授權
 
-MIT，見 `LICENSE`。內含的 nipplejs 也是 MIT，見 `NOTICE`。`underwater` 移植自 abyssal-garden（MIT，Copyright (c) 2026 Maksymilian Dendura），全文在 `NOTICE`。`rail` 直接用 [train_sim](https://github.com/pondahai/train_sim) 的原檔（MIT，Copyright (c) 2025-2026 彭大海，放在 `vendor/train_sim/`），謝謝作者；只用程式，沒收他的素材。**`concrete` 的近景層不是 MIT**：`src/world/land/concrete/` 的 `close.js`、`closeup.js`、`soil.js`、`lumps.js`、`grit.js` 改寫自 [GroundsJS](https://github.com/maxliebscher/GroundsJS)（Apache-2.0，Copyright 2026 Max Liebscher），`dist/concrete.js` 含它們；聲明在 `NOTICE`，全文在 `vendor/groundsjs.LICENSE`，複製到遊戲時 `vendor.mjs` 一起帶。打包用的 [acorn](https://github.com/acornjs/acorn)（MIT，`vendor/acorn.LICENSE`）不會進 `dist/`。
+MIT，見 `LICENSE`。內含的 nipplejs 也是 MIT，見 `NOTICE`。`underwater` 移植自 abyssal-garden（MIT，Copyright (c) 2026 Maksymilian Dendura），全文在 `NOTICE`。`rail` 直接用 [train_sim](https://github.com/pondahai/train_sim) 的原檔（MIT，Copyright (c) 2025-2026 彭大海，放在 `vendor/train_sim/`），謝謝作者；只用程式，沒收他的素材。**`concrete` 的近景層不是 MIT**：`src/world/land/concrete/` 的 `close.js`、`closeup.js`、`soil.js`、`field.js`、`lumps.js`、`plates.js`、`slabs.js`、`grit.js` 改寫自 [GroundsJS](https://github.com/maxliebscher/GroundsJS)（Apache-2.0，Copyright 2026 Max Liebscher），`dist/concrete.js` 含它們；聲明在 `NOTICE`，全文在 `vendor/groundsjs.LICENSE`，複製到遊戲時 `vendor.mjs` 一起帶。打包用的 [acorn](https://github.com/acornjs/acorn)（MIT，`vendor/acorn.LICENSE`）不會進 `dist/`。
