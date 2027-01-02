@@ -50,6 +50,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `grass` | 鏡頭周圍的草：同一個地方永遠長同一叢，遠處慢慢變少，會隨風擺；可換成 meshmoor 的草；`WebGPURenderer` 也能用，人走過會撥開 | 自己寫，給 three.js |
 | `seawaves` | 會起伏的海：風速、吹送距離、湧浪高度和週期算出來的浪，給頂點位移、法線、浪花；照水深收到 0；查某點水面高度。完整版用運算著色器做 FFT，輕量版 16 道波相加 | 頻譜和 FFT 移植自 [web-ocean](https://github.com/Noniv/web-ocean)（MIT）；給 three.js r180 以上的 `WebGPURenderer`，完整版要 r183 |
 | `surf` | 拍岸的浪：玩家四周 64 公尺見方用淺水方程一格一格算，會碎、會沖上沙灘再退回，留下泡沫和濕沙；跟著玩家搬，外面接 `seawaves`；回報哪裡剛被浪打到、多大力。電腦 20 公分一格，手機 40 公分 | 解法、泡沫、白頭、水花移植自 [three-waterworks](https://github.com/voyager-so/three-waterworks)（MIT）；要 WebGPU 和 three.js r183 以上，不然就是原本的海 |
+| `seaspray` | 浪撞上硬東西的水花：給牆線和物件的位置，照 `surf` 那片水的深度和流速算每一點被打多重，夠重才噴；水幕撕成水絲和霧、隨風飄、不穿過牆、從牆面流回去，落回水面留白沫；回報打在哪、多大力。同時噴的量有上限，手機檔量少、樣子一樣 | 水花怎麼飛、怎麼打光移植自 [three-waterworks](https://github.com/voyager-so/three-waterworks)（MIT）；要有 `surf`（WebGPU、three.js r183 以上），不然什麼都不畫 |
 | `shoal` | 魚群和魟魚自己游：繞圈、擺尾、拍翅、轉彎傾斜，避開玩家再聚回來；一種一次畫完，每格不逐隻算 | 游法改寫自 Abyssal Garden（MIT），避開是自己寫；給 three.js r180 以上的 `WebGPURenderer` |
 | `cables` | 纜繩：主纜的弧度、吊索的位置、斜纜落地的地方、每段桿子怎麼擺；吊橋、繩橋、電線都能用。只算數字 | 自己寫（拋物線和一個擺桿子的矩陣，沒有值得包的套件） |
 | `forest` | 整片山林：給範圍、地面高度、種子，長出疏密不一的樹和林下；近的有枝有葉，遠的是照片，換的時候不跳；葉子透光、隨風動；再遠直接在地面畫樹冠 | 自己寫，給 three.js r180 以上（WebGPU，不支援就自動退 WebGL 2） |
@@ -132,7 +133,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | [人、動作、載具、人群](docs/people.md) | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `unstuck` `rail` `bodylight` `bends` |
 | [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `concrete` `water` `batch` `shoal` `underwaterview` `cables` `imprint` |
 | [模型的表面](docs/surface.md) | `detail` |
-| [會起伏的海、拍岸的浪](docs/sea.md) | `seawaves` `surf` |
+| [會起伏的海、拍岸的浪、撞上硬東西的水花](docs/sea.md) | `seawaves` `surf` `seaspray` |
 | [天光、室內燈、雨、煙塵、天氣狀態](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
 | [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` `frontcam` `cutout` `portrait` `photo` `phoneturn` |
 | [畫質、預熱、載入](docs/perf.md) | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` `assets` `enter` `behind` |

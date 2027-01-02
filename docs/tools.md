@@ -123,6 +123,7 @@ const P = await loadPartmoor('my-game', { parts: ['input', 'quality', 'stats'], 
 - `whole: true` 的本地資料夾走 script 標籤：載入中 `Partmoor` 只有正在到的零件，要等 `loadPartmoor` 完成才用；超時的本地檔晚到仍可能寫進去。
 - `loader` 換版本前會丟掉整個 `globalThis.Partmoor`：遊戲打包在裡面的其他零件跟著不見。這種遊戲給 `keep: true`。
 - 在沒有螢幕的 Chromium 拍 WebGPU 畫布是空白的：畫進 `RenderTarget` 再讀出來；瀏覽器要加 `--use-vulkan=swiftshader --use-angle=vulkan --disable-vulkan-surface`。
+- 沒有反鋸齒（`antialias: false`）又直接畫到 WebGPU 畫布，在 GitHub 的機器上軟體顯示卡整個垮掉（`A valid external Instance reference no longer exists`、`Device was destroyed`），本機不會：測試裡畫進 `RenderTarget`。
 - 按路徑挑測試最怕漏挑：檔名是拼出來的（`'dist/' + 名字`），從文字就找不到。`test/run.mjs` 跑每支測試時會記下它真的讀了哪些檔，有對不上的就紅；在那支測試裡用註解把路徑寫全就好。
 - Playwright 的 Chromium 只快取瀏覽器不夠：中文字型是 `--with-deps` 用 apt 裝的，比下載瀏覽器還久，少了它中文寬度會變。字型和瀏覽器一起放進快取。
 - 畫面轉 90 度畫時 `getBoundingClientRect` 講畫面座標，手指卻按在網頁座標上：`fingers` 看到 `data-pm-turned` 就換算。
