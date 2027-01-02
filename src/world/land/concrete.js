@@ -3,6 +3,7 @@
  * seams.js     where the joints and cracks of concrete run
  * closeup.js   near the camera, the same for every ground: where the line of sight meets it, shade, slopes, how it fades out. A ground brings only a recipe:
  * close.js     concrete: grains, broken edges, joints that go down
+ * share.js     which patches of a ground have which look
  * soil.js      bare earth: trodden, in lumps, dried and cracked
  * lumps.js     heaps of loose earth, for every ground that has some
  * plates.js    ground broken into plates, and the cracks between them, for every ground that has some
