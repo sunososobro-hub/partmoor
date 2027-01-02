@@ -88,8 +88,10 @@ export function surfWater(THREE, TSL, { field, sea, pictures, share, middle, sun
       const got = lather(place.add(shift), vec4(l.z.mul(foamAmount), r.xy, l.w.mul(foamAmount)), m.w.max(0), pitch.mul(foamAmount), sun.xz, way, texture(pictures.froth), texture(pictures.froth), texture(pictures.holes), texture(pictures.holes)).toVar();
       return TSL.mat3(vec3(mix(out.slope, l.xy, s), depth), vec3(out.foam.mul(s.oneMinus()), got.x.mul(s), got.y), vec3(mix(out.roughness, .1, s), glass(l.xy, l.w, m.w, positionWorld.y, 0, cameraPosition.sub(positionWorld), sun).mul(s), s));
     })().toVar();
-    const a = first.element(0), b = first.element(1), c = first.element(2), depth = a.z;
+    const a = first.element(0), b = first.element(1), c = first.element(2), depth = a.z, open = c.z.oneMinus();
     return {
+      // the look of the open sea ends where the surf begins, which has foam and light of its own
+      ...(out.film && { film: out.film.mul(open), crest: out.crest.mul(open), blow: out.blow }),
       offset, slope: a.xy, normal: vec3(a.x.negate(), 1, a.y.negate()).normalize(), foam: b.x, roughness: c.x,
       lather: b.yz, glow: c.y, depth, share: c.z,
       // the film at the water's edge ends softly, over no less than a pixel
