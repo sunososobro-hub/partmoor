@@ -4,7 +4,7 @@
 <label>風 <input id="wind" type="range" min="0" max="20" step=".5"><b></b></label><label>湧浪 <input id="swell" type="range" min="0" max="5" step=".1"><b></b></label><span id="n"></span></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js"}}</script>
 <script type="module">
-// 網址參數：?gl=1 走 WebGL 2、?tier=light|full、?sea=0|1|2、?view=0|1|2、?still=秒 停在那一刻（?warm=30 先跑幾秒，舊泡沫要半分鐘才積得出來）、?look=0 換回原本的樣子、?dpr=1、?flat=1 平的水面（比效能用）、?target=1 畫進 RenderTarget 再貼出來（沒有螢幕的 WebGPU 拍照用）
+// 網址參數：?gl=1 走 WebGL 2、?tier=light|full、?sea=0|1|2、?view=0|1|2、?still=秒 停在那一刻（?warm=30 先跑幾秒，舊泡沫要半分鐘才積得出來）、?look=0 換回原本的樣子、?yaw ?pitch ?y 鏡頭、?dpr=1、?flat=1 平的水面（比效能用）、?target=1 畫進 RenderTarget 再貼出來（沒有螢幕的 WebGPU 拍照用）
 import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';
 import { clearWaterNodes, rippleNoise, createSeaWaves, seaSheet } from '../src/index.js';
 const q = new URLSearchParams(location.search), phone = matchMedia('(pointer: coarse)').matches;
@@ -28,7 +28,8 @@ put(new THREE.BoxGeometry(PIER.w, 8, PIER.d), lit('#a5a299'), PIER.x, PIER.top -
 const buoy = new THREE.Group(); buoy.add(new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, .7, 24), lit('#d8481f')), new THREE.Mesh(new THREE.CylinderGeometry(.12, .35, 2.4, 12).translate(0, 1.4, 0), lit('#f0efe8'))); scene.add(buoy);
 
 const SEAS = [{ windSpeed: 2.5, swellHeight: .3, swellPeriod: 7 }, { windSpeed: 7, swellHeight: 1.8, swellPeriod: 8.8 }, { windSpeed: 15, swellHeight: 3.5, swellPeriod: 11 }];
-const fresh = q.get('look') !== '0', sea = createSeaWaves(THREE, TSL, { renderer, streaks: fresh ? 1 : 0, tier: q.get('tier') || (phone ? 'light' : 'auto'), windFrom: 300, swellFrom: 330, ...SEAS[+(q.get('sea') || 1)] });
+const fresh = q.get('look') !== '0'; SEAS.forEach((s, i) => { s.foam = fresh && i === 1 ? 2.5 : 1; });   // 中浪多幾朵白浪才有精神
+const sea = createSeaWaves(THREE, TSL, { renderer, streaks: fresh ? 1 : 0, tier: q.get('tier') || (phone ? 'light' : 'auto'), windFrom: 300, swellFrom: 330, ...SEAS[+(q.get('sea') || 1)] });
 const picture = new THREE.DataTexture(rippleNoise(256), 256, 256, THREE.RGBAFormat); picture.wrapS = picture.wrapT = THREE.RepeatWrapping; picture.magFilter = THREE.LinearFilter; picture.minFilter = THREE.LinearMipmapLinearFilter; picture.generateMipmaps = true; picture.anisotropy = 4; picture.needsUpdate = true;
 const sheet = seaSheet({ around: phone ? 96 : 200, far: 7000, near: phone ? .6 : .35 }), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(sheet.position, 3)); g.setAttribute('spacing', new THREE.BufferAttribute(sheet.spacing, 1)); g.setIndex(new THREE.BufferAttribute(sheet.index, 1));
 const center = uniform(new THREE.Vector2()), time = uniform(0), water = clearWaterNodes(TSL), m = new THREE.MeshStandardNodeMaterial();
@@ -50,7 +51,7 @@ wind.oninput = () => { sea.set({ windSpeed: +wind.value }); show(); }; swell.oni
 for (const b of document.querySelectorAll('button[data-p]')) b.onclick = () => { sea.set(SEAS[b.dataset.p]); gloom(b.dataset.p === '2'); show(); }; gloom(q.get('sea') === '2'); show();
 // 外海、沙灘、碼頭、外海高處
 const VIEWS = [[-420, 5, 0, -.1, -.45, -415, -24], [46, 3, 8, -.16, -.12, 30, -10], [22, 4.6, -12, -.2, .1, 14, -24], [-420, 13, 0, -.2, -1.1, -395, -12]];
-let view = +(q.get('view') || 0), pitch, yaw, drag = null; const go = () => { const [x, y, z, p, w, bx, bz] = VIEWS[view]; camera.position.set(x, y, z); pitch = p; yaw = q.has("yaw") ? +q.get("yaw") : w; buoy.position.set(bx, 0, bz); }; go();
+let view = +(q.get('view') || 0), pitch, yaw, drag = null; const go = () => { const [x, y, z, p, w, bx, bz] = VIEWS[view]; camera.position.set(x, y, z); pitch = q.has('pitch') ? +q.get('pitch') : p; yaw = q.has('yaw') ? +q.get('yaw') : w; if (q.has('y')) camera.position.y = +q.get('y'); buoy.position.set(bx, 0, bz); }; go();
 document.getElementById('view').onclick = () => { view = (view + 1) % VIEWS.length; go(); };
 renderer.domElement.onpointerdown = e => { drag = [e.clientX, e.clientY]; renderer.domElement.setPointerCapture(e.pointerId); };
 renderer.domElement.onpointermove = e => { if (!drag) return; yaw += (e.clientX - drag[0]) * .005; pitch = Math.max(-1.4, Math.min(1.4, pitch + (e.clientY - drag[1]) * .005)); drag = [e.clientX, e.clientY]; };

@@ -263,7 +263,7 @@ export const CLEAR_WATER = {
   // only with waves.crest (seawaves made with `streaks`)
   offshore: 0,                          // 0..1: the look of the open sea: dark troughs, light through the crests, a mirror as rough as the sea, foam in lines along the wind. 0 = as ever
   sea: '#28575d', lit: '#4e9a86',       // the water of it, and the light that comes through a crest and through water full of air
-  shade: .6, crestLight: 1,             // how dark the troughs get, and how bright the crests are
+  shade: .45, crestLight: 1,             // how dark the troughs get, and how bright the crests are
   // only with input.depth
   contact: 1, contactSize: .45,         // foam round what stands in the water, and how many metres wide; contact 0 = none, nothing is read for it
   contactReads: 4,                      // extra reads of the depth for the sides and the back of a thing; 0 = foam only in front of it, cheaper
@@ -401,17 +401,18 @@ export function clearWaterNodes(TSL) {
   // After sprayLace and galeWater of three-waterworks, out of reads of the picture instead of noise worked out for every pixel
   const combed = (picture, p, t, pixel, foam, film, blow, tilt) => {
     const wind = blow.xy, slip = p.sub(wind.mul(t.mul(.35))).toVar(), q = vec2(slip.dot(vec2(wind.y.negate(), wind.x)), slip.dot(wind)).toVar();
-    const broad = texture(picture, q.div(vec2(37, 83))).toVar(), lines = texture(picture, q.add(broad.zw.sub(.5).mul(vec2(5, 9))).div(vec2(9.1, 43))).toVar(), fine = texture(picture, q.add(lines.xy.sub(.5).mul(.9)).div(vec2(2.9, 7.3))).toVar();
-    const close = texture(picture, p.sub(wind.mul(t.mul(.35))).add(fine.xy.mul(.5)).div(vec2(1.31, 1.13))).toVar(), near = smoothstep(.01, .12, pixel).oneMinus().toVar();
+    const broad = texture(picture, q.div(vec2(37, 83))).toVar(), // each lies a little askew to the last and is pushed about by it, or the same patches would stand in rows
+      lines = texture(picture, vec2(q.x.add(q.y.mul(.09)), q.y).add(broad.zw.sub(.5).mul(vec2(14, 25))).div(vec2(15.7, 61))).toVar(), fine = texture(picture, vec2(q.x.sub(q.y.mul(.13)), q.y.add(q.x.mul(.21))).add(lines.zw.sub(.5).mul(vec2(3.1, 5))).div(vec2(3.7, 9.3))).toVar();
+    const close = texture(picture, p.sub(wind.mul(t.mul(.35))).add(fine.zw.mul(.45)).div(vec2(1.31, 1.13))).toVar(), near = smoothstep(.01, .12, pixel).oneMinus().toVar();
     const patchy = broad.z.add(broad.w).sub(1).toVar(), thread = lines.z.sub(.5).add(lines.w.sub(.5).mul(.6)).toVar(), grain = fine.z.sub(.5).add(fine.w.sub(.5).mul(.7)).toVar(), curd = fine.x.add(fine.y).sub(1).toVar();
     // walls of bubbles round holes: along one height of a noise the foam stays longest
-    const wall = smoothstep(.015, .15, close.z.sub(.5).add(close.x.sub(.5).mul(.22)).abs()).oneMinus().max(smoothstep(.02, .13, fine.w.sub(.5).add(close.w.sub(.5).mul(.3)).abs()).oneMinus().mul(.8)).mul(near).toVar();
+    const wall = smoothstep(.015, .15, close.z.sub(.5).add(close.x.sub(.5).mul(.1)).abs()).oneMinus().max(smoothstep(.02, .13, fine.w.sub(.5).add(close.w.sub(.5).mul(.3)).abs()).oneMinus().mul(.8)).mul(near).toVar();
     const bubbles = close.x.add(close.y).sub(1).mul(near).toVar(), soft = smoothstep(.02, .9, pixel).mul(.3).add(.06).toVar();
     // the broken crest: thick in the middle, torn open towards the rim
     const load = foam.mul(.95).add(grain.mul(1.3)).add(curd.mul(.5)).add(bubbles.mul(.5)).add(patchy.mul(.5)).add(wall.mul(.34)).toVar(), cap = smoothstep(.42, soft.mul(2).add(.72), load).mul(smoothstep(.02, .25, foam)).toVar();
     // what is left of it: long thin lines with gaps, thinner than the cap and seen through
     const left = film.mul(2).add(thread.mul(2.8)).add(grain.mul(1.3)).add(curd.mul(.5)).add(patchy.mul(.9)).add(wall.mul(.55)).add(bubbles.mul(.8)).add(tilt.mul(.15)).toVar(), web = smoothstep(float(.5).sub(soft.mul(.7)), soft.mul(1.5).add(1), left).mul(smoothstep(0, .12, film)).mul(.8);
-    return { cover: cap.mul(.95).max(web).toVar(), tone: grain.mul(.5).add(curd.mul(.3)).add(bubbles.mul(.55)).add(cap.mul(.2)).add(.8).clamp(.45, 1.2).toVar() };
+    return { cover: cap.mul(.95).max(web).toVar(), tone: grain.mul(.5).add(curd.mul(.3)).add(bubbles.mul(.3)).add(cap.mul(.2)).add(.8).clamp(.45, 1.2).toVar() };
   };
 
   const surface = ({ picture, at, time, toEye, sky, strength = 1, flow = [0, 0], slope = 0, shore = 1000, clip = true, depth: drawn, behind, waves, toSun }, look = {}) => {
