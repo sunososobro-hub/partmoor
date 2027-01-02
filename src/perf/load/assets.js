@@ -14,8 +14,10 @@ const levelled = (path, level) => path.replace(/(\.[^./]*)$/, `_${level}$1`);
  *   copies    { 'path in the library': 'address of the copy shipped with the game' }
  *   shapes    { code: { min, max, sockets } } size and mounts of the usual file
  *   setup     async (assets) => {}: runs beside the list, before the first answer; read your config and call assets.swap here
+ *   levelCopyFirst  true: the shipped _mid/_far comes before the library's full model, so a far thing stays simple when only its level fails
+ *   onMissing(path) a file that the library lacks, once each; without it onError says so
  *   base, listMs, pinnedMs, firstMs, onError(message, error)
- * @returns assets: open(), swap(), urls(), load(), path(), shape(), latest(), loaded, missing
+ * @returns assets: open(), swap(), urls(), known(), load(), path(), shape(), latest(), loaded, missing
  */
 export function createAssets(o = {}) {
   const base = o.base || 'https://models.jovenven.com/', slots = o.slots || {}, copies = o.copies || {}, shapes = o.shapes || {};
@@ -59,7 +61,7 @@ export function createAssets(o = {}) {
   /** Addresses in the library of the paths that it has; `report` names the ones it does not, once each. */
   const remote = (paths, report) => paths.filter(p => {
     if (own(files, p)) return true;
-    if (report && loaded && !missing.has(p)) { missing.add(p); onError(`not in the library: ${p}`); }
+    if (report && loaded && !missing.has(p)) { missing.add(p); if (o.onMissing) o.onMissing(p); else onError(`not in the library: ${p}`); }
     return false;
   }).map(p => `${base}o/${files[p]}`);
 
@@ -69,11 +71,25 @@ export function createAssets(o = {}) {
     const slot = own(slots, name);
     return slot ? [slot, byCode.get(name)?.path] : [name, swapOf(name)];
   }
-  // the _mid / _far copy follows its model: swapped model -> the same copy of the new one, else the new one itself
+  let slotted = null;   // a _mid / _far with a code name of its own is swapped by that name only
+  const hasCode = path => (slotted ??= new Set(Object.values(slots))).has(path);
+  // the _mid / _far copy follows its model: swapped model -> the same copy of the new one if there is one, else the new one itself
   function follow(path, swapped) {
     const m = !swapped && path.match(/^(.+)_(mid|far)(\.[^./]*)$/);
-    const other = m && !Object.values(slots).includes(path) && swapOf(m[1] + m[3]);
-    return other ? [levelled(other, m[2]), other] : swapped ? [swapped] : [path];
+    const other = m && !hasCode(path) && swapOf(m[1] + m[3]);
+    return other ? [levelled(other, m[2]), other].filter((p, i) => i || own(files, p)) : swapped ? [swapped] : [path];
+  }
+  function pick(name, { level, copy } = {}) {
+    const [usual, swapped] = find(name), far = LEVELS.includes(level), path = far && levelled(usual, level), out = [];
+    const full = copy ?? own(copies, usual), simple = far && own(copies, path);
+    if (far) {
+      const tries = hasCode(path) ? [path] : swapped ? [levelled(swapped, level), swapped] : own(slots, name) ? [path] : follow(path, swapOf(path));
+      out.push(...remote(tries, false));
+      if (o.levelCopyFirst) out.push(simple);
+    }
+    const tries = swapped ? [swapped, usual] : own(slots, name) ? [usual] : [...new Set([...follow(usual), usual])];
+    out.push(...remote(tries, true), simple, full);
+    return [...new Set(out.filter(Boolean))];
   }
 
   const assets = {
@@ -105,26 +121,21 @@ export function createAssets(o = {}) {
       return out;
     },
     /** Addresses, best first. level: 'mid' | 'far' asks for the simpler copy, then the model itself.
-     *  first: needed before the first frame, so a library slower than firstMs is not waited for (if there is a copy). */
-    async urls(name, { level, first = false } = {}) {
-      const ready = assets.open(), [usual] = find(name), far = LEVELS.includes(level);
-      const here = [far ? own(copies, levelled(usual, level)) : null, own(copies, usual)].filter(Boolean);
+     *  first: needed before the first frame, so a library slower than firstMs is not waited for (if there is a copy).
+     *  copy: the shipped copy of this one thing, in place of the one in `copies`. */
+    async urls(name, { level, first = false, copy } = {}) {
+      const ready = assets.open(), [usual] = find(name);
+      const here = [LEVELS.includes(level) ? own(copies, levelled(usual, level)) : null, copy ?? own(copies, usual)].filter(Boolean);
       if (first && here.length && !settled) {
         let t = 0;
         const late = await Promise.race([ready.then(() => false), new Promise(y => { t = setTimeout(() => y(true), firstMs); })]);
         clearTimeout(t);
         if (late) return here;
       } else await ready;
-      const swapped = find(name)[1], out = [];
-      if (far) {
-        const path = levelled(usual, level);
-        const tries = swapped ? [levelled(swapped, level), swapped] : own(slots, name) ? [path] : follow(path, swapOf(path));
-        out.push(...remote(tries, false));
-      }
-      const tries = swapped ? [swapped, usual] : own(slots, name) ? [usual] : [...new Set([...follow(usual), usual])];
-      out.push(...remote(tries, true), ...here);
-      return [...new Set(out)];
+      return pick(name, { level, copy });
     },
+    /** The same out of what has come so far, at once: starts nothing, waits for nothing. Before the list came: the shipped copies. */
+    known: pick,
     /** The first address that works, through `read(arrayBuffer)`. An unreadable file counts as one that is not there. */
     async load(name, { read = data => data, ...how } = {}) {
       for (const url of await assets.urls(name, how)) {
