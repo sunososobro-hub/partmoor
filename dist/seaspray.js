@@ -69,8 +69,10 @@ fn sprayApex(y:f32,v:f32,k:f32)->f32{
     let low=smoothstep(h.y-1.1,h.y-.6,y);
     let line=s+(group.w-.5)*c.y*1.1+.05*sin(3.*y+9.*group.x)+.035*(r.y-.5);
     let xz=a.xy+tangent*(line-s)+away*(.05+.04*r.w)-away*b.y*clamp(y-h.y,0.,max(0.,b.x-h.y));
+    // here a broad run of water, there next to none
+    let much=mix(.06,1.,smoothstep(-.5,.9,sin(1.7*line+2.*sin(.9*line))+.7*sin(5.3*line+1.)));
     let size=(.008+.017*r.z*r.z)*sqrt(sqrt(coarse));
-    return mat3x3f(vec3f(xz.x,y,xz.y),vec3f(0.,-.7-3.*go,0.),vec3f(-size,(.16+.95*r.y*r.y)*low*smoothstep(0.,.12,go)*(1.-smoothstep(.9,1.7,go))*(1.-.7*rough),0.));
+    return mat3x3f(vec3f(xz.x,y,xz.y),vec3f(0.,-.7-3.*go,0.),vec3f(-size,(.16+1.1*r.y*r.y)*much*low*smoothstep(0.,.12,go)*(1.-smoothstep(.9,1.7,go))*(1.-.7*rough),0.));
   }
   let thick=part==2u;
   let mist=part==0u||part==6u;
