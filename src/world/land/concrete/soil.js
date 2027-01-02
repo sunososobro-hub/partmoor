@@ -7,7 +7,8 @@
 // the stones come out of one picture all grounds share; grass and feet hold the relief down; colours are to multiply with, slopes say how it rises; a cheap one for phones.
 import { closeUp } from './closeup.js';
 import { pairOf } from './seams.js';
-import { standing } from './water.js';
+import { shareOf } from './share.js';
+import { poolsOf } from './water.js';
 
 /** SOIL: somewhere to start from, see soilNodes. Metres. A share or strength of plain 0 (clods, cracked, packed, craze, grain) is not in the shader */
 export const SOIL = {
@@ -60,7 +61,7 @@ function lumpsOf(TSL, groundHash) {
  *     gives   what concreteClose gives ({ at, dx, dy, pixel, near, lit, sink, color, roughness, slope, … }), and water: 0..1, how much is under water
  */
 export function soilNodes(TSL, { groundHash }) {
-  const { If, Loop, vec2, vec3, float, mix, smoothstep, fract, floor, select } = TSL, pair = pairOf(TSL, groundHash), lumps = lumpsOf(TSL, groundHash), ground = closeUp(TSL), pond = standing(TSL);
+  const { If, Loop, vec2, vec3, float, mix, smoothstep, fract, floor, select } = TSL, pair = pairOf(TSL, groundHash), lumps = lumpsOf(TSL, groundHash), ground = closeUp(TSL), poolOver = poolsOf(TSL), share = shareOf(TSL);
   const three = v => Array.isArray(v) ? vec3(...v) : vec3(v), on = v => v !== 0 && v !== undefined, one = vec3(1);
 
   const plateAt = (k, p, even) => { const h = groundHash(k.add(701)).toVar(); return vec3(k.add(vec2(h, fract(h.mul(157.31))).mul(even).add(.5 - even / 2)).sub(p), fract(h.mul(311.7))).toVar(); };
@@ -90,7 +91,7 @@ export function soilNodes(TSL, { groundHash }) {
   };
 
   const soilClose = (place, look = {}) => {
-    const o = { ...SOIL, ...look }, { grass, pressed, wetness, low } = place, lumpy = on(o.clods), cracks = on(o.cracked), trodden = on(o.packed), crazed = on(o.craze) && o.quality !== 'low', grains = on(o.grain);
+    const o = { ...SOIL, ...look }, { grass, pressed } = place, lumpy = on(o.clods), cracks = on(o.cracked), trodden = on(o.packed), crazed = on(o.craze) && o.quality !== 'low', grains = on(o.grain);
     const close = ground(place, o, ({ at, run, pixel, back, turn, size, read: sharp, quickRead, high }) => {
       const quick = quickRead(), read = high ? sharp : quick;
       // who has the ground here: patches with soft rims, as much of them as was asked for
@@ -98,8 +99,6 @@ export function soilNodes(TSL, { groundHash }) {
       hold = hold.toVar();
       const uv = at.div(size).toVar(), broad = (high ? read(1, uv, .31, .8, .6) : read(1, uv, .55, .8, .6)).toVar();
       const patch = (high ? pair(run.div(o.patch).add(211)).add(pair(run.div(float(o.patch).mul(.31)).add(223)).mul(.35)) : pair(run.div(o.patch).add(211)).mul(1.15)).toVar();
-      // bent so that a quarter asked for is a quarter of the ground, and 0 and 1 are none and all of it
-      const share = (much, n) => { const t = float(much).sub(.5).toVar(), t2 = t.mul(t); return smoothstep(-.12, .12, n.add(t.mul(t2.mul(t2).mul(19).add(.55)))); };
       const loose = lumpy ? share(o.clods, patch.x).toVar() : float(0), dry = cracks ? share(o.cracked, patch.y).mul(loose.oneMinus()).toVar() : float(0), firm = loose.add(dry).oneMinus().clamp(0, 1).toVar();
 
       const blur = pixel.mul(.5).toVar(), none = float(0);
@@ -181,15 +180,7 @@ export function soilNodes(TSL, { groundHash }) {
         },
       };
     });
-    // water in the lowest places: only close by, further off they are smaller than a pixel
-    const under = float(0).toVar();
-    if (on(wetness) && on(o.puddle)) {
-      const lowest = (low === undefined ? float(close.low) : float(low).clamp(0, 1).mul(close.near).add(close.low).min(1)).toVar();
-      const { water, hem } = pond({ full: float(wetness).clamp(0, 1).toVar(), lowest, edge: float(o.puddleEdge), much: o.puddle });
-      under.assign(water);
-      close.color.mulAssign(mix(one, three(o.puddleColor), under.mul(.55).add(hem.mul(.45)))); close.slope.mulAssign(under.oneMinus());
-    }
-    return { ...close, water: under };
+    return poolOver(close, place, o);
   };
   return { soilClose };
 }

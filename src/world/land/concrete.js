@@ -3,6 +3,7 @@
  * seams.js     where the joints and cracks of concrete run
  * closeup.js   near the camera, the same for every ground: where the line of sight meets it, shade, slopes, how it fades out. A ground brings only a recipe:
  * close.js     concrete: grains, broken edges, joints that go down
+ * share.js     which patches of a ground have which look
  * soil.js      bare earth: trodden, in lumps, dried and cracked
  * grit.js      the one picture all of these take their grains from
  * close.js, closeup.js, soil.js and grit.js are rewritten from GroundsJS and are under its licence, Apache-2.0 (NOTICE, vendor/groundsjs.LICENSE); the rest is MIT.

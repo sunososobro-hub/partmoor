@@ -287,7 +287,9 @@ const gravelClose = (place, look = {}) => { const o = { ...GRAVEL, ...look }; re
    - **手機版**在 `high` 是 false 時換一個 `below`：只會被叫一次，連坡度 `rise` 一起回傳；圖用 `quickRead()`。目標：讀圖 3 次以內、每格不多一成。
    - 找的時候不用看小東西：另外給一個粗的 `rough` 和步數 `steps`，最後一步才用 `below`。
    - 裂縫、磚縫這種線：在配方裡算一次最近的幾塊，`below` 裡只做加減（`soil.js` 的 `plates`、`close.js` 的 `seamLines`），不要每次重找。
-   - 積水用 `water.js` 的 `standing`，不要另寫算式。`place.cover` 引擎會處理；草、踩痕要不要收平由配方決定。
+   - 積水用 `water.js` 的 `poolsOf(TSL)`：配方最後一行 `return poolOver(close, place, o)`，吃 `wetness`、`low` 和 `puddle` `puddleEdge` `puddleColor`，不要另寫算式。
+   - 兩三種樣子一塊一塊混：`share.js` 的 `shareOf(TSL)`，`share(要佔幾成, 雜訊)` 回傳 0 到 1；給 .25 就是四分之一的地。
+   - `place.cover` 引擎會處理；草、踩痕要不要收平由配方決定。
 3. **圖不要再做**：全部共用 `createConcreteGrit` 那一張（第 0 層石子：多淡、坡度 x、坡度 y、高；第 1 層四種柔和雜訊）。用不同倍率、轉個角度讀，看起來就不一樣。柔和雜訊四格的平均是 .54 .47 .54 .51，不是 .5。
 4. **名字**：同一個資料夾的檔打包時併成一個，檔案最外層的名字（函式、`const`）不可以跟別的檔重複；有 `setLayout` 的函式名字也一樣，而且照 `groundHash` 存起來只做一份（看 `lumpsOf`）。
 5. **不要動到別人**：改 `closeup.js` 之後水泥的著色器文字要逐字一樣，`test/soilclose.mjs` 會比；自己的新功能用選配的欄位加，別的配方不給就不產生程式。
