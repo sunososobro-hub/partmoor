@@ -13,6 +13,7 @@ test('every kind has a layer of its own, neutral on average, without a seam', ()
   }
   assert.deepEqual(createDetailPicture(THREE, { size: N }).image.data, d);
 });
+test('a three.js that is too old: a warning, no picture, and so nothing changes', () => { const warn = console.warn, said = []; console.warn = t => said.push(t); const t = createDetailPicture({ ...THREE, REVISION: '180' }); console.warn = warn; assert.equal(t, null); assert.match(said[0], /r183/); assert.ok(createDetailPicture({ ...THREE, REVISION: '188' }, { size: 64, kinds: ['wall'] })); });
 test('fewer kinds, or a picture of your own', () => {
   const all = createDetailPicture(THREE, { size: 64 }), one = createDetailPicture(THREE, { size: 64, kinds: ['stone'] }), i = KINDS.indexOf('stone') * 64 * 64 * 4;
   assert.deepEqual(one.image.data, all.image.data.slice(i, i + 64 * 64 * 4), 'a kind looks the same whichever others there are');

@@ -30,7 +30,7 @@
 | `src/world/land/mark/` | 地上留下的痕跡 | `imprint` |
 | `src/world/sky/` | 天光、室內燈、雨、煙塵、天氣狀態 | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
 | `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
-| `src/av/selfie/` | 自拍和拍照 | `frontcam` `cutout` `photo` `phoneturn` |
+| `src/av/selfie/` | 自拍和拍照 | `frontcam` `cutout` `portrait` `photo` `phoneturn` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
 | `src/perf/load/` | 素材在哪、抓不到怎麼辦；首頁到進場 | `assets` `enter` |
 | `src/perf/card/` | 占多少顯示卡記憶體 | `behind` |
@@ -127,7 +127,7 @@
 | 農田、畦、沙土路近看要立體：一條條犁溝、溝頂土塊、兩條壓實的車痕，水先積在溝裡，條對齊貼圖 | `concrete` 的 `fieldNodes(…).fieldClose`、`trackClose`（`WebGPURenderer`、TSL，也跑它的 WebGL 2；跟土近景同一份土、同一張圖；條距、方向、溝深由遊戲給） |
 | 柏油馬路、停車場近看要立體：龜裂、坑洞、補丁沿著車道走，輪子常壓的地方比較平，積水在坑裡，標線跟著裂開 | `concrete` 的 `asphaltNodes(…).asphaltClose`（`WebGPURenderer`）：疊在遊戲原本的柏油上；遊戲自己畫的輪跡、龜裂、補丁交給它，不畫兩次 |
 | 路磚、石板近看要立體：磚縫有深度和沙土、高低傾斜、缺角崩邊，積水先在縫裡；縫對齊遊戲自己的貼圖 | `concrete` 的 `pavingNodes(…).pavingClose`（`WebGPURenderer`）：疊在遊戲的方格磚貼圖上，走遠淡回貼圖 |
-| 模型近看糊（樹幹、木頭、石頭、金屬、牆）：疊一層近看才出現的細節，只改明暗、法線、粗糙度；底圖夠清楚或走遠就不讀；會轉會搖的東西花紋也不滑 | `detail`（three.js r188 以上、`WebGPURenderer`；地面的近景用 `concrete` 那幾個，不重疊） |
+| 模型近看糊（樹幹、木頭、石頭、金屬、牆）：疊一層近看才出現的細節，只改明暗、法線、粗糙度；底圖夠清楚或走遠就不讀；會轉會搖的東西花紋也不滑 | `detail`（three.js r183 以上、`WebGPURenderer`；地面的近景用 `concrete` 那幾個，不重疊） |
 | 牆腳濺泥、雨水流痕、污漬、鋪面的髒斑：顏色、大小、高度、強度都能調，不用貼圖 | `grime`（`WebGPURenderer`，搭 `groundNodes`） |
 | 踩過、壓過會留下痕跡再慢慢恢復的地面：雪、沙、泥；腳印、輪胎、滑雪板、拖行都用同一個函式寫進去 | `imprint`（`WebGPURenderer`；回傳高度差、法線、壓實程度給遊戲的材質；什麼時候踩、什麼顏色由遊戲給） |
 | 密錄器、監視器那種鏡頭：魚眼、色差、暗角、顆粒、銳化、轉頭的動態模糊；走路和開槍的鏡頭晃動；進出室內的曝光適應 | `lens`（畫面那半要 `WebGPURenderer`；晃動 `createShake`、曝光 `stepExposure` 不用 three.js） |
@@ -137,6 +137,7 @@
 | 拍照：把畫好的那一格存成圖、角落放小字、出檔案、下載；圖上疊一個可以拖、兩指縮放、左右翻的圖層（人像、貼紙） | `photo`（分享用 `share`；字由遊戲給） |
 | 開前鏡頭，而且保證會關（關閉、切到背景、離開頁面、被系統收走）；開不了時說得出原因：沒有鏡頭、不給權限、在別的 app 的瀏覽器裡、被嵌在別站 | `frontcam` |
 | 把人從自己的背景裡切出來，即時、全在裝置上；柔邊、邊緣不留白邊；跑不動自己降級；沒叫它之前什麼都不下載 | `cutout`（MediaPipe，固定版本、逐檔驗證） |
+| 按快門那一張的人像去背：髮絲清楚、邊緣沒有原本房間的顏色；在背景執行緒跑一兩秒，超時或失敗就用 `cutout` 那張 | `portrait`（MODNet 加 ONNX Runtime Web，固定版本、逐檔驗證，約 14 MB，叫它才下載） |
 | 轉手機，畫面跟著轉（陀螺儀）：自拍時背景像真的站在那裡 | `phoneturn`（只算角度，鏡頭由遊戲轉） |
 | 暫停、切到背景、每格時間 | `pause` |
 | 手機太卡自動降畫質（分得出程式慢還是顯卡慢） | `quality` |

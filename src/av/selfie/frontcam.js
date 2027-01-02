@@ -36,7 +36,7 @@ const isFramed = () => { try { return window.self !== window.top; } catch { retu
  *   onClose(why)   the camera went off: 'closed' | 'hidden' | 'left' | 'ended' (taken away by the phone)
  *   video          a <video> of the game's own; otherwise one of 2 x 2 px is put into the page (an iPhone draws no frames of one that is not in it)
  * @returns {{ open, close, live, opening, video, destroy }}
- *   open({ width, facing = 'user' }) -> { ok: true } or { ok: false, why }: the words of readRefusal and cameraTrouble, and 'closed' when close() came first
+ *   open({ width, height, facing = 'user' }) -> { ok: true } or { ok: false, why }: the words of readRefusal and cameraTrouble, and 'closed' when close() came first
  */
 export function createFrontCam({ onClose = () => {}, video = null } = {}) {
   let stream = null, turn = 0, opening = false, own = false;
@@ -54,14 +54,14 @@ export function createFrontCam({ onClose = () => {}, video = null } = {}) {
 
   const api = {
     get live() { return !!stream; }, get opening() { return opening; }, get video() { return video; },
-    async open({ width = 640, facing = 'user' } = {}) {
+    async open({ width = 640, height = 0, facing = 'user' } = {}) {
       const trouble = cameraTrouble();
       if (trouble) return { ok: false, why: isInsideApp() ? 'inside' : trouble };
       if (stream) return { ok: true };
       const mine = ++turn; opening = true;
       let got;
-      // no height: the camera keeps its own shape, read back from the video
-      try { got = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: width } } }); }
+      // without a height the camera keeps its own shape; either way it is read back from the video
+      try { got = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: facing, width: { ideal: width }, ...(height ? { height: { ideal: height } } : {}) } }); }
       catch (e) { if (mine !== turn) return { ok: false, why: 'closed' }; opening = false; return { ok: false, why: readRefusal(e, { framed: isFramed(), inside: isInsideApp() }) }; }
       // closed, left or hidden while the browser was still asking: the camera that came too late goes straight off
       if (mine !== turn || document.hidden) { halt(got); if (mine === turn) opening = false; return { ok: false, why: 'closed' }; }

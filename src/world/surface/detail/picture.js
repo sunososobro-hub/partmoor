@@ -86,9 +86,11 @@ function layerPixels(out, n, { steep, tone, make }, salt) {
  *   quick     for phones: each look at it reads less; a little softer where it is seen aslant
  *   image     your own instead: { data, width, height }, RGBA bytes, the layers below one another, each width * width; `kinds` then says what you call them. In each
  *             layer 128 is "nothing" and should be the average: R lighter (255) or darker, G and B how steeply it rises along u and along v (255: as far up as along), A how high it is
- * @returns {object} a THREE.DataArrayTexture; call its dispose() when nothing uses it any more
+ * @returns {object|null} null for a three.js that is too old: detail() then gives back what it was given. Else a THREE.DataArrayTexture; call its dispose() when nothing uses it any more
  */
 export function createDetailPicture(THREE, { kinds = Object.keys(MAKERS), size = 512, quick = false, image } = {}) {
+  // before r183 WebGPU forgot which layer was meant where the slopes of a place are given (generateTextureGrad), and the shader did not compile
+  if (parseInt(THREE.REVISION) < 183) { console.warn(`detail: needs three.js r183 or newer, not r${THREE.REVISION}: left as it was`); return null; }
   const n = image ? image.width : size; if (!(n >= 64 && n <= 2048 && (n & (n - 1)) === 0)) throw new Error('createDetailPicture: size is a power of two, 64 to 2048');
   if (!kinds.length) throw new Error('createDetailPicture: no kinds');
   const one = n * n * 4; let data;

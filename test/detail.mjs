@@ -1,9 +1,9 @@
 // Real Chromium: `detail`, what shows only close by. Switched off the shader is the same to the letter; the pattern stays on the object when it turns, grows, sways; it goes away evenly, far off
 // nothing is changed and nothing is read; the tone stays; the normal follows the slope in the picture; one look for phones, two at most. And what the games load gives the same picture.
-// WebGPU, its WebGL 2 fallback, and a phone both ways. Needs playwright and three.js r188 or newer, found as in grass.mjs. Skipped without it. SHOW=1 prints the numbers.
+// WebGPU, its WebGL 2 fallback, and a phone both ways. Needs playwright and three.js r183 or newer, found as in grass.mjs. Skipped without it. SHOW=1 prints the numbers.
 import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { existsSync } from 'node:fs'; import assert from 'node:assert/strict'; import { createRequire } from 'node:module'; import path from 'node:path';
 const req = createRequire(process.env.PLAYWRIGHT_FROM || import.meta.url), { chromium } = req('playwright'), root = new URL('../', import.meta.url); let dir = process.env.THREE_NEW; if (!dir) try { dir = path.dirname(path.dirname(createRequire(import.meta.url).resolve('three-new/webgpu'))); } catch { /* not installed */ }
-if (!dir || !existsSync(path.join(dir, 'build/three.webgpu.js'))) { console.log('detail: skipped, no three.js r188 or newer (THREE_NEW)'); process.exit(0); }
+if (!dir || !existsSync(path.join(dir, 'build/three.webgpu.js'))) { console.log('detail: skipped, no three.js r183 or newer (THREE_NEW)'); process.exit(0); }
 const page = `<!doctype html><meta name="viewport" content="width=device-width"><script type="importmap">{"imports":{"three/webgpu":"/three/build/three.webgpu.js","three/tsl":"/three/build/three.tsl.js"}}</script><script type="module">
 import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl'; import { createDetailPicture, detailNodes, detailMetres } from '/src/world/surface/detail.js';
 try {

@@ -63,4 +63,33 @@ try {
   }, [person, wall]);
   for (const [a, b] of [['#000', '#fff'], ['#fff', '#000']]) { const r = await rim(a, b); console.log('rim', a, 'before', b, r); assert.ok(r.worst < 50 && r.soft > 500 && r.solid > 50000 && r.corner === 0, JSON.stringify(r)); }
   console.log('ok   selfie: the edge');
+  // the careful cut for the picture that is kept: a made-up runtime in the real worker, and every way it can fail still gives a picture
+  const FAKE = { runtime: `export const env = { wasm: {} };
+    export class Tensor { constructor(type, data, dims) { Object.assign(this, { data, dims }); } }
+    export const InferenceSession = { async create(model) { const mode = new TextDecoder().decode(model), mjs = await import(env.wasm.wasmPaths.mjs), wasm = await (await fetch(env.wasm.wasmPaths.wasm)).text(); if (mjs.default !== 'glue' || wasm !== 'wasm' || env.wasm.numThreads !== 1) throw new Error('not handed over'); if (mode === 'no start') throw new Error('out of memory');
+      return { inputNames: ['input'], outputNames: ['output'], async run({ input: { data, dims: [, , h, w] } }) { if (mode === 'hangs') await new Promise(() => {}); if (mode === 'breaks') throw new Error('broke'); if (mode === 'silent') { Promise.reject(new Error('nobody caught')); await new Promise(() => {}); }
+        // light is the person: the picture itself is the mask
+        return { output: { data: Float32Array.from({ length: w * h }, (_, i) => (data[i] + 1) / 2) } }; } }; } };`, glue: `export default 'glue';`, wasm: 'wasm' };
+  const { createHash } = await import('node:crypto'), files = mode => Object.fromEntries(Object.entries({ ...FAKE, model: mode }).map(([k, body]) => [k, { roots: ['https://one.test/', 'https://two.test/'], path: `${mode.replaceAll(' ', '-')}/${k}`, hash: 'sha384-' + createHash('sha384').update(mode === 'changed' && k === 'model' ? 'another' : body).digest('base64'), body }]));
+  for (const [name, options] of [['computer', { viewport: { width: 1200, height: 700 } }], ['upright', { viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true }], ['on its side', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }]]) {
+    const c = await br.newContext(options), p = await c.newPage(), errs = [], got = []; p.on('pageerror', e => errs.push(e.message));
+    await p.route(/^https:\/\/(one|two)\.test\//, r => { const u = new URL(r.request().url()), [mode, k] = u.pathname.slice(1).split('/'); got.push([r.request().method(), u.host, mode, k]); const f = files(mode.replaceAll('-', ' ')); return u.host === 'one.test' && k === 'glue' || mode === 'gone' ? r.fulfill({ status: 503 }) : r.fulfill({ body: f[k].body, headers: { 'access-control-allow-origin': '*' } }); });
+    await p.goto(site.url + 'demo/selfie.html?fake');
+    const use = (mode, timeout = 5000) => p.evaluate(async ([files, timeout]) => { demo.portrait.release(); demo.portrait = Partmoor.createPortrait({ files, timeout }); try { await demo.portrait.load(); return 'ok'; } catch (e) { return e.why; } }, [files(mode), timeout]);
+    const takes = async () => { await p.click('#take'); await p.waitForFunction(() => !document.querySelector('#shot').hidden, null, { timeout: 20000 }); const r = await p.evaluate(() => [Partmoor.isBlank(demo.canvas), demo.canvas.width, document.querySelector('#say').textContent, demo.portrait.loaded]); await p.click('#again'); assert.equal(r[0], false); assert.equal(r[1], await p.evaluate(() => document.querySelector('#scene').width)); return r; };
+    await p.click('#open'); await p.waitForFunction(() => demo.cutout.ready);
+    // still on its way, lost, another file than was looked at, no memory to start, stuck, broken, silent: the quick cut goes into the picture, and nothing is asked of it again
+    await p.evaluate(() => { demo.portrait = Partmoor.createPortrait({ loader: () => new Promise(() => {}) }); demo.portrait.load().catch(() => {}); }); assert.equal((await takes())[3], false);
+    for (const mode of ['gone', 'changed', 'no start']) { assert.equal(await use(mode), 'failed', mode); await takes(); }
+    for (const mode of ['hangs', 'breaks', 'silent']) { assert.equal(await use(mode, 400), 'ok', mode); const [, , said, loaded] = await takes(); assert.deepEqual([said, loaded], ['', false], mode); }
+    // the good one: what comes back is as fine as the camera's picture, light parts solid, dark ones gone, and the worker ends with the camera
+    assert.equal(await use('good'), 'ok'); assert.equal((await takes())[3], true);
+    const cut = await p.evaluate(async () => {
+      const s = document.createElement('canvas'); s.width = 1600; s.height = 1200; const g = s.getContext('2d'); g.fillRect(0, 0, 1600, 1200); g.fillStyle = '#fff'; g.fillRect(500, 300, 600, 900); const said = [];
+      const first = demo.portrait.cut(s); await demo.portrait.cut(s).catch(e => said.push(e.why)); const c = await first, d = demo.cutout.dress(c), at = (c, x, y) => [...c.getContext('2d').getImageData(x, y, 1, 1).data];
+      const late = demo.portrait.cut(s).catch(e => said.push(e.why)); demo.cam.close(); await late; await demo.portrait.cut(s).catch(e => said.push(e.why)); return { size: [c.width, c.height, d.width, d.height], in: at(c, 640, 700)[3], out: at(c, 100, 700)[3], dressed: at(d, 640, 700)[3], said, loaded: demo.portrait.loaded };
+    });
+    assert.deepEqual(cut, { size: [1280, 960, 1280, 960], in: 255, out: 0, dressed: 255, said: ['busy', 'released', 'early'], loaded: false });
+    assert.ok(got.every(([method]) => method === 'GET') && got.some(([, host, mode, k]) => host === 'two.test' && mode === 'good' && k === 'glue'), 'the second address when the first fails'); assert.deepEqual(errs, []); await c.close(); console.log('ok   selfie: the careful cut,', name);
+  }
 } finally { await br.close(); site.close(); }

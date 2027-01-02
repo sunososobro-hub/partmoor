@@ -1,7 +1,8 @@
 // Sums of the selfie parts: refusals in words, the turn of a phone, where a figure stands, the edge. The page is in test/selfie.mjs
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { cameraTrouble, readRefusal, isInsideApp } from '../src/av/selfie/frontcam.js';
-import { softEdge, CUTOUT_FILES } from '../src/av/selfie/cutout.js';
+import { softEdge, trimMask, lookTables, CUTOUT_FILES, CUTOUT_DEFAULTS } from '../src/av/selfie/cutout.js';
+import { PORTRAIT_FILES, portraitTrouble, finishPortrait } from '../src/av/selfie/portrait.js';
 import { createFigure } from '../src/av/selfie/photo.js';
 import { createPhoneTurn, glassDirection } from '../src/av/selfie/phoneturn.js';
 const near = (a, b, by = 1e-6) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`), RAD = Math.PI / 180;
@@ -49,4 +50,44 @@ test('an iPhone is asked in the press; refused, it is asked again', async () => 
     const t = createPhoneTurn(); t.ask(); assert.equal(asked, 1, 'before any await'); await t.ask(); await 0; t.stop(); assert.equal(heard.size, 0);
     answer = 'granted'; t.ask(); assert.equal(asked, 2); t.start(); await new Promise(r => setTimeout(r)); assert.ok(t.listening && heard.size === 1); t.stop(); assert.ok(!t.listening && heard.size === 0); assert.equal(t.step(1).yaw, 0);
   } finally { [globalThis.DeviceOrientationEvent, globalThis.addEventListener, globalThis.removeEventListener] = keep; }
+});
+test('the careful one: fixed versions with a hash each, and not on every device', () => {
+  for (const [name, { roots, path, hash, bytes }] of Object.entries(PORTRAIT_FILES)) { assert.match(path, /^(@[\w-]+\/)?[\w-]+@\d+\.\d+\.\d+\//, name); assert.match(hash, /^sha384-[A-Za-z0-9+/]{64}$/, name); assert.ok(bytes > 1000 && roots.every(r => r.startsWith('https://')), name); }
+  const env = (navigator, more) => ({ env: { navigator, Worker: class {}, WebAssembly, ...more } });
+  assert.equal(portraitTrouble(env({})), '', 'an iPhone says nothing of its memory'); assert.equal(portraitTrouble(env({ deviceMemory: 8, connection: { saveData: false } })), '');
+  assert.equal(portraitTrouble(env({ connection: { saveData: true } })), 'saving'); assert.equal(portraitTrouble(env({ deviceMemory: 2 })), 'memory'); assert.equal(portraitTrouble({ ...env({ deviceMemory: 2 }), memory: 1 }), '');
+  assert.equal(portraitTrouble(env({}, { Worker: undefined })), 'missing'); assert.equal(portraitTrouble(env({}, { WebAssembly: undefined })), 'missing');
+});
+// somebody dark red in front of a white wall (135 to 235 away from them), the camera twice as fine as the matte; the edge column is half of each
+const posed = ({ hole = false, stray = false } = {}) => {
+  const mw = 64, mh = 48, w = 128, h = 96, matte = new Float32Array(mw * mh), rgba = new Uint8ClampedArray(w * h * 4), guard = new Uint8Array(mw * mh), at = (x, y) => x > 20 && x < 44 && y > 12 ? 1 : (x === 20 || x === 44) && y > 12 ? 0.5 : 0;
+  for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) { const i = y * mw + x; matte[i] = at(x, y); guard[i] = x > 16 && x < 48 && y > 8 ? 255 : 0; if (hole && Math.hypot(x - 32, y - 34) < 4) matte[i] = 0; if (stray && x > 55 && y < 8) matte[i] = 1; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const t = at(x >> 1, y >> 1), p = (y * w + x) * 4; [120, 20, 20].forEach((v, k) => { rgba[p + k] = v * t + 255 * (1 - t); }); rgba[p + 3] = 255; }
+  return { rgba, w, h, matte, mw, mh, guard, gw: mw, gh: mh, haze: 0.06 };
+};
+test('the careful edge has the colour of the person and nothing of the wall', () => {
+  const job = posed(), d = finishPortrait(job); let soft = 0;
+  for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] / 255; if (a > 0.02) for (const [k, v] of [120, 20, 20].entries()) assert.ok(a * Math.abs(d[i + k] - v) < 20, `${d.slice(i, i + 4)}`); if (a > 0.1 && a < 0.9) soft++; }
+  assert.ok(soft > 50); assert.deepEqual([...d.slice(0, 4)], [0, 0, 0, 0]); assert.equal(d[(60 * 128 + 64) * 4 + 3], 255);
+});
+test('no hole in the middle of somebody, and a thing elsewhere in the room goes', () => {
+  const alpha = (d, x, y) => d[(y * 128 + x) * 4 + 3];
+  assert.equal(alpha(finishPortrait(posed({ hole: true })), 64, 68), 255); assert.equal(alpha(finishPortrait({ ...posed({ hole: true }), guard: null }), 64, 68), 0);
+  assert.equal(alpha(finishPortrait(posed({ stray: true })), 120, 6), 0); assert.equal(alpha(finishPortrait({ ...posed({ stray: true }), guard: null }), 120, 6), 255);
+  const wide = finishPortrait({ ...posed(), sides: 0.3 }); assert.ok(alpha(wide, 50, 60) === 255 && alpha(wide, 64, 60) === 255);
+});
+test('the worker gets it as text: it needs nothing from outside itself', () => {
+  const alone = new Function(`'use strict'; return (${finishPortrait});`)(); assert.deepEqual(alone(posed({ hole: true })), finishPortrait(posed({ hole: true })));
+});
+test('a rough mask moves to the edge of the picture, and stays where the picture has none', () => {
+  const w = 40, h = 20, light = Float32Array.from({ length: w * h }, (_, i) => i % w < 20 ? 0.9 : 0.1), mask = Float32Array.from({ length: w * h }, (_, i) => i % w < 17 ? 0 : 1), out = trimMask(mask, light, w, h, { r: 4 }), row = 10 * w;
+  assert.ok(out[row + 20] > 0.95 && out[row + 20] - out[row + 19] > 0.3 && out[row + 15] < 0.4, [...out.slice(row + 15, row + 23)].map(v => v.toFixed(2)).join()); near(out[row + 2], 0, 1e-2); near(out[row + 37], 1, 1e-2);
+  const flat = trimMask(mask, new Float32Array(w * h).fill(0.5), w, h, { r: 2 }); assert.ok(flat[row + 10] < 0.01 && flat[row + 25] > 0.99 && flat[row + 16] < flat[row + 18]);
+  assert.equal(CUTOUT_DEFAULTS.trim, 0, 'who does not ask for it keeps the edge they had');
+});
+test('light skin gets its shape back, and brighter never means flat white', () => {
+  const same = lookTables()[0]; for (const v of [0, 100, 255]) assert.equal(same[v], v); assert.deepEqual(lookTables({ calm: 1 }, 0)[0], same, 'somebody well lit is left alone');
+  const calm = lookTables({ calm: 1 }, 1)[0]; assert.ok(calm[255] < 232 && calm[255] - calm[225] > 30, 'the light parts are further apart than they were'); for (let i = 1; i < 256; i++) assert.ok(calm[i] >= calm[i - 1]);
+  const old = lookTables({ bright: 1.4 })[0], now = lookTables({ bright: 1.4, calm: 1 })[0]; assert.equal(old[200], 255); assert.ok(now[200] > 200 && now[254] < 255 && now[225] > now[200]);
+  const [r, , b] = lookTables({ bright: 0.5, tint: [1, 1, 0.5] }); assert.deepEqual([r[200], b[200]], [100, 50]);
 });
