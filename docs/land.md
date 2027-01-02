@@ -22,6 +22,7 @@ const s = stream.surface({ picture, at: TSL.positionWorld.xz, time, flow, slope,
 // 比較清楚好看的一種：picture 換成 rippleNoise(256)，另外給水面到鏡頭的向量和天空色；光要加到材質的 emissive。顏色和數字在 Partmoor.CLEAR_WATER：
 const c = Partmoor.clearWaterNodes(TSL).surface({ picture, at, time, toEye: TSL.cameraPosition.sub(TSL.positionWorld), sky: { horizon, zenith }, flow, slope, shore }, { deep: '#152f3a' });   // c.color、c.light、c.roughness、c.normal、c.foam
 // 可選 waves：會起伏的海（seawaves，docs/sea.md）的 waves() 回傳值，倒影和亮暗跟著浪走、浪尖變白；不給就是平的水面，跟以前一模一樣。
+// 拍岸的浪（surf，docs/sea.md）的 waves() 還多給 lather、glow、through：泡沫照它的畫、浪頭透光、淺水看得到底。這時多回傳的 c.opacity 會小於 1，材質要開 transparent；其他情況 opacity 都是 1。
 // 不給 sunGlint 時舊 shader 不變；手機可不開。使用既有波浪法線，不增加貼圖或繪製次數。
 const grass = Partmoor.createGrass(THREE, { height: groundHeight, density: (x, z) => onPath(x, z) ? 0 : 1 }); grass.update(dt, camera); grass.setAmount(.4);
 Partmoor.createGrass(THREE, { TSL, geometry, tall: .3, scale: (x, z) => 1, dryness: (x, z) => 0, origin: [x0, z0] });   // WebGPURenderer（r180 以上，THREE 是 three/webgpu）；很大的地圖用 origin，搬原點叫 setOrigin(x, z)；setWalker(x, y, z) 把腳邊的草撥開
@@ -286,10 +287,15 @@ const gravelClose = (place, look = {}) => { const o = { ...GRAVEL, ...look }; re
    - 大部分是平的地面（柏油、磚面）給 `close`（哪裡才需要找）和 `flat`（其他地方一步到位），省很多。
    - **手機版**在 `high` 是 false 時換一個 `below`：只會被叫一次，連坡度 `rise` 一起回傳；圖用 `quickRead()`。目標：讀圖 3 次以內、每格不多一成。
    - 找的時候不用看小東西：另外給一個粗的 `rough` 和步數 `steps`，最後一步才用 `below`。
-   - 裂縫、磚縫這種線：在配方裡算一次最近的幾塊，`below` 裡只做加減（`soil.js` 的 `plates`、`close.js` 的 `seamLines`），不要每次重找。
-   - 積水用 `water.js` 的 `standing`，不要另寫算式。`place.cover` 引擎會處理；草、踩痕要不要收平由配方決定。
+   - 鬆土塊：`lumps.js` 的 `lumpsOf(TSL, groundHash)` 給一個 `soilLumps(p)`，一個單位一坨，回傳 `vec3`：多高（0 到約 .36）、往 x 和 y 各多陡。位置除以最大土塊多寬再問，回來的高度乘回去；疊兩三種大小才像土（`soil.js`）。
+   - 裂縫、磚縫這種線：在配方裡算一次最近的幾塊，`below` 裡只做加減（`plates.js`、`close.js` 的 `seamLines`），不要每次重找。
+   - 裂片：`plates.js` 的 `const { plates, plateHere, gapOf } = platesOf(TSL, groundHash)`（龜裂、乾泥、不規則石板）。長度以「片」計：公尺先除以一片多寬，`edge` 再乘回來。`plates(p, 哪裡要)` 每個像素問一次，回傳 `q => ({ edge, number })`：離最近的裂縫多遠、第幾片（0 到 1），`below` 裡隨便叫。`plateHere(p)` 是手機版，只答這一點，放在 `If()` 裡。`gapOf(半個像素)(edge 公尺, 半條縫寬)`：縫開多少，0 到 1。
+   - 積水用 `water.js` 的 `poolsOf(TSL)`：配方最後一行 `return poolOver(close, place, o)`，吃 `wetness`、`low` 和 `puddle` `puddleEdge` `puddleColor`，不要另寫算式。
+   - 兩三種樣子一塊一塊混：`share.js` 的 `shareOf(TSL)`，`share(要佔幾成, 雜訊)` 回傳 0 到 1；給 .25 就是四分之一的地。
+   - `place.cover` 引擎會處理；草、踩痕要不要收平由配方決定。
+   - 一塊一塊的板（路磚、石板）：高低、傾斜、缺角用 `slabs.js` 的 `slabsOf(TSL, groundHash, line, every, { step, corner })`，在配方裡叫一次。`line` 是最近的縫交叉點的編號，`every` 是板的長寬（公尺）；它給最近四塊：`share(p)`（離交叉點 `p` 公尺的地方歸哪塊）、`down(p, w)`（低多少）、`rise(() => w)`（斜多少）、`broken` 和 `fault(a, w, at, more)`（缺的那一角，離斷線幾公尺；角有多大用 `at`、`more` 給，預設是水泥大板的 14 到 43 公分）。`step`、`corner` 寫死 0 就不進著色器。水泥也吃這一份。
 3. **圖不要再做**：全部共用 `createConcreteGrit` 那一張（第 0 層石子：多淡、坡度 x、坡度 y、高；第 1 層四種柔和雜訊）。用不同倍率、轉個角度讀，看起來就不一樣。柔和雜訊四格的平均是 .54 .47 .54 .51，不是 .5。
-4. **名字**：同一個資料夾的檔打包時併成一個，檔案最外層的名字（函式、`const`）不可以跟別的檔重複；有 `setLayout` 的函式名字也一樣，而且照 `groundHash` 存起來只做一份（看 `lumpsOf`）。
+4. **名字**：同一個資料夾的檔打包時併成一個，檔案最外層的名字（函式、`const`）不可以跟別的檔重複；有 `setLayout` 的函式名字也一樣，而且照 `groundHash` 存起來只做一份（看 `lumps.js`）。
 5. **不要動到別人**：改 `closeup.js` 之後水泥的著色器文字要逐字一樣，`test/soilclose.mjs` 會比；自己的新功能用選配的欄位加，別的配方不給就不產生程式。
 6. **授權**：改寫 GroundsJS 的檔，檔頭照 `soil.js` 五樣都要（來源、版權、SPDX、改自哪個檔哪個 commit、改了什麼），`NOTICE` 那一段補檔名和它的來源檔，`README.md`「授權」補檔名。`npm test` 會抓漏。
 7. **測試**：抄 `test/soilclose.mjs`：遠處和被蓋住時完全不變、近處平均一樣亮（差 3% 內）、坡度跟深度一致、水在低處而且平、寫死 0 就不進著色器、走動時沒有哪一段特別閃、`dist/` 一樣。在 `test/run.mjs` 的 `TESTS` 加名字和秒數。公開的名字變了跑 `node test/same.mjs --write`。

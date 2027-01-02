@@ -7,7 +7,7 @@
 // they lie over each other at different heights; where there are few they sink into the earth one by one; that earth is the one of soil.js; colours are to multiply with; a cheap one for phones.
 import { closeUp } from './closeup.js';
 import { pairOf } from './seams.js';
-import { standing } from './water.js';
+import { poolsOf } from './water.js';
 import { soilNodes } from './soil.js';
 
 /** GRAVEL: somewhere to start from, see gravelNodes. Metres. A strength of plain 0 (small, grain, earth) is not in the shader, nor is the earth when share is plain 1 */
@@ -18,17 +18,18 @@ export const GRAVEL = {
   size: .036, depth: .018,                                  // from one large stone to the next; from the highest top down to the bed
   small: 1,                                                 // smaller stones in the gaps of the large ones
   share: 1, patch: .9,                                     // how much of the ground lies under stones, 0..1; the rest is earth, in patches so wide
-  tones: [.97, 1.77], warm: [1.05, 1, .92], cold: [.98, 1, 1.01],   // the darkest stone and the palest; each leans to one of these two colours
+  tones: [1, 1.8], warm: [1.05, 1, .92], cold: [.98, 1, 1.01],   // the darkest stone and the palest; each leans to one of these two colours
   gap: [.34, .32, .3],                                      // down between the stones
   grain: 1,                                                 // specks and roughness of the stone itself ('high' only)
   earth: 1, soil: {},                                       // how strong soilClose is in the bare places, and what differs from SOIL there
   soften: .3,                                               // metres of the picture beneath that one pixel shows close by: only its colour is left, not the stones painted on it
   calm: .7,                                                 // how much of the relief grass takes away where it is thick
-  drain: 16, shade: .8,                                     // as in CONCRETE.close
+  drain: 42, shade: .8,                                     // as in CONCRETE.close
+  soak: .6,                                                 // how much of `wetness` stands between the stones: the rest runs off below, so that their tops stay out
   puddle: 1, puddleEdge: .1, puddleColor: [.72, .68, .62], waterRoughness: .07,
 };
 /** What is different for the broken stones under rails: gravelClose(place, { ...BALLAST, quality }) */
-export const BALLAST = { broken: true, size: .062, depth: .034, fade: [.0035, .03], drain: 9, tones: [.91, 1.73], warm: [1.06, 1, .92], cold: [.98, 1, 1.01], gap: [.26, .25, .24] };
+export const BALLAST = { broken: true, size: .062, depth: .034, fade: [.0035, .03], drain: 22, tones: [.93, 1.76], warm: [1.06, 1, .92], cold: [.98, 1, 1.01], gap: [.26, .25, .24] };
 
 const gravelKits = new WeakMap();
 // functions with a name may be in a shader only once
@@ -79,7 +80,7 @@ function stonesOf(TSL, groundHash) {
  *             dx and dy are wide close by, so that a picture read with them gives its plain colour: the stones painted on it would lie across these
  */
 export function gravelNodes(TSL, { groundHash }) {
-  const { vec2, vec3, float, mix, smoothstep } = TSL, pair = pairOf(TSL, groundHash), stones = stonesOf(TSL, groundHash), ground = closeUp(TSL), pond = standing(TSL), { soilClose } = soilNodes(TSL, { groundHash });
+  const { vec2, vec3, float, mix, smoothstep } = TSL, pair = pairOf(TSL, groundHash), stones = stonesOf(TSL, groundHash), ground = closeUp(TSL), poolOver = poolsOf(TSL), { soilClose } = soilNodes(TSL, { groundHash });
   const three = v => Array.isArray(v) ? vec3(...v) : vec3(v), on = v => v !== 0 && v !== undefined, one = vec3(1);
 
   const gravelClose = (place, look = {}) => {
@@ -129,7 +130,7 @@ export function gravelNodes(TSL, { groundHash }) {
         paint({ moved, here, deep, color, slope, roughness }) {
           const { tone, over } = here, p = uv.add(moved.div(size)).toVar(), strong = hold.mul(.6).add(.4), lie = smoothstep(.2, .95, deep.div(level ? depth.mul(hold).max(1e-4) : depth)).toVar();
           const pale = mix(float(o.tones[0]), float(o.tones[1]), tone).toVar(), hue = mix(three(o.warm), three(o.cold), high ? smoothstep(.25, .75, tone.mul(7.13).fract()) : tone.mul(7.13).fract());
-          const stone = hue.mul(pale.mul(high ? broad.x.sub(.54).mul(.35).add(1) : sparse ? much.mul(.2).add(.84) : 1.04)).toVar();
+          const stone = hue.mul(pale.mul(high ? broad.x.sub(.54).mul(.35).add(1) : sparse ? much.mul(.19).add(.9) : 1.085)).toVar();
           if (high && on(o.grain)) {
             const speck = read(0, p, 3.7, .38, .925).toVar();
             stone.mulAssign(speck.x.sub(.385).mul(.8).mul(o.grain).add(1)); slope.addAssign(turn(speck.yz.sub(.5), .38, -.925).mul(.35).mul(o.grain));
@@ -137,7 +138,8 @@ export function gravelNodes(TSL, { groundHash }) {
           stone.mulAssign(mix(one, three(o.gap), lie)); roughness.addAssign(over.mul(-.08));
           if (sparse) { bare.assign(over.oneMinus().mul(smoothstep(0, .24, much.oneMinus()))); stone.assign(mix(stone, one, bare)); }
           color.mulAssign(level ? mix(one, stone, strong) : stone);
-          return { open: lie, low: deep };
+          // (bare earth lies lower than the stones round it, which is no hollow)
+          return { open: lie, low: sparse ? deep.sub(much.oneMinus().mul(.68).mul(depth)).max(0) : deep };
         },
       };
     });
@@ -149,15 +151,7 @@ export function gravelNodes(TSL, { groundHash }) {
       const earth = soilClose({ at: close.at, dx: close.dx, dy: close.dy, pixel: close.pixel, grit: place.grit, cover: bareClose.oneMinus(), ...(on(grass) ? { grass } : {}), ...(on(pressed) ? { pressed } : {}) }, { quality: o.quality, turn: o.turn, fade: o.fade, grainSize: o.grainSize, craze: 0, ...o.soil });
       const much = float(o.earth); close.color.mulAssign(mix(one, earth.color, much)); close.slope.addAssign(earth.slope.mul(much)); close.roughness.addAssign(earth.roughness.mul(much)); lowest.addAssign(earth.low.mul(much));
     }
-    // water in the lowest places: only close by, further off they are smaller than a pixel
-    const under = float(0).toVar();
-    if (on(wetness) && on(o.puddle)) {
-      const deepest = (low === undefined ? lowest : float(low).clamp(0, 1).mul(close.near).add(lowest)).min(1).toVar();
-      const { water, hem } = pond({ full: float(wetness).clamp(0, 1).toVar(), lowest: deepest, edge: float(o.puddleEdge), much: o.puddle });
-      under.assign(water);
-      close.color.mulAssign(mix(one, three(o.puddleColor), under.mul(.55).add(hem.mul(.45)))); close.slope.mulAssign(under.oneMinus());
-    }
-    return { ...close, dx, dy, low: lowest, water: under, bare };
+    return poolOver({ ...close, dx, dy, low: lowest, bare }, on(wetness) ? { wetness: float(wetness).mul(o.soak), low } : {}, o);
   };
   return { gravelClose };
 }

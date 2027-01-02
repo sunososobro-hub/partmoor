@@ -3,11 +3,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Modified for partmoor (2027): rewritten in TSL from src/surfaces/tilth.js (the heaps and how dry they are), src/surfaces/rammed-earth.js (the trodden skin, its flakes and stones)
 // and `plate`, `lipHeight` and the finish of `crackedClay` of src/surfaces/country.js, commit 8313d356eb0eb00d8fe7a4a8529641349895d24f.
-// Changed: three looks of one ground, mixed by share in patches; nothing is baked, cracks are worked out from the three nearest plates at the pixel; the small crumbs and
+// Changed: three looks of one ground, mixed by share in patches; nothing is baked, the net of cracks is in plates.js; the small crumbs and
 // the stones come out of one picture all grounds share; grass and feet hold the relief down; colours are to multiply with, slopes say how it rises; a cheap one for phones.
 import { closeUp } from './closeup.js';
+import { lumpsOf } from './lumps.js';
+import { platesOf } from './plates.js';
 import { pairOf } from './seams.js';
-import { standing } from './water.js';
+import { shareOf } from './share.js';
+import { poolsOf } from './water.js';
 
 /** SOIL: somewhere to start from, see soilNodes. Metres. A share or strength of plain 0 (clods, cracked, packed, craze, grain) is not in the shader */
 export const SOIL = {
@@ -26,24 +29,6 @@ export const SOIL = {
   puddle: 1, puddleEdge: .1, puddleColor: [.78, .7, .6], waterRoughness: .07,
 };
 
-const lumpKits = new WeakMap();
-// functions with a name may be in a shader only once
-function lumpsOf(TSL, groundHash) {
-  if (lumpKits.has(groundHash)) return lumpKits.get(groundHash);
-  const { Fn, If, vec2, vec3, floor, fract } = TSL;
-  /** Broken lumps that lean against each other: the highest of the four nearest heaps, 0..about .36, and how it rises along x and y. One per unit */
-  const soilLumps = Fn(([p]) => {
-    const c = floor(p.sub(.5)).toVar(), top = vec3(0).toVar();
-    for (const k of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-      const i = c.add(vec2(...k)).toVar(), h = groundHash(i).toVar(), d = p.sub(i).sub(vec2(h, fract(h.mul(157.31))).mul(.6).add(.2)).toVar(), lean = h.sub(.5).mul(1.3).toVar(), steep = fract(h.mul(523.3)).mul(.5).add(.62).toVar();
-      const up = fract(h.mul(311.7)).mul(.26).add(.1).sub(steep.mul(d.dot(d).add(lean.mul(d.x).mul(d.y)))).toVar();
-      If(up.greaterThan(top.x), () => { top.assign(vec3(up, d.mul(2).add(d.yx.mul(lean)).mul(steep).negate())); });
-    }
-    return top;
-  }).setLayout({ name: 'soilLumps', type: 'vec3', inputs: [{ name: 'p', type: 'vec2' }] });
-  lumpKits.set(groundHash, soilLumps); return soilLumps;
-}
-
 /**
  * Bare earth near the camera. Call the result inside Fn(), outside any If().
  * @param {object} TSL      three/tsl
@@ -60,37 +45,11 @@ function lumpsOf(TSL, groundHash) {
  *     gives   what concreteClose gives ({ at, dx, dy, pixel, near, lit, sink, color, roughness, slope, … }), and water: 0..1, how much is under water
  */
 export function soilNodes(TSL, { groundHash }) {
-  const { If, Loop, vec2, vec3, float, mix, smoothstep, fract, floor, select } = TSL, pair = pairOf(TSL, groundHash), lumps = lumpsOf(TSL, groundHash), ground = closeUp(TSL), pond = standing(TSL);
+  const { If, vec2, vec3, float, mix, smoothstep } = TSL, pair = pairOf(TSL, groundHash), { plates, plateHere, gapOf } = platesOf(TSL, groundHash), lumps = lumpsOf(TSL, groundHash), ground = closeUp(TSL), poolOver = poolsOf(TSL), share = shareOf(TSL);
   const three = v => Array.isArray(v) ? vec3(...v) : vec3(v), on = v => v !== 0 && v !== undefined, one = vec3(1);
 
-  const plateAt = (k, p, even) => { const h = groundHash(k.add(701)).toVar(); return vec3(k.add(vec2(h, fract(h.mul(157.31))).mul(even).add(.5 - even / 2)).sub(p), fract(h.mul(311.7))).toVar(); };
-  /** The three plates nearest to `p` (one per unit): which way their middles lie and how far apart they are. Of a plate: its number 0..1. Not worked out where nothing is `wanted` */
-  const plates = (p, wanted) => {
-    const cell = floor(p).sub(1).toVar(), a = vec3(9).toVar(), b = vec3(9).toVar(), c = vec3(9).toVar(), la = float(99).toVar(), lb = float(99).toVar(), lc = float(99).toVar();
-    If(wanted.greaterThan(0), () => Loop(9, ({ i }) => {
-      const w = plateAt(cell.add(vec2(float(i.mod(3)), float(i.div(3)))).toVar(), p, .8), l = w.xy.dot(w.xy).toVar();
-      If(l.lessThan(la), () => { c.assign(b); lc.assign(lb); b.assign(a); lb.assign(la); a.assign(w); la.assign(l); })
-        .ElseIf(l.lessThan(lb), () => { c.assign(b); lc.assign(lb); b.assign(w); lb.assign(l); })
-        .ElseIf(l.lessThan(lc), () => { c.assign(w); lc.assign(l); });
-    }));
-    const ab = a.xy.sub(b.xy).length().mul(2).toVar(), ac = a.xy.sub(c.xy).length().mul(2).toVar(), bc = b.xy.sub(c.xy).length().mul(2).toVar();
-    /** at `q` from there: how far it is to the nearest crack, and which plate that is */
-    return q => {
-      const A = a.xy.sub(q).toVar(), B = b.xy.sub(q).toVar(), C = c.xy.sub(q).toVar(), l = vec3(A.dot(A), B.dot(B), C.dot(C)).toVar();
-      const first = l.x.lessThanEqual(l.y).and(l.x.lessThanEqual(l.z)), second = l.y.lessThanEqual(l.z);
-      const x = l.x.sub(l.y).abs().div(ab), y = l.x.sub(l.z).abs().div(ac), z = l.y.sub(l.z).abs().div(bc);
-      return { edge: select(first, x.min(y), select(second, x.min(z), y.min(z))), number: select(first, a.z, select(second, b.z, c.z)) };
-    };
-  };
-  /** The same at `p` only, for phones: four plates are asked, which have to lie more evenly then, and the nearest two kept. Inside an If() */
-  const plateHere = p => {
-    const cell = floor(p.sub(.5)).toVar(), a = plateAt(cell, p, .5), b = vec3(9).toVar(), la = a.xy.dot(a.xy).toVar(), lb = float(99).toVar();
-    for (const k of [[1, 0], [0, 1], [1, 1]]) { const w = plateAt(cell.add(vec2(...k)).toVar(), p, .5), l = w.xy.dot(w.xy).toVar(); If(l.lessThan(la), () => { b.assign(a); lb.assign(la); a.assign(w); la.assign(l); }).ElseIf(l.lessThan(lb), () => { b.assign(w); lb.assign(l); }); }
-    return { edge: lb.sub(la).div(a.xy.sub(b.xy).length().mul(2)), number: a.z };
-  };
-
   const soilClose = (place, look = {}) => {
-    const o = { ...SOIL, ...look }, { grass, pressed, wetness, low } = place, lumpy = on(o.clods), cracks = on(o.cracked), trodden = on(o.packed), crazed = on(o.craze) && o.quality !== 'low', grains = on(o.grain);
+    const o = { ...SOIL, ...look }, { grass, pressed } = place, lumpy = on(o.clods), cracks = on(o.cracked), trodden = on(o.packed), crazed = on(o.craze) && o.quality !== 'low', grains = on(o.grain);
     const close = ground(place, o, ({ at, run, pixel, back, turn, size, read: sharp, quickRead, high }) => {
       const quick = quickRead(), read = high ? sharp : quick;
       // who has the ground here: patches with soft rims, as much of them as was asked for
@@ -98,8 +57,6 @@ export function soilNodes(TSL, { groundHash }) {
       hold = hold.toVar();
       const uv = at.div(size).toVar(), broad = (high ? read(1, uv, .31, .8, .6) : read(1, uv, .55, .8, .6)).toVar();
       const patch = (high ? pair(run.div(o.patch).add(211)).add(pair(run.div(float(o.patch).mul(.31)).add(223)).mul(.35)) : pair(run.div(o.patch).add(211)).mul(1.15)).toVar();
-      // bent so that a quarter asked for is a quarter of the ground, and 0 and 1 are none and all of it
-      const share = (much, n) => { const t = float(much).sub(.5).toVar(), t2 = t.mul(t); return smoothstep(-.12, .12, n.add(t.mul(t2.mul(t2).mul(19).add(.55)))); };
       const loose = lumpy ? share(o.clods, patch.x).toVar() : float(0), dry = cracks ? share(o.cracked, patch.y).mul(loose.oneMinus()).toVar() : float(0), firm = loose.add(dry).oneMinus().clamp(0, 1).toVar();
 
       const blur = pixel.mul(.5).toVar(), none = float(0);
@@ -115,7 +72,7 @@ export function soilNodes(TSL, { groundHash }) {
         if (cracks) fine.assign(smoothstep(.02, .3, patch.x.add(broad.z.sub(.5))).mul(dry).mul(.0024)); if (crazed) fine.addAssign(smoothstep(.43, .6, broad.w.mul(.7).add(broad.z.mul(.35))).mul(firm).mul(o.craze).mul(.0017));
         const s = float(o.plate).mul(.42).toVar(), net = plates(run.add(bend.yx.mul(.09)).div(s).add(91), fine); split = q => net(q.div(s)).edge.mul(s);
       }
-      const gap = (e, w) => smoothstep(w.mul(.3).sub(blur), w.add(blur).add(.0008), e).oneMinus();
+      const gap = gapOf(blur);
       const peeled = n => smoothstep(.44, .56, n).mul(o.packed);
       // the cheap one: asked once, how steep it is comes with it
       const plain = () => {
@@ -181,15 +138,7 @@ export function soilNodes(TSL, { groundHash }) {
         },
       };
     });
-    // water in the lowest places: only close by, further off they are smaller than a pixel
-    const under = float(0).toVar();
-    if (on(wetness) && on(o.puddle)) {
-      const lowest = (low === undefined ? float(close.low) : float(low).clamp(0, 1).mul(close.near).add(close.low).min(1)).toVar();
-      const { water, hem } = pond({ full: float(wetness).clamp(0, 1).toVar(), lowest, edge: float(o.puddleEdge), much: o.puddle });
-      under.assign(water);
-      close.color.mulAssign(mix(one, three(o.puddleColor), under.mul(.55).add(hem.mul(.45)))); close.slope.mulAssign(under.oneMinus());
-    }
-    return { ...close, water: under };
+    return poolOver(close, place, o);
   };
   return { soilClose };
 }
