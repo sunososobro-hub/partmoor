@@ -37,7 +37,7 @@ export const SAND = {
  *     gives   what soilClose gives
  */
 export function sandNodes(TSL, { groundHash }) {
-  const { vec2, vec3, vec4, float, mix, smoothstep } = TSL, pair = pairOf(TSL, groundHash), ground = closeUp(TSL), share = shareOf(TSL), poolOver = poolsOf(TSL);
+  const { If, vec2, vec3, vec4, float, mix, smoothstep } = TSL, pair = pairOf(TSL, groundHash), ground = closeUp(TSL), share = shareOf(TSL), poolOver = poolsOf(TSL);
   const three = v => Array.isArray(v) ? vec3(...v) : vec3(v), on = v => v !== 0 && v !== undefined, one = vec3(1);
 
   const sandClose = (place, look = {}) => {
@@ -78,10 +78,13 @@ export function sandNodes(TSL, { groundHash }) {
             color.mulAssign(mix(one, three(o.heavyColor), lee));
           }
           if (on(o.grain)) {
-            // sand, and a few bits of shell among it
-            const s = read(0, spot, 5.3, .38, .925).toVar(), g = float(o.grain);
-            slope.addAssign(turn(s.yz.sub(.5), .38, -.925).mul(.9).mul(g)); color.mulAssign(s.x.sub(.385).mul(.95).mul(g).add(1));
-            if (high) { const t = read(0, spot, 2.1).toVar(), pale = smoothstep(.68, .8, t.x); color.mulAssign(pale.mul(.4).mul(g).add(1)); slope.addAssign(t.yz.sub(.5).mul(pale.mul(.5).add(.12)).mul(g)); roughness.subAssign(pale.mul(.15).mul(g)); }
+            // sand, and a few bits of shell among it; phones are spared it where a pixel covers several grains
+            const seen = high ? float(1) : smoothstep(.0028, .0014, pixel).toVar(), grains = () => {
+              const s = read(0, spot, 5.3, .38, .925).toVar(), g = seen.mul(o.grain);
+              slope.addAssign(turn(s.yz.sub(.5), .38, -.925).mul(.9).mul(g)); color.mulAssign(s.x.sub(.385).mul(.95).mul(g).add(1));
+              if (high) { const t = read(0, spot, 2.1).toVar(), pale = smoothstep(.68, .8, t.x); color.mulAssign(pale.mul(.4).mul(g).add(1)); slope.addAssign(t.yz.sub(.5).mul(pale.mul(.5).add(.12)).mul(g)); roughness.subAssign(pale.mul(.15).mul(g)); }
+            };
+            if (high) grains(); else If(seen.greaterThan(0), grains);
           }
           return { open: float(0), low: deep };
         },
