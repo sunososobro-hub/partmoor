@@ -29,7 +29,7 @@ const makeFloor = look => {
     const r = vec2(at.x.add(14), at.y), road = (q.has('bend') ? vec2(r.length().sub(14).add(WIDE / 2), TSL.atan(r.y, r.x).mul(-14)) : vec2(at.x.add(WIDE / 2), at.y.negate())).toVar(), edge = road.x.min(road.x.oneMinus().add(WIDE - 1)).toVar();
     const old = wear && !yard ? wear({ road, edge, seed: TSL.float(3), busy: TSL.float(1), laneMeters: LANE, pixel: ground.pixel }) : null, puddles = q.has('wet') || !q.has('still');
     const close = look === 'old' ? null : asphaltClose({ ...ground, grit: grits[quality], view: cameraPosition.sub(positionWorld).normalize(), sun: sunny, ...(puddles ? { wetness: wet } : {}), ...(q.has('cover') ? { cover: covered } : {}), ...(yard ? {} : { road, seed: 3 }),
-      ...(old ? { track: old.track, tired: old.net, mend: old.mend, low: old.track.mul(.5).add(.15) } : {}) }, { quality, ...lab });
+      ...(old ? { track: old.track, tired: old.net, ...(quality === 'high' ? { mend: old.mend } : {}), low: old.track.mul(.5).add(.15) } : {}) }, { quality, ...(quality === 'low' && old ? { mends: 0 } : {}), ...lab });   // 手機：補丁留給遊戲原本的畫法
     const here = close ? { ...ground, at: close.at } : ground, on = close && !yard ? close.road : road, side = on.x.min(on.x.oneMinus().add(WIDE - 1)).toVar();
     const big = groundNoise(at.div(17)).mul(.55).add(groundNoise(at.div(5.3).add(40)).mul(.3)).add(groundNoise(at.div(1.4).add(80)).mul(.15)), fine = groundNoise(at.div(1.9).add(9)).mul(.6).add(groundNoise(at.div(.45).add(70)).mul(.4)).toVar();
     const stone = groundTexture(land, 0, here, .8).rgb.dot(vec3(.3, .6, .1)).sub(.386).mul(3.5).add(.5).clamp(0, 1).toVar(), bump = groundTexture(land, 1, here, .8).xy.mul(2).sub(1).mul(.45).toVar();
