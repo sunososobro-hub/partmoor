@@ -266,6 +266,80 @@ normal = 原本的法線再往 -close.slope 倒；roughness = mix(原本.add(clo
 - 看 `demo/soil-close.html`（`?kind=packed|clods|cracked|mixed`、`?view=near|low|eye`、`?look=old|high|low`、`?wet=.5`、`?grass=.8`、`?marks`、`?snow=.5`、`?walk`）。左：現在的 `groundSoil`，中：這個，右：GroundsJS 原版。![三格](../demo/soil-close-compare.jpg) 右欄由 GroundsJS 的程式算出（© 2026 [Max Liebscher](https://github.com/maxliebscher/GroundsJS)），未裁切。積水、踩痕、薄雪、長草：![一起開](../demo/soil-close-with.jpg) 手機直拿、橫拿（`low`，左邊沒有近景）：![直拿](../demo/soil-close-portrait.jpg) ![橫拿](../demo/soil-close-landscape.jpg)
 - 改寫自 GroundsJS（Apache-2.0），規矩跟水泥近景一樣：衍生物不可以放進 meshmoor。
 
+### 沙地、樹林地面的近景（`sandClose`、`woodlandClose`，選配）
+
+沙地：風吹的紋路一片一片、會斷會分岔，背風那面陡而暗、留著重的深色沙，近看有沙粒；靠近水邊變平。樹林地面：樹根隆起（樹皮裂紋、青苔）、兩頭沒入土裡、中間有幾段只剩鼓起的落葉；落葉一堆一堆、有高低，上面一片一片的葉子是畫的，不是模型。走遠淡回原本的貼圖；不呼叫就不進著色器，畫面不變。同一套引擎、同一張顆粒圖。
+
+```js
+const { sandClose } = Partmoor.sandNodes(TSL, kit), { woodlandClose } = Partmoor.woodlandNodes(TSL, kit);   // kit = groundNodes(TSL)；grit 用水泥那一張
+const state = { ...ground, grit, view: 地面指向鏡頭的單位向量, sun: 朝太陽的單位向量, wetness, pressed: mark.packed, cover: 積雪或鋪面 };   // 跟 soilClose 同名同義，還有 grass、low
+const sand = sandClose({ ...state, washed: 離水邊多近 }, { quality, turn: 風向 });           // 之後照 sand.at 讀原本的沙地貼圖，顏色、法線、粗糙度的接法同 soilClose
+const wood = woodlandClose(state, { quality, roots: .6, leaves: .75 });
+picture = mix(picture, 這張貼圖的平均色, wood.bare);                                       // 只有樹林多這一行：樹皮和整片的葉子底下，不透出貼圖原本的花紋。乘 wood.color 之前做
+```
+
+- **紋路的方向**：`turn` 0 時紋路順著 x、陡的那面朝 +z（風往那裡吹）；`turn` 是弧度，繞法同 `concreteClose`。
+- **水邊**：`washed`（0 到 1）只把紋路收平。照**離平靜水面多高**給，例如高 0.3 公尺以下是 1、1 公尺以上是 0，邊界加一點雜訊；不要接「這一刻濕不濕」，不然浪一退紋路會冒出來。濕沙的深色、亮、泡沫是 [`surf`](sea.md) 的 `ground`；沒有用 `surf` 的水邊才給 `damp`（0 到 1，變深變實），**兩個不要一起給**。
+- **沙地貼圖自己的凹凸**很大一張、近看是糊的，近處收一半比較好看：`n.mulAssign(mix(1, .5, sand.near))`。
+- **樹根不知道樹在哪**，到處都可能有，所以預設少、半埋。要像老林就把 `roots` 調到 .9、`rootEvery` 調小；草原或剛種的林給 `roots: 0`。會繞著彎走，不會排成一圈繞著某棵樹。
+- **高度**：沙地的最高點跟網格一樣高，溝最多低 `rippleDepth`（1 公分）。樹林的平均高度就是網格，落葉堆上下各 `litter` 的一半（1.5 公分），樹根**高出網格**最多約 4 公分：腳踩在上面會陷進去一點，在意就把 `rootHeight` 調小。
+- **積水**：沙在紋路的溝裡、樹林在落葉堆之間，樹根露在水面上；濕度約 .4 起。`pressed`、`grass`、`cover` 的意思跟土一樣。
+- **數字**在 `Partmoor.SAND`：`ripples`（幾成的地有紋路）`patch`（一片多寬）`rippleSize` `rippleDepth`（間距、深淺）、`crestColor` `troughColor` `heavyColor`、`mottle`（大片深淺）、`grain`；在 `Partmoor.WOODLAND`：`roots`（多寡，也就是露出多少）`rootWidth` `rootHeight` `rootEvery`（粗、高、多疏）`thin`（橫著走的細根）`rootColor` `barkDark` `moss` `mossColor`、`litter` `litterSize`（落葉堆多高、多寬）、`leaves` `leafSize` `leafColor` `leafDark`。顏色都是倍率。強度寫死 0 就不進著色器。
+- **手機**（`quality: 'low'`）：不往視線方向找、沒有影子；沙少一層貝殼碎屑；樹林沒有細根，葉子一層。圖用 `createConcreteGrit(THREE, { size: 256, quick: true })`。
+- `at` 離原點不要超過 4 公里左右，跟水泥近景一樣。
+- **代價**（軟體繪圖，只能互相比；**真手機、真顯示卡未實測**）。比的「沒有」：沙地是貼圖、法線加 `groundGrime`，樹林是遊戲現在的畫法（先畫一次 `groundSoil` 再蓋落葉）。讀圖次數（每個像素）：沙 `high` 3 次、`low` 0 到 1 次；樹林 `high` 一般十來次、最多 21 次，`low` 1 到 2 次。顯示卡記憶體：沒有多的圖（共用那張，512 的 2.8 MB、256 的 .7 MB），不多一次繪製。每格毫秒，沒有／有近景；「低頭」是整個畫面都是（最壞），「走路」是站著往前看：
+
+| | 沙地低頭 | 沙地走路 | 樹林低頭 | 樹林走路 |
+|---|---|---|---|---|
+| 390×844 直拿 `low` WebGL 2 | 62／66 | 50／52 | 120／130 | 94／99 |
+| 844×390 橫拿 `low` WebGL 2 | 64／69 | 61／62 | 125／136 | 110／115 |
+| 390×844 直拿 `low` WebGPU | 329／351 | 364／360 | 576／583 | 586／617 |
+| 844×390 橫拿 `low` WebGPU | 305／320 | 502／534 | 615／647 | 850／886 |
+| 1000×600 `high` WebGL 2 | 122／187 | 101／136 | 210／436 | 192／322 |
+| 1000×600 `high` WebGPU | 523／788 | 856／1048 | 989／2073 | 1444／2162 |
+
+  手機多 −1% 到 9%。螢幕密、真的用兩倍解析度畫的手機，沙粒看得到就會畫，低頭時沙地會到一成一；超過就把 `grain` 給 0。電腦的樹林最壞是 2.1 倍：要省先關 `thin`，再把 `leaves` 給 0。第一次編譯加畫一張（毫秒，沒有／`low`／`high`）：沙 WebGL 2 55／84／115、WebGPU 157／347／472；樹林 WebGL 2 198／147／259（第一個數字含上傳貼圖）、WebGPU 553／589／1124。電腦版要排進預熱。
+- 看 `demo/sand-close.html`（`?kind=sand|shore|wood`、`?view=near|low|eye`、`?look=old|high|low`、`?wet=.5`、`?marks`、`?snow=.5`、`?walk`）。左：現在的貼圖，中：這個，右：GroundsJS 原版。![三格](../demo/sand-close-compare.jpg) 右欄由 GroundsJS 的程式算出（© 2026 [Max Liebscher](https://github.com/maxliebscher/GroundsJS)），未裁切。水邊、積水、踩痕：![一起開](../demo/sand-close-with.jpg) 手機直拿、橫拿（`low`，左邊沒有近景）：![手機](../demo/sand-close-phone.jpg)
+### 碎石和道碴的近景（`gravelClose`，選配）
+
+鏡頭附近的碎石：一顆一顆、有大有小、互相疊，石頭之間有影子；預設是圓的碎石，給 `BALLAST` 是有稜角的道碴。稀的地方石頭一顆顆沉下去，露出底下的土（用 `soilClose`）。走遠淡回原本的碎石貼圖。不呼叫就不進著色器，畫面不變。跟水泥、土同一套引擎、同一張顆粒圖。
+
+```js
+const { gravelClose } = Partmoor.gravelNodes(TSL, kit);                                  // kit = groundNodes(TSL)；grit 用水泥那一張，不要再做一張
+const close = gravelClose({ ...ground, grit, view: 地面指向鏡頭的單位向量, sun: 朝太陽的單位向量, wetness, cover: 積雪或鋪面 }, { quality });   // 道碴：{ ...Partmoor.BALLAST, quality }
+const here = { ...ground, at: close.at, dx: close.dx, dy: close.dy };                    // 貼圖照這三個讀：近處只剩平均的顏色，畫在貼圖上的石頭不會跟現算的疊在一起
+color = 碎石貼圖(here); If(close.near.lessThan(.7), () => { n.assign(碎石貼圖的凹凸(here)); });   // 近處石頭自己有坡度，凹凸不用讀；手機靠這個把時間省回來
+// 給了 share 才要這行：露土的地方換成土的貼圖，位置用 { ...ground, at: close.at }；兩種貼圖各放在 If() 裡，只讀看得到的
+color.assign(mix(color, 土的貼圖, close.bare));
+color.mulAssign(close.color); color.mulAssign(mix(1, close.lit, 晴天 * .75));
+normal = 原本的法線再往 -close.slope 倒；roughness = mix(原本.add(close.roughness), Partmoor.GRAVEL.waterRoughness, close.water);
+```
+
+- **兩個樣子**：`GRAVEL` 是全部的數字，`BALLAST` 只有跟它不一樣的那幾個。`broken` 是 `true` 或 `false`，不能是 uniform；其他都可以。
+- **幾成是石頭**：`share` 0 到 1，可以給節點；寬 `patch` 公尺一塊一塊。寫死 1（預設）就沒有土，也不進著色器。小於 1 時 `bare` 在遠處也有值（一塊塊的土），不然走近時地面會換顏色；遊戲自己已經有碎石和土的分布，就把它當 `share` 給進來、`patch` 調小。
+- **露出來的土**：`soil` 給跟 `SOIL` 不一樣的數字，`earth` 是它的強度；0 就只有平的土，不進著色器。
+- **積水**只在石頭之間，石頭頂露出來：`soak` 是濕度有幾成留得住（其他的流下去了）。要整片淹掉就給 `low`。
+- **草、踩痕、雪**：`grass`、`pressed`、`cover` 跟土一樣。碎石踩了不會平，只剩四成起伏。
+- **其他數字**：`size` `depth`（大石頭的間距、從最高的頂到底）、`small`（縫裡的小石頭）、`tones` `warm` `cold`（最深和最淡、兩種色調）、`gap`（縫裡多暗）、`soften`（貼圖糊成多寬的平均）。顏色是倍率，平均是 1。
+- **地面網格還是平的**：最高的石頭頂跟網格一樣高，石頭之間看起來最多低 `depth`（碎石 1.8 公分、道碴 3.1 公分）。腳看起來懸空就調小。`at` 離原點不要超過 4 公里左右。
+- **手機**：`quality: 'low'` 不往視線方向找、沒有影子；每像素現算四顆石頭、讀顆粒圖 1 次（有石頭的地方讀石頭的顆粒，沒有的讀小石頭）。圖用 `createConcreteGrit(THREE, { size: 256, quick: true })`。**手機請用 `share: 1`**；真的要露土就加 `earth: 0`。
+- **代價**（軟體繪圖，只能互相比；**真手機、真顯示卡未實測**）。讀顆粒圖（每個像素）：`high` 6 次，露土的地方再多 5 次上下；`low` 1 次。顯示卡記憶體：跟水泥近景共用一張（512 的 2.8 MB、256 的 .7 MB），沒有多的圖、不多一次繪製。每格毫秒，沒有／有近景；「低頭」是整個畫面都是碎石（最壞），「走路」是站著往前看。比的是只有一片地的場景（兩種貼圖加鋪面的髒）：
+
+| | 碎石 | 道碴 |
+|---|---|---|
+| 390×844 `low` WebGL 2 低頭 | 67／72 | 67／72 |
+| 390×844 `low` WebGL 2 走路 | 52／53 | 52／55 |
+| 844×390 `low` WebGL 2 低頭 | 72／73 | 72／73 |
+| 844×390 `low` WebGL 2 走路 | 58／62 | 58／63 |
+| 390×844 `low` WebGPU 低頭 | 263／240 | 259／232 |
+| 390×844 `low` WebGPU 走路 | 252／267 | 254／259 |
+| 1000×600 `high` WebGL 2 低頭 | 123／300 | 123／347 |
+| 1000×600 `high` WebGL 2 走路 | 103／173 | 103／207 |
+| 1000×600 `high` WebGPU 低頭 | 463／1057 | 470／1177 |
+| 1000×600 `high` WebGPU 走路 | 617／944 | 600／1167 |
+
+  手機：低頭多 2% 到 9%（WebGPU 反而少一成，因為近處少讀貼圖的凹凸；沒照上面那樣放進 `If()` 的話會多兩成上下），走路 2% 到 9%。有露土的（`share: .5`，跟兩種貼圖混的地比）：`earth: 0` 多 11% 到 14%，連土的起伏一起多兩成，所以手機請用 `share: 1`。電腦版不便宜（最壞 2.8 倍，走路 1.5 到 2 倍），先在弱的內顯量過；省一點就把 `fade` 調小、`small` 給 0，或電腦也用 `low`。整支地面著色器第一次編譯加畫一張（毫秒，WebGL 2／WebGPU）：沒有近景 190／640、`low` 240／680、`high` 碎石 470／1540、道碴 540／1870、有露土 580／2150。電腦版要排進預熱。
+- 看 `demo/gravel-close.html`（`?kind=gravel|ballast|sparse`、`?view=near|low|eye`、`?look=old|high|low`、`?wet=.5`、`?grass=.8`、`?marks`、`?snow=.45`、`?walk`）。左：現在的貼圖，中：這個，右：GroundsJS 原版。![三格](../demo/gravel-close-compare.jpg) 右欄由 GroundsJS 的程式算出（© 2026 [Max Liebscher](https://github.com/maxliebscher/GroundsJS)），未裁切。積水、腳印、薄雪、露土：![一起開](../demo/gravel-close-with.jpg) 手機直拿、橫拿（`low`，左邊沒有近景）：![直拿](../demo/gravel-close-portrait.jpg) ![橫拿](../demo/gravel-close-landscape.jpg)
 ### 農田和車痕的近景（`fieldClose`、`trackClose`，選配）
 
 鏡頭附近的田：一條一條的犁溝或平頂的畦，溝頂有土塊、溝底細而濕；沙土路：兩條壓實的車痕，邊上堆起鬆土，中間鬆。它們只決定「底下的形狀」，土塊、石子、積水、踩痕、遠近淡出全部是 `soilClose` 那一份。走遠淡回遊戲原本的貼圖。不呼叫就不進著色器。
@@ -365,6 +439,7 @@ const gravelClose = (place, look = {}) => { const o = { ...GRAVEL, ...look }; re
    - `o` 一定要有 `quality` `turn` `fade` `grainSize` `drain` `shade`（引擎會讀）。`fade` 照最大的那個形狀定：形狀小於三四個像素就要淡完。
    - 大部分是平的地面（柏油、磚面）給 `close`（哪裡才需要找）和 `flat`（其他地方一步到位），省很多。
    - **手機版**在 `high` 是 false 時換一個 `below`：只會被叫一次，連坡度 `rise` 一起回傳；圖用 `quickRead()`。目標：讀圖 3 次以內、每格不多一成。
+   - 有東西高出網格（樹根）：給 `lift`，最高點比網格高幾公尺；可以一個像素一個值，附近沒有的地方給小一點，找得更細（`woodland.js`）。
    - 找的時候不用看小東西：另外給一個粗的 `rough` 和步數 `steps`，最後一步才用 `below`。
    - 鬆土塊：`lumps.js` 的 `lumpsOf(TSL, groundHash)` 給一個 `soilLumps(p)`，一個單位一坨，回傳 `vec3`：多高（0 到約 .36）、往 x 和 y 各多陡。位置除以最大土塊多寬再問，回來的高度乘回去；疊兩三種大小才像土（`soil.js`）。
    - 一樣是土、只是底下有形狀（溝、車痕、土堆）：不要另寫配方，給 `soilClose` 第三個參數，一個回傳「這裡低多少、多鬆、什麼顏色」的函式（`field.js`）。
@@ -469,6 +544,8 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - 舊水泥（2027-01）：找到的 [tsl-textures](https://github.com/boytchev/tsl-textures)（MIT）的 Concrete 只有表面小坑的法線，沒有水漬、積水、遠處淡出，也不吃濕度；所以自己寫，雜訊用 `ground` 的。不併進 `grime`：那邊座標以窗寬和樓層計、只回傳顏色，併進去用 `grime` 的遊戲都要多下載。
 - 水泥近景（2027-01）：改寫 [GroundsJS](https://github.com/maxliebscher/GroundsJS)（Apache-2.0，commit `8313d356`）的板縫、崩邊、缺角、石子和視差搜尋。不整包引入：它先把一塊約 40 公尺的地烘成圖、把網格壓低，不能無限延伸；node 版還是實驗，沒有手機數據。這裡每個像素照公尺現算，縫用 `concrete` 原本的縫。
 - 土近景（2027-01）：同一個來源的 `tilth`、`rammedEarth`、`crackedClay`。它的乾裂泥片是烘出來的圖加上翹起的網格，散落的石子是模型；這裡泥片每個像素現算，只收得到畫面裡的起伏，整塊掀起來的泥片和石子模型沒有搬。
+- 沙、樹林近景（2027-01）：同一個來源的 `sand`、`forestFloor`、`forestRoots`。它的樹根是一條一條先排好、烘成圖加上隆起的網格，只能做 64 公尺；這裡順著柔和雜訊的等值線走，沒有邊界、每個像素現算，但不會從樹幹往外長。它的青苔、松針、枯枝、毬果是模型，沒有搬。
+- 碎石、道碴近景（2027-01）：同一個來源的 `ballast`、`pebbles`、`gravel`。`gravel` 靠它的貼圖，不收；另外兩個是烘出來的圖加石頭模型，這裡每顆石頭每個像素現算，沒有圖也沒有模型，所以堆得比較滿，但沒有整顆高出地面的石頭。
 - 農田和車痕近景（2027-01）：同一個來源 `country.js` 的 `field`、兩條輪溝和 `cart-track.js`。它的犁溝是真的把網格壓低、土塊是一顆顆模型；這裡只在像素上算，沒有模型。遠處不用它的 `furrows.js`：遊戲的貼圖已經有條紋。
 - 路磚近景（2027-01）：同一個來源的 `pavers`、`clinker`、`cobbles`。它的磚縫自己排，跟遊戲的貼圖對不上，所以排列改成跟著貼圖，只收縫的深度、崩邊、磚肩、圓頂和縫裡的沙；青苔和不規則石板沒有搬。
 
@@ -510,6 +587,14 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - 磚的高低差算進「多低」，濕度高一點整片磚面都在水下：只有最低的幾塊才算（`pavingClose`；水泥板完全不算）。
 - 缺角的地方用縫的顏色倍率，看起來像沒缺：那裡的貼圖是磚面，不是縫，要另一個倍率（`pavingClose` 的 `pitColor`）。
 - 乾的時候土塊很好看，一濕就整片淹掉、走遠又乾：近景的高低換算成「多低」不能太大，3 公分的坑濕度 .4 以上才開始有水（`soilClose` 的 `drain`）。
+- 樹根一條條孤立躺在地上，兩頭都斷在空地，像蛇：不是變細就結束，是整條往下沉，沉下去的地方落葉還鼓著，低的邊緣有葉子蓋上去（`woodlandClose`）。
+- 順著雜訊的等值線畫樹根，雜訊幾乎是平的地方攤成一大塊樹皮：坡度小的地方讓它沉下去（`woodlandClose`）。
+- 沒有樹根的地方當成「高度 0 的樹根」，落葉堆之間的低處全被填平，一積水就整片淹：沒有就要當成很深。測試看水是不是只在低處（`woodlandClose`）。
+- 水邊的紋路跟著「這一刻濕不濕」收平，浪一退紋路又冒出來：照離水面多高收（`sandClose` 的 `washed`）。
+- 現算的石頭疊在畫了石頭的貼圖上，兩種石頭混成一團：近處把貼圖讀成平均色（`gravelClose` 給的 `dx`、`dy` 是放大過的）。
+- 小石頭小於像素就拿掉，縫底露出來，中距離暗一圈；拿平均的高度和深淺頂著（`gravelClose`，測試比遠近亮度）。
+- 有土的地方只有近處換成土，走近時地面整塊換顏色：`bare` 遠處也要有，兩邊用同一份分布（`gravelClose`）。
+- 每顆石頭旁的水邊又斜又亮，太陽一照滿地白點：水面夠平才給亮，`water` 取三次方（`gravelClose`）。
 - 雪的風紋離原點幾公里就不見了，近看一片平：方向和寬窄是拿座標去轉、去拉長的，離原點越遠轉動越多，紋路擠到比一個像素還細（tin-apocalypse#1292）。改成把位置往旁邊推幾公尺，推多少跟離原點多遠無關。
 - 雪的閃光照原作的做法，遠一點就一閃一閃：原作靠 TAA 壓。閃光點不可以畫得比一個像素小，變大就照面積變暗，再遠就沒有（`ground` 的 `snowNodes`）。
 - 測試用幾公里的大平面只切兩個三角形，WebGPU 上連純白地面都會微微變動，像是閃爍：地面切細再比，並且拿純白的當對照。
