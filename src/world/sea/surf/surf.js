@@ -19,7 +19,7 @@ export function createSurf(THREE, TSL, { renderer = null, sea, ground, tier = 'a
   if (tier !== 'auto' && tier !== is) console.warn(`partmoor surf: no '${tier}' here (WebGPU, three.js r183 or newer and the sea of createSeaWaves are needed), the sea goes on without breakers`);
   const { uniform, vec3, vec2, float } = TSL, group = new THREE.Group(); group.name = 'surf';
   if (is === 'light') return {
-    tier: is, object: group, seconds: 0, ready: 0, set() { return this; }, setOrigin() {}, update() {}, groundChanged() {}, takeHits: () => [], dispose() {},
+    tier: is, object: group, seconds: 0, ready: 0, settings: o, set() { return this; }, setOrigin() {}, update() {}, groundChanged() {}, takeHits: () => [], dispose() {},
     waves(place) { const w = sea.waves(place), deep = place.waterDepth === undefined || place.waterDepth === Infinity ? float(30) : float(place.waterDepth).toVarying(); return { ...w, lather: vec2(0, 1), glow: float(0), depth: deep, share: float(0), edge: TSL.smoothstep(0, .05, deep), through: deep.max(0).mul(-o.clearness).exp() }; },
     ground: () => ({ wet: float(0), film: float(0), bubbles: float(0), depth: float(0) }),
   };
@@ -57,16 +57,16 @@ export function createSurf(THREE, TSL, { renderer = null, sea, ground, tier = 'a
     groundChanged() { field.reread(); },
     /** Where waves have hit the shore since the last call, a few frames late: [{ x, z, force: kN on a metre of shore, loud: 0..1 }]. A wave is told once where it comes ashore */
     takeHits() { return hits.take(); },
-    waves: water.waves, ground: water.ground, inside: { field, sea, pictures, share, middle, sun, foamAmount, fade: o.fade, clearness: o.clearness },
+    waves: water.waves, ground: water.ground,
     dispose() { flying.dispose(); field.dispose(); pictures.dispose(); group.removeFromParent(); },
   };
   return surf.set({});
 }
 
 /** A square sheet of water with a point on every cell of the surf, and larger and larger cells from there to the horizon: one mesh for surf and sea. Arrays for a BufferGeometry, `spacing` for
- *  waves(). It must lie with its middle on a cell: give surfSheetAt() as its place. rim: cells from the surf to the horizon, far: metres to it */
+ *  waves(). It must lie with its middle on a cell: give surfSheetAt() as its place. rim: cells from the surf to the horizon, far: metres to it. 'light' gets the one of 'phone' */
 export function surfSheet({ tier = 'full', rim = 48, far = 4000 } = {}) {
-  const { cell, cells } = SURF_TIERS[tier], half = (cells - 1) / 2, n = cells + 2 * rim, line = Float32Array.from({ length: n }, (_, i) => { const d = i - (n - 1) / 2, over = Math.max(0, Math.abs(d) - half); return Math.sign(d) * (Math.min(Math.abs(d), half) * cell + over * cell + (far - half * cell - rim * cell) * (over / rim) ** 4); });
+  const { cell, cells } = SURF_TIERS[tier] ?? SURF_TIERS.phone, half = (cells - 1) / 2, n = cells + 2 * rim, line = Float32Array.from({ length: n }, (_, i) => { const d = i - (n - 1) / 2, over = Math.max(0, Math.abs(d) - half); return Math.sign(d) * (Math.min(Math.abs(d), half) * cell + over * cell + (far - half * cell - rim * cell) * (over / rim) ** 4); });
   const position = new Float32Array(n * n * 3), spacing = new Float32Array(n * n), index = new Uint32Array((n - 1) * (n - 1) * 6), wide = i => Math.max(line[Math.min(n - 1, i + 1)] - line[i], line[i] - line[Math.max(0, i - 1)]);
   let k = 0;
   for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
@@ -76,4 +76,4 @@ export function surfSheet({ tier = 'full', rim = 48, far = 4000 } = {}) {
   return { position, spacing, index };
 }
 /** Where to lay the sheet: the cell nearest to the place given to update(). origin: as in setOrigin() */
-export function surfSheetAt(x, z, { tier = 'full', origin = [0, 0] } = {}) { const { cell } = SURF_TIERS[tier]; return [Math.round((x + origin[0]) / cell) * cell - origin[0], Math.round((z + origin[1]) / cell) * cell - origin[1]]; }
+export function surfSheetAt(x, z, { tier = 'full', origin = [0, 0] } = {}) { const { cell } = SURF_TIERS[tier] ?? SURF_TIERS.phone; return [Math.round((x + origin[0]) / cell) * cell - origin[0], Math.round((z + origin[1]) / cell) * cell - origin[1]]; }

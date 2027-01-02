@@ -1,10 +1,8 @@
-// The sums of the surf that need no graphics card: which cells are new when the square moves, when a wave counts as one that has just come ashore, the sheet of water, and what is left
-// of it all where there are no compute shaders. What is drawn is checked in surf.mjs.
+// The sums of the surf that need no graphics card: which cells are new when the square moves, when a wave counts as one that has just come ashore, the sheet of water. What is drawn is checked in surf.mjs.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { SURF, createSurf, surfSheet, surfSheetAt } from '../src/world/sea/surf.js';
+import { surfSheet, surfSheetAt } from '../src/world/sea/surf.js';
 import { DEEP, SURF_TIERS, TICK, forceOf, hitList, loudOf, nextStrip, slotOf } from '../src/world/sea/surf/numbers.js';
 import { frothData, holesData, billowData } from '../src/world/sea/surf/pictures.js';
-import { createSeaWaves, travelWay } from '../src/world/sea/seawaves.js';
 
 test('a cell keeps its slot wherever the square goes, and only the new strip is read', () => {
   const N = 161, most = 4; let at = [-80, -80]; const slots = new Map(), fill = (axis, first, count) => { for (let r = 0; r < count; r++) for (let a = 0; a < N; a++) { const cell = axis ? [at[0] + a, first + r] : [first + r, at[1] + a]; slots.set(slotOf(cell[1], N) * N + slotOf(cell[0], N), cell.join()); } };
@@ -32,6 +30,7 @@ test('the sheet: a point on every cell of the surf, larger cells to the horizon,
   const xs = Array.from({ length: n }, (_, i) => position[i * 3]); assert.ok(xs.every((x, i) => !i || x > xs[i - 1])); assert.ok(Math.abs(xs[0] + 1000) < .01 && Math.abs(xs[n - 1] - 1000) < .01);
   for (let i = 20; i < 180; i++) assert.ok(Math.abs(xs[i + 1] - xs[i] - .4) < 1e-4); assert.ok(spacing[0] > 50 && Math.abs(spacing[100 * n + 100] - .4) < 1e-4);
   for (let t = 0; t < index.length; t += 3 * 977) { const p = k => [position[index[t + k] * 3], position[index[t + k] * 3 + 2]], [a, b, c] = [p(0), p(1), p(2)]; assert.ok((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) > 0); }
+  assert.equal(surfSheet({ tier: 'light' }).index.length, surfSheet({ tier: 'phone' }).index.length, 'a game that fell back to the plain sea still has a sheet'); assert.deepEqual(surfSheetAt(1, 1, { tier: 'light' }), surfSheetAt(1, 1, { tier: 'phone' }));
   const [x, z] = surfSheetAt(10.13, -3.9, { tier: 'phone', origin: [1000.1, 7] }); assert.ok(Math.abs(((x + 1000.1) / .4) % 1 - Math.round(((x + 1000.1) / .4) % 1)) < 1e-6 && Math.abs(x - 10.13) <= .2 && Math.abs(z + 3.9) <= .2);
 });
 test('the pictures: holes and bubbles, none of them empty', () => {
