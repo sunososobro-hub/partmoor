@@ -60,8 +60,8 @@ export const INDOOR_REFLECT = {
     foot: 1.2, footHeight: .35, hand: .6, handHeight: [1.15, .35],   // more of it along the floor, and where hands reach: [middle, half as wide]
   },
   floor: { taps: { high: 3, low: 1 }, tint: [1, 1, 1], haze: .02, spread: .04, facing: .06, grazing: .6, strength: 1, wear: .6, wearSize: 2.6 },   // facing, grazing: share mirrored looking straight down, and along it
-  // pbrReflect. taps 2: blurred the way three.js blurs scene.environment; 1: one look into the room, coarser and with nothing more on the graphics card
-  pbr: { taps: { high: 2, low: 1 }, tint: [1, 1, 1], strength: 1, ambient: 0 },   // ambient: how much the room also lights what is not metal, in place of scene.environment
+  // pbrReflect: blurred the way three.js blurs scene.environment, the same at 'high' and 'low' (one read of two sizes is all it is)
+  pbr: { tint: [1, 1, 1], strength: 1, ambient: 0 },   // ambient: how much the room also lights what is not metal, in place of scene.environment
 };
 
 /**
@@ -180,7 +180,7 @@ export function indoorReflectNodes(TSL) {
     }
     return sum.div(all);
   };
-  const pick = (kind, options) => { const o = { quality: INDOOR_REFLECT.quality, ...INDOOR_REFLECT[kind], ...options }; if (o.quality !== 'off' && !(typeof o.taps === 'number' ? o.taps : o.taps[o.quality])) throw new Error(`${kind}: no quality ${o.quality}`); return o; };
+  const pick = (kind, options) => { const o = { quality: INDOOR_REFLECT.quality, ...INDOOR_REFLECT[kind], ...options }; if (o.quality !== 'off' && !(typeof o.taps === 'number' ? o.taps : o.taps ? o.taps[o.quality] : o.quality === 'high' || o.quality === 'low')) throw new Error(`${kind}: no quality ${o.quality}`); return o; };
   const off = (o, probe) => o.quality === 'off' || o.strength === 0 || !probe, often = o => typeof o.taps === 'number' ? o.taps : o.taps[o.quality];
 
   function brushedSteel({ probe, picture, grain = 'level', place, normal = normalWorldGeometry.mul(faceDirection), height, color = vec3(1) } = {}, options) {
@@ -218,10 +218,9 @@ export function indoorReflectNodes(TSL) {
   }
   function pbrReflect({ probe, normal = TSL.normalWorld, emissive = TSL.materialEmissive } = {}, options) {
     const o = pick('pbr', options); if (off(o, probe)) return {};
-    const { roughness, metalness, diffuseColor, specularColor, specularColorBlended, diffuseContribution, pmremTexture, vec4, exp2 } = TSL, soft = often(o) > 1 && !!pmremTexture;
+    const { roughness, metalness, diffuseColor, specularColor, specularColorBlended, diffuseContribution, pmremTexture, vec4, exp2 } = TSL;
     // the room along a direction, as blurred as `rough` makes it
     const look = (direction, rough) => {
-      if (!soft) return roomLook(probe, { direction, cone: rough.mul(rough).mul(.8) });
       const { far, to } = meet(probe, positionWorld, direction);
       return pmremTexture(probe.texture, to.normalize(), rough.mul(far.div(to.length().max(.05)).clamp(.2, 1).sqrt()));   // sharper close to what is mirrored
     };

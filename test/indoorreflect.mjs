@@ -101,10 +101,9 @@ try { for (const [name, how, view] of RUNS) {
     assert.ok(paint.down[0] > .02 && paint.down[0] < .06 && paint.along[0] > paint.down[0] * 6, 'not metal: little straight down, much along it ' + says);
     assert.ok(rough.along[0] < paint.along[0] * .6 && rough.down[0] < .06, 'rough paint does not flare up at a slant ' + says);
     assert.ok([.8, .4, .2].every((c, i) => metal.down[i] > c * .88 && metal.down[i] <= c) && metal.down[0] > paint.down[0] * 12 && metal.along[0] >= metal.down[0] * .9, 'metal: strong and its own colour ' + says);
-    const far = q === 'high' ? 1.5 : 1.3; assert.ok(o.blur[q][0] > o.blur[q][1] * 1.5 && o.blur[q][1] > o.blur[q][2] * far,   // low stops at the coarsest size of the picture
-       `${q}: rougher is more blurred: ${o.blur[q]}`);
+    assert.ok(o.blur[q][0] > o.blur[q][1] * 1.5 && o.blur[q][1] > o.blur[q][2] * 1.5, `${q}: rougher is more blurred: ${o.blur[q]}`);
   }
-  assert.deepEqual(o.pbr.off, [true, true, true], 'pbrReflect switched off is the shader it was'); assert.ok([1, 2].includes(o.pbr.reads.high) && o.pbr.reads.low === 1, 'reads written in the shader (r188 writes the two blurred sizes of high as one call used twice, r183 as two): ' + JSON.stringify(o.pbr.reads));
+  assert.deepEqual(o.pbr.off, [true, true, true], 'pbrReflect switched off is the shader it was'); assert.ok([1, 2].includes(o.pbr.reads.high) && o.pbr.reads.low === o.pbr.reads.high, 'reads written in the shader (r188 writes the two blurred sizes as one call used twice, r183 as two): ' + JSON.stringify(o.pbr.reads));
   for (const k of ['down', 'along']) o.much.maps[k].forEach((v, i) => assert.ok(Math.abs(v - o.much.numbers[k][i]) < .02, 'maps count as the numbers do: ' + JSON.stringify([o.much.maps, o.much.numbers])));
   assert.ok(o.much.own[0] > 1.9 && o.much.own[1] < .2, 'what the material gives off stays: ' + o.much.own); assert.ok(o.much.lit[0] > .45 && o.much.lit[0] < .62, 'ambient lights what is not metal: ' + o.much.lit);
   assert.ok(o.much.again[2] > .7 && o.much.again[0] < .05, 'taken again: ' + o.much.again);
