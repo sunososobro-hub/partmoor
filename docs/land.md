@@ -306,6 +306,43 @@ const track = trackClose({ ...ground, run, grit, view, sun, wetness }, { quality
 
   手機多一成以內。**電腦版不便宜**（走路約 2.2 倍，低頭整片都是田 3.3 倍；比的是只有一張貼圖的地面，遊戲裡比例會小）：先在弱的內顯量過；要省就 `drills: 0`、`fade` 調小，或直接用 `low`。第一次編譯加畫一張（毫秒，WebGL 2）：沒有近景 130 到 250、`low` 190 到 360、`high` 約 1180；WebGPU `high` 約 2800。電腦版要排進預熱。
 - 看 `demo/field-close.html`（`?kind=a|b|c|track`、`?view=near|low|eye`、`?look=old|high|low`、`?wet=.5`、`?marks`、`?turn=.3`、`?walk`）。左：遊戲現在的貼圖，中：這個，右：GroundsJS 原版。![三格](../demo/field-close-compare.jpg) 右欄由 GroundsJS 的程式算出（© 2026 [Max Liebscher](https://github.com/maxliebscher/GroundsJS)），未裁切。積水、踩痕、三種田：![一起開](../demo/field-close-with.jpg) 手機直拿、橫拿（`low`，左邊沒有近景）：![直拿](../demo/field-close-portrait.jpg) ![橫拿](../demo/field-close-landscape.jpg)
+
+### 路磚和石板的近景（`pavingClose`，選配）
+
+鏡頭附近的鋪面：磚縫有深度、裡面有沙土；一塊高一塊低、微微傾斜；有的缺角（露出沙）、有的崩邊；石面有細顆粒。走遠淡回遊戲原本的貼圖。不呼叫就不進著色器，畫面不變。跟水泥、土的近景同一套引擎、同一張顆粒圖。
+
+```js
+const { pavingClose } = Partmoor.pavingNodes(TSL, kit);                                  // kit = groundNodes(TSL)；grit 用水泥那一張
+const stones = 10;                                                                       // 貼圖一張橫直各幾塊磚
+const gx = dFdx(uv), gy = dFdy(uv);                                                      // 先算好：位置推過以後再算會在磚縫邊出現亮線
+const close = pavingClose({ ...ground, tile: uv.mul(stones), grit, view: 地面指向鏡頭的單位向量, sun: 朝太陽的單位向量, wetness, cover: 積雪 }, { quality, size: [.16, .16] });
+const place = close.tile.div(stones), read = map => texture(map, place).grad(gx, gy);    // 貼圖改讀這裡
+color.mulAssign(close.color); color.mulAssign(mix(1, close.lit, 晴天 * .75));            // lit：曬不曬得到；能只乘在太陽光上更好
+貼圖的法線.xy.mulAssign(close.near.oneMinus());                                           // 近處的縫已經有高低，貼圖自己畫的斜邊要收掉
+normal = 再往 -close.slope 倒；roughness = mix(原本.add(close.roughness), Partmoor.PAVING.waterRoughness, close.water);
+```
+
+- **磚縫對齊貼圖**：`tile` 是「第幾塊」，整數的地方就是縫。貼圖是整齊方格就一定對得上，走遠淡回貼圖時縫不會跳。貼圖沿路轉向、翻面都可以，方向自己從前後像素算；遊戲知道方向就給 `tileWay`（`tile` 第一個數往哪邊長大），離原點遠的時候比較穩。不給 `tile` 就照 `at`、`turn`、`size` 自己排。
+- **貼圖不是整齊方格**（人字鋪、不規則石板）就不要用這個，兩邊的縫會疊在一起。
+- **數字在 `Partmoor.PAVING`**：`gap` `gapDepth` `bevel`（縫的半寬、深、磚肩）、`sand`（縫裡的沙多滿）、`step`（一塊比一塊最多高多少，也管傾斜）、`uneven`（縫寬窄不一）、`crown`（石頂多圓，小石塊用）、`corner` `cornerSize`（幾成缺角、多大）、`chip` `chipSize` `chipDepth`（崩邊）、`tone`（一塊一塊深淺差多少）。`step`、`corner`、`chip`、`uneven`、`crown`、`grain`、`tone` 寫死 0 就不進著色器。
+- **顏色是倍率**：`gapColor` 乘在貼圖畫了縫的地方（貼圖的縫本來就暗，所以接近 1）；`pitColor` 乘在貼圖畫的是磚面、其實已經缺掉的地方。換貼圖要看這兩個。
+- **石板、小石塊**的建議數字在 `demo/paving-close.html` 的 `KINDS`。小石塊（一塊石板再切 4×6 顆）要配有同樣縫的貼圖：拿大石板的貼圖來切，走遠會從小石塊變回大石板。
+- **積水**先積在縫和缺角裡，濕度約 .45 起；很濕時最低的幾塊磚上有一灘。雪或落葉給 `cover`，六成以上就完全沒有。踩痕、草不影響磚。
+- **地面網格還是平的**：最高的磚跟網格一樣高，最低的低 `step`（9 公釐），腳看起來懸空就調小。**`at` 離原點不要超過 4 公里左右**。
+- **手機**：`quality: 'low'` 不往視線方向找、沒有縫裡的影子、沒有崩邊，只在縫邊讀一次圖。缺的是哪幾個角跟電腦版不一樣。圖用 `createConcreteGrit(THREE, { size: 256, quick: true })`。
+- **代價**（軟體繪圖，只能互相比；**真手機、真顯示卡未實測**）。讀圖次數（每個像素）：`high` 石面中間 4 次、縫邊 7 次；`low` 縫邊 1 次、石面 0 次。顯示卡記憶體：跟水泥近景共用一張（512 的 2.8 MB、256 的 .7 MB），沒有多的圖、不多一次繪製。每格毫秒，沒有／有近景；「沒有」照遊戲的畫法（顏色、法線、粗糙度三張圖加髒污）；「低頭」是整個畫面都是磚（最壞），「走路」是站著往前看：
+
+| | 路磚低頭 | 路磚走路 | 石板低頭 | 石板走路 |
+|---|---|---|---|---|
+| 390×844 `low` WebGL 2 | 57／62 | 53／57 | 56／57 | 52／54 |
+| 844×390 `low` WebGL 2 | 63／66 | 66／67 | 55／58 | 68／70 |
+| 390×844 `low` WebGPU | 194／210 | 201／212 | 189／202 | 195／208 |
+| 844×390 `low` WebGPU | 208／215 | 271／272 | 195／208 | 251／257 |
+| 1000×600 `high` WebGL 2 | 103／217 | 107／149 | 93／177 | 104／147 |
+| 1000×600 `high` WebGPU | 368／838 | 419／652 | 325／702 | 471／829 |
+
+  手機多 1% 到 9%。電腦版不便宜（低頭 1.9 到 2.3 倍，走路 1.4 到 1.8 倍），先在弱的內顯量過；省一點就把 `fade` 調小。整支地面著色器第一次編譯加畫一張（毫秒，WebGL 2／WebGPU）：沒有近景 58／227、`low` 77／252、`high` 138／420。電腦版要排進預熱。
+- 看 `demo/paving-close.html`（`?kind=pavers|slabs|setts`、`?view=near|low|eye`、`?look=old|high|low`、`?wet=.6`、`?snow=.5`、`?turned=.7`、`?walk`）。左：遊戲現在的貼圖，中：這個，右：GroundsJS 原版。![三格](../demo/paving-close-compare.jpg) 右欄由 GroundsJS 的程式算出（© 2026 [Max Liebscher](https://github.com/maxliebscher/GroundsJS)），未裁切。積水、貼圖轉向、薄雪：![一起開](../demo/paving-close-with.jpg) 手機直拿、橫拿（`low`，左邊或上面沒有近景）：![直拿](../demo/paving-close-portrait.jpg) ![橫拿](../demo/paving-close-landscape.jpg)
 - 改寫自 GroundsJS（Apache-2.0），規矩跟水泥近景一樣：衍生物不可以放進 meshmoor。
 
 ### 怎麼加一種新地面（近景）
@@ -433,6 +470,7 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - 水泥近景（2027-01）：改寫 [GroundsJS](https://github.com/maxliebscher/GroundsJS)（Apache-2.0，commit `8313d356`）的板縫、崩邊、缺角、石子和視差搜尋。不整包引入：它先把一塊約 40 公尺的地烘成圖、把網格壓低，不能無限延伸；node 版還是實驗，沒有手機數據。這裡每個像素照公尺現算，縫用 `concrete` 原本的縫。
 - 土近景（2027-01）：同一個來源的 `tilth`、`rammedEarth`、`crackedClay`。它的乾裂泥片是烘出來的圖加上翹起的網格，散落的石子是模型；這裡泥片每個像素現算，只收得到畫面裡的起伏，整塊掀起來的泥片和石子模型沒有搬。
 - 農田和車痕近景（2027-01）：同一個來源 `country.js` 的 `field`、兩條輪溝和 `cart-track.js`。它的犁溝是真的把網格壓低、土塊是一顆顆模型；這裡只在像素上算，沒有模型。遠處不用它的 `furrows.js`：遊戲的貼圖已經有條紋。
+- 路磚近景（2027-01）：同一個來源的 `pavers`、`clinker`、`cobbles`。它的磚縫自己排，跟遊戲的貼圖對不上，所以排列改成跟著貼圖，只收縫的深度、崩邊、磚肩、圓頂和縫裡的沙；青苔和不規則石板沒有搬。
 
 ## 已經踩過的坑
 
@@ -469,6 +507,8 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - 低的板整塊積水，走遠又乾掉：板的高低只拿來畫，積水只看縫和崩掉的地方（`concreteClose`）。
 - 乾裂的縫每往視線方向走一步就重找一次最近的泥片，太貴；只記最近兩片，三條縫交會的地方會斷一截。記最近三片，兩兩比距離，走幾公分都對（`soilClose`）。
 - 比例直接拿去比雜訊，給 .25 實際只有 1% 的地：雜訊大多擠在中間，要照它的分布彎一下；測試量 0、.25、.5、.75、1 各佔多少（`soilClose`）。
+- 磚的高低差算進「多低」，濕度高一點整片磚面都在水下：只有最低的幾塊才算（`pavingClose`；水泥板完全不算）。
+- 缺角的地方用縫的顏色倍率，看起來像沒缺：那裡的貼圖是磚面，不是縫，要另一個倍率（`pavingClose` 的 `pitColor`）。
 - 乾的時候土塊很好看，一濕就整片淹掉、走遠又乾：近景的高低換算成「多低」不能太大，3 公分的坑濕度 .4 以上才開始有水（`soilClose` 的 `drain`）。
 - 雪的風紋離原點幾公里就不見了，近看一片平：方向和寬窄是拿座標去轉、去拉長的，離原點越遠轉動越多，紋路擠到比一個像素還細（tin-apocalypse#1292）。改成把位置往旁邊推幾公尺，推多少跟離原點多遠無關。
 - 雪的閃光照原作的做法，遠一點就一閃一閃：原作靠 TAA 壓。閃光點不可以畫得比一個像素小，變大就照面積變暗，再遠就沒有（`ground` 的 `snowNodes`）。
