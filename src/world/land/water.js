@@ -417,7 +417,7 @@ export function clearWaterNodes(TSL) {
   };
 
   const surface = ({ picture, at, time, toEye, sky, strength = 1, flow = [0, 0], slope = 0, shore = 1000, clip = true, depth: drawn, behind, waves, toSun }, look = {}) => {
-    const o = { ...CLEAR_WATER, ...look }, open = !!(waves?.crest && o.offshore !== 0), much = float(o.offshore), gale = open ? vec3(waves.blow).z.clamp(0, 1).mul(.75).add(.25).mul(much).toVar() : null, p = vec2(at).toVar(), t = float(time), bank = float(shore).toVar(), steep = float(slope).max(0).toVar(), run = pair(flow).toVar();
+    const o = { ...CLEAR_WATER, ...look }, open = !!(waves?.crest && o.offshore !== 0), much = float(o.offshore), gale = open ? vec3(waves.blow).z.clamp(0, 1).mul(.55).add(.45).mul(much).toVar() : null, p = vec2(at).toVar(), t = float(time), bank = float(shore).toVar(), steep = float(slope).max(0).toVar(), run = pair(flow).toVar();
     if (clip) Discard(bank.lessThan(0));
     const pixel = fwidth(p).length().toVar(), way = vec3(toEye), away = way.length().toVar(), V = way.div(away.max(.01)).toVar();
     const strongest = run.length().toVar(), current = smoothstep(.03, .5, strongest).toVar();
@@ -501,7 +501,7 @@ export function clearWaterNodes(TSL) {
         // the lower down, the less of the sky is seen past the other waves
         light = light.mul(low.mul(.8).oneMinus()).mul(gale.mul(-.25).add(1));
         // daylight through the thin top of a wave, most of it against the sun; and water full of air glows with it
-        const top = smoothstep(.15, 1.25, high.add(side.mul(.5))).toVar(), against = toSun ? V.dot(vec3(toSun)).negate().max(0).pow(2).mul(1.6).add(.5) : float(.8);
+        const top = smoothstep(.05, 1.1, high.add(side.mul(.5))).toVar(), against = toSun ? V.dot(vec3(toSun)).negate().max(0).pow(2).mul(1.6).add(.5) : float(.8);
         const body = top.mul(smoothstep(.04, .5, tilt.length())).mul(against).mul(.26).mul(o.crestLight).add(float(waves.film).mul(.16)).add(float(waves.foam).clamp(0, 1).mul(.16));
         light = light.add(tint(o.lit).pow(2.2).mul(vec3(sky.horizon)).mul(body).mul(mirror.oneMinus()).mul(foam.oneMinus()).mul(much));
       }

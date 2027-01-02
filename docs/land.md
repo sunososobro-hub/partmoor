@@ -61,6 +61,8 @@ color.mulAssign(groundGrime(place.at, .8, { size: 1.5 }));   // 公尺
 
 高地的明暗塑形可另外使用 `groundRelief(TSL, {slope, sun, height, distance}, profile)`。坡度是世界 x/z 的升高／水平距離，sun 是朝向太陽的單位向量；profile 由遊戲提供 `heightRange`、`distanceRange`、`daylightRange`、`contrast`、`maxShade`、`maxLight`。若地形頂點本來就有坡度，在頂點計算並插值，將回傳值乘到最終線性漫反射顏色（建成區可再淡出）。平地、正午直射、近距離及夜間回到 1；不查新貼圖、不改幾何或覆蓋率，不是真正的遠山投影。
 
+外海大浪的樣子（白沫、浪谷明暗、浪頭透光）是 `offshore`，要搭 `seawaves`：[sea.md](sea.md#外海的樣子白沫明暗顏色streaks-加-offshore)。
+
 ### 石頭邊的泡沫、倒映岸上的東西（`clearWaterNodes` 可選）
 
 ```js

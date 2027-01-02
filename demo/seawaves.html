@@ -28,7 +28,7 @@ put(new THREE.BoxGeometry(PIER.w, 8, PIER.d), lit('#a5a299'), PIER.x, PIER.top -
 const buoy = new THREE.Group(); buoy.add(new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, .7, 24), lit('#d8481f')), new THREE.Mesh(new THREE.CylinderGeometry(.12, .35, 2.4, 12).translate(0, 1.4, 0), lit('#f0efe8'))); scene.add(buoy);
 
 const SEAS = [{ windSpeed: 2.5, swellHeight: .3, swellPeriod: 7 }, { windSpeed: 7, swellHeight: 1.8, swellPeriod: 8.8 }, { windSpeed: 15, swellHeight: 3.5, swellPeriod: 11 }];
-const fresh = q.get('look') !== '0'; SEAS.forEach((s, i) => { s.foam = fresh && i === 1 ? 2.5 : 1; });   // 中浪多幾朵白浪才有精神
+const fresh = q.get('look') !== '0'; SEAS.forEach((s, i) => { s.foam = fresh && i === 1 ? 6 : 1; });   // 中浪多幾朵白浪才有精神
 const sea = createSeaWaves(THREE, TSL, { renderer, streaks: fresh ? 1 : 0, tier: q.get('tier') || (phone ? 'light' : 'auto'), windFrom: 300, swellFrom: 330, ...SEAS[+(q.get('sea') || 1)] });
 const picture = new THREE.DataTexture(rippleNoise(256), 256, 256, THREE.RGBAFormat); picture.wrapS = picture.wrapT = THREE.RepeatWrapping; picture.magFilter = THREE.LinearFilter; picture.minFilter = THREE.LinearMipmapLinearFilter; picture.generateMipmaps = true; picture.anisotropy = 4; picture.needsUpdate = true;
 const sheet = seaSheet({ around: phone ? 96 : 200, far: 7000, near: phone ? .6 : .35 }), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(sheet.position, 3)); g.setAttribute('spacing', new THREE.BufferAttribute(sheet.spacing, 1)); g.setIndex(new THREE.BufferAttribute(sheet.index, 1));
