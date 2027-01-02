@@ -97,11 +97,11 @@ export function gravelNodes(TSL, { groundHash }) {
       const uv = at.div(size).toVar(), broad = read(1, uv, .31, .8, .6).toVar();
       const much = there, stay = sparse ? much.mul(1.45).sub(.4).toVar() : float(1), bed = sparse ? much.oneMinus().mul(.26).add(.06).toVar() : float(.04);
       // small ones smaller than the pixel: only how high and how pale they are on average
-      const fine = little ? smoothstep(cell.mul(.07), cell.mul(.2), pixel).oneMinus().toVar() : null;
+      const fine = little ? smoothstep(cell.mul(.12), cell.mul(.36), pixel).oneMinus().toVar() : null;
       const sway = vec2(broad.y.sub(.47), broad.z.sub(.54)).toVar(), bent = run.div(cell).add(sway).toVar();
       const usual = (sparse ? stay.oneMinus().mul(-.8).add(.3) : float(.3)).toVar();
       const plain = () => {
-        const s = heap(bent, stay).toVar(), k = float(.031).div(cell), n = read(0, uv, k).toVar(), h = s.x.mul(up).toVar(), chips = bed.add(n.w.mul(.9).mul(much)).mul(depth).toVar(), over = smoothstep(-.0012, .0012, h.sub(chips)).toVar();
+        const s = heap(bent, stay).toVar(), k = float(o.broken ? .044 : .031).div(cell), n = read(0, uv, k).toVar(), h = s.x.mul(up).toVar(), chips = bed.add(n.w.mul(.9).mul(much)).mul(depth).toVar(), over = smoothstep(-.0012, .0012, h.sub(chips)).toVar();
         const rise = mix(n.yz.sub(.5).mul(much.mul(2.4)), s.yz.mul(steep), over).mul(hold).toVar(); rise.mulAssign(float(1.1).div(rise.length().max(1e-4)).min(1));
         return { down: depth.sub(h.max(chips)).clamp(0, depth).mul(hold), rise, tone: mix(smoothstep(.2, .75, n.x), s.w, over), over: sparse ? over.max(smoothstep(.05, .25, n.w).mul(smoothstep(.3, .7, much))) : over, grain: n };
       };
