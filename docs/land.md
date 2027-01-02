@@ -419,6 +419,43 @@ normal = 再往 -close.slope 倒；roughness = mix(原本.add(close.roughness), 
 - 看 `demo/paving-close.html`（`?kind=pavers|slabs|setts`、`?view=near|low|eye`、`?look=old|high|low`、`?wet=.6`、`?snow=.5`、`?turned=.7`、`?walk`）。左：遊戲現在的貼圖，中：這個，右：GroundsJS 原版。![三格](../demo/paving-close-compare.jpg) 右欄由 GroundsJS 的程式算出（© 2026 [Max Liebscher](https://github.com/maxliebscher/GroundsJS)），未裁切。積水、貼圖轉向、薄雪：![一起開](../demo/paving-close-with.jpg) 手機直拿、橫拿（`low`，左邊或上面沒有近景）：![直拿](../demo/paving-close-portrait.jpg) ![橫拿](../demo/paving-close-landscape.jpg)
 - 改寫自 GroundsJS（Apache-2.0），規矩跟水泥近景一樣：衍生物不可以放進 meshmoor。
 
+### 柏油的近景（`asphaltClose`，選配）
+
+鏡頭附近的柏油：輪子常壓的地方龜裂，碎片高低不一、再裂成小塊；坑洞有斜壁、底下露出級配石子，坑邊也裂開；補丁比路面高一點或陷下去，邊上一條封邊；石子一顆顆，輪跡上比較平。路面漆跟著裂開，坑裡沒有漆。走遠淡回遊戲原本的柏油。不呼叫就不進著色器，畫面不變。跟水泥、土的近景同一套引擎、同一張顆粒圖。
+
+```js
+const { asphaltClose } = Partmoor.asphaltNodes(TSL, kit);                                // kit = groundNodes(TSL)；grit 用水泥那一張
+const close = asphaltClose({ ...ground, grit, view: 地面指向鏡頭的單位向量, sun: 朝太陽的單位向量, wetness, cover: 積雪, road: vec2(離左邊幾公尺, 沿路幾公尺), seed: 這條街的號碼 }, { quality, lane: 3 });
+const here = { ...ground, at: close.at };                                                // 顆粒貼圖照這個位置讀
+color.mulAssign(close.color); color.mulAssign(mix(1, close.lit, 晴天 * .75));            // lit：曬不曬得到；能只乘在太陽光上更好
+漆的位置用 close.road 算，強度.mulAssign(close.paint);                                   // 標線跟著裂、不浮在洞上
+貼圖的凹凸.mulAssign(close.water.oneMinus()); normal = 再往 -close.slope 倒；roughness = mix(原本.add(close.roughness), Partmoor.ASPHALT.waterRoughness, close.water);
+```
+
+- **沿路走**：給 `road` 就照車道（`lane` 公尺寬）排坑洞和補丁，輪跡離車道中線 `wheel` 公尺；彎路也對，方向自己從前後像素算。停車場、空地不給 `road`，坑洞和補丁照 `at`、`turn` 散開，沒有輪跡。
+- **跟遊戲自己的舊化一起開，不畫兩次**（給了哪個，這裡就不再自己排哪個）：
+  - `track`：輪跡 0 到 1。
+  - `tired`：哪裡龜裂，0 到 1。遊戲自己畫的那些裂紋在 `tired` 大於 0 的地方乘 `close.near.oneMinus()`，走近換成這裡有深度的，走遠換回來。
+  - `mend: { edge, way, fresh }`：離補丁邊幾公尺（裡面是負的）、往哪邊變大（單位向量，跟 `road` 同一個座標）、多新。顏色和柏油膏仍由遊戲畫，這裡只加高低。
+  - 坑洞遊戲沒有，這裡排；走遠還看得到一塊深色（`far`），不會走到跟前才冒出來。
+- **另外畫的漆**（斑馬線、紅線是另一片網格）：同一組 `at`、`seed`、`look` 再呼叫一次，只用 `paint`；那片網格也要有同樣的 `road`，坑洞才會在同一個地方。拿不到 `road` 就先不要接，不然裂的地方對不上。
+- **比例**：`cracked`（佔多少地）、`holes`（幾成的格子有坑，一格長 `holeEvery` 公尺、寬一個車道）、`mends`（同上，`mendEvery`）。寫死 0 就不進著色器。
+- **其他數字在 `Partmoor.ASPHALT`**：`plate` `crackWidth` `crackDepth` `sink`（碎片多大、半條縫多寬、多深、碎片最多陷多少）、`fine`（小裂）、`holeSize` `holeDepth`（最大的坑半寬、最深）、`mendStep` `seal`（補丁高低、封邊半寬）、`polish`（輪子把石子磨平幾成）、`flakes`（漆掉多少）。顏色都是倍率，預設調成近處跟遠處一樣亮（平均差 3% 內）。
+- **積水**先積在坑洞，再來是裂縫，濕度約 .2 起，最深的先有；輪跡的水膜、整片濕了變暗照遊戲原本的，兩邊的水取大的。遊戲知道哪裡低就給 `low`。
+- **地面網格還是平的**：坑洞看起來最深 `holeDepth`（5 公分），腳和輪子會踩在原本的高度；看起來懸空就把 `holeDepth`、`holes` 調小。**`at` 離原點不要超過 4 公里左右**。草和踩痕不影響柏油。
+- **手機**：`quality: 'low'` 不往視線方向找、沒有小裂和影子；好好的路面直接用遊戲的貼圖，只有破的地方才讀圖。坑洞的位置跟電腦版一樣，龜裂的位置不一樣（給 `tired` 就一樣）。建議 `mends: 0`、不給 `mend`，補丁留給遊戲畫。圖用 `createConcreteGrit(THREE, { size: 256, quick: true })`。
+- **代價**（軟體繪圖，只能互相比；**真手機、真顯示卡未實測**）。讀圖次數（每個像素）：`high` 好的路面 6 次、裂縫和坑邊最多約 28 次；`low` 好的路面 0 次、破的地方 1 次、坑底 2 次。顯示卡記憶體：跟水泥近景共用一張（512 的 2.8 MB、256 的 .7 MB），沒有多的圖、不多一次繪製。每格毫秒，沒有／有近景；「沒有」是 tin-apocalypse 現在的柏油（含它的舊化）；「低頭」是 .95 公尺高往下看、整個畫面都是路，「對著坑」是站著低頭正對一個坑：
+
+| | 低頭 | 走路 | 對著坑 |
+|---|---|---|---|
+| 390×844 `low` WebGL 2 | 149／150 | 100／103 | 153／167 |
+| 844×390 `low` WebGL 2 | 141／148 | 112／116 | 146／156 |
+| 1000×600 `high` WebGL 2 | 328／520 | 244／354 | 321／562 |
+
+  WebGPU 量的時候機器忽快忽慢，改比同一輪的前後兩張：手機直拿多 6% 到 9%，橫拿 6% 到 13%（量三次，同一個鏡頭 5% 到 13% 都出現過）；電腦版走路多四成、低頭六成、對著坑 1.3 倍。電腦版不便宜，先在弱的內顯量過；省一點就把 `fine` 給 0、`fade` 調小。著色器第一次編譯加畫一張，比沒有近景多（毫秒，WebGL 2／WebGPU）：`low` 約 30／150，`high` 約 950／1300。**電腦版一定要排進預熱。**
+- 看 `demo/asphalt-close.html`（`?view=near|low|eye`、`?look=old|high|low`、`?wet=.5`、`?cover=.5`、`?bend`、`?yard`、`?x=` `?z=`、`?walk`；`?wear=網址` 接遊戲自己的舊化）。左：遊戲現在的柏油，中：加上這個，右：GroundsJS 原版。![三格](../demo/asphalt-close-compare.jpg) 右欄由 GroundsJS 的程式算出（© 2026 [Max Liebscher](https://github.com/maxliebscher/GroundsJS)），未裁切。積水、補丁、彎路、停車場、被蓋住：![一起開](../demo/asphalt-close-with.jpg) 手機直拿、橫拿（`low`）：![直拿](../demo/asphalt-close-portrait.jpg) ![橫拿](../demo/asphalt-close-landscape.jpg)
+- 改寫自 GroundsJS（Apache-2.0），規矩跟水泥近景一樣：衍生物不可以放進 meshmoor。
+
 ### 怎麼加一種新地面（近景）
 
 引擎只有一份，`src/world/land/concrete/closeup.js`：往視線方向找高低、自我遮蔽、坡度、讀顆粒圖、遠處淡出、被蓋住就收掉。一種地面只寫一個配方檔，回答「這一點低多少、是什麼顏色」。照著 `soil.js` 抄最快。
@@ -559,6 +596,7 @@ const groups = await forest.add(more, object => warmup.prepare(object));        
 - 碎石、道碴近景（2027-01）：同一個來源的 `ballast`、`pebbles`、`gravel`。`gravel` 靠它的貼圖，不收；另外兩個是烘出來的圖加石頭模型，這裡每顆石頭每個像素現算，沒有圖也沒有模型，所以堆得比較滿，但沒有整顆高出地面的石頭。
 - 農田和車痕近景（2027-01）：同一個來源 `country.js` 的 `field`、兩條輪溝和 `cart-track.js`。它的犁溝是真的把網格壓低、土塊是一顆顆模型；這裡只在像素上算，沒有模型。遠處不用它的 `furrows.js`：遊戲的貼圖已經有條紋。
 - 路磚近景（2027-01）：同一個來源的 `pavers`、`clinker`、`cobbles`。它的磚縫自己排，跟遊戲的貼圖對不上，所以排列改成跟著貼圖，只收縫的深度、崩邊、磚肩、圓頂和縫裡的沙；青苔和不規則石板沒有搬。
+- 柏油近景（2027-01）：同一個來源的 `brokenAsphalt`、`roadAsphalt`、`asphalt`。它是一塊固定的地，坑、補丁、人孔各一個，網格真的壓低；這裡照比例撒在任意長的路上，每個像素現算。人孔蓋、水溝蓋、路緣和散落的碎石模型沒有搬。
 
 ## 已經踩過的坑
 
@@ -614,3 +652,6 @@ const groups = await forest.add(more, object => warmup.prepare(object));        
 - 田的貼圖已經有條紋，近景自己再畫一套條距，走近條會跳位、兩套疊在一起：近景吃遊戲給的 `run`，條距和最高處照貼圖量（`fieldClose`）。
 - 溝深以後還用土的 `drain`，一點雨就把土壟頂一起淹掉：越深 `drain` 要越小（`fieldClose`）。
 - 手機上幾個 `sin` 就佔掉畫格的半成，一次讀圖約 7%：大片的起伏改用折線做的波，土塊改讀現成的圖（`fieldClose` 的 `low`）。
+- 沒有裂的地方整片變暗：沒叫裂片去找，距離是 0 除以 0，有的顯示卡當成「就在縫上」。用 `plates` 的地方，開口一定要乘上「這裡有沒有要」（`asphaltClose`）。
+- 一個算式在兩個 `If()` 裡都用到，只在第一個裡面算了，另一個拿到沒算過的值：兩邊要用的先在外面 `toVar()`（`asphaltClose`）。
+- 坑洞走到跟前才冒出來：大的形狀不能跟裂縫一起淡掉，遠一點先畫成一塊深色；漆也要照同一個比例淡，不然淡出那一段坑裡浮著漆（`asphaltClose` 的 `far`）。
