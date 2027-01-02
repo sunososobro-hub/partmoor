@@ -13,8 +13,8 @@ import { poolsOf } from './water.js';
 export const WOODLAND = {
   quality: 'high',                                          // 'low' (phones): no search along the line of sight, no shade
   turn: 0, fade: [.006, .034], grainSize: .5,               // as in CONCRETE.close
-  roots: .65, rootWidth: .14, rootHeight: .05, rootEvery: 1.3,   // what share of their length roots lie open; how wide and how high the thickest are; about so far from one to the next
-  thin: .45,                                                 // thinner roots that run across the thick ones: how much of them lies open
+  roots: .6, rootWidth: .14, rootHeight: .05, rootEvery: 2.3,   // what share of their length roots lie open, the rest is under earth and leaves; how wide and how high the thickest are; about so far from one to the next
+  thin: .35,                                                 // thinner roots that run across the thick ones: how much of them lies open
   rootColor: [2.3, 1.75, 2.4], barkDark: .5, moss: .3, mossColor: [1.15, 1.4, .9],   // bark; how much darker its furrows are; what share of the bark is mossy
   litter: .03, litterSize: .2,                             // how high the litter has drifted, and how wide such a heap is
   leaves: .75, leafSize: .085,                              // what share of the ground has single leaves on it, and how long a large one is
@@ -56,16 +56,16 @@ export function woodlandNodes(TSL, { groundHash }) {
   const rootBy = (p, every, half, open, salt, some) => {
     // drawn out along x: a line of one value is a ring often enough
     const long = vec2(.68, 1.2), n = rising(p.div(every).mul(long).add(salt)).toVar(), grow = n.yz.mul(long).toVar(), steep = grow.length().max(.25).toVar(), off = n.x.sub(.5).div(steep).mul(every).toVar(), way = grow.div(steep).toVar();
-    // thick here, thin there, and now and then it goes under; and where the noise is all but level, or a root would spread out flat there
-    const m = (some ?? pair(p.div(float(every).mul(.9)).add(salt * 3 + 7))).toVar(), out = share(open, m.x).mul(smoothstep(.3, .8, steep)).toVar();
-    return { off, way, half: out.mul(m.y.mul(.9).add(.72)).mul(half).toVar() };
+    // thick here, thin there. It does not end: it goes under, little by little, and comes up again; so too where the noise is all but level, or it would spread out flat there
+    const m = (some ?? pair(p.div(float(every).mul(.8)).add(salt * 3 + 7))).toVar(), out = smoothstep(-.3, .3, m.x.add(float(open).sub(.5).mul(.9))).mul(smoothstep(.45, 1, steep)).toVar();
+    return { off, way, half: m.y.mul(.7).add(.8).mul(half).toVar(), under: out.oneMinus().toVar() };
   };
   /** One of the leaves lying near `p` (one per unit): the topmost. hit: 0..1, on a leaf; its number; how it is tilted; shade: 0..1, in the shade of one. few: for phones, leaves that keep to their own square */
   const leavesBy = (p, many, toSun, soft, salt, few) => {
     const c = (few ? floor(p) : floor(p.sub(.5))).toVar(), hit = float(0).toVar(), number = float(0).toVar(), tilt = vec2(0).toVar(), vein = float(0).toVar(), shade = float(0).toVar();
     for (const k of few ? [[0, 0]] : [[0, 0], [1, 0], [0, 1], [1, 1]]) {
       const i = c.add(vec2(...k)).toVar(), h = groundHash(i.add(salt)).toVar(), h2 = fract(h.mul(157.31)).toVar(), h3 = fract(h.mul(311.7)).toVar(), h4 = fract(h.mul(523.3)).toVar();
-      const x = vec2(h3.sub(.5), fract(h3.mul(89.3)).sub(.5)).add(1e-4).normalize().toVar(), d = p.sub(i).sub(vec2(h, h2).mul(few ? .3 : .5).add(few ? .35 : .25)).toVar(), long = h4.mul(few ? .12 : .24).add(.34).toVar(), broad = long.mul(h2.mul(.22).add(.3)).toVar();
+      const x = vec2(h3.sub(.5), fract(h3.mul(89.3)).sub(.5)).add(1e-4).normalize().toVar(), d = p.sub(i).sub(vec2(h, h2).mul(few ? .24 : .5).add(few ? .38 : .25)).toVar(), long = h4.mul(few ? .12 : .24).add(few ? .38 : .34).toVar(), broad = long.mul(h2.mul(.22).add(.3)).toVar();
       const shape = d => { const u = d.dot(x).toVar(), v = d.y.mul(x.x).sub(d.x.mul(x.y)).add(u.mul(u).mul(h.sub(.5)).mul(1.6)).toVar(), t = u.div(long).toVar(), r = t.mul(t).oneMinus().max(0).mul(t.mul(.28).add(1)).toVar(); return { u, v, t, in: broad.mul(r).sub(v.abs()).toVar() }; };
       If(fract(h.mul(811.9)).lessThan(many), () => {
         const s = shape(d), full = smoothstep(soft.negate(), soft, s.in).toVar();
@@ -85,16 +85,16 @@ export function woodlandNodes(TSL, { groundHash }) {
       const quick = quickRead(), read = high ? sharp : quick, uv = at.div(size).toVar(), broad = read(1, uv, .29, .8, .6).toVar();
       let hold = float(1); if (on(grass)) hold = hold.mul(float(grass).clamp(0, 1).mul(o.calm).oneMinus()); const firm = on(pressed) ? float(pressed).clamp(0, 1).mul(.9).oneMinus() : float(1); hold = hold.toVar();
       const bent = run.add(broad.xy.sub(.5).mul(.1)).toVar(), blur = pixel.mul(.5).toVar(), height = float(o.rootHeight).mul(hold).toVar(), drift = float(o.litter).mul(hold).mul(firm).toVar();
-      const lines = [], far = high ? undefined : read(1, uv, .047, .6, .8).xy.sub(vec2(.54, .47)).mul(1.3); if (rooted) lines.push(rootBy(bent, o.rootEvery, float(o.rootWidth).mul(.5), o.roots, 31, far)); if (thin) lines.push(rootBy(bent.yx, float(o.rootEvery).mul(.7), float(o.rootWidth).mul(.24), o.thin, 77));
+      const lines = [], t = run.mul(2.9).div(o.rootEvery), far = high ? undefined : vec2(t.x.add(t.y.mul(.44)), t.y.sub(t.x.mul(.37)).mul(1.7)).sin().mul(.4); if (rooted) lines.push(rootBy(bent, o.rootEvery, float(o.rootWidth).mul(.5), o.roots, 31, far)); if (thin) lines.push(rootBy(bent.yx, float(o.rootEvery).mul(.62), float(o.rootWidth).mul(.26), o.thin, 77));
       if (thin) { lines[1].way = lines[1].way.yx; }
       const rise = height.div(float(o.rootWidth).mul(.5)).toVar();   // metres high for a metre of half width
       /** how high the roots stand at `q`, the one that is highest, and how far in it that is (-1..1) */
       const rootAt = q => {
         const top = float(0).toVar(), across = float(0).toVar(), skirt = float(0).toVar(), lean = vec2(0).toVar();
         for (const l of lines) {
-          const s = l.off.add(l.way.dot(q)).toVar(), d = s.div(l.half.max(.002)).toVar(), body = d.mul(d).oneMinus().max(0).sqrt().toVar(), h = l.half.mul(rise).mul(body).toVar();
-          If(h.greaterThan(top), () => { top.assign(h); across.assign(s); if (!high) lean.assign(l.way.mul(d.negate().div(body.max(.35))).mul(rise)); });
-          skirt.assign(skirt.max(l.half.mul(rise).mul(smoothstep(.9, 3.4, d.abs()).oneMinus())));
+          const s = l.off.add(l.way.dot(q)).toVar(), d = s.div(l.half).toVar(), body = d.mul(d).oneMinus().max(0).sqrt().toVar(), h = l.half.mul(rise).mul(body.sub(l.under.mul(1.3))).toVar();
+          If(h.greaterThan(top), () => { top.assign(h); across.assign(s); if (!high) lean.assign(l.way.mul(d.negate().div(body.max(.6))).mul(rise)); });
+          if (high) skirt.assign(skirt.max(l.half.mul(rise).mul(smoothstep(.9, 3.4, d.abs()).oneMinus()).mul(l.under.mul(.5).oneMinus())));
         }
         return { top, across, skirt, lean };
       };
@@ -103,37 +103,37 @@ export function woodlandNodes(TSL, { groundHash }) {
         const small = coarse ? float(.5) : read(1, there, 1.3, .6, .8).x, heap = n.x.mul(.75).add(small.mul(.25)).clamp(0, 1).toVar();
         // what has drifted against a root lies higher there
         const floor_ = (drifted ? heap.sub(.5).mul(drift) : float(0)).add(r.skirt.mul(.38)).toVar(), proud = r.top.sub(floor_).toVar(), h = floor_.max(r.top).toVar();
-        return { down: top.sub(h), heap, n, root: smoothstep(0, .006, proud).mul(smoothstep(0, .003, r.top)), across: r.across, high: r.top };
+        return { down: top.sub(h), heap, n, root: smoothstep(0, .005, proud).mul(smoothstep(0, .003, r.top)), across: r.across, high: proud.max(0) };
       };
       // as high as it gets within reach of a slanting look: where no root is near, the search has less to go through and takes finer steps
-      const top = drift.mul(.5).toVar(); for (const l of lines) top.assign(top.max(select(l.off.abs().lessThan(l.half.add(.3)), l.half.mul(1.3).add(.004).mul(rise), 0))); const deepest = top.add(drift.mul(.5)).toVar();
+      const top = drift.mul(.5).toVar(); if (high) for (const l of lines) top.assign(top.max(select(l.off.abs().lessThan(l.half.add(.3)), l.half.mul(1.25).mul(rise).mul(l.under.mul(1.2).oneMinus().max(0)).add(.004), 0))); const deepest = top.add(drift.mul(.5)).toVar();
       const plain = () => {
         const heap = broad.x.toVar(), r = rooted ? rootAt(vec2(0)) : { top: float(0), across: float(0), skirt: float(0), lean: vec2(0) };
-        const floor_ = (drifted ? heap.sub(.54).mul(drift) : float(0)).add(r.skirt.mul(.38)).toVar(), root = smoothstep(0, .006, r.top.sub(floor_)).mul(smoothstep(0, .003, r.top)).toVar();
-        return { down: top.sub(floor_.max(r.top)), heap, n: broad, root, across: r.across, high: r.top, rise: r.lean.mul(root).toVar() };
+        const floor_ = (drifted ? heap.sub(.54).mul(drift) : float(0)).add(r.skirt.mul(.38)).toVar(), proud = r.top.sub(floor_).toVar(), root = smoothstep(0, .005, proud).mul(smoothstep(0, .003, r.top)).toVar();
+        return { down: top.sub(floor_.max(r.top)), heap, n: broad, root, across: r.across, high: proud.max(0), rise: r.lean.mul(root).toVar() };
       };
       return {
         below: high ? shape(false) : plain, ...(high ? { rough: shape(true), steps: 8 } : {}), lift: top, deepest, shadeDepth: deepest.max(.001).toVar(),
         paint({ q, moved, here, color, slope, roughness }) {
-          const { heap, root, across } = here, spot = uv.add(moved.div(size)).toVar(), p = run.add(q).toVar(), litter = root.oneMinus().toVar();
+          const { heap, root, across } = here, spot = uv.add(moved.div(size)).toVar(), p = run.add(q).toVar(), litter = root.oneMinus().toVar(), loose = smoothstep(.004, .016, here.high).oneMinus().toVar();   // leaves lie over the low edges of a root, not on top of it
           if (drifted) color.mulAssign(mix(1, heap.sub(.5).mul(1.1).add(1), litter));
-          if (leafy) {
-            const many = share(o.leaves, broad.z.sub(.54)).mul(.85).toVar(), cell = float(o.leafSize).div(1.16), l = high && sun !== undefined ? vec3(sun).toVar() : null, to = l ? along(l.xz).div(l.y.max(.35)).mul(.004).div(cell).toVar() : null;
-            for (const [salt, a, b] of [[17, 1, 0], [217, .8, .6]]) {
-              const spin = (v, back) => a === 1 ? v : turn(v, a, back ? -b : b), leaf = leavesBy(spin(p).div(cell), many, to && spin(to), pixel.div(cell).mul(.6).add(.012).toVar(), salt, !high), shown = leaf.hit.mul(litter).toVar();
-              if (to) color.mulAssign(leaf.shade.mul(litter).mul(-.45).add(1));
-              const tone = mix(three(o.leafDark), three(o.leafColor), leaf.number.mul(leaf.number)).mul(leaf.vein.mul(.25).add(1));
-              color.assign(mix(color, tone, shown.mul(.92))); slope.assign(mix(slope, back(spin(leaf.tilt, true)).mul(.55), shown)); bare.assign(mix(bare, .8, shown)); roughness.subAssign(shown.mul(.12));
-            }
-          }
           if (rooted) {
             If(root.greaterThan(0), () => {
-              const grain = read(0, spot, 1.3, .8, .6).toVar(), lines = across.mul(330).add(broad.x.mul(9)).add(here.n.y.mul(8)).toVar(), seen = smoothstep(.009, .002, pixel);
-              const crack = smoothstep(.1, .95, lines.sin().add(lines.mul(2.51).sin().mul(.4))).mul(seen).mul(smoothstep(.004, .016, here.high)).toVar();
+              const grain = read(0, spot, 1.3, .8, .6).toVar(), lines = across.mul(330).add(broad.x.mul(9)).add(here.n.y.mul(high ? 8 : 3)).toVar(), seen = smoothstep(.009, .002, pixel);
+              const crack = smoothstep(.1, .95, lines.sin().add(lines.mul(2.51).sin().mul(.4))).mul(seen).mul(smoothstep(.002, .012, here.high)).toVar();
               const green = on(o.moss) ? share(o.moss, here.n.z.add(broad.w.mul(.4)).sub(.75)) : float(0);
               const bark = mix(three(o.rootColor), three(o.mossColor), green).mul(crack.mul(o.barkDark).oneMinus()).mul(grain.x.sub(.385).mul(.8).add(1)).mul(smoothstep(0, .022, here.high).mul(.35).add(.72));
               color.assign(mix(color, bark, root)); slope.assign(mix(slope, grain.yz.sub(.5).mul(.6), root)); bare.assign(mix(bare, 1, root));
             });
+          }
+          if (leafy) {
+            const many = share(o.leaves, broad.z.sub(.54)).mul(high ? .85 : 1).toVar(), cell = float(o.leafSize).div(1.16), l = high && sun !== undefined ? vec3(sun).toVar() : null, to = l ? along(l.xz).div(l.y.max(.35)).mul(.004).div(cell).toVar() : null;
+            for (const [salt, a, b] of high ? [[17, 1, 0], [217, .8, .6]] : [[17, .8, .6]]) {
+              const spin = (v, back) => a === 1 ? v : turn(v, a, back ? -b : b), leaf = leavesBy(spin(p).div(cell), many, to && spin(to), pixel.div(cell).mul(.6).add(.012).toVar(), salt, !high), shown = leaf.hit.mul(loose).toVar();
+              if (to) color.mulAssign(leaf.shade.mul(loose).mul(-.45).add(1));
+              const tone = mix(three(o.leafDark), three(o.leafColor), leaf.number.mul(leaf.number)).mul(leaf.vein.mul(.25).add(1));
+              color.assign(mix(color, tone, shown.mul(.92))); slope.assign(mix(slope, back(spin(leaf.tilt, true)).mul(.55), shown)); bare.assign(mix(bare, .8, shown)); roughness.subAssign(shown.mul(.12));
+            }
           }
           return { open: float(0), low: here.down.sub(top).add(drift.mul(.5)).max(0) };
         },

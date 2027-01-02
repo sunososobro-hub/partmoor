@@ -6,7 +6,7 @@
 // 網址參數：?gl=1 走 WebGL 2、?view=near|low|eye、?kind=sand|shore|wood（shore：越往前越靠近水，紋路變平）、?look=old|high|low（old：只有貼圖）、?wet=0..1、?cover=0..1 被別的東西蓋住、
 // ?marks 踩痕、?snow=0..1 積雪、?walk 自己往前走、?still 只畫一張、?set={…} 改 SAND 或 WOODLAND 的數字、?lib=素材庫網址
 import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';
-import { groundNodes, sandNodes, woodlandNodes, createConcreteGrit, createImprint, IMPRINT_SURFACES, snowNodes } from '../src/index.js';
+import { groundNodes, groundSoil, grimeNodes, sandNodes, woodlandNodes, createConcreteGrit, createImprint, IMPRINT_SURFACES, snowNodes } from '../src/index.js';
 const q = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches, LIB = q.get('lib') || 'https://raw.githubusercontent.com/sunososobro-hub/meshmoor/main/';
 const { Fn, vec2, vec3, vec4, mix, smoothstep, uniform, property, positionWorld, cameraPosition, cameraViewMatrix } = TSL;
 const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: q.has('gl') }); await renderer.init(); document.body.prepend(renderer.domElement); renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.25; renderer.shadowMap.enabled = true;
@@ -18,7 +18,13 @@ const sun = new THREE.DirectionalLight('#fff1da', 3.2), SUN = new THREE.Vector3(
 // 遊戲沙地和樹林地面的貼圖和畫法：沙地 12 公尺一張，樹林落葉 2.6 公尺一張（沒有法線）
 const picture = async (f, color) => { const t = new THREE.Texture(await createImageBitmap(await (await fetch(LIB + 'base/textures/terrain/' + f + '.webp')).blob())); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (color) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
 const [sandC, sandN, leavesC] = await Promise.all([picture('sand_c', true), picture('sand_n'), picture('forest_floor_c', true)]);
-const wet = uniform(+(q.get('wet') ?? 0)), sunny = uniform(SUN), covered = uniform(+(q.get('cover') ?? 0)), white = uniform(+(q.get('snow') ?? 0)), kit = groundNodes(TSL), { groundPlace } = kit, { groundNoise, groundTexture } = kit, { sandClose } = sandNodes(TSL, kit), { woodlandClose } = woodlandNodes(TSL, kit), began = performance.now(), grits = { high: createConcreteGrit(THREE, { size: 512 }), low: createConcreteGrit(THREE, { size: 256, quick: true }) }, gritMs = performance.now() - began;
+const wooded = uniform(1), wet = uniform(+(q.get('wet') ?? 0)), sunny = uniform(SUN), covered = uniform(+(q.get('cover') ?? 0)), white = uniform(+(q.get('snow') ?? 0)), kit = groundNodes(TSL), { groundPlace } = kit, { groundNoise, groundTexture } = kit, { groundGrime } = grimeNodes(TSL, kit), { sandClose } = sandNodes(TSL, kit), { woodlandClose } = woodlandNodes(TSL, kit), began = performance.now(), grits = { high: createConcreteGrit(THREE, { size: 512 }), low: createConcreteGrit(THREE, { size: 256, quick: true }) }, gritMs = performance.now() - began;
+// 樹林底下遊戲照樣先畫一次土（groundSoil），再蓋上落葉：這裡也這樣，每格時間才比得出來
+const image = async f => createImageBitmap(await (await fetch(LIB + 'base/textures/terrain/' + f + '.webp')).blob(), { resizeWidth: 1024, resizeHeight: 1024 });
+const stack = async files => { const n = 1024, data = new Uint8Array(n * n * 4 * files.length), c = new OffscreenCanvas(n, n).getContext('2d', { willReadFrequently: true }); for (const [i, f] of files.entries()) { c.drawImage(await image(f), 0, 0); data.set(c.getImageData(0, 0, n, n).data, i * n * n * 4); } const t = new THREE.DataArrayTexture(data, n, n, files.length); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; };
+const land = await stack(['concrete_aged_c', 'weedy_soil_c', 'weedy_soil_n', 'weeds_c', 'gravel_c', 'generic_terrain_n']);
+const PROFILE = { damp: [.39, .30, .215], dry: [.53, .44, .33], leaf: [.32, .37, .215], straw: [.47, .435, .27], gravel: [.46, .43, .37], paving: [.55, .54, .5], soilLayer: 1, soilSize: 2.7, coarseLayer: 1, coarseSize: 14, bladeLayer: 3, bladeSize: 2, stoneLayer: 4, stoneSize: 2.2,
+  slabLayer: 0, slabSize: 3, soilNormal: 2, grassNormal: 5, grassSize: 4, stoneMix: .58, earthMix: .82, coarseMix: .46, grime: 0, cover: .85 };
 const lab = JSON.parse(q.get('set') || '{}');
 const marks = q.has('marks') ? createImprint(THREE, TSL, { quality: touch ? 'low' : 'high', surfaces: { sand: { ...IMPRINT_SURFACES.sand, heal: 1e6 } } }) : null;
 const makeFloor = (look, kind) => {
@@ -35,9 +41,9 @@ const makeFloor = (look, kind) => {
     let color, n;
     if (wood) {
       const leaves = groundTexture(leavesC, null, here, 2.6).rgb.toVar(), patches = groundNoise(here.at.div(7)).mul(.6).add(groundNoise(here.at.div(1.7).add(19)).mul(.4));
-      color = mix(leaves.mul(vec3(1.1, .88, .64)), leaves.g.mul(vec3(.6, .78, .3)), smoothstep(.5, .75, patches)).toVar(); n = vec2(0).toVar(); rough.assign(.95);
+      const soil = groundSoil(TSL, { ground, land, grass: land, usage: TSL.float(0) }, PROFILE, kit); color = mix(soil.color.pow(2.2), mix(leaves.mul(vec3(1.1, .88, .64)), leaves.g.mul(vec3(.6, .78, .3)), smoothstep(.5, .75, patches)), wooded).toVar(); n = vec2(0).toVar(); rough.assign(.95);
       if (close) color.assign(mix(color, vec3(.062, .058, .016), close.bare));   // 樹根和整片的葉子底下不透出貼圖：那裡先換成貼圖的平均色
-    } else { color = groundTexture(sandC, null, here, 12).rgb.toVar(); n = groundTexture(sandN, null, here, 12).xy.mul(2).sub(1).toVar(); rough.assign(.9); }
+    } else { color = groundTexture(sandC, null, here, 12).rgb.mul(groundGrime(ground.at, .3)).toVar(); n = groundTexture(sandN, null, here, 12).xy.mul(2).sub(1).toVar(); rough.assign(.9); }
     if (close) { color.mulAssign(close.color); color.mulAssign(mix(1, close.lit, .75)); n.mulAssign(close.water.oneMinus().mul(mix(1, .5, close.near))); rough.assign(mix(rough.add(close.roughness), .07, close.water)); }
     face.assign(vec3(n.x, 1, n.y)); if (close) face.assign(vec3(n.x.sub(close.slope.x), 1, n.y.sub(close.slope.y))); if (mark) { face.assign(vec3(face.x.sub(mark.slope.x), face.y, face.z.sub(mark.slope.y))); color.mulAssign(mark.packed.mul(-.25).add(1)); } face.assign(face.normalize());
     if (snow) { color.assign(mix(color, snow.color, snow.amount)); rough.assign(mix(rough, snow.roughness, snow.amount)); face.assign(mix(face, snow.normal, snow.amount).normalize()); }

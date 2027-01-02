@@ -37,21 +37,24 @@ export const SAND = {
  *     gives   what soilClose gives
  */
 export function sandNodes(TSL, { groundHash }) {
-  const { vec2, vec3, float, mix, smoothstep } = TSL, pair = pairOf(TSL, groundHash), ground = closeUp(TSL), share = shareOf(TSL), poolOver = poolsOf(TSL);
+  const { vec2, vec3, vec4, float, mix, smoothstep } = TSL, pair = pairOf(TSL, groundHash), ground = closeUp(TSL), share = shareOf(TSL), poolOver = poolsOf(TSL);
   const three = v => Array.isArray(v) ? vec3(...v) : vec3(v), on = v => v !== 0 && v !== undefined, one = vec3(1);
 
   const sandClose = (place, look = {}) => {
     const o = { ...SAND, ...look }, { grass, pressed, washed, damp } = place, blown = on(o.ripples);
     const close = ground(place, o, ({ at, run, pixel, back, turn, size, read: sharp, quickRead, high }) => {
-      const read = high ? sharp : quickRead(), uv = at.div(size).toVar(), broad = read(1, uv, high ? .23 : .12, .8, .6).toVar(), patch = (high ? pair(run.div(o.patch).add(311)) : broad.xy.sub(vec2(.54, .47))).toVar();
+      const read = high ? sharp : quickRead(), uv = at.div(size).toVar();
+      // where it is rippled and how strongly, and where paler: two soft noises and a look at the picture; for phones slow waves that cross, and no look
+      let broad, patch; if (high) { broad = read(1, uv, .23, .8, .6).toVar(); patch = pair(run.div(o.patch).add(311)).toVar(); }
+      else { const t = run.mul(5.2).div(o.patch).toVar(), w = vec3(t.x.add(t.y.mul(.44)), t.y.sub(t.x.mul(.37)), t.x.mul(1.9).sub(t.y.mul(1.3))).sin().toVar(); broad = vec4(w.x.mul(.2).add(.54), .47, w.z.mul(.25).add(.54), w.y.mul(.25).add(.51)).toVar(); patch = vec2(w.x.mul(w.y).mul(.6), w.z.mul(.3)).toVar(); }
       let hold = float(1); for (const [v, k] of [[grass, o.calm], [pressed, .9], [washed, .96]]) if (on(v)) hold = hold.mul(float(v).clamp(0, 1).mul(k).oneMinus());
-      const amount = (blown ? hold.mul(share(o.ripples, high ? patch.x.add(broad.y.sub(.47).mul(.25)) : patch.x)).mul(smoothstep(.25, .6, broad.w).mul(.45).add(.55)) : float(0)).toVar(), high2 = float(o.rippleDepth).mul(.46).toVar();
+      const amount = (blown ? hold.mul(share(o.ripples, high ? patch.x.add(broad.y.sub(.47).mul(.25)) : patch.x)).mul(high ? smoothstep(.25, .6, broad.w).mul(.45).add(.55) : .85) : float(0)).toVar(), high2 = float(o.rippleDepth).mul(.46).toVar();
       // two trains of waves that cancel each other here and there, so that a crest ends and forks; the second one of the first makes the side away from the wind steeper
       let phase, run2, mixed;
       if (blown) {
-        const wide = float(o.rippleSize).div(.0958).toVar(), p = run.div(wide).toVar(), { x, y } = p, bends = vec3(x.mul(1.7).add(y.mul(.78)), x.mul(4.61).add(y.mul(1.9)), y.mul(1.66).add(x.mul(.78))).toVar(), sb = bends.sin().toVar(), cb = bends.cos().toVar();
-        const q0 = y.add(sb.dot(vec3(.044, .016, .043))).add(patch.y.mul(.35)).toVar(), dq = vec2(cb.dot(vec3(.0748, .07376, .03354)), cb.dot(vec3(.03432, .0304, .07138)).add(1)).toVar(), dx = dq.x.mul(vec2(65.6, 47.7)).add(vec2(0, 6.01)), dy = dq.y.mul(vec2(65.6, 47.7));
-        mixed = (high ? x.mul(2.7).add(y.mul(.66)).sin().mul(.265).add(.32) : smoothstep(.3, .8, broad.z).mul(.5).add(.06)).toVar(); phase = vec2(q0.mul(65.6), q0.mul(47.7).add(x.mul(6.01)));
+        const wide = float(o.rippleSize).div(.0958).toVar(), p = run.div(wide).toVar(), { x, y } = p, bends = (high ? vec3(x.mul(1.7).add(y.mul(.78)), x.mul(4.61).add(y.mul(1.9)), y.mul(1.66).add(x.mul(.78))) : vec2(x.mul(1.7).add(y.mul(.78)), x.mul(4.61).add(y.mul(1.9)))).toVar(), sb = bends.sin().toVar(), cb = bends.cos().toVar();
+        const q0 = y.add(sb.dot(high ? vec3(.044, .016, .043) : vec2(.044, .016))).add(patch.y.mul(high ? .35 : .2)).toVar(), dq = vec2(cb.dot(high ? vec3(.0748, .07376, .03354) : vec2(.0748, .07376)), cb.dot(high ? vec3(.03432, .0304, .07138) : vec2(.03432, .0304)).add(1)).toVar(), dx = dq.x.mul(vec2(65.6, 47.7)).add(vec2(0, 6.01)), dy = dq.y.mul(vec2(65.6, 47.7));
+        mixed = (high ? x.mul(2.7).add(y.mul(.66)).sin().mul(.265).add(.32) : broad.z.sub(.2)).toVar(); phase = vec2(q0.mul(65.6), q0.mul(47.7).add(x.mul(6.01)));
         // both at once: how far along they are, and by how much that grows along x and y
         if (high) { const fine = x.mul(11.62).add(y.mul(.68)).toVar(), f = fine.cos().mul(.42); phase = phase.add(vec2(fine.sin().mul(.42), 0)).toVar(); run2 = [dx.add(vec2(f.mul(11.62), 0)).div(wide).toVar(), dy.add(vec2(f.mul(.68), 0)).div(wide).toVar()]; }
         else { phase = phase.toVar(); run2 = [dx.div(wide).toVar(), dy.div(wide).toVar()]; }
@@ -71,7 +74,7 @@ export function sandNodes(TSL, { groundHash }) {
           if (blown) {
             color.mulAssign(mix(one, mix(three(o.troughColor), three(o.crestColor), crest), amount));
             // the heavier, darker grains stay in narrow bands on the side away from the wind
-            const lee = smoothstep(.02, .26, here.steep.y.negate()).mul(smoothstep(.36, .68, broad.z.add(broad.w.sub(.51).mul(.4)))).toVar();
+            const lee = smoothstep(.02, .26, here.steep.y.negate()).mul(high ? smoothstep(.36, .68, broad.z.add(broad.w.sub(.51).mul(.4))) : broad.w).toVar();
             color.mulAssign(mix(one, three(o.heavyColor), lee));
           }
           if (on(o.grain)) {
