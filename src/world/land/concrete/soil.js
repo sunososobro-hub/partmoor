@@ -87,7 +87,7 @@ export function soilNodes(TSL, { groundHash }) {
   const soilClose = (place, look = {}) => {
     const o = { ...SOIL, ...look }, { grass, pressed, wetness, low } = place, lumpy = on(o.clods), cracks = on(o.cracked), trodden = on(o.packed), crazed = on(o.craze) && o.quality !== 'low', grains = on(o.grain);
     const close = ground(place, o, ({ at, run, pixel, back, turn, size, read: sharp, quickRead, high }) => {
-      const read = high ? sharp : quickRead();
+      const quick = quickRead(), read = high ? sharp : quick;
       // who has the ground here: patches with soft rims, as much of them as was asked for
       let hold = float(1); if (on(grass)) hold = hold.mul(float(grass).clamp(0, 1).mul(o.calm).oneMinus()); if (on(pressed)) hold = hold.mul(float(pressed).clamp(0, 1).mul(.9).oneMinus());
       hold = hold.toVar();
@@ -127,12 +127,12 @@ export function soilNodes(TSL, { groundHash }) {
         }
         return { down: down.mul(hold), rise: rise.mul(hold), n: broad, heap, open, rim: none, tone, skin };
       };
-      const below = high ? q => {
-        const there = uv.add(back(q).div(size)).toVar(), p = run.add(q).toVar(), n = read(1, there, 1).toVar(), down = float(0).toVar(), heap = float(1).toVar(), open = float(0).toVar(), rim = float(0).toVar(), tone = float(.5).toVar(), skin = float(0).toVar();
-        const small = lumpy || cracks ? read(0, there, .9, .6, .8).toVar() : null;
+      const shape = coarse => q => {
+        const there = uv.add(back(q).div(size)).toVar(), p = run.add(q).toVar(), n = (coarse ? quick : read)(1, there, 1).toVar(), down = float(0).toVar(), heap = float(1).toVar(), open = float(0).toVar(), rim = float(0).toVar(), tone = float(.5).toVar(), skin = float(0).toVar();
+        const small = coarse ? { x: float(.4), w: float(.3) } : lumpy || cracks ? read(0, there, .9, .6, .8).toVar() : null;
         if (lumpy) {
           const bent = p.add(bend.mul(.1)).add(n.xy.sub(.5).mul(.06)).add(n.zw.sub(.5).mul(.012)).div(clod).toVar();
-          heap.assign(lumps(bent).x.mul(.8).add(lumps(bent.yx.mul(2.55).add(41)).x.mul(.7 / 2.55)).mul(clod).add(small.w.mul(.0065)).div(clodDepth).clamp(0, 1)); down.addAssign(heap.oneMinus().mul(clodDepth).mul(loose));
+          heap.assign(lumps(bent).x.mul(.8).add(coarse ? .15 * .7 / 2.55 : lumps(bent.yx.mul(2.55).add(41)).x.mul(.7 / 2.55)).mul(clod).add(small.w.mul(.0065)).div(clodDepth).clamp(0, 1)); down.addAssign(heap.oneMinus().mul(clodDepth).mul(loose));
         }
         const frayed = q.add(n.xz.sub(.5).mul(.035)).toVar();
         if (cracks) {
@@ -140,17 +140,17 @@ export function soilNodes(TSL, { groundHash }) {
           rim.assign(smoothstep(.05, .006, edge).mul(tone.mul(tone).mul(.85).add(.15)));
           down.addAssign(rim.mul(open.oneMinus()).oneMinus().mul(curl).mul(dry).add(open.mul(crackDepth).mul(dust.oneMinus())));
         }
-        if (split) { const hair = gap(split(frayed), fine).mul(smoothstep(.0002, .0012, fine)).toVar(); open.assign(open.max(hair)); down.addAssign(hair.mul(.0035)); }
+        if (split && !coarse) { const hair = gap(split(frayed), fine).mul(smoothstep(.0002, .0012, fine)).toVar(); open.assign(open.max(hair)); down.addAssign(hair.mul(.0035)); }
         if (trodden) {
           // the skin feet have pressed firm comes off in thin flakes
           skin.assign(peeled(broad.x.mul(.55).add(n.x.mul(.33)).add(n.w.mul(.17)))); down.addAssign(skin.mul(o.flake).mul(firm));
         }
         return { down: down.mul(hold), n, heap, open, rim, tone, skin };
-      } : plain;
+      }, below = high ? shape(false) : plain;
       let deepest = float(0); if (lumpy) deepest = deepest.max(clodDepth.mul(loose)); if (cracks) deepest = deepest.max(crackDepth.add(curl).mul(dry)); if (trodden) deepest = deepest.add(float(o.flake).mul(o.packed)); if (split) deepest = deepest.add(.0035);
       return {
         // trodden earth without cracks is all but flat: one step is enough
-        below, close: loose.add(dry).add(fine).greaterThan(0), flat(q, down) { if (trodden) q.assign(down.mul(below(vec2(0)).down)); }, deepest: deepest.mul(hold), shadeDepth: deepest.mul(hold).max(.002).toVar(),
+        below, ...(high ? { rough: shape(true), steps: 6 } : {}), close: loose.add(dry).add(fine).greaterThan(0), flat(q, down) { if (trodden) q.assign(down.mul(below(vec2(0)).down)); }, deepest: deepest.mul(hold), shadeDepth: deepest.mul(hold).max(.002).toVar(),
         paint({ moved, here, deep, color, slope, roughness }) {
           const { n, heap, open, rim, tone, skin } = here, p = uv.add(moved.div(size)).toVar(), strong = hold.mul(.6).add(.4);
           if (lumpy) {

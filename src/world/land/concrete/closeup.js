@@ -16,6 +16,7 @@
  *     below(q)   metres below the highest the ground gets, `q` metres from the pixel (along and across `turn`), as `down`; whatever else it gives comes back in `here`.
  *                May give `rise` (vec2, along `turn`) as well, if the picture says how steep it is: then it is not asked three times to find out, and there is no shade (for 'low').
  *                It is put into the shader six times and runs up to 14 times a pixel: keep what does not change within a few centimetres out of it
+ *     rough(q)   optional: the same without what is small, for the steps of the search and the shade. steps: how many of them, 8 if not given
  *     deepest    the most `down` can be: how far the search goes. shadeDepth: how deep the sun's shade is looked for
  *     close      optional: only here is it searched. flat(q, down): then, where nothing is searched, say where the line of sight meets the ground. rise(q, rise): adds to the slope there
  *     paint({ q, here, deep, rise, color, slope, roughness })   colours to multiply with, slopes and roughness to add, at `q`; gives { open: 0..1, in a gap; low: metres, how low for water }
@@ -38,7 +39,7 @@ export function closeUp(TSL) {
     const quickRead = () => { const mip = tx.dot(tx).max(ty.dot(ty)).max(1e-12).log2().mul(.5).add(Math.log2(grit.image.width) - .5).toVar(); return (layer, uv, k, a = 1, b = 0) => texture(grit, a === 1 ? uv.mul(k) : turn(uv, a, b).mul(k)).depth(layer).level(mip.add(float(k).log2()).max(0)); };
 
     If(near.greaterThan(0), () => {
-      const run = along(at).toVar(), ground = recipe({ at, run, near, pixel, along, back, turn, size, read, quickRead, high }), { below, close, shadeDepth } = ground;
+      const run = along(at).toVar(), ground = recipe({ at, run, near, pixel, along, back, turn, size, read, quickRead, high }), { below, rough = below, steps = 8, close, shadeDepth } = ground;
       const where = (yes, no) => { if (close === undefined) yes(); else { const i = If(close, yes); if (no) i.Else(no); } };
       const q = vec2(0).toVar(), deepest = float(ground.deepest).toVar();
       if (high && view !== undefined) {
@@ -46,9 +47,9 @@ export function closeUp(TSL) {
         const v = vec3(view).toVar(), down = along(v.xz).negate().div(v.y.max(.25)).mul(near).toVar();
         where(() => {
           const last = float(0).toVar(), was = float(0).toVar();
-          Loop(8, ({ i }) => {
-            const h = float(i).add(1).div(8).mul(deepest).toVar(), d = below(down.mul(h)).down.toVar();
-            If(d.lessThanEqual(h), () => { const a = h.sub(d), b = was.sub(last); const at = h.sub(a.div(a.add(b).max(1e-5)).mul(deepest.div(8))).toVar(), d2 = below(down.mul(at)).down.toVar();
+          Loop(steps, ({ i }) => {
+            const h = float(i).add(1).div(steps).mul(deepest).toVar(), d = rough(down.mul(h)).down.toVar();
+            If(d.lessThanEqual(h), () => { const a = h.sub(d), b = was.sub(last); const at = h.sub(a.div(a.add(b).max(1e-5)).mul(deepest.div(steps))).toVar(), d2 = below(down.mul(at)).down.toVar();
               // once more, between the two sides of where that came out: without it the walls of a joint show steps
               const under = d2.lessThanEqual(at), top = select(under, at, h).toVar(), over = select(under, at.sub(d2), a).toVar();
               const low = select(under, last, at).toVar(), miss = select(under, b, d2.sub(at)).toVar();
@@ -62,7 +63,7 @@ export function closeUp(TSL) {
         rise.assign(vec2(deep.sub(below(q.add(vec2(e, 0))).down), deep.sub(below(q.add(vec2(0, e))).down)).div(e)); rise.mulAssign(float(1.1).div(rise.length().max(1e-4)).min(1));
         if (high && sun !== undefined) {
           const l = vec3(sun).toVar(), to = along(l.xz).div(l.y.max(.2)).toVar(), hides = float(0).toVar();
-          Loop(3, ({ i }) => { const u = float(i).add(1).div(3).mul(deep.min(shadeDepth)).toVar(); hides.assign(hides.max(deep.sub(u).sub(below(q.add(to.mul(u))).down))); });
+          Loop(3, ({ i }) => { const u = float(i).add(1).div(3).mul(deep.min(shadeDepth)).toVar(); hides.assign(hides.max(deep.sub(u).sub(rough(q.add(to.mul(u))).down))); });
           lit.assign(smoothstep(0, shadeDepth.mul(.22), hides).mul(o.shade).oneMinus());
         }
       });
