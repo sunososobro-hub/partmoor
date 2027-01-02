@@ -1,4 +1,4 @@
-/* partmoor 0.80.0 horde | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.81.0 horde | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';function rowsAt(clip,t,out=[0,0,0]){const{row,rows,seconds,loop}=clip;if(loop){const f=((t/seconds)%1+1)%1*rows,a=Math.min(rows-1,Math.floor(f));out[0]=row+a;out[1]=row+(a+1)%rows;out[2]=f-a;}
 else{const f=Math.max(0,Math.min(1,t/seconds))*(rows-1),a=Math.min(Math.max(0,rows-2),Math.floor(f));out[0]=row+a;out[1]=row+Math.min(rows-1,a+1);out[2]=f-a;}
 return out;}
@@ -27,4 +27,4 @@ if(m.hidden||drawn>=max)continue;let l=0;if(camera){ball.center.set(m.x,m.y+heig
 const tier=tiers[l],i=tier.n++ *4,[A,P,L]=tier.attrs;rowsAt(c,m.t,tmp);drawn++;A.array[i]=m.x;A.array[i+1]=m.y;A.array[i+2]=m.z;A.array[i+3]=m.turn;if(m.left>0){P.array[i]=tmp[2]<.5?tmp[0]:tmp[1];P.array[i+1]=m.from;P.array[i+2]=m.left/m.fade;}else{P.array[i]=tmp[0];P.array[i+1]=tmp[1];P.array[i+2]=tmp[2];}
 L.array[i]=m.tint[0];L.array[i+1]=m.tint[1];L.array[i+2]=m.tint[2];L.array[i+3]=m.scale;}
 for(const t of tiers){for(const s of t.shapes){s.geometry.instanceCount=t.n;s.visible=t.n>0;}for(const a of t.attrs){a.updateRange?a.updateRange.count=t.n*4:(a.clearUpdateRanges(),a.addUpdateRange(0,t.n*4));if(t.n)a.needsUpdate=true;}}},};}
-const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{rowsAt,createHorde});P.parts.horde='0.80.0';})();
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{rowsAt,createHorde});P.parts.horde='0.81.0';})();
