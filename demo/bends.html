@@ -1,0 +1,32 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>partmoor 前方的彎、過彎輔助範例</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#5c6b4a;color:#fff;font:16px/1.45 system-ui,sans-serif}canvas{position:fixed;inset:0;width:100%;height:100%}
+#sign{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:6px 16px;border-radius:10px;background:#1b4d2e;font-size:22px;white-space:nowrap}#sign.fast{background:#b3261e}
+.my-wheel,.my-gas,.my-brake{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px))}.my-wheel{left:12px;width:min(46vw,240px)}.my-gas{right:12px}.my-brake{right:104px}
+#help{position:fixed;left:12px;top:60px}</style>
+<canvas></canvas><div id="sign" hidden></div><label id="help"><input type="checkbox" checked> 過彎輔助</label>
+<script src="../dist/buttons.js"></script><script src="../dist/drive.js"></script><script src="../dist/drivepad.js"></script><script src="../dist/bends.js"></script>
+<script>
+// A winding road in two pieces, seen from above. W S A D or the pads
+const P = Partmoor, points = [[0, 0]], keys = new Set();
+{ let x = 0, z = 0, h = 0; for (const [long, radius] of [[90, 0], [55, 24], [25, 0], [60, -18], [50, 0], [38, 14], [15, 0], [42, -13], [60, 0], [70, 40], [120, 0]]) for (let s = 0; s < long; s += 5) { h -= radius ? 5 / radius : 0; x += Math.sin(h) * 5; z += Math.cos(h) * 5; points.push([x, z]); } }
+const roads = [{ points: points.slice(0, 40), half: 3.2 }, { points: points.slice(39).reverse(), half: 3.2 }];
+const spec = { length: 2.1, width: .7, maxSpeed: 30, reverseSpeed: 1.5, acceleration: 6.5, braking: 11, drag: 1.4, turnRadius: 3.4, grip: 9.5, lean: .785, steerRate: 5, feel: { response: 45, slip: .06, tilt: .785, tiltRate: 5.5, tiltHeavy: 60, rise: .2, circle: .5, steerBack: 9 } };
+const bike = P.createDriveState({ x: -1.1, z: 2, heading: 0 }), help = P.createRideHelp(), sign = document.getElementById('sign'), box = document.querySelector('#help input'), canvas = document.querySelector('canvas'), ink = canvas.getContext('2d');
+const pad = P.createDrivePad({ press: P.press, speed: () => bike.speed, classes: { wheel: 'my-wheel', gas: 'my-gas', brake: 'my-brake' } });
+P.guardTouch([pad.wheel, pad.gas, pad.brake]); pad.hidden = !matchMedia('(pointer: coarse)').matches;
+addEventListener('keydown', e => keys.add(e.code)); addEventListener('keyup', e => keys.delete(e.code));
+const seen = { aside: 0, bend: null };
+function step(dt) {
+  const input = pad.hidden ? P.getDriveInput(keys) : { ...pad.step(bike.speed), handbrake: false }, road = P.traceRoad(roads, bike.x, bike.z, bike.heading), place = road && P.findOnRoad(road, bike.x, bike.z, bike.heading);
+  P.stepDrive(bike, box.checked ? P.helpRide(help, input, bike, spec, road, place, { slow: { hold: 5, brake: 4 }, follow: 1 }, dt) : input, spec, dt, 1, () => 0);
+  seen.aside = Math.max(seen.aside, place ? Math.abs(place.aside) : Infinity); const bend = seen.bend = place && P.getNextBend(road, place, { hold: 5, below: 20 }), near = bend && bend.distance < Math.max(20, bike.speed * 4);
+  sign.hidden = !near; if (near) { sign.textContent = `${bend.way > 0 ? '↱' : '↰'} ${Math.floor(bend.speed * 3.6 / 5) * 5}`; sign.classList.toggle('fast', bike.speed > bend.speed); }
+}
+function draw() {
+  const k = devicePixelRatio, [w, h] = [canvas.width = innerWidth * k, canvas.height = innerHeight * k], size = 6 * k; ink.translate(w / 2, h * .6); ink.scale(-size, -size); ink.rotate(bike.heading); ink.translate(-bike.x, -bike.z);
+  ink.lineJoin = 'round'; for (const [width, color] of [[6.4, '#3b3b3f'], [.15, '#e8c33b']]) { ink.lineWidth = width; ink.strokeStyle = color; for (const { points } of roads) { ink.beginPath(); points.forEach(p => ink.lineTo(...p)); ink.stroke(); } }
+  ink.translate(bike.x, bike.z); ink.rotate(-bike.heading); ink.fillStyle = '#ff7a2f'; ink.fillRect(-.35 - Math.abs(bike.lean) * .6, -1.05, .7 + Math.abs(bike.lean) * 1.2, 2.1); ink.setTransform(1, 0, 0, 1, 0, 0);
+}
+let last = performance.now(); requestAnimationFrame(function frame(now) { step(Math.min(.05, (now - last) / 1000)); last = now; draw(); requestAnimationFrame(frame); });
+window.demo = { bike, pad, seen, sign, run(seconds) { for (let t = 0; t < seconds; t += 1 / 60) step(1 / 60); draw(); } };
+</script></html>
