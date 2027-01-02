@@ -78,6 +78,7 @@ export * from './control/spots.js';
 export * from './control/view/sideways.js';
 export * from './control/view/homepage.js';
 export * from './world/sea/seawaves.js';
+export * from './world/sea/surf.js';
 export * from './world/land/mark/imprint.js';
 export * from './world/sky/weatherstate.js';
 export * from './control/play/interact.js';

@@ -259,6 +259,7 @@ export const CLEAR_WATER = {
   calm: .45,                            // share of the water that lies smooth between the patches of wind
   strands: 1, strandSize: 17,           // white lines on the water, and metres one picture of them covers
   roughness: .1, foamRoughness: .8,
+  glow: .9,                             // only with waves.glow: how bright a crest is with the daylight behind it
   // only with input.depth
   contact: 1, contactSize: .45,         // foam round what stands in the water, and how many metres wide; contact 0 = none, nothing is read for it
   contactReads: 4,                      // extra reads of the depth for the sides and the back of a thing; 0 = foam only in front of it, cheaper
@@ -307,6 +308,8 @@ export function rippleNoise(size = 256) {
  *          .depth          the depth of what was drawn before the water, a texture node from drawnBefore. Foam round stones and pillars
  *          .waves          { slope, foam, roughness } of a sea that rises, from createSeaWaves().waves() (seawaves): mirror and light follow the waves, and
  *                          crests turn white. The vertices must be moved by its offset. Without it the water is level
+ *                          Two more, both optional, from createSurf().waves() (surf): lather, a vec2: foam as it is to be drawn (cover 0..1) and its brightness
+ *                          (about 1); glow, 0..1: light through a crest, in the colour `shallow`, as strong as `glow` of the look
  *          .behind         the colours of the same: with depth, the water mirrors what is on the screen. What is not (behind the camera, hidden, outside
  *                          the picture) fades to the sky. The water must be drawn after the rest (material.transparent = true), toEye must be true
  *                          metres, the camera a perspective one, the depth not logarithmic
@@ -437,6 +440,8 @@ export function clearWaterNodes(TSL) {
       const cover = float(waves.foam).clamp(0, 1).toVar(), lace = texture(picture, p.add(small).div(vec2(7.3, 5.1))).w.mul(.55).add(texture(picture, p.add(fine.mul(.2)).div(1.9)).z.mul(.45)), soft = pixel.mul(.3).add(.14).min(.35);
       white = white.max(smoothstep(soft.negate(), soft.mul(1.8), cover.sub(lace.sub(.5).mul(2.2).add(.5).clamp(.02, .98))).mul(smoothstep(0, .25, cover)).mul(.92));
     }
+    // foam that is a picture already (the surf): its cover as it is, and how bright each part of it is
+    let tone = null; if (waves?.lather) { const own = vec2(waves.lather).toVar(); tone = mix(1, own.y, smoothstep(0, .2, own.x)); white = white.max(own.x); }
     const foam = white.clamp(0, 1).toVar();
 
     // Schlick, with the ripples too small to be seen taken in: far away they turn the mirror towards the eye
@@ -454,10 +459,12 @@ export function clearWaterNodes(TSL) {
       const bankside = mirrored(drawn, behind, way, vec3(flat.x, flat.y.abs(), flat.z), mirror.greaterThan(.025), o);
       light = mix(light, bankside.rgb.mul(mirror), bankside.a);
     }
+    // daylight that comes through a thin crest from behind
+    if (waves?.glow) light = vec3(light).add(tint(o.shallow).pow(2.2).mul(float(waves.glow)).mul(foam.oneMinus()).mul(o.glow));
     // waves only add to it: where they die out the water goes on into water without them, and no edge may be seen there
     const plain = float(o.roughness).add(smoothstep(.03, .8, pixel).mul(.2));
     return {
-      color: mix(water.mul(mirror.oneMinus()), tint(o.foam), foam), light, normal, foam,
+      color: mix(water.mul(mirror.oneMinus()), tone ? tint(o.foam).mul(tone) : tint(o.foam), foam), light, normal, foam,
       // ripples that a pixel swallows would leave a glaring sheet under the sun
       roughness: mix(waves ? plain.max(waves.roughness) : plain, o.foamRoughness, foam),
     };

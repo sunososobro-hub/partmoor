@@ -6,7 +6,8 @@ export const SURF = {
   soak: 1,              // how fast thin water sinks into the beach while it runs back: 0 = rock or concrete
   foam: 1,              // how much foam lies on the water: 0 = none
   drops: 1,             // spray and the rolling white heads of the breakers: 0 = none
-  fade: 10,             // metres over which the window goes over into the sea around it
+  clearness: .9,        // how fast the bed is lost to sight: 1 / metres of water. .9 = clear shore, 3 = muddy. Only at the start
+  fade: 10,             // metres over which the window goes over into the sea around it. Only at the start
   hitForce: .12,        // takeHits() leaves out what is weaker, in kN on each metre of shore
   sun: [-.35, .5, -.8], // the way to the sun, for the relief of the foam and the light in the crests
   sunColor: [1, .96, .9], skyColor: [.5, .62, .7],   // linear; for spray and rolling heads, which no lamp of the game lights
