@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { createDriveCamera, createDriveState, findVehicle, getDistanceToVehicle, getDriveInput, getExitSpot, stepDrive, stepDriveCamera } from '../src/drive.js';
+import { createDriveCamera, createDriveState, findVehicle, getDistanceToVehicle, getDriveInput, getExitSpot, stepDrive, stepDriveCamera, stepFallen } from '../src/drive.js';
 const near = (a, b) => assert.ok(Math.abs(a - b) < 0.005, `${a} is not ${b}`);
 
 const Car = {
@@ -136,4 +136,31 @@ test('the driver looks into the bend and feels the engine, only when asked', () 
     state.steer = 0;
     for (let i = 0; i < 120; i++) stepDriveCamera(camera, state, spec, 1 / 60);
     assert.ok(Math.abs(camera.look) < 0.001);
+});
+
+test('without its rider it falls over, slides and stops (tin-apocalypse#1401)', () => {
+	const slide = (seconds, canLie, scale = 1) => {
+		const state = createDriveState({x: 0, z: 0, heading: 0}), fallen = {share: 0, vx: 0, vz: 12};
+		let time = 0;
+		while (stepFallen(state, fallen, seconds, scale, canLie) && time < 10) time += seconds;
+		return {state, fallen, time};
+	};
+	const free = slide(1 / 60);
+	// 12 m/s less 6 m/s² : two seconds, twelve metres
+	assert.ok(Math.abs(free.state.z - 12) < 0.2 && Math.abs(free.time - 2) < 0.1, JSON.stringify(free));
+	assert.equal(free.fallen.share, 1);
+	assert.equal(free.state.x, 0);
+	near(slide(1 / 60, undefined, 3).state.z, free.state.z * 3);
+
+	// a rail no thicker than a hand, asked with the breadth of the vehicle: not gone through, however long the frame
+	for (const seconds of [1 / 60, 0.1, 0.5]) {
+		const {state, fallen} = slide(seconds, (x, z) => z + .2 < 5 || z - .2 > 5.1);
+		assert.ok(state.z < 4.8 && state.z > 4.5, `${seconds}: ${state.z}`);
+		assert.deepEqual([fallen.vx, fallen.vz], [0, 0]);
+	}
+
+	// where it may not lie at all it does not move, and still goes down on its side
+	const stuck = createDriveState({x: 1, z: 2, heading: 0}), fallen = {share: 0, vx: 5, vz: 0};
+	for (let i = 0; i < 60; i++) stepFallen(stuck, fallen, 1 / 60, 1, () => false);
+	assert.deepEqual([stuck.x, stuck.z, fallen.share], [1, 2, 1]);
 });
