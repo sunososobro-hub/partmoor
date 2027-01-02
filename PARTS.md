@@ -113,7 +113,7 @@
 | 路邊的土坡：長草壓過路緣、灌木、半埋的石頭 | `forest` 的 `bankRules` 加 `createForestAround`（植物和石頭在 meshmoor `nature/bank/`） |
 | 地面：水泥、土、雜草混在一起，不重複、不用畫遮罩 | `ground`（GLSL，不用 three.js 也行；好幾層一起用 `layerGround`；`WebGPURenderer` 用 `groundNodes`，另有畫線 `paintLine`）；高山植被、岩石過渡用 `groundAlpine` / `groundAlpineShare`，數值由遊戲提供；山脊與山谷坡面明暗用 `groundRelief`（可在頂點算） |
 | 近看像雪的雪：陰影偏藍、逆光微透、細碎閃光、風吹的紋路；積多少由外面給（0 到 1），遠處不閃 | `ground` 的 `snowNodes`、`addSnowLight`（`WebGPURenderer`；手機給 `quality: 'low'`；積雪比例可用 `groundSnow`） |
-| 舊水泥：碼頭、廣場、路面的水漬和鹽漬、磨白、修補塊和補縫、低處積水（吃共用天氣的濕度）；海堤、擋土牆由上往下的黑水痕、水線青苔、模板線。單位公尺，每一層給 0 就不進著色器 | `concrete`（`WebGPURenderer`，搭 `groundNodes`；房子的牆、一般鋪面用 `grime`） |
+| 舊水泥：碼頭、廣場、路面的水漬和鹽漬、磨白、修補塊和補縫、低處積水（吃共用天氣的濕度）；海堤、擋土牆由上往下的黑水痕、水線青苔、模板線。近看要立體（縫有深度、崩邊、石子起伏）再加 `concreteClose`。單位公尺，每一層給 0 就不進著色器 | `concrete`（`WebGPURenderer`，搭 `groundNodes`；房子的牆、一般鋪面用 `grime`） |
 | 牆腳濺泥、雨水流痕、污漬、鋪面的髒斑：顏色、大小、高度、強度都能調，不用貼圖 | `grime`（`WebGPURenderer`，搭 `groundNodes`） |
 | 踩過、壓過會留下痕跡再慢慢恢復的地面：雪、沙、泥；腳印、輪胎、滑雪板、拖行都用同一個函式寫進去 | `imprint`（`WebGPURenderer`；回傳高度差、法線、壓實程度給遊戲的材質；什麼時候踩、什麼顏色由遊戲給） |
 | 密錄器、監視器那種鏡頭：魚眼、色差、暗角、顆粒、銳化、轉頭的動態模糊；走路和開槍的鏡頭晃動；進出室內的曝光適應 | `lens`（畫面那半要 `WebGPURenderer`；晃動 `createShake`、曝光 `stepExposure` 不用 three.js） |

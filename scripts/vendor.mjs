@@ -1,6 +1,6 @@
 // Copies the built parts into a game: node scripts/vendor.mjs <folder> [part ...]. Writes VERSION there, so everyone can see which one it is.
 // Then says which version each part in that folder is, and warns when they differ. Only look, copy nothing: node scripts/vendor.mjs --check <folder>
-import { closeSync, copyFileSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, writeFileSync } from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { execSync } from 'node:child_process';
+import { closeSync, copyFileSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, writeFileSync } from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url'; import { execSync } from 'node:child_process'; import { readNotices } from './notices.mjs';
 /** One line per .js file under `dir` (the version is in the first line build.mjs writes), then a warning when there is more than one */
 function versions(dir) {
   const head = file => { const b = Buffer.alloc(200), fd = openSync(file, 'r'); try { return b.toString('utf8', 0, readSync(fd, b, 0, b.length, 0)); } finally { closeSync(fd); } };
@@ -19,6 +19,8 @@ if (git('status --porcelain')) { console.error('commit first: a copy must point 
 mkdirSync(to, { recursive: true });
 for (const p of parts) p === 'fingers' ? copyFileSync(path.join(root, 'tools/fingers.mjs'), path.join(to, 'fingers.mjs')) : copyFileSync(path.join(root, 'dist', p + '.js'), path.join(to, p + '.js'));   // fingers is a test tool, not a script for the page
 for (const f of ['LICENSE', 'NOTICE']) copyFileSync(path.join(root, f), path.join(to, f));
+// NOTICE goes along whole, so every licence it points at goes too, beside it
+for (const f of new Set(readNotices(f => readFileSync(path.join(root, f), 'utf8')).map(n => n.file).filter(Boolean))) copyFileSync(path.join(root, f), path.join(to, path.basename(f)));
 const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')), sha = git('rev-parse HEAD');
 writeFileSync(path.join(to, 'VERSION'), `partmoor ${version}\n${sha}\n${parts.join(' ')}\nhttps://github.com/sunososobro-hub/partmoor (do not edit these copies; change partmoor and copy again)\n`);
 console.log(`${parts.join(', ')} -> ${to} (${sha.slice(0, 8)})`);
