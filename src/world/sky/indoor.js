@@ -68,7 +68,7 @@ export const INDOOR_REFLECT = {
  * @param {object} o
  *   min, max   corners of the room, [x, y, z] in metres in the world, walls square to the axes: what is seen is laid on this box. One probe per room; a long passage wants several
  *   at         where from (the middle); keep it clear of furniture
- *   size       texels a side of each of the six pictures (128): .9 MB of the graphics card, 256 is 3.5 MB
+ *   size       texels a side of each of the six pictures (128): 1 MB of the graphics card, 256 is 4.2 MB
  *   near, far  of the camera (.05, 200)
  * @returns {object|null} null if this three.js cannot: the materials then stay as they were. Else { texture, min, max, at, size, capture, dispose }
  *   capture(scene, { instead })   instead: [[mesh, material or null], ...]: what those wear while the picture is taken, null = not in it.
@@ -79,11 +79,17 @@ export function createRoomProbe(THREE, renderer, { min, max, at = min.map((v, i)
   if (!min.every((v, i) => v < max[i])) throw new Error('createRoomProbe: min has to be below max');
   const target = new THREE.CubeRenderTarget(size, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }), eye = new THREE.CubeCamera(near, far, target);
   target.texture.name = 'room'; eye.position.set(...at);
+  // what CubeCamera.update does, but the blurred sizes are made after every side: older ones (r183) leave them out when that is put off to the last
+  const sixWays = scene => {
+    eye.updateMatrixWorld(); if (eye.coordinateSystem !== renderer.coordinateSystem) { eye.coordinateSystem = renderer.coordinateSystem; eye.updateCoordinateSystem(); }
+    const was = [renderer.getRenderTarget(), renderer.getActiveCubeFace(), renderer.getActiveMipmapLevel()], xr = renderer.xr.enabled; renderer.xr.enabled = false;
+    try { eye.children.forEach((camera, side) => { renderer.setRenderTarget(target, side); renderer.render(scene, camera); }); } finally { renderer.setRenderTarget(...was); renderer.xr.enabled = xr; }
+  };
   return {
     texture: target.texture, min, max, at, size,
     capture(scene, { instead = [] } = {}) {
       const was = instead.map(([mesh]) => [mesh, mesh.material, mesh.visible]);
-      try { for (const [mesh, material] of instead) if (material) mesh.material = material; else mesh.visible = false; eye.update(renderer, scene); } finally { for (const [mesh, material, visible] of was) { mesh.material = material; mesh.visible = visible; } }
+      try { for (const [mesh, material] of instead) if (material) mesh.material = material; else mesh.visible = false; sixWays(scene); } finally { for (const [mesh, material, visible] of was) { mesh.material = material; mesh.visible = visible; } }
     },
     dispose() { target.dispose(); },
   };
@@ -139,23 +145,23 @@ export function createWearPicture(THREE, { size: n = 512, scratches = 150, seed 
  *   options     INDOOR_REFLECT.steel or .floor by name, and quality: 'high' | 'low' | 'off'
  */
 export function indoorReflectNodes(TSL) {
-  const { Fn, float, vec2, vec3, mix, smoothstep, texture, cubeTexture, uniform, select, positionWorld, cameraPosition, normalWorldGeometry, faceDirection } = TSL;
+  const { Fn, float, vec2, vec3, mix, step, smoothstep, texture, cubeTexture, uniform, positionWorld, cameraPosition, normalWorldGeometry, faceDirection } = TSL;
   const own = new WeakMap(), three = v => Array.isArray(v) ? vec3(...v) : vec3(v);
   // numbers of a room are uniforms: rooms of the same kind share one shader
   const room = probe => { if (!own.has(probe)) { const live = v => uniform(vec3(...v)); own.set(probe, { min: live(probe.min), max: live(probe.max), at: live(probe.at), size: uniform(probe.size) }); } return own.get(probe); };
   const roomLook = (probe, { position = positionWorld, direction, cone = 0 }) => {
-    const r = room(probe), p = vec3(position), d = vec3(direction).toVar(), safe = select(d.abs().lessThan(1e-5), vec3(1e-5), d).toVar();
+    const r = room(probe), p = vec3(position), d = vec3(direction).toVar(), on = step(vec3(0), d).toVar();   // 1 where it goes up an axis, 0 down. Not select(): in r183 that decides for all three at once
     // where that line meets the walls
-    const walls = select(safe.greaterThan(0), r.max, r.min).sub(p).div(safe).toVar(), far = walls.x.min(walls.y).min(walls.z).max(0).toVar(), to = p.add(d.mul(far)).sub(r.at).toVar();
+    const walls = mix(r.min, r.max, on).sub(p).div(d.abs().max(1e-5).mul(on.mul(2).sub(1))).toVar(), far = walls.x.min(walls.y).min(walls.z).max(0).toVar(), to = p.add(d.mul(far)).sub(r.at).toVar();
     // wider the further it goes: sharp where a thing touches the floor
     const texels = float(cone).mul(far).div(to.length().max(.05)).mul(r.size);
     return cubeTexture(probe.texture, to).level(texels.max(1).log2().min(r.size.log2().sub(2))).rgb;
   };
   // looks spread over `spread` along `axis`, the middle ones counting most
   const drawnOut = (probe, { taps, position, normal, eye, axis, spread, cone, shift = 0 }) => {
-    let sum = vec3(0), all = 0; const step = taps > 1 ? 3.2 / (taps - 1) : 0, wide = float(cone).add(float(spread).mul(taps > 1 ? step * .9 : 1.6)).toVar();
+    let sum = vec3(0), all = 0; const apart = taps > 1 ? 3.2 / (taps - 1) : 0, wide = float(cone).add(float(spread).mul(taps > 1 ? apart * .9 : 1.6)).toVar();
     for (let i = 0; i < taps; i++) {
-      const s = i * step - (taps > 1 ? 1.6 : 0), w = Math.exp(-s * s / 2), n = normal.add(axis.mul(float(spread).mul(s).add(shift))).normalize(), d = eye.sub(n.mul(eye.dot(n).mul(2))).toVar();
+      const s = i * apart - (taps > 1 ? 1.6 : 0), w = Math.exp(-s * s / 2), n = normal.add(axis.mul(float(spread).mul(s).add(shift))).normalize(), d = eye.sub(n.mul(eye.dot(n).mul(2))).toVar();
       const out = d.sub(normal.mul(d.dot(normal).min(0))).normalize();   // never into the surface
       sum = sum.add(roomLook(probe, { position, direction: out, cone: wide }).mul(w)); all += w;
     }

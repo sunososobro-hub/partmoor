@@ -37,7 +37,7 @@ look([.9, 1.7, 3], [.1, 0, .2]); wall.material = grey; floor.material = std({ co
 
 // switched off: the shader it was. On: how often pictures are read
 const bare = await code(floor, std()); out.off = []; for (const s of [brushedSteel({ probe, picture }, { quality: 'off' }), brushedSteel({ picture }), floorSheen({ probe }, { strength: 0 }), floorSheen({ probe }, { quality: 'off' })]) out.off.push(Object.keys(s).length === 0 && await code(floor, std(s)) === bare);
-out.reads = { bare: reads(bare) }; for (const quality of ['high', 'low']) { out.reads['steel ' + quality] = reads(await code(wall, std(brushedSteel({ probe, picture }, { quality })))); out.reads['floor ' + quality] = reads(await code(floor, std(floorSheen({ probe, picture }, { quality })))); }
+const three = reads(await code(wall, std({ metalnessNode: TSL.float(1), envNode: vec3(0) }))); /* every metal reads a table of three.js' own */ out.reads = { bare: reads(bare) }; for (const quality of ['high', 'low']) { out.reads['steel ' + quality] = reads(await code(wall, std(brushedSteel({ probe, picture }, { quality })))) - three; out.reads['floor ' + quality] = reads(await code(floor, std(floorSheen({ probe, picture }, { quality })))); }
 
 // one lamp on the far wall of a dark room: drawn out across the lines
 const black = new THREE.MeshBasicNodeMaterial({ color: 0, side: THREE.BackSide }), lamp = new THREE.Mesh(new THREE.BoxGeometry(.02, .3, .3), new THREE.MeshBasicNodeMaterial({ color: 0xffffff })); lamp.position.set(max[0] - .02, 1.5, 0); lamp.material.colorNode = vec3(4); scene.add(lamp); room.material = black; floor.visible = false;
@@ -68,7 +68,7 @@ try { for (const [name, how, view] of RUNS) {
   if (how) assert.equal(o.webgpu, false); else if (!o.webgpu) console.log('indoorreflect: no WebGPU here, WebGL 2 instead');
   assert.deepEqual(o.back, [true, true, true, true, true], 'the probe puts back what it changed');
   for (const k of ['steel', 'floor']) assert.ok(o[k].count > 100 && o[k].spread > .4 && o[k].mean < .02 && o[k].worst < .06, `${k} mirrors the right place: ${JSON.stringify(o[k])}`);
-  assert.deepEqual(o.off, [true, true, true, true], 'switched off it is the shader it was'); assert.deepEqual(o.reads, { bare: 0, 'steel high': 10, 'floor high': 4, 'steel low': 6, 'floor low': 2 }, 'looks at pictures: one of the steel is the table of three.js that every metal with an environment reads');
+  assert.deepEqual(o.off, [true, true, true, true], 'switched off it is the shader it was'); assert.deepEqual(o.reads, { bare: 0, 'steel high': 9, 'floor high': 4, 'steel low': 5, 'floor low': 2 }, 'looks at pictures');
   for (const q of ['high', 'low']) { const a = o.lamp[q + ' level'], b = o.lamp[q + ' up']; assert.ok(a.high > a.wide * 1.5 && b.wide > b.high * 1.5, `${q}: drawn out across the lines: ${JSON.stringify([a, b])}`); for (const s of [a, b]) assert.ok(Math.abs(s.at[0] - .5) < .03 && Math.abs(s.at[1] - .5) < .03, 'and stays where the lamp is: ' + s.at); } assert.ok(o.lamp.given.wide > o.lamp.given.high * 1.5, 'lines given as a direction');
   assert.ok(o.wear.apart > .0003 && o.wear.share > .6 && o.wear.share < 1.5, 'worn: ' + JSON.stringify(o.wear)); assert.ok(o.strength[0] > 1 && o.strength[1] === 0, 'strength as a node: ' + o.strength);
   assert.ok(o.foot[0] < o.foot[1] * .5, 'sharper where it touches the floor: ' + o.foot); assert.equal(o.built, 0, 'dist is the same'); assert.deepEqual(o.old, [null, 1]); console.log('indoorreflect', name, o.webgpu ? 'WebGPU' : 'WebGL 2', 'ok');
