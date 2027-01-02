@@ -33,7 +33,7 @@ const makeFloor = (look, kind) => {
     }
     const color = vec3(0).toVar(), n = vec2(0).toVar(), bump = (l, where, size) => picture(l, where, size).xy.mul(2).sub(1).mul(.8); rough.assign(.92);
     // 近處石頭自己有坡度，碎石貼圖的凹凸等它淡出之後才讀：手機省兩次讀圖
-    const stones = () => { color.assign(picture(layer, here, across)); const bumps = () => { n.assign(bump(layer + 1, here, across)); }; if (close) TSL.If(close.near.lessThan(.8), bumps); else bumps(); };
+    const stones = () => { color.assign(picture(layer, here, across)); const bumps = () => { n.assign(bump(layer + 1, here, across)); }; if (close) TSL.If(close.near.lessThan(.7), bumps); else bumps(); };
     if (kind !== 'sparse') stones();
     else {
       // 石頭稀的地方露出土；沒有近景時用雜訊混（遊戲的碎石帶就是這樣）。兩種貼圖只讀看得到的

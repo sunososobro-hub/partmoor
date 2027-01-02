@@ -29,7 +29,7 @@ export const GRAVEL = {
   puddle: 1, puddleEdge: .1, puddleColor: [.72, .68, .62], waterRoughness: .07,
 };
 /** What is different for the broken stones under rails: gravelClose(place, { ...BALLAST, quality }) */
-export const BALLAST = { broken: true, size: .056, depth: .031, fade: [.003, .028], drain: 24, tones: [.93, 1.76], warm: [1.06, 1, .92], cold: [.98, 1, 1.01], gap: [.26, .25, .24] };
+export const BALLAST = { broken: true, size: .056, depth: .031, fade: [.003, .028], drain: 24, tones: [.9, 1.7], warm: [1.06, 1, .92], cold: [.98, 1, 1.01], gap: [.26, .25, .24] };
 
 const gravelKits = new WeakMap();
 // functions with a name may be in a shader only once
@@ -38,12 +38,13 @@ function stonesOf(TSL, groundHash) {
   const { Fn, If, vec2, vec3, vec4, floor, fract, select } = TSL, numbers = h => fract(h.mul(vec3(157.31, 523.3, 311.7))).toVar();
   // The highest of the four nearest stones, one per unit: how high, 0..about .5, where its middle lies from here, and its number 0..1. much, in the thin ones: how many of them are there, the others have sunk
   const heap = (name, shape, thin) => Fn(([p, much]) => {
-    const c = floor(p.sub(.5)).toVar(), top = vec4(-1, 0, 0, 0).toVar();
-    for (const k of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-      const i = c.add(vec2(...k)).toVar(), h = groundHash(i).toVar(), n = numbers(h), d = p.sub(i).sub(vec2(h, n.x).mul(.64).add(.18)).toVar();
+    const first = floor(p.y.sub(.5)).toVar(), top = vec4(-1, 0, 0, 0).toVar();
+    // every row begins somewhere else, or they would stand in columns
+    for (const k of [0, 1]) { const line = first.add(k).toVar(), on = vec2(p.x.add(fract(line.mul(.618))), p.y).toVar(), c = floor(on.x.sub(.5)).toVar(); for (const j of [0, 1]) {
+      const i = vec2(c.add(j), line).toVar(), h = groundHash(i).toVar(), n = numbers(h), d = on.sub(i).sub(vec2(h, n.x).mul(.64).add(.18)).toVar();
       let up = shape(d, h, n).up; if (thin) up = up.sub(n.z.sub(much).max(0).mul(1.5)); up = up.toVar();
       If(up.greaterThan(top.x), () => { top.assign(vec4(up, d, h)); });
-    }
+    } }
     return top;
   }).setLayout({ name, type: 'vec4', inputs: [{ name: 'p', type: 'vec2' }, { name: 'much', type: 'float' }] });
   // a dome with a flat crown and steep sides, longer than wide
@@ -53,7 +54,7 @@ function stonesOf(TSL, groundHash) {
   };
   // a block: a leaning top, a second cut, and three pairs of sides that do not face each other evenly
   const broken = (d, h, n) => {
-    const a = n.x, b = n.y, way = vec2(a.sub(.497), b.sub(.503)).normalize().toVar(), u = vec2(d.dot(way), d.y.mul(way.x).sub(d.x.mul(way.y))).toVar();
+    const a = n.x, b = n.y, x = a.mul(2).sub(1).toVar(), way = vec2(x, x.abs().oneMinus()).mul(1.16).toVar(), u = vec2(d.dot(way), d.y.mul(way.x).sub(d.x.mul(way.y))).toVar();
     const r = b.mul(.22).add(.48).toVar(), lean = vec2(a.sub(.5), h.sub(.5)).mul(.6).toVar(), v = vec2(u.x.add(a.mul(.2).sub(.1)), u.y.add(h.mul(.2).sub(.1))).toVar(), w = u.x.mul(.62).add(u.y.mul(.78)).add(b.mul(.16).sub(.08)).toVar();
     const sx = r.sub(v.x.abs()).mul(1.9).toVar(), sy = r.mul(a.mul(.3).add(.62)).sub(v.y.abs()).mul(1.7).toVar(), sw = r.mul(.92).sub(w.abs()).mul(1.5).toVar(), flat = r.mul(.56).add(u.dot(lean)).toVar(), cut = r.mul(.66).sub(u.dot(vec2(b.sub(.35), a.sub(.6)))).toVar();
     return { up: sx.min(sy).min(sw).min(flat).min(cut), rise: () => {
@@ -103,14 +104,14 @@ export function gravelNodes(TSL, { groundHash }) {
       // small ones smaller than the pixel: only how high and how pale they are on average
       const fine = little ? smoothstep(cell.mul(.12), cell.mul(.36), pixel).oneMinus().toVar() : null;
       // bent a little, or the stones would lie in rows
-      const sway = high ? vec2(broad.y.sub(.47), broad.z.sub(.54)) : run.yx.div(cell).mul(vec2(.097, .075)).fract().sub(.5).abs().sub(.25).mul(1.5), bent = run.div(cell).add(sway).toVar();
+      const sway = high ? vec2(broad.y.sub(.47), broad.z.sub(.54)) : vec2(0, run.x.div(cell).mul(.075).fract().sub(.5).abs().mul(1.5)), bent = run.div(cell).add(sway).toVar();
       const usual = (sparse ? stay.oneMinus().mul(-.8).add(.3) : float(.3)).toVar();
       const plain = () => {
         const s = heap(bent, stay).toVar(), h = s.x.mul(up).toVar(), tone = toneOf(s).toVar(), over = float(1).toVar(), speck = float(1).toVar(), rise = riseOf(s).mul(steep).toVar(), lowest = bed.mul(depth).toVar();
         // one look at the picture: small stones where no large one stands, the grain of the stone on one
         TSL.If(h.lessThan(depth.mul(.5)), () => {
           const n = read(0, uv, float(o.broken ? .044 : .031).div(cell)).toVar(), chips = lowest.add(n.w.mul(.7).mul(much).mul(depth)).toVar(), shown = smoothstep(-.0012, .0012, h.sub(chips)).toVar();
-          rise.assign(mix(n.yz.sub(.5).mul(much.mul(2.4)), rise, shown)); tone.assign(mix(smoothstep(.2, .75, n.x), tone, shown)); h.assign(h.max(chips)); over.assign(sparse ? shown.max(smoothstep(.05, .25, n.w).mul(smoothstep(.3, .7, much))) : shown);
+          rise.assign(mix(n.yz.sub(.5).mul(much.mul(2.4)), rise, shown)); tone.assign(mix(n.x.mul(1.6).sub(.25), tone, shown)); h.assign(h.max(chips)); over.assign(sparse ? shown.max(smoothstep(.05, .25, n.w).mul(smoothstep(.3, .7, much))) : shown);
         }).Else(() => { if (on(o.grain)) { const n = read(0, uv, 2.9).toVar(); speck.assign(n.x.sub(.385).mul(1.1).mul(o.grain).add(1)); rise.addAssign(n.yz.sub(.5).mul(.55).mul(o.grain)); } });
         rise.assign(held(rise.clamp(-.78, .78)));
         return { down: held(depth.sub(h).max(0)), rise, tone, over, speck };
@@ -130,7 +131,7 @@ export function gravelNodes(TSL, { groundHash }) {
       return {
         below, ...(high ? { rough: shape(true), steps: 8 } : {}), deepest: held(depth), shadeDepth: held(depth).max(.002).toVar(),
         paint({ moved, here, deep, color, slope, roughness }) {
-          const { tone, over } = here, p = uv.add(moved.div(size)).toVar(), strong = hold.mul(.6).add(.4), lie = smoothstep(.2, .95, deep.div(level ? depth.mul(hold).max(1e-4) : depth)).toVar();
+          const { tone, over } = here, p = uv.add(moved.div(size)).toVar(), strong = hold.mul(.6).add(.4), down = deep.div(level ? depth.mul(hold).max(1e-4) : depth), lie = (high ? smoothstep(.2, .95, down) : down.mul(1.5).sub(.36).clamp(0, 1)).toVar();
           const pale = mix(float(o.tones[0]), float(o.tones[1]), tone).toVar(), hue = mix(three(o.warm), three(o.cold), high ? smoothstep(.25, .75, tone.mul(7.13).fract()) : tone.mul(7.13).fract());
           const stone = hue.mul(pale.mul(high ? broad.x.sub(.54).mul(.35).add(1) : sparse ? much.mul(.19).add(.9) : 1.085)).toVar();
           if (high && on(o.grain)) {
