@@ -151,7 +151,10 @@ export function gravelNodes(TSL, { groundHash }) {
       const earth = soilClose({ at: close.at, dx: close.dx, dy: close.dy, pixel: close.pixel, grit: place.grit, cover: bareClose.oneMinus(), ...(on(grass) ? { grass } : {}), ...(on(pressed) ? { pressed } : {}) }, { quality: o.quality, turn: o.turn, fade: o.fade, grainSize: o.grainSize, craze: 0, ...o.soil });
       const much = float(o.earth); close.color.mulAssign(mix(one, earth.color, much)); close.slope.addAssign(earth.slope.mul(much)); close.roughness.addAssign(earth.roughness.mul(much)); lowest.addAssign(earth.low.mul(much));
     }
-    return poolOver({ ...close, dx, dy, low: lowest, bare }, on(wetness) ? { wetness: float(wetness).mul(o.soak), low } : {}, o);
+    const pool = poolOver({ ...close, dx, dy, low: lowest, bare }, on(wetness) ? { wetness: float(wetness).mul(o.soak), low } : {}, o);
+    // shiny only where the water is level as well: on the shore round every stone the sun would sparkle
+    if (on(wetness) && on(o.puddle)) pool.water.assign(pool.water.mul(pool.water).mul(pool.water));
+    return pool;
   };
   return { gravelClose };
 }
