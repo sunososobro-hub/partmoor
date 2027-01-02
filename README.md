@@ -56,6 +56,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `ground` | 地面：幾張貼圖照雜訊混，接縫處高的先露出來；水泥地的格線、污漬、縫裡的草；`groundSoil` 給 `block` 和 `usageAt` 時鋪面整塊鋪或整塊不鋪、外圈缺塊缺角、泥土蓋到磚邊；一張貼圖鋪兩次看不出重複；`layerGround` 疊任意幾層並帶法線，還能蓋到路緣上。純 GLSL，另有 three.js 的接法；`groundNodes` 是同一套算式的 TSL 版（`WebGPURenderer`），多一個畫線；`snowNodes`、`addSnowLight` 是雪的表面：藍陰影、透光、閃光、風吹的紋路 | 自己寫，任何 WebGL 2 都能用 |
 | `grime` | 髒污：牆腳濺的泥、雨水往下流的痕、污漬、鋪面上的大塊濕斑和小斑；顏色、大小、泥的高度、每一種的強度都是參數，也能給 uniform 邊玩邊調；回傳一個乘在顏色上的值，哪面牆髒由遊戲用 `strength` 決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer` |
 | `concrete` | 舊水泥的風化。地面：邊緣不規則的水漬、乾掉的邊線、鹽漬、磨白、修補塊、補縫、低處積水；立面：黑水痕、青苔、模板線，選配整面的潮濕舊色（背光、靠水深而偏橄欖，向陽、牆頂淺而偏暖）。回傳顏色倍率、粗糙度、坡度（給法線），哪裡是水泥、多舊、多濕由遊戲決定；遠處淡成平均色，不閃。`concreteClose`（選配）是鏡頭附近的立體：板縫有深度、崩邊、缺角、裂縫、板和板的高低差、石子起伏，走遠淡回原本的畫法。`soilNodes` 的 `soilClose`（選配）是土的近景，同一套引擎、同一張圖：踩實的土、鬆土塊、乾裂照比例混，積水在低處，草、踩痕、雪蓋到的地方自己收平。`gravelNodes` 的 `gravelClose`（選配）是碎石和道碴的近景：一顆一顆、有大有小、互相疊，稀的地方露出土。`fieldNodes` 的 `fieldClose`、`trackClose`（選配）是農田的犁溝和畦、沙土路的兩條車痕，吃同一份土，對齊遊戲貼圖的條。`pavingNodes` 的 `pavingClose`（選配）是路磚和石板的近景：磚縫對齊遊戲的貼圖，縫有深度和沙土，高低、傾斜、缺角、崩邊。`asphaltNodes` 的 `asphaltClose`（選配）是柏油的近景：龜裂、坑洞、補丁沿著馬路走，路面漆跟著裂開、坑裡沒有漆。`sandNodes` 的 `sandClose`、`woodlandNodes` 的 `woodlandClose`（選配）同一套：沙地的風紋（靠近水邊變平）、樹林地面的樹根、落葉堆和一片片落葉 | 自己寫，TSL，給 three.js r180 以上的 `WebGPURenderer`；近景那層改寫自 [GroundsJS](https://github.com/maxliebscher/GroundsJS)（**Apache-2.0**） |
+| `detail` | 模型表面近看才出現的細節（樹皮、木紋、石粒、金屬刷痕、粉牆）：一張圖五層大家共用，貼在物件自己的公尺上，轉動、搖動不滑；底圖夠清楚或走遠就不讀；不開等於原樣 | 自己寫，給 three.js（`WebGPURenderer`，r188 以上）；內建的 `triplanarTexture` 固定讀三次、不會淡出 |
 | `imprint` | 地面的踩痕：腳、輪胎、滑雪板、拖行蓋上去，記住壓多深、旁邊隆起多少、壓實多少，照每種地面自己的速度恢復；跟著玩家走的一塊，沒人踩就不畫也不佔記憶體；回傳高度差、法線、壓實程度給遊戲的材質 | TSL，給 three.js r180 以上的 `WebGPURenderer`；改寫自 [snowflow_demo](https://github.com/Noniv/snowflow_demo)（MIT） |
 | `bodylight` | 人身上的光：皮膚、布、頭髮在同一個材質裡各照各的方式受光，不多一次繪製；數字都能調，`strength` 0 等於原樣 | 自己寫，給 three.js（`WebGPURenderer`）；內建的 `MeshSSSNodeMaterial`、`sheen` 要換材質，也不能一個材質分三種 |
 | `lens` | 胸前小鏡頭看到的畫面：魚眼、色差、暗角、顆粒、銳化、動態模糊，每個強度都能調，也能給 uniform 邊玩邊調，全關等於原畫面；`createShake` 算走路、轉身、急停、開槍的晃動，`stepExposure` 算進出室內要適應一下的亮度；誰看得到、畫面上的字、著色器壞掉怎麼辦由遊戲決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer`；晃動和曝光只有數字 |
@@ -129,6 +130,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | [存檔、亂數、線上數字、裝置](docs/data.md) | `save` `random` `config` `settings` `startlog` `device` `lossrecord` |
 | [人、動作、載具、人群](docs/people.md) | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `unstuck` `rail` `bodylight` `bends` |
 | [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `concrete` `water` `batch` `shoal` `underwaterview` `cables` `imprint` |
+| [模型的表面](docs/surface.md) | `detail` |
 | [會起伏的海、拍岸的浪](docs/sea.md) | `seawaves` `surf` |
 | [天光、室內燈、雨、煙塵、天氣狀態](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
 | [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` `frontcam` `cutout` `photo` `phoneturn` |

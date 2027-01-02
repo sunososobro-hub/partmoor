@@ -82,8 +82,9 @@ export function detailNodes(TSL) {
         if (!high) { out.assign(from(x1, y1).mul(smoothstep(0, .16, top.sub(mid)))); return; }   // one look: gone where the next side takes over, so no seam
         const x2 = x1.not().and(face.x.greaterThanEqual(select(y1, face.z, face.y))).toVar(), y2 = y1.not().and(x2.not()).and(select(x1, face.y.greaterThanEqual(face.z), true)).toVar();
         // the third side is left out and weighs nothing when it changes places with the second
-        const a = top.sub(least).pow(4).toVar(), b = mid.sub(least).pow(4).toVar(), all = a.add(b).max(1e-6).toVar();
-        out.assign(from(x1, y1).mul(a).add(from(x2, y2).mul(b)).div(all));
+        const b = mid.sub(least).div(top.sub(least).max(1e-4)).pow(4).toVar();
+        out.assign(from(x1, y1));
+        If(b.greaterThan(.004), () => { const much = smoothstep(.004, .03, b).mul(b).toVar(); out.assign(out.add(from(x2, y2).mul(much)).div(much.add(1))); });   // most of a box, and half of a trunk, is done with one look
       });
       return out;
     })().toVar();
