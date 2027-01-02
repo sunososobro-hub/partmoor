@@ -18,7 +18,7 @@
  *     deepest    the most `down` can be: how far the search goes. shadeDepth: how deep the sun's shade is looked for
  *     close      optional: only here is it searched. flat(q, down): then, where nothing is searched, say where the line of sight meets the ground. rise(q, rise): adds to the slope there
  *     paint({ q, here, deep, rise, color, slope, roughness })   colours to multiply with, slopes and roughness to add, at `q`; gives { open: 0..1, in a gap; low: metres, how low for water }
- *   spot    at, near, pixel, blur (half a pixel), run (`at` along `turn`), along(v), back(v): into that and out of it, size, read(layer, uv, k, cos, sin): the picture, its mip already right, high
+ *   spot    at, near, pixel, blur (half a pixel), run (`at` along `turn`), along(v), back(v): into that and out of it, size, read(layer, uv, k, cos, sin): the picture, its mip already right; quickRead(): gives a cheaper read; high
  */
 export function closeUp(TSL) {
   const { If, Loop, Break, vec2, vec3, float, texture, mix, smoothstep, dFdx, dFdy, select } = TSL, on = v => v !== 0, one = vec3(1);
@@ -33,8 +33,11 @@ export function closeUp(TSL) {
     const size = float(o.grainSize), tx = gx.div(size).toVar(), ty = gy.div(size).toVar(), turn = (v, a, b) => vec2(v.x.mul(a).add(v.y.mul(b)), v.y.mul(a).sub(v.x.mul(b)));
     const read = (layer, uv, k, a = 1, b = 0) => texture(grit, a === 1 ? uv.mul(k) : turn(uv, a, b).mul(k)).depth(layer).grad(a === 1 ? tx.mul(k) : turn(tx, a, b).mul(k), a === 1 ? ty.mul(k) : turn(ty, a, b).mul(k));
 
+    // the same for phones: one look, a little softer where it is seen aslant
+    const quickRead = () => { const mip = tx.dot(tx).max(ty.dot(ty)).max(1e-12).log2().mul(.5).add(Math.log2(grit.image.width) - .5).toVar(); return (layer, uv, k, a = 1, b = 0) => texture(grit, a === 1 ? uv.mul(k) : turn(uv, a, b).mul(k)).depth(layer).level(mip.add(float(k).log2()).max(0)); };
+
     If(near.greaterThan(0), () => {
-      const run = along(at).toVar(), ground = recipe({ at, run, near, pixel, along, back, turn, size, read, high }), { below, close, shadeDepth } = ground;
+      const run = along(at).toVar(), ground = recipe({ at, run, near, pixel, along, back, turn, size, read, quickRead, high }), { below, close, shadeDepth } = ground;
       const where = (yes, no) => { if (close === undefined) yes(); else { const i = If(close, yes); if (no) i.Else(no); } };
       const q = vec2(0).toVar(), deepest = float(ground.deepest).toVar();
       if (high && view !== undefined) {

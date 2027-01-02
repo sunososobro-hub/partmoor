@@ -30,16 +30,17 @@ const kits = new WeakMap();
 // functions with a name may be in a shader only once
 function lumpsOf(TSL, groundHash) {
   if (kits.has(groundHash)) return kits.get(groundHash);
-  const { Fn, vec2, float, floor, fract } = TSL;
-  /** Broken lumps that lean against each other: the highest of the four nearest heaps, 0..about .36. One per unit */
+  const { Fn, If, vec2, vec3, floor, fract } = TSL;
+  /** Broken lumps that lean against each other: the highest of the four nearest heaps, 0..about .36, and how it rises along x and y. One per unit */
   const soilLumps = Fn(([p]) => {
-    const c = floor(p.sub(.5)).toVar(), top = float(0).toVar();
+    const c = floor(p.sub(.5)).toVar(), top = vec3(0).toVar();
     for (const k of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-      const i = c.add(vec2(...k)).toVar(), h = groundHash(i).toVar(), h2 = fract(h.mul(157.31)).toVar(), d = p.sub(i).sub(vec2(h, h2).mul(.6).add(.2)).toVar();
-      top.assign(top.max(fract(h.mul(311.7)).mul(.26).add(.1).sub(fract(h.mul(523.3)).mul(.5).add(.62).mul(d.dot(d).add(h.sub(.5).mul(1.3).mul(d.x).mul(d.y))))));
+      const i = c.add(vec2(...k)).toVar(), h = groundHash(i).toVar(), d = p.sub(i).sub(vec2(h, fract(h.mul(157.31))).mul(.6).add(.2)).toVar(), lean = h.sub(.5).mul(1.3).toVar(), steep = fract(h.mul(523.3)).mul(.5).add(.62).toVar();
+      const up = fract(h.mul(311.7)).mul(.26).add(.1).sub(steep.mul(d.dot(d).add(lean.mul(d.x).mul(d.y)))).toVar();
+      If(up.greaterThan(top.x), () => { top.assign(vec3(up, d.mul(2).add(d.yx.mul(lean)).mul(steep).negate())); });
     }
     return top;
-  }).setLayout({ name: 'soilLumps', type: 'float', inputs: [{ name: 'p', type: 'vec2' }] });
+  }).setLayout({ name: 'soilLumps', type: 'vec3', inputs: [{ name: 'p', type: 'vec2' }] });
   kits.set(groundHash, soilLumps); return soilLumps;
 }
 
@@ -62,16 +63,17 @@ export function soilNodes(TSL, { groundHash }) {
   const { If, Loop, vec2, vec3, float, mix, smoothstep, fract, floor, select } = TSL, pair = pairOf(TSL, groundHash), lumps = lumpsOf(TSL, groundHash), ground = closeUp(TSL), pond = standing(TSL);
   const three = v => Array.isArray(v) ? vec3(...v) : vec3(v), on = v => v !== 0 && v !== undefined, one = vec3(1);
 
-  /** The three plates nearest to `p` (one per unit): which way their middles lie and how far apart they are. Of a plate: its number 0..1 */
-  const plates = p => {
-    const cell = floor(p).toVar(), a = vec3(9).toVar(), b = vec3(9).toVar(), c = vec3(9).toVar(), la = float(99).toVar(), lb = float(99).toVar(), lc = float(99).toVar();
-    Loop(9, ({ i }) => {
-      const k = cell.add(vec2(float(i.mod(3)), float(i.div(3)))).sub(1).toVar(), h = groundHash(k.add(701)).toVar(), h2 = fract(h.mul(157.31));
-      const w = vec3(k.add(vec2(h, h2).mul(.8).add(.1)).sub(p), fract(h.mul(311.7))).toVar(), l = w.xy.dot(w.xy).toVar();
+  /** The three plates nearest to `p` (one per unit): which way their middles lie and how far apart they are. Of a plate: its number 0..1. Not worked out where nothing is `wanted` */
+  const plates = (p, wanted, high) => {
+    // for phones four plates are asked instead of nine; they have to lie more evenly then
+    const side = high ? 3 : 2, even = high ? .8 : .5, cell = (high ? floor(p).sub(1) : floor(p.sub(.5))).toVar(), a = vec3(9).toVar(), b = vec3(9).toVar(), c = vec3(9).toVar(), la = float(99).toVar(), lb = float(99).toVar(), lc = float(99).toVar();
+    If(wanted.greaterThan(0), () => Loop(side * side, ({ i }) => {
+      const k = cell.add(vec2(float(i.mod(side)), float(i.div(side)))).toVar(), h = groundHash(k.add(701)).toVar(), h2 = fract(h.mul(157.31));
+      const w = vec3(k.add(vec2(h, h2).mul(even).add(.5 - even / 2)).sub(p), fract(h.mul(311.7))).toVar(), l = w.xy.dot(w.xy).toVar();
       If(l.lessThan(la), () => { c.assign(b); lc.assign(lb); b.assign(a); lb.assign(la); a.assign(w); la.assign(l); })
         .ElseIf(l.lessThan(lb), () => { c.assign(b); lc.assign(lb); b.assign(w); lb.assign(l); })
         .ElseIf(l.lessThan(lc), () => { c.assign(w); lc.assign(l); });
-    });
+    }));
     const ab = a.xy.sub(b.xy).length().mul(2).toVar(), ac = a.xy.sub(c.xy).length().mul(2).toVar(), bc = b.xy.sub(c.xy).length().mul(2).toVar();
     /** at `q` from there: how far it is to the nearest crack, and which plate that is */
     return q => {
@@ -83,40 +85,44 @@ export function soilNodes(TSL, { groundHash }) {
   };
 
   const soilClose = (place, look = {}) => {
-    const o = { ...SOIL, ...look }, { grass, pressed, wetness, low } = place, lumpy = on(o.clods), cracks = on(o.cracked), trodden = on(o.packed), crazed = on(o.craze), grains = on(o.grain);
-    const close = ground(place, o, ({ at, run, pixel, along, back, turn, size, read, high }) => {
+    const o = { ...SOIL, ...look }, { grass, pressed, wetness, low } = place, lumpy = on(o.clods), cracks = on(o.cracked), trodden = on(o.packed), crazed = on(o.craze) && o.quality !== 'low', grains = on(o.grain);
+    const close = ground(place, o, ({ at, run, pixel, along, back, turn, size, read: sharp, quickRead, high }) => {
+      const read = high ? sharp : quickRead();
       // who has the ground here: patches with soft rims, as much of them as was asked for
       let hold = float(1); if (on(grass)) hold = hold.mul(float(grass).clamp(0, 1).mul(o.calm).oneMinus()); if (on(pressed)) hold = hold.mul(float(pressed).clamp(0, 1).mul(.9).oneMinus());
       hold = hold.toVar();
-      const patch = pair(run.div(o.patch).add(211)).add(pair(run.div(float(o.patch).mul(.31)).add(223)).mul(.35)).toVar();
+      // (phones: one look at the picture for all that is wider than a hand)
+      const uv = at.div(size).toVar(), broad = (high ? read(1, uv, .31, .8, .6) : read(1, uv, size.div(float(o.patch).mul(8)), .8, .6)).toVar();
+      const patch = (high ? pair(run.div(o.patch).add(211)).add(pair(run.div(float(o.patch).mul(.31)).add(223)).mul(.35)) : broad.xy.sub(.5).mul(2)).toVar();
       const share = (much, n) => smoothstep(-.12, .12, n.add(float(much).sub(.5).mul(1.7)));
       const loose = lumpy ? share(o.clods, patch.x).toVar() : float(0), dry = cracks ? share(o.cracked, patch.y).mul(loose.oneMinus()).toVar() : float(0), firm = loose.add(dry).oneMinus().clamp(0, 1).toVar();
 
-      const uv = at.div(size).toVar(), broad = read(1, uv, .31, .8, .6).toVar(), blur = pixel.mul(.5).toVar(), none = float(0);
-      const clod = float(o.clodSize), clodDepth = float(o.clodDepth), crackDepth = float(o.crackDepth), curl = float(o.curl), bend = lumpy || cracks || crazed ? pair(run.div(.38).add(17)).toVar() : null;
+      const blur = pixel.mul(.5).toVar(), none = float(0);
+      const clod = float(o.clodSize), clodDepth = float(o.clodDepth), crackDepth = float(o.crackDepth), curl = float(o.curl), bend = !high ? broad.zw.sub(.5).mul(3) : lumpy || cracks || crazed ? pair(run.div(.38).add(17)).toVar() : null;
       // plates do not end in straight lines: bent in the large here, frayed in the small below. A second, finer net of cracks in the driest of them; hair cracks in trodden earth
       let cut = null, split = null, craze = null; const wide = float(0).toVar(), dust = float(0).toVar(), fine = float(0).toVar();
       if (cracks) {
-        cut = plates(run.add(bend.mul(.13)).div(o.plate));
-        wide.assign(smoothstep(-.34, .36, pair(run.div(.3).add(37)).x).mul(.88).add(.12).mul(o.crackWidth)); dust.assign(smoothstep(.45, .7, broad.y).mul(.7));
+        cut = plates(run.add(bend.mul(.13)).div(o.plate), dry, high);
+        wide.assign(smoothstep(-.34, .36, high ? pair(run.div(.3).add(37)).x : broad.x.sub(.5)).mul(.88).add(.12).mul(o.crackWidth)); dust.assign(smoothstep(.45, .7, broad.y).mul(.7));
       }
       if (high && (cracks || crazed)) {
         // one net for both: they are never in the same place
-        const s = float(o.plate).mul(.42).toVar(), net = plates(run.add(bend.yx.mul(.09)).div(s).add(91)); split = q => net(q.div(s)).edge.mul(s);
         if (cracks) fine.assign(smoothstep(.02, .3, patch.x.add(broad.z.sub(.5))).mul(dry).mul(.0024)); if (crazed) fine.addAssign(smoothstep(.43, .6, broad.w.mul(.7).add(broad.z.mul(.35))).mul(firm).mul(o.craze).mul(.0017));
+        const s = float(o.plate).mul(.42).toVar(), net = plates(run.add(bend.yx.mul(.09)).div(s).add(91), fine, high); split = q => net(q.div(s)).edge.mul(s);
       }
       const gap = (e, w) => smoothstep(w.mul(.3).sub(blur), w.add(blur).add(.0008), e).oneMinus();
       const peeled = n => smoothstep(.44, .56, n).mul(o.packed);
       // the cheap one: the large lumps, and how steep they are, out of the same picture
       const plain = () => {
-        const down = float(0).toVar(), rise = vec2(0).toVar(), open = float(0).toVar(), rim = float(0).toVar(), tone = float(.5).toVar(), heap = float(1).toVar(), skin = trodden ? peeled(broad.x).toVar() : none;
-        if (lumpy) {
-          const bent = run.add(bend.mul(.1)).add(broad.xy.sub(.5).mul(.06)).toVar(), up = p => lumps(p.div(clod)).mul(.8).mul(clod).add(lumps(p.yx.div(clod).mul(2.55).add(41)).mul(.7 / 2.55).mul(clod)), e = pixel.mul(.6).max(.003).toVar();
-          const h = up(bent).toVar(); rise.addAssign(vec2(up(bent.add(vec2(e, 0))).sub(h), up(bent.add(vec2(0, e))).sub(h)).div(e).mul(loose)); rise.mulAssign(float(1.1).div(rise.length().max(1e-4)).min(1));
-          heap.assign(h.div(clodDepth).add(.08).clamp(0, 1)); down.addAssign(heap.oneMinus().mul(clodDepth).mul(loose));
-        }
+        const down = float(0).toVar(), rise = vec2(0).toVar(), open = float(0).toVar(), rim = float(0).toVar(), tone = float(.5).toVar(), heap = float(1).toVar(), skin = trodden ? peeled(broad.x.mul(.5).add(broad.w.mul(.5))).toVar() : none;
+        if (lumpy) If(loose.greaterThan(0), () => {
+          // the small ones out of the picture
+          const big = lumps(run.add(bend.mul(.1)).div(clod)).toVar(), k = .55, small = read(0, uv, k, .6, .8).toVar();
+          rise.assign(big.yz.mul(.85).add(along(turn(small.yz.sub(.5), .6, -.8)).mul(2.2)).mul(loose)); rise.mulAssign(float(1.1).div(rise.length().max(1e-4)).min(1));
+          heap.assign(big.x.mul(.85).mul(clod).add(small.w.mul(.013)).div(clodDepth).sub(.05).clamp(0, 1)); down.addAssign(heap.oneMinus().mul(clodDepth).mul(loose));
+        });
         if (cracks) {
-          const plate = cut(broad.xz.sub(.5).mul(.2)), edge = plate.edge.mul(o.plate).add(broad.w.sub(.5).mul(.006)).max(0).toVar(); tone.assign(plate.number); open.assign(gap(edge, wide).mul(dry)); rim.assign(smoothstep(.045, .006, edge).mul(tone));
+          const plate = cut(vec2(0)), edge = plate.edge.mul(o.plate).toVar(); tone.assign(plate.number); open.assign(gap(edge, wide).mul(dry)); rim.assign(smoothstep(.045, .006, edge).mul(tone));
           down.addAssign(open.mul(crackDepth).mul(dust.oneMinus()));
         }
         return { down: down.mul(hold), rise: rise.mul(hold), n: broad, heap, open, rim, tone, skin };
@@ -126,7 +132,7 @@ export function soilNodes(TSL, { groundHash }) {
         const small = lumpy || cracks ? read(0, there, .9, .6, .8).toVar() : null;
         if (lumpy) {
           const bent = p.add(bend.mul(.1)).add(n.xy.sub(.5).mul(.06)).add(n.zw.sub(.5).mul(.012)).div(clod).toVar();
-          heap.assign(lumps(bent).mul(.8).add(lumps(bent.yx.mul(2.55).add(41)).mul(.7 / 2.55)).mul(clod).add(small.w.mul(.0065)).div(clodDepth).clamp(0, 1)); down.addAssign(heap.oneMinus().mul(clodDepth).mul(loose));
+          heap.assign(lumps(bent).x.mul(.8).add(lumps(bent.yx.mul(2.55).add(41)).x.mul(.7 / 2.55)).mul(clod).add(small.w.mul(.0065)).div(clodDepth).clamp(0, 1)); down.addAssign(heap.oneMinus().mul(clodDepth).mul(loose));
         }
         const frayed = q.add(n.xz.sub(.5).mul(.035)).toVar();
         if (cracks) {
@@ -155,15 +161,15 @@ export function soilNodes(TSL, { groundHash }) {
           }
           if (trodden) color.mulAssign(mix(one, mix(three(o.skinColor), three(o.bareColor), skin), firm.mul(strong)));
           if (cracks || split) color.mulAssign(mix(one, three(o.crackColor), open.mul(dust.mul(.6).oneMinus()).mul(strong)));
-          if (grains) {
+          const grit = () => {
             const bare = firm.mul(skin.mul(.6).add(.3)).add(loose.mul(.35)).add(dry.mul(.12)).mul(o.stones).mul(2).toVar(), stone = read(0, p, 1).toVar(), shown = smoothstep(.1, .3, stone.w).mul(smoothstep(.62, .5, stone.x.mul(.3).add(n.z).sub(bare.mul(.5)))).mul(bare.min(1)).toVar();
             color.mulAssign(mix(one, three(o.stoneColor).mul(mix(.55, 1.3, smoothstep(.19, .79, stone.x))), shown.mul(o.grain).min(1)));
             const bump = stone.yz.sub(.5).mul(1.2).mul(shown).toVar();
             if (high) { const sand = read(0, p, 3.3, .38, .925).toVar(); bump.addAssign(turn(sand.yz.sub(.5), .38, -.925).mul(.6)); color.mulAssign(sand.x.sub(.385).mul(.9).mul(o.grain).add(1)); }
-            // no sand there: the lumps take their crumbs from the stones
-            else if (lumpy) { bump.addAssign(stone.yz.sub(.5).mul(loose).mul(1.1)); color.mulAssign(stone.w.sub(.35).mul(loose).mul(.7).add(1)); }
             slope.addAssign(bump.mul(o.grain)); roughness.addAssign(shown.mul(-.12).mul(o.grain));
-          }
+          };
+          // for phones only on trodden earth: on lumps and plates the picture the game lays there is grain enough
+          if (grains) { if (high) grit(); else if (trodden) If(firm.greaterThan(.05), grit); }
           return { open, low: deep };
         },
       };
