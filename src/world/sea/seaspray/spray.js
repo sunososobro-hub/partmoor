@@ -80,7 +80,7 @@ export function createSeaSpray(THREE, TSL, { renderer = null, surf, walls = [], 
   const body = read(bodies, 'vec4', most * 3), cloud = sprayCloud(THREE, TSL, { piece: [0, 1, 2].map(k => body.element(instanceIndex.mul(uint(3)).add(uint(k)))), indirect, split, sun, sunColor, skyColor, scale: T.scale }); group.add(cloud.mesh);
 
   // ---- the processor's side
-  let places = [], ox = 0, oz = 0, pinX = null, pinZ = 0, seconds = 0, asking = false, since = 0, chosen = -9, told = 0, lively = -9, disposed = false; const kept = siteSlots(N), hits = strikes(), eye = new THREE.Vector3(), data = sites.array;
+  let places = [], ox = 0, oz = 0, pinX = null, pinZ = 0, seconds = 0, asking = false, since = 0, chosen = -9, told = 0, lively = -9, drawn = false, disposed = false; const kept = siteSlots(N), hits = strikes(), eye = new THREE.Vector3(), data = sites.array;
   // places are kept as they were when the first ones came; the game's [0, 0] may have moved since
   const write = i => { const p = kept.slots[i]; data.set(p ? [p.x + pinX - ox, p.z + pinZ - oz, p.nx, p.nz, p.top, p.slope, p.rough, p.thick] : new Array(8).fill(0), i * 12); };
   // the last metres of the surf's square are led by the sea around it, walls or not: a strike there would be none
@@ -131,7 +131,7 @@ export function createSeaSpray(THREE, TSL, { renderer = null, surf, walls = [], 
       if (dt > 0) { renderer.compute(looks[probe.turn]); renderer.compute(whites[probe.turn]); if (!asking && since > .12) { since = 0; ask(); } }
       // the picture is put together only while something may be in the air, and in the first moments, so that its shaders are there when the first wave comes
       cloud.mesh.visible = o.amount > 0 && (told < 3 || seconds - lively < LIFE + .5); if (!cloud.mesh.visible) return;
-      renderer.compute([begin, gather, fly, finish]);
+      renderer.compute([begin, gather, fly, finish]); drawn = true;
       const [mx, mz] = probe.middle; let sx = 0, sz = 0, n = 0; for (const p of kept.slots) if (p) { sx += p.x; sz += p.z; n++; } split.value.set(n ? sx / n + pinX - ox : mx, 1, n ? sz / n + pinZ - oz : mz);
       cloud.draw(renderer, camera, width, height);
     },
@@ -140,7 +140,7 @@ export function createSeaSpray(THREE, TSL, { renderer = null, surf, walls = [], 
     takeHits() { return hits.take(); },
     /** For tests: where everything in the air is right now, [x, y, z, how much water] one after another. Slow: it waits for the card */
     async pieces() {
-      if (!cloud.mesh.visible) return []; const [n, list] = await Promise.all([renderer.getArrayBufferAsync(count.value), renderer.getArrayBufferAsync(bodies.value)]), v = new Float32Array(list);
+      if (!drawn || !cloud.mesh.visible) return []; const [n, list] = await Promise.all([renderer.getArrayBufferAsync(count.value), renderer.getArrayBufferAsync(bodies.value)]), v = new Float32Array(list);
       return Array.from({ length: Math.min(most, new Uint32Array(n)[1]) }, (_, i) => [v[i * 12], v[i * 12 + 1], v[i * 12 + 2], v[i * 12 + 7]]);
     },
     dispose() { disposed = true; cloud.dispose(); group.removeFromParent(); for (const c of [...looks, ...whites, begin, gather, fly, finish, forget]) c.dispose(); for (const b of [events, list, count, peaks, bodies]) b.value.dispose?.(); sites.dispose?.(); indirect.dispose?.(); },
