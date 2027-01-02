@@ -1,0 +1,56 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>partmoor 室內金屬和地板的便宜反射</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:16px system-ui,sans-serif}canvas{display:block;touch-action:none}#bar{position:fixed;left:8px;right:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;text-shadow:0 1px 3px #000}button{font:inherit;min-height:44px;padding:0 14px;border:0;border-radius:8px;background:#e6e8ea;color:#1d2429}button.on{background:#ffb83d}input{width:110px;height:44px}#n{font-size:13px}</style>
+<div id="bar"><button data-look="off">關</button><button data-look="high">電腦</button><button data-look="low">手機</button><button data-view="hall">走廊</button><button data-view="steel">鋼牆</button><button data-view="near">近看</button><button data-view="floor">地板</button><label>磨損 <input id="wear" type="range" min="0" max="2" step=".01" value="1"></label><span id="n"></span></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js"}}</script>
+<script type="module">
+// 網址參數：?gl=1 走 WebGL 2、?look=off|high|low、?view=hall|steel|near|floor、?steel={…}、?floor={…} 改數字、?still 只畫一張
+import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl'; import { createRoomProbe, createWearPicture, indoorReflectNodes, roomReflection } from '../src/world/sky/indoor.js';
+const q = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches;
+const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: q.has('gl') }); await renderer.init(); document.body.prepend(renderer.domElement); renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.5;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, .05, 60); scene.background = new THREE.Color('#0b0d10');
+scene.environment = roomReflection(THREE, renderer, { wall: '#4b5254', lamp: '#eaf2f4', power: 5 }); scene.environmentIntensity = .55;   // 原本的做法：一個假房間，「關」看到的就是它
+
+// 電梯廳：寬 4.4、高 2.8、長 9 公尺。左牆和電梯門是拉絲不鏽鋼，燈光全部是固定的
+const W = 4.4, H = 2.8, L = 9, { vec3, float, positionWorld, positionLocal, fract, smoothstep, mx_noise_float } = TSL, std = o => new THREE.MeshStandardNodeMaterial(o);
+const put = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); scene.add(o); return o; }, box = (w, h, d, m, x, y, z) => put(new THREE.BoxGeometry(w, h, d), m, x, y, z);
+const joint = (v, size, wide) => smoothstep(0, wide, fract(v.div(size)).sub(.5).abs().oneMinus().sub(.5).mul(size)).toVar();   // 0 在縫上
+const plaster = std({ color: '#c9cbc2', roughness: .9 }), ceiling = std({ color: '#d8dad6', roughness: .95 }), dark = std({ color: '#2b3034', roughness: .6 }), red = std({ color: '#b3261c', roughness: .5 }), teal = std({ color: '#1f6f6a', roughness: .55 }), wood = std({ color: '#7a4a28', roughness: .6 });
+const glow = (c, k) => { const m = new THREE.MeshBasicNodeMaterial(); m.colorNode = vec3(...new THREE.Color(c).toArray()).mul(k); return m; };
+const tile = joint(positionWorld.x, .6, .006).mul(joint(positionWorld.z, .6, .006)), stone = mx_noise_float(positionWorld.mul(38)).mul(.07).add(mx_noise_float(positionWorld.mul(7)).mul(.05)).add(1);
+const floorColor = vec3(.17, .165, .15).mul(stone).mul(tile.mul(.55).add(.45)), sheet = joint(positionWorld.z, 1.2, .005);
+const plain = { floor: std({ roughness: .55 }), steel: std({ color: '#a9aaa8', roughness: .38, metalness: 1 }), door: std({ color: '#a9aaa8', roughness: .38, metalness: 1 }) }; plain.floor.colorNode = floorColor; plain.steel.colorNode = vec3(.4).mul(sheet.mul(.7).add(.3));
+const standIn = std({ color: '#8b8d8c', roughness: .7 });   // 拍房間那一下，鋼牆先當成灰牆
+const floor = put(new THREE.PlaneGeometry(W, L).rotateX(-Math.PI / 2), plain.floor, 0, 0, 0), top = put(new THREE.PlaneGeometry(W, L).rotateX(Math.PI / 2), ceiling, 0, H, 0);
+const steel = put(new THREE.PlaneGeometry(L, H).rotateY(Math.PI / 2), plain.steel, -W / 2, H / 2, 0);
+put(new THREE.PlaneGeometry(L, H).rotateY(-Math.PI / 2), plaster, W / 2, H / 2, 0); put(new THREE.PlaneGeometry(W, H), plaster, 0, H / 2, -L / 2); put(new THREE.PlaneGeometry(W, H).rotateY(Math.PI), plaster, 0, H / 2, L / 2);
+const doors = [-.46, .46].map(x => box(.9, 2.15, .04, plain.door, x - .55, 1.075, -L / 2 + .05)); for (const [x, w, h, y] of [[-1.55, .12, 2.3, 1.15], [.45, .12, 2.3, 1.15], [-.55, 2.12, .14, 2.24]]) box(w, h, .12, dark, x, y, -L / 2 + .06);
+box(.34, .16, .03, glow('#ff7a2a', 5), -.55, 2.5, -L / 2 + .03); box(.14, .34, .03, dark, .85, 1.15, -L / 2 + .03); box(.04, .04, .03, glow('#ffe0a0', 6), .85, 1.2, -L / 2 + .045);
+for (const [z, m] of [[-2.6, teal], [.6, wood], [3.4, teal]]) { box(.06, 2.1, 1, m, W / 2 - .03, 1.05, z); box(.05, 2.2, .08, dark, W / 2 - .03, 1.1, z - .54); box(.05, 2.2, .08, dark, W / 2 - .03, 1.1, z + .54); box(.04, .05, .14, plain.door, W / 2 - .08, 1.02, z + .38); }
+box(.16, .8, .55, red, W / 2 - .09, 1.1, -1); box(.03, .22, .42, glow('#4dffa0', 3.5), W / 2 - .03, 2.35, -2.6); box(.5, .46, 1.4, wood, W / 2 - .5, .23, 2); box(.3, .62, .3, dark, W / 2 - .3, .31, -3.7);
+for (const z of [-3, 0, 3]) { box(.3, .05, 1.5, glow('#f2f8ff', 7), .1, H - .03, z); const l = new THREE.PointLight('#eef5ff', 3.6, 9, 1.7); l.position.set(.1, H - .35, z); scene.add(l); } scene.add(new THREE.HemisphereLight('#dfe8ea', '#6c675c', .28));
+
+const began = performance.now(), probe = createRoomProbe(THREE, renderer, { min: [-W / 2, 0, -L / 2], max: [W / 2, H, L / 2], at: [0, 1.4, 0], size: touch ? 128 : 256 }), picture = createWearPicture(THREE, { size: touch ? 256 : 512 });
+probe.capture(scene, { instead: [[steel, standIn], ...doors.map(d => [d, standIn])] }); const loadMs = performance.now() - began;
+const { brushedSteel, floorSheen } = indoorReflectNodes(TSL), lab = k => JSON.parse(q.get(k) || '{}'), wear = TSL.uniform(1);
+const dress = look => { const o = k => ({ quality: look, wear, ...(k === 'steel' ? { lights: 0 } : {}), ...lab(k) }), floorWear = wear.mul(.6), m = { floor: std({ roughness: .55 }), steel: std({ color: '#a9aaa8', roughness: .38, metalness: 1 }), door: std({ color: '#a9aaa8', roughness: .38, metalness: 1 }) }; m.floor.colorNode = floorColor; m.steel.colorNode = plain.steel.colorNode;
+  Object.assign(m.floor, floorSheen({ probe, picture, gloss: tile }, { ...o('floor'), wear: floorWear })); Object.assign(m.steel, brushedSteel({ probe, picture, color: vec3(sheet.mul(.75).add(.25)) }, o('steel'))); Object.assign(m.door, brushedSteel({ probe, picture, grain: 'up' }, o('steel'))); return m; };
+const looks = { off: dress('off'), high: dress('high'), low: dress('low') };
+
+const VIEWS = { hall: [[.95, 1.5, 3.9], [-.75, 1.02, -3]], steel: [[.3, 1.45, .6], [-2.2, 1.15, -1.5]], near: [[-1.5, 1.3, .5], [-2.2, 1.12, .05]], floor: [[.2, 1.5, 3.4], [.1, .1, .2]] };
+let look = q.get('look') || (touch ? 'low' : 'high'), view = q.get('view') || 'hall', yaw = 0, pitch = 0;
+const choose = () => { const m = looks[look]; floor.material = m.floor; steel.material = m.steel; for (const d of doors) d.material = m.door; for (const [k, v] of Object.entries({ look, view })) for (const e of document.querySelectorAll(`[data-${k}]`)) e.classList.toggle('on', e.dataset[k] === v); };
+const aim = (sway = 0) => { const [from, to] = VIEWS[view], e = new THREE.Vector3(...from), d = new THREE.Vector3(...to).sub(e), s = new THREE.Spherical().setFromVector3(d); s.theta += yaw; s.phi = Math.max(.1, Math.min(3, s.phi + pitch)); e.x += sway; camera.position.copy(e); camera.lookAt(e.clone().add(d.setFromSpherical(s))); };
+for (const e of document.querySelectorAll('[data-look]')) e.onclick = () => { look = e.dataset.look; choose(); }; for (const e of document.querySelectorAll('[data-view]')) e.onclick = () => { view = e.dataset.view; yaw = pitch = 0; choose(); };
+document.getElementById('wear').oninput = e => { wear.value = +e.target.value; };
+let drag = null; const el = renderer.domElement; el.onpointerdown = e => { drag = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); }; el.onpointerup = el.onpointercancel = () => { drag = null; };
+el.onpointermove = e => { if (!drag) return; yaw += (e.clientX - drag[0]) * .005; pitch -= (e.clientY - drag[1]) * .005; drag = [e.clientX, e.clientY]; };
+const resize = () => { renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 74 : 58; camera.updateProjectionMatrix(); }; addEventListener('resize', resize); resize();
+choose(); aim();
+if (q.has('still')) {
+  document.getElementById('bar').style.display = 'none'; const show = (v, l) => { view = v; look = l; choose(); aim(); renderer.render(scene, camera); };
+  show(view, look); window.demo = { THREE, TSL, renderer, scene, camera, probe, wear, loadMs, show, webgpu: !!renderer.backend.isWebGPUBackend };
+} else {
+  let was = 0, mean = 0; const n = document.getElementById('n');
+  renderer.setAnimationLoop(t => { const ms = Math.min(1000, t - was); mean += (ms - mean) * .05; was = t; aim(Math.sin(t / 2600) * .35); renderer.render(scene, camera); n.textContent = `${renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'}，每格 ${mean.toFixed(0)} 毫秒`; });
+}
+</script>
