@@ -83,6 +83,7 @@ finish.set({ contact: true, bounce: true, beams: true, glare: true }); finish.re
 - 只提高夜間地面的辨識度：`createOutdoorLight(THREE, TSL, { sun, nightFill: 1.8 })`，或在 `light.apply` 當幀指定。`nightFill` 0–3，預設 1；日落後漸入，只改既有陰影補光與地面反光，不改天空、月光、霧、曝光或繪製次數。各遊戲自己選擇倍率。
 - 雪線和夜間補光的固定測試山景：`TERRAIN_COMPARE=./shots node test/terrain-compare.mjs`，輸出桌面、直向及橫向的 WebGPU／WebGL 2 對照，不需要地圖或美術素材。
 - `contact` 牆腳和車底的暗、`bounce` 陰影靠近曬到太陽的地面時比較亮比較暖、`beams` 陰影之間的光束、`glare` 光暈。後兩樣只在太陽低的時候畫；`bounce`、`beams` 要影子圖，拿不到就自己關掉。串接陰影（CSM）的 `shadows` 由近到遠排。
+- **每一級畫質、手機都要同一個顏色就開 `bounceAlways`**（可選）：`createOutdoorLight(THREE, TSL, { sun, bounceAlways: true })`。平常是陰天光時，整片地面都算「不是太陽直射」，`bounce` 會把它變亮變暖；沒跑這一步的畫面（弱的畫質、手機直接畫、影子圖還沒好）就偏暗偏藍。開了以後，`finish` 沒跑 `bounce` 時由材質自己乘上同一個顏色，跑了就不乘，不會乘兩次。沒有往四周看，所以影子邊緣的漸層只有跑 `bounce` 才有。不多畫一次、不多取樣；不給就跟以前一樣。數字可以自己給：`bounceAlways: { strength: 1, fade: [180, 320], wall, away, clouds: [.86, .96] }`，改過 `contact` 的 `bounce`、`fade` 就給一樣的。`clouds` 是雲多到哪裡開始收、哪裡收完，跑不跑 `bounce` 都照它，天氣變的時候顏色不會跳。不走 `airNode` 的材質（`fog: false` 的霧片）自己把顏色乘上 `light.uniforms.bounced`；`finish` 跑 `bounce` 時它是 1。
 - 手機可選 `light.finish({ ..., contact: { quality: 'mobile' } })`：GTAO 保持半解析度及原本的樣本、半徑和強度，只把接觸陰影的 16 點深度感知重建改成 4 點（不影響反彈光、光束或預設模式）。較窄的濾波有機會看見更多取樣噪聲，請依裝置選用。
 - 可選 `createOutdoorLight(THREE, TSL, { sun, naturalStars: true })`：以固定方向、錯落的圓點呈現星空，亮度有層次，次像素星點會自動減弱，沿用 `stars` 強度及日夜／雲量淡出。預設仍為原始星空；只有天空節點變更，無額外繪製、貼圖或通道。
 - 可選 `createOutdoorLight(THREE, TSL, { sun, cloudLayer: true })`：原本的 `clouds`（0 晴至 1 陰）同時控制可見雲層，雲緣隨太陽方向受光、地平線淡出，夜裡不會變成白雲。也可給 `cloudLayer: { scale: 0.24, strength: 0.8 }`（正數 scale 控制雲團大小，0–1 strength 控制混合，0 不建貼圖）。預設關閉，不動既有光照、霧、反射或地面影子；不是體積雲，也不投雲影。只在天空多取樣一張 256×256 R8 貼圖兩次，無新繪製步驟；卸下此光照零件後呼叫 `light.cloudLayerTexture?.dispose()`。
@@ -107,5 +108,6 @@ finish.set({ contact: true, bounce: true, beams: true, glare: true }); finish.re
 - 星空看起來像白色方形像素：選用 `naturalStars`，星點有圓形漸層、錯落位置及亮度分布；預設及其他光照不變。
 - 夜間全畫面曝光拉高，星空也洗白：選用 `nightFill` 只補物體的陰影光，白天與預設模式維持原樣。
 - 材質不透明時 alpha 沒人用，可以拿來帶「這個顏色有幾成是環境光」，後面的接觸陰影才不會把曬到太陽的地方也弄髒；直接畫到畫布時要寫回 1，不然網頁底色會透上來（`outdoor`）。
+- 只有好畫質才跑的一步如果會改整個畫面的底色，就不是「細節」：自動降畫質、手機、影子圖還沒好時，同一塊地會變另一種顏色（`bounce`，同一片水泥藍／紅比 0.96 變 1.08）。要嘛每一級都做，要嘛讓它只改局部（`outdoor` 的 `bounceAlways`，tin-apocalypse#1411）。
 - 天空的細節不要掛進 `skyAt`：地面霧與每個受光材質也會呼叫它，雲層只在 `skyNode` 繪製，手機才不必每個像素都多取樣（`outdoor`）。
 - WebGPURenderer 的普通材質，自己加的 `uniform` 改了值也不會更新（它只看材質自己的屬性）：每一幀會變的要 `.setGroup(renderGroup)`，也省掉每個物件各傳一次（`outdoor`）。
