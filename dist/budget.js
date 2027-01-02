@@ -1,6 +1,6 @@
-/* partmoor 0.71.0 budget | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.72.0 budget | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';const BUDGET_DEFAULTS={ms:4,};function createBudget(opts={}){const o={...BUDGET_DEFAULTS,onError:e=>console.error('partmoor budget:',e),...opts},now=o.now||(()=>performance.now());let jobs=[],nth=0;const remove=job=>{const i=jobs.indexOf(job);if(i>=0)jobs.splice(i,1);job.gone=true;};const close=job=>{if(job.busy)return;try{job.steps?.return?.();}catch(e){o.onError(e);}};function step(job){try{if(!job.steps){const r=job.work();if(typeof r?.next!=='function')return remove(job);job.steps=r;if(job.gone)close(job);return;}
 job.busy=true;const{done}=job.steps.next();job.busy=false;if(done)remove(job);else if(job.gone)close(job);}catch(e){job.busy=false;remove(job);o.onError(e);}}
 const api={get size(){return jobs.length;},add(work,{order=0,key}={}){if(key!==undefined)api.drop(key);const job={work,order,key,n:nth++,steps:null,gone:false};let i=jobs.length;while(i>0&&jobs[i-1].order>order)i--;jobs.splice(i,0,job);},drop(key){const job=jobs.find(j=>j.key===key);if(!job)return false;remove(job);close(job);return true;},run(ms=o.ms){const until=now()+ms;let done=0;while(jobs.length){step(jobs[0]);done++;if(now()>=until)break;}
 return done;},};return api;}
-const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{BUDGET_DEFAULTS,createBudget});P.parts.budget='0.71.0';})();
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{BUDGET_DEFAULTS,createBudget});P.parts.budget='0.72.0';})();
