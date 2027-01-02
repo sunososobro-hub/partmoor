@@ -1,6 +1,6 @@
 # 畫質、預熱、載入（`src/perf/`）
 
-零件：`quality` `resolution` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` `assets` `enter` `behind`
+零件：`quality` `resolution` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` `assets` `enter` `behind` `darklights`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -98,6 +98,20 @@ const behind = Partmoor.createBehind({
 - 馬上放一次：`Partmoor.freePictures(renderer)`，回傳放了哪些；three.js 內部對不上回 `null`，什麼都沒動。
 - 手機切到別的 App，網頁常常整個停住，計時器不會跑：那時由系統自己收，這個零件幫不上。
 
+## 沒亮的燈不算（`darklights`）
+
+three.js 把場景裡每一盞燈都寫進每個著色器。天黑要亮的路燈、手電筒不能白天拿掉（燈數一變，全部著色器重編，當場卡住），所以白天亮度是 0 地留著，每個畫素、每一層樹葉照樣全部算完再乘 0。
+
+```js
+Partmoor.skipDarkLights(TSL, [THREE.PointLight, THREE.SpotLight]);   // 一次，第一支著色器之前。回傳換了幾種
+```
+
+- 燈的顏色乘亮度是 0，或這個畫素在 `distance` 之外（那裡本來就是 0），就跳過那一盞。畫面一個數字都不差，開燈不重編。
+- 所有材質都適用，自己寫光照模型的也是。有影子的、有投影圖（`map`）的燈照舊全部算；`distance` 是 0 的（照到無限遠），亮著就照舊。
+- 省多少看有幾盞、一個畫素疊幾層：一款遊戲 8 盞燈，山路上白天每個畫素跑的運算少一半左右（在著色器裡數的，未在真顯卡實測）。
+- **軟體繪圖量不出來**：SwiftShader 沒進去的分支也照跑。要看真的顯示卡，或數著色器實際走了多少。
+- three.js 換版後對不上（`Light.registerNode` 是 r187 起的）回傳 0，什麼都不動。
+
 ## 一格做不完的工作
 
 ```js
@@ -169,6 +183,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5) * sharp.pixels);
 - `sendless` 只送改到的那一段之後，手上留的副本是舊的：要丟掉，不然值改回原樣時不會送，顯示卡停在舊值。
 - 貼圖 `dispose()` 了，GPU 程序的記憶體一點都沒少：背景分頁不再送指令，瀏覽器就不會真的釋放。`behind` 放完再送一次空的。
 - 陣列貼圖放掉之後只補「改過的那幾層」，其他層是黑的：`behind` 放掉時和回來前都清掉層的紀錄，整張重送。
+- 燈的資料 three.js 一個瀏覽器畫格只讀一次：同一格裡改了亮度連畫兩張，第二張還是舊的。拍前後對照時要隔一格（`test/darklights.mjs`）。
 - 熱身時把藏著的燈也打開，燈數變了，做好的材質全部不能用：`warmup` 不動燈。
 - `WebGPURenderer` 的影子圖，只有畫到「會被影子照到的東西」才會重畫，而且瀏覽器一格只畫一次：`warmup` 熱影子時旁邊放一個接影子的，一格一個。
 - `InstancedMesh` 的數量寫在 WebGPU 的著色器裡，熱身時畫 1 個，正式出場又編一次：`warmup` 用滿的數量編。

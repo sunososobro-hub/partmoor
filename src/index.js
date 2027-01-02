@@ -13,6 +13,7 @@ export * from './world/sky/bakedlight.js';
 export * from './control/pause.js';
 export * from './perf/quality.js';
 export * from './perf/frame/resolution.js';
+export * from './perf/card/darklights.js';
 export * from './perf/budget.js';
 export * from './perf/sendless.js';
 export * from './perf/keepshaders.js';
