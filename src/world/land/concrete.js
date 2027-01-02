@@ -13,3 +13,7 @@ export { concreteNodes } from './concrete/nodes.js';
 export { createConcreteGrit } from './concrete/grit.js';
 export { SOIL } from './concrete/soil.js';
 export { soilNodes } from './concrete/soil.js';
+export { SAND } from './concrete/sand.js';
+export { sandNodes } from './concrete/sand.js';
+export { WOODLAND } from './concrete/woodland.js';
+export { woodlandNodes } from './concrete/woodland.js';
