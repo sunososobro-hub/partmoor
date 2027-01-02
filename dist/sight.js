@@ -1,4 +1,4 @@
-/* partmoor 0.98.0 sight | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.99.0 sight | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';const clamp=(value,low,high)=>Math.min(high,Math.max(low,value));function getLineShare(camera,target,{x,z,radius,bottom,top},margin){const dx=target.x-camera.x,dz=target.z-camera.z,long=dx*dx+dz*dz;const nearest=long>0?((x-camera.x)*dx+(z-camera.z)*dz)/long:0;const at=clamp(nearest,0,1);const spare=nearest>1?0:margin;const off=Math.hypot(camera.x+dx*at-x,camera.z+dz*at-z);if(off>radius+spare){return 0;}
 const beside=off<=radius?1:1-(off-radius)/spare;const half=long>0?Math.sqrt(Math.max(0,(radius+spare)**2-off*off)/long):1;const from=camera.y+(target.y-camera.y)*clamp(nearest-half,0,1);const to=camera.y+(target.y-camera.y)*clamp(nearest+half,0,1);const gap=Math.max(0,bottom-Math.max(from,to),Math.min(from,to)-top);return beside*(gap===0?1:Math.max(0,1-gap/margin));}
 function getSightShare(camera,targets,thing,{margin=0.3}={}){let share=0;for(const target of targets){share=Math.max(share,getLineShare(camera,target,thing,margin));}
@@ -13,4 +13,4 @@ function findSightLift(camera,targets,isSolid,{maxLift=1.2,liftStep=0.2,maxPull=
 const count=targets.filter(target=>isLineFree(point,target,isSolid,step,skip)).length;if(count>best.count){best={lift,pull,count,point};}
 if(count===targets.length){return answer(best);}}}
 return answer(best);}
-const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{getSightShare,easeSight,createSight,stepSight,findSightLift});P.parts.sight='0.98.0';})();
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{getSightShare,easeSight,createSight,stepSight,findSightLift});P.parts.sight='0.99.0';})();
