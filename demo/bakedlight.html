@@ -1,0 +1,41 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>partmoor 預烤光照</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:16px system-ui,sans-serif}canvas{display:block;touch-action:none}#bar{position:fixed;left:8px;right:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;text-shadow:0 1px 3px #000}button{font:inherit;min-height:44px;padding:0 14px;border:0;border-radius:8px;background:#e6e8ea;color:#1d2429}button.on{background:#ffb83d}label{display:flex;align-items:center;gap:6px}input{width:110px;height:44px}#n{font-size:13px}</style>
+<div id="bar"><button data-look="on">預烤光</button><button data-look="off">一般燈，沒有影子</button><button data-time="day">白天</button><button data-time="dusk">傍晚</button><button data-time="night">晚上</button><label>天光 <input id="day" type="range" min="0" max="1" step=".01"></label><label>燈 <input id="night" type="range" min="0" max="1" step=".01"></label><span id="n"></span></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
+<script type="module">
+// 網址參數：?gl=1 走 WebGL 2、?look=on|off、?time=day|dusk|night、?still 只畫一張、?lib=素材庫網址
+import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { bakedLightData, loadBakedLight, createBakedLight } from '../src/world/sky/bakedlight.js';
+const q = new URLSearchParams(location.search), LIB = (q.get('lib') || 'https://raw.githubusercontent.com/sunososobro-hub/meshmoor/main/') + 'styles/modern/realistic/interiors/structure/';
+const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: q.has('gl') }); await renderer.init(); document.body.prepend(renderer.domElement); renderer.toneMapping = THREE.AgXToneMapping;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, .05, 60), room = (await new GLTFLoader().loadAsync(LIB + 'light_room.glb')).scene; scene.add(room); room.updateMatrixWorld(true);
+const data = bakedLightData(room), baked = createBakedLight(THREE, TSL, { data, textures: await loadBakedLight(THREE, data, { url: f => LIB + f }), lights: [] });
+
+// 多少天光、多少燈、曝光。燈罩裡的燈泡跟著燈亮
+const TIMES = { day: { day: 1, night: 0, exposure: 3.4 }, dusk: { day: { weight: .09, tint: [1, .72, .62] }, night: 1, exposure: 3.6 }, night: { day: 0, night: 1, exposure: 3.8 } };
+// 沒有預烤光時：同樣的時刻用一般的燈，都不投影子
+const plain = new THREE.Group(), sky = new THREE.HemisphereLight('#dfeaf5', '#8a7a66', .5), sun = new THREE.DirectionalLight('#ffe6c0', .6), lamps = [[0, 1.76, .15, 2.6], [-1.75, 1.46, -1.5, 1.5]].map(([x, y, z, i]) => { const l = new THREE.PointLight(new THREE.Color(1, .72, .42), i); l.position.set(x, y, z); l.userData.full = i; return l; }); sun.position.set(-1, .78, .22); plain.add(sky, sun, ...lamps); scene.add(plain);
+const bulb = []; room.traverse(o => { if (o.isMesh && o.material.name === 'Lamp') bulb.push(o); });
+let look = q.get('look') || 'on', time = q.get('time') || 'day', now = { day: 1, night: 0 }, exposure = 1;
+const weight = v => typeof v === 'number' ? v : v.weight;
+const show = () => {
+  baked.set({ day: { tint: [1, 1, 1] }, ...now }); const d = weight(now.day), n = weight(now.night); sky.intensity = .5 * d + .08 * n; sun.intensity = .6 * d; for (const l of lamps) l.intensity = l.userData.full * n; renderer.toneMappingExposure = exposure;
+  for (const o of bulb) for (const m of [o.material]) m.emissiveIntensity = .05 + 3 * n; scene.background = new THREE.Color(1, 1.15, 1.35).multiplyScalar(.9 * d + .012);
+  if (look === 'on') baked.apply(room); else baked.remove(room); plain.visible = look === 'off'; for (const o of bulb) o.material.emissiveIntensity = .05 + 3 * n;
+  for (const [k, v] of Object.entries({ look, time })) for (const e of document.querySelectorAll(`[data-${k}]`)) e.classList.toggle('on', e.dataset[k] === v); document.getElementById('day').value = d; document.getElementById('night').value = n;
+};
+const at = t => { time = t; const { exposure: e, ...light } = TIMES[t]; now = light; exposure = e; show(); };
+for (const e of document.querySelectorAll('[data-look]')) e.onclick = () => { look = e.dataset.look; show(); }; for (const e of document.querySelectorAll('[data-time]')) e.onclick = () => at(e.dataset.time);
+for (const k of ['day', 'night']) document.getElementById(k).oninput = e => { now = { ...now, [k]: +e.target.value }; time = ''; show(); };
+
+let yaw = .42, pitch = -.16, drag = null; const el = renderer.domElement; el.onpointerdown = e => { drag = [e.clientX, e.clientY]; el.setPointerCapture(e.pointerId); }; el.onpointerup = el.onpointercancel = () => { drag = null; };
+el.onpointermove = e => { if (!drag) return; yaw += (e.clientX - drag[0]) * .004; pitch = Math.max(-1.2, Math.min(1.2, pitch + (e.clientY - drag[1]) * .004)); drag = [e.clientX, e.clientY]; };
+const aim = () => { camera.position.set(1.75, 1.5, 1.8); camera.rotation.set(pitch, yaw, 0, 'YXZ'); };
+const resize = () => { renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.fov = innerWidth < innerHeight ? 78 : 62; camera.updateProjectionMatrix(); }; addEventListener('resize', resize); resize(); at(time); aim();
+if (q.has('still')) {
+  document.getElementById('bar').style.display = 'none'; window.demo = { THREE, TSL, renderer, scene, camera, room, baked, data, show: (l, t) => { look = l; at(t); aim(); renderer.render(scene, camera); } }; demo.show(look, time); window.done = { webgpu: !!renderer.backend.isWebGPUBackend };
+} else {
+  let was = 0, mean = 0; const n = document.getElementById('n');
+  renderer.setAnimationLoop(t => { const ms = Math.min(1000, t - was); mean += (ms - mean) * .05; was = t; aim(); renderer.render(scene, camera); n.textContent = `${renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'}，每格 ${mean.toFixed(0)} 毫秒`; });
+}
+</script>

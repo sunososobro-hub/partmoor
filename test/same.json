@@ -2,6 +2,7 @@
   "names": {
     "actors": "createActors",
     "assets": "createAssets",
+    "bakedlight": "bakedLightData createBakedLight loadBakedLight",
     "batch": "createBatch",
     "behind": "BEHIND_DEFAULTS canSendAgain createBehind freePictures",
     "bends": "createRideHelp findOnRoad getNextBend getRoadSpeed getSteer helpRide traceRoad",

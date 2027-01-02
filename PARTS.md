@@ -28,7 +28,7 @@
 | `src/world/surface/` | 模型的表面：近看才出現的細節 | `detail` |
 | `src/world/sea/` | 會起伏的海、拍岸的浪、浪撞上硬東西的水花 | `seawaves` `surf` `seaspray` |
 | `src/world/land/mark/` | 地上留下的痕跡 | `imprint` |
-| `src/world/sky/` | 天光、室內燈、雨、煙塵、天氣狀態 | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
+| `src/world/sky/` | 天光、室內燈、預烤光照、雨、煙塵、天氣狀態 | `light` `outdoor` `indoor` `bakedlight` `rain` `particles` `weatherstate` |
 | `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
 | `src/av/selfie/` | 自拍和拍照 | `frontcam` `cutout` `portrait` `photo` `phoneturn` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
@@ -101,6 +101,7 @@
 | 陰影不灰不黑、遠山退後、逆光的霧、月光、陰天、牆腳和車底的接觸陰影 | `outdoor`（three.js r188 以上、`WebGPURenderer`） |
 | 室內燈光、金屬反光 | `indoor` |
 | 拉絲不鏽鋼的牆、電梯門：倒影順著拉絲的垂直方向拉長、霧霧的，有刮痕、手印、微凹；磁磚、磨石子地板的淡淡倒影；燈和門的倒影在對的位置，不每格重畫房間 | `indoor` 的 `createRoomProbe`、`createWearPicture`、`indoorReflectNodes`（three.js r183 以上、`WebGPURenderer` 和它的 WebGL 2；窗玻璃、車漆不在內） |
+| 不會動的房間、建築要有柔和影子和層次，又不想加即時燈：光先烤成貼圖，日、夜各一張，強度和色調由遊戲給，可以同時亮 | `bakedlight`（three.js r188 以上、`WebGPURenderer`；圖和第二組 UV 用 meshmoor `tools/light_bake.py` 烤；會動的東西照舊用即時燈） |
 | 從 R2 載模型、貼圖、音效檔 | `models` |
 | 不用 three.js 拿素材：代號對檔案、設定檔換檔、抓不到用打包的備份、遠近三級（只給網址和位元組） | `assets` |
 | 很多一樣的東西（牆、椅子、燈） | `batch` |
@@ -158,7 +159,7 @@
 | 真實天氣：某片海現在的風和浪、山上的氣溫和積雪；抓不到就用遊戲的預設值並標明不是即時（非商用，畫面要標來源） | `weather` 加 `server/weather.js`（接在 `guard` 後面；地點和預設值由遊戲給） |
 | 回報送出前清掉網址參數、座標、信箱、長數字，只留列出的欄位（頁面和伺服器同一份） | `scrub` |
 
-除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`underwaterview`、`grass`、`grime`、`concrete`、`imprint`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders`、`behind`、`bodylight`、`shoal`、`rail`、`seawaves`、`surf`、`detail`、`seaspray` 要 three.js，其他任何網頁遊戲都能用。
+除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`underwaterview`、`grass`、`grime`、`concrete`、`imprint`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders`、`behind`、`bodylight`、`shoal`、`rail`、`seawaves`、`surf`、`detail`、`seaspray`、`bakedlight` 要 three.js，其他任何網頁遊戲都能用。
 
 ## 會連到伺服器的，先看這頁
 
