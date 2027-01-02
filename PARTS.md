@@ -99,6 +99,7 @@
 | 太陽、天空、時辰、霧、影子、電影色調 | `light`（`WebGPURenderer` 用 `outdoor`） |
 | 陰影不灰不黑、遠山退後、逆光的霧、月光、陰天、牆腳和車底的接觸陰影 | `outdoor`（three.js r188 以上、`WebGPURenderer`） |
 | 室內燈光、金屬反光 | `indoor` |
+| 拉絲不鏽鋼的牆、電梯門：倒影順著拉絲的垂直方向拉長、霧霧的，有刮痕、手印、微凹；磁磚、磨石子地板的淡淡倒影；燈和門的倒影在對的位置，不每格重畫房間 | `indoor` 的 `createRoomProbe`、`createWearPicture`、`indoorReflectNodes`（three.js r183 以上、`WebGPURenderer` 和它的 WebGL 2；窗玻璃、車漆不在內） |
 | 不會動的房間、建築要有柔和影子和層次，又不想加即時燈：光先烤成貼圖，日、夜各一張，強度和色調由遊戲給，可以同時亮 | `bakedlight`（three.js r188 以上、`WebGPURenderer`；圖和第二組 UV 用 meshmoor `tools/light_bake.py` 烤；會動的東西照舊用即時燈） |
 | 從 R2 載模型、貼圖、音效檔 | `models` |
 | 不用 three.js 拿素材：代號對檔案、設定檔換檔、抓不到用打包的備份、遠近三級（只給網址和位元組） | `assets` |

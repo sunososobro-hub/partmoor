@@ -124,7 +124,7 @@ await Partmoor.runJobs(batch.names().map(n => async () => batch.build(n, store.p
 batch.set(id, { tilt: .03 });                                            // 晃一下；{ hidden: true } 藏起來
 ```
 
-遊戲要自己載入 three.js 和 `GLTFLoader`。在 meshmoor 的 `games/<遊戲>/version.json` 決定用哪一版。在 three.js r128 上測過。
+遊戲要自己載入 three.js 和 `GLTFLoader`。拉絲不鏽鋼和地板的倒影（`WebGPURenderer`）在 [sky.md](sky.md#室內金屬和地板的倒影indoorwebgpu)。在 meshmoor 的 `games/<遊戲>/version.json` 決定用哪一版。在 three.js r128 上測過。
 
 ## 用現成還是自己寫（2026-12）
 

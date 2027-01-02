@@ -65,7 +65,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `soundlist` | 音效清單：代號 → 檔案（可多個）、音量、距離；設定換檔；搭 `assets` 抓素材庫和打包備份；放的還是 `sound` | 自己寫，從鐵皮末日搬來 |
 | `underwater` | 水下聲音：悶響、水面聲（越淺越大）、划水（跟著游速）、氣泡；鐘聲、長音、鯨魚各自可開，預設關。走 `sound` 的總音量、點擊啟動和暫停；在水上什麼都不跑 | 移植改寫自 [abyssal-garden](https://github.com/Noniv/abyssal-garden) 的 `audio.js`（MIT） |
 | `bakedlight` | 靜態場景的預烤光照：柔和的影子、窗光、彩色牆面反過來的光，都先算進貼圖；日、夜各一張可以照比例相加，不加即時燈、不多畫一次 | 自己寫，給 three.js（`WebGPURenderer`，r188 以上）；圖用 meshmoor 的 `tools/light_bake.py` 烤 |
-| `indoor` | 室內燈光開場先算好、乘進零件，不用即時燈；給金屬和大理石一個能反光的房間 | 自己寫 |
+| `indoor` | 室內燈光開場先算好、乘進零件，不用即時燈；給金屬和大理石一個能反光的房間；拉絲不鏽鋼（拉長霧化的倒影、刮痕、手印、微凹）和地板的淡淡倒影，房間只拍一次、不每格重畫 | 自己寫；倒影要 `WebGPURenderer` |
 | `pause` | 暫停原因、切到背景、聲音跟著停和恢復、時間不暴衝 | 自己寫 |
 | `menu` | 遊戲中的選單：暗化模糊的畫面、大標題、繼續、畫質切換、鍵帽說明、「更多」、底部連結、電腦寬版三欄；開著時暫停、不吃按鍵 | 自己寫；版型參考 [abyssal-garden](https://github.com/Noniv/abyssal-garden)（MIT） |
 | `modelist` | 首頁模式清單：直列大字、選中列斜切色塊加底線、副字、上下鍵和 Enter、鍵帽、左下自由一格、模式多時可捲、可分組收合 | 自己寫 |
