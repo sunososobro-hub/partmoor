@@ -57,7 +57,7 @@ export function fullWaves(THREE, TSL, o, rich = false) {
   const corner = uniform(new THREE.Vector2()), gone = uniform(new THREE.Vector2(F, F)), step = uniform(0), fold = uniform(new THREE.Vector2(.6, 2)), cornerIn = PATCHES.map(() => uniform(new THREE.Vector2()));
   const folding = J => fold.x.sub(J).mul(fold.y).clamp(0, 1);
   // where nothing is known of what went before, old foam is guessed from the crests that stand there now: wider than what breaks, and thinner
-  const guess = J => fold.x.add(float(.9).div(fold.y)).sub(J).mul(fold.y).mul(.5).clamp(0, 1).mul(.6);
+  const wider = (J, by, slow) => fold.x.add(float(by).div(fold.y)).sub(J).mul(fold.y).mul(slow).clamp(0, 1), guess = J => wider(J, 2.1, .35).mul(.5);
   const foamKernel = Fn(() => {
     const cell = vec2(float(instanceIndex.mod(F)), float(instanceIndex.div(F))), from = cell.sub(corner).add(F).mod(F).toVar(), at = from.add(.5).mul(fine).toVar();
     const jxx = float(1).toVar(), jzz = float(1).toVar(), jxz = float(0).toVar();
@@ -67,7 +67,7 @@ export function fullWaves(THREE, TSL, o, rich = false) {
     If(was.x.lessThan(0).or(was.y.lessThan(0)).or(was.x.greaterThanEqual(F)).or(was.y.greaterThanEqual(F)), () => { left.assign(rich ? vec4(0, 0, guess(J), 0) : vec2(0)); });
     const old = left.x.mul(exp(step.mul(-.22))).max(now).add(now.mul(step)).min(1.5), fresh = left.y.mul(exp(step.mul(-1.6))).max(now), next = vec2(old, fresh).toVar();
     // The thin film that is left long after: a crest runs over the water much faster than the water itself goes, so what it leaves is a trail along the wind
-    const film = rich ? left.z.mul(exp(step.mul(-.07))).add(now.mul(step).mul(1.6).mul(left.z.oneMinus())).clamp(0, 1).toVar() : float(0);
+    const film = rich ? left.z.mul(exp(step.mul(-.06))).add(now.mul(step).mul(1.8).mul(left.z.oneMinus())).clamp(0, 1).toVar() : float(0);
     foamLeft.element(instanceIndex).assign(rich ? vec4(next, film, 0) : next); textureStore(foamPicture, uvec2(instanceIndex.mod(F), instanceIndex.div(F)), vec4(next, film, 1));
   })().compute([F * F / 64, 1, 1], [64]);
 
@@ -88,7 +88,7 @@ export function fullWaves(THREE, TSL, o, rich = false) {
     // outside the square only what breaks at this moment
     const away = at.sub(foamAt).abs().toVar(), inside = smoothstep(o.foamArea * .36, o.foamArea * .48, away.x.max(away.y)).oneMinus(), left = texture(foamPicture, at.div(o.foamArea).add(foamShift)).toVar();
     if (!rich) return { slope, foam: mix(folding(jx.mul(jz)).mul(.8), left.x.add(left.y.mul(.5)), inside).mul(share) };
-    const fold1 = jx.mul(jz).oneMinus().div(kept.max(.12)).oneMinus().toVar(), far = folding(fold1).mul(.8), trail = guess(fold1);
+    const fold1 = jx.mul(jz).oneMinus().div(kept.max(.12)).oneMinus().toVar(), far = wider(fold1, .7, 1.3), trail = guess(fold1);
     return { slope, foam: mix(far, left.x.add(left.y.mul(.5)), inside).mul(share), film: mix(trail, left.z, inside).mul(share) };
   };
   const rest = v => v - Math.floor(v), mod = (v, n) => v - Math.floor(v / n) * n; // point 0 of a transform lies in the middle of texel 0, half a texel in

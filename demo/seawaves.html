@@ -4,7 +4,7 @@
 <label>風 <input id="wind" type="range" min="0" max="20" step=".5"><b></b></label><label>湧浪 <input id="swell" type="range" min="0" max="5" step=".1"><b></b></label><span id="n"></span></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js"}}</script>
 <script type="module">
-// 網址參數：?gl=1 走 WebGL 2、?tier=light|full、?sea=0|1|2、?view=0|1|2、?still=秒 停在那一刻、?dpr=1、?flat=1 平的水面（比效能用）、?target=1 畫進 RenderTarget 再貼出來（沒有螢幕的 WebGPU 拍照用）
+// 網址參數：?gl=1 走 WebGL 2、?tier=light|full、?sea=0|1|2、?view=0|1|2、?still=秒 停在那一刻（?warm=30 先跑幾秒，舊泡沫要半分鐘才積得出來）、?look=0 換回原本的樣子、?dpr=1、?flat=1 平的水面（比效能用）、?target=1 畫進 RenderTarget 再貼出來（沒有螢幕的 WebGPU 拍照用）
 import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';
 import { clearWaterNodes, rippleNoise, createSeaWaves, seaSheet } from '../src/index.js';
 const q = new URLSearchParams(location.search), phone = matchMedia('(pointer: coarse)').matches;
@@ -66,7 +66,7 @@ const frame = dt => { step(dt); renderer.render(scene, camera); };
 window.demo = { THREE, TSL, renderer, scene, camera, sea, buoy, sheetMesh, depthAt, wallAt, step, frame, go: n => { view = n; go(); } };
 const n = document.getElementById('n'); let ms = 16, shown = 0, last = 0;
 if (q.has('still')) {
-  const until = +q.get('still') || 20; sea.seconds = until - 6; time.value = until - 6; for (let i = 0; i < 60; i++) step(.1);
+  const until = +q.get('still') || 20; const warm = Math.min(+(q.get('warm') || 6), until); sea.seconds = time.value = until - warm; for (let i = 0; i < warm * 10; i++) step(.1);
   if (q.has('target')) {
     // 沒有螢幕時 WebGPU 的畫布是空的：畫進自己的圖，讀回來貼到 2D 畫布
     const W = renderer.domElement.width, H = renderer.domElement.height, rt = new THREE.RenderTarget(W, H, { type: THREE.UnsignedByteType }); renderer.setOutputRenderTarget(rt); renderer.render(scene, camera); renderer.setOutputRenderTarget(null);
