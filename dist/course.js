@@ -1,4 +1,4 @@
-/* partmoor 0.101.0 course | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.102.0 course | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';const turnOf=(angle)=>Math.atan2(Math.sin(angle),Math.cos(angle));const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));const Usual={full:100,least:0,beside:6,finish:3,gain:2,slack:8,fastest:120};const Half=4;const Ahead=4;const BackwardsAfter=1.5;const BackwardsFrom=1.5;function createRun({points,scale=1,halves=null},rules={}){const ats=[0];for(let i=1;i<points.length;i++){ats.push(ats[i-1]+Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1])/scale);}
 const{faults={},...given}=rules;const run={points,ats,scale,halves,length:ats[ats.length-1],rules:{...Usual,...given,faults},stage:'ready',count:0,seconds:0,top:0,at:0,done:0,left:0,way:0,place:null,back:0,isAstray:false,isBackwards:false,why:null,faults:{},credit:0,last:null,backwards:0};for(const name of Object.keys(faults)){run.faults[name]={times:0,seconds:0,points:0,rest:0,on:0,isOn:false,paid:0};}
 settle(run,0);return run;}
@@ -41,4 +41,4 @@ const moved=watch.last?Math.hypot(x-watch.last.x,z-watch.last.z)/scale:0;watch.l
 return{isOver:false,isCrossed:false,hasCrossed:watch.hasCrossed,aside:null};}
 watch.without=0;const askew=heading-best.along;const reached=Math.abs(Math.cos(askew))*width/2+Math.abs(Math.sin(askew))*length/2+room;let isCrossed=false;if(best.aside>=reached||watch.side===0&&best.aside>=0){Object.assign(watch,{side:1,hasCrossed:false});}else if(best.aside<=-reached&&watch.side!==-1){isCrossed=watch.side===1;Object.assign(watch,{side:-1,hasCrossed:isCrossed});}
 return{isOver:watch.side===-1,isCrossed,hasCrossed:watch.hasCrossed,aside:best.aside};}
-const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{createRun,startRun,stepRun,addFault,holdFault,voidRun,getResult,isBetter,createLineWatch,watchLine});P.parts.course='0.101.0';})();
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{createRun,startRun,stepRun,addFault,holdFault,voidRun,getResult,isBetter,createLineWatch,watchLine});P.parts.course='0.102.0';})();

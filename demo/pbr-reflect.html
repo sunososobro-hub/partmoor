@@ -1,0 +1,56 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>partmoor 反射依材質自動調整</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:16px system-ui,sans-serif}canvas{display:block;touch-action:none}#bar{position:fixed;left:8px;right:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;text-shadow:0 1px 3px #000}button{font:inherit;min-height:44px;padding:0 14px;border:0;border-radius:8px;background:#e6e8ea;color:#1d2429}button.on{background:#ffb83d}#n{font-size:13px}</style>
+<div id="bar"><button data-look="off">關</button><button data-look="high">開</button><span id="n"></span></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js"}}</script>
+<script type="module">
+// 上排非金屬、下排金屬，同一個顏色，由左到右粗糙度 .05 .25 .5 .85；地板是一張粗糙度貼圖：磁磚亮、縫和髒污霧。開的時候每一件都只叫 pbrReflect，沒有各自的數字
+// 網址參數：?gl=1 走 WebGL 2、?look=off|high、?still 只畫一張
+import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl'; import { createRoomProbe, indoorReflectNodes, roomReflection } from '../src/world/sky/indoor.js';
+const q = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches;
+const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: q.has('gl') }); await renderer.init(); document.body.prepend(renderer.domElement); renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.4;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, .05, 60); scene.background = new THREE.Color('#0b0d10');
+const fake = roomReflection(THREE, renderer, { wall: '#4b5254', lamp: '#eaf2f4', power: 5 }); scene.environment = fake; scene.environmentIntensity = .55;   // 原本的做法：一個假房間，「關」看到的就是它
+
+const W = 5, H = 2.8, L = 8, { vec3 } = TSL, std = o => new THREE.MeshStandardNodeMaterial(o);
+const put = (g, m, x, y, z) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); scene.add(o); return o; };
+const glow = (c, k) => { const m = new THREE.MeshBasicNodeMaterial(); m.colorNode = vec3(...new THREE.Color(c).toArray()).mul(k); return m; };
+// 一塊磁磚一張圖的四分之一：G 是粗糙度（three.js 的慣例）
+const N = 256, data = new Uint8Array(N * N * 4); let s = 5; const chance = () => (s = Math.imul(s ^ s >>> 13, 1540483477) + 1 >>> 0) / 4294967296;
+const blots = Array.from({ length: 14 }, () => [chance() * N, chance() * N, 8 + chance() * 30]);
+for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+  const joint = Math.min(x % (N / 2), N / 2 - x % (N / 2), y % (N / 2), N / 2 - y % (N / 2)) < 2.5; let rough = joint ? .95 : .08;
+  if (!joint) for (const [bx, by, r] of blots) { const d = Math.hypot(x - bx, y - by) / r; if (d < 1) rough = Math.max(rough, .08 + .6 * (1 - d * d)); }
+  data.set([255, rough * 255, 0, 255], (y * N + x) * 4);
+}
+const tiles = new THREE.DataTexture(data, N, N); tiles.wrapS = tiles.wrapT = THREE.RepeatWrapping; tiles.repeat.set(W / 1.2, L / 1.2); tiles.minFilter = THREE.LinearMipmapLinearFilter; tiles.magFilter = THREE.LinearFilter; tiles.generateMipmaps = true; tiles.anisotropy = 4; tiles.needsUpdate = true;
+
+const wall = (c, w, h, ry, x, y, z) => put(new THREE.PlaneGeometry(w, h).rotateY(ry), std({ color: c, roughness: .9 }), x, y, z);
+const walls = [wall('#b9bcb2', L, H, Math.PI / 2, -W / 2, H / 2, 0), wall('#b9bcb2', L, H, -Math.PI / 2, W / 2, H / 2, 0), wall('#8f4a3c', W, H, 0, 0, H / 2, -L / 2), wall('#33675f', W, H, Math.PI, 0, H / 2, L / 2), put(new THREE.PlaneGeometry(W, L).rotateX(Math.PI / 2), std({ color: '#d8dad6', roughness: .95 }), 0, H, 0)];
+const floor = put(new THREE.PlaneGeometry(W, L).rotateX(-Math.PI / 2), std({ color: '#55524c', roughness: 1, roughnessMap: tiles }), 0, 0, 0);
+for (const [x, z] of [[-1.3, -2.4], [1.3, -2.4], [0, .8], [-1.3, 2.8], [1.3, 2.8]]) put(new THREE.BoxGeometry(.9, .05, .5), glow('#f2f8ff', 7), x, H - .03, z);
+put(new THREE.BoxGeometry(.12, 1.5, .05), glow('#ff8a3a', 5), -1.7, 1, -L / 2 + .06); put(new THREE.BoxGeometry(.12, 1.5, .05), glow('#4dffa0', 3.5), 1.7, 1, -L / 2 + .06);
+for (const z of [-2, 2]) { const l = new THREE.PointLight('#eef5ff', 3.5, 9, 1.7); l.position.set(0, H - .35, z); scene.add(l); } scene.add(new THREE.HemisphereLight('#dfe8ea', '#6c675c', .3));
+const balls = []; for (const [row, metalness] of [[1.35, 0], [.72, 1]]) [.05, .25, .5, .85].forEach((roughness, i) => balls.push(put(new THREE.SphereGeometry(.27, 48, 32), std({ color: '#c9a15a', roughness, metalness }), (i - 1.5) * .62, row, -.6)));
+for (const m of walls) m.material.userData.keep = true;
+
+const probe = createRoomProbe(THREE, renderer, { min: [-W / 2, 0, -L / 2], max: [W / 2, H, L / 2], at: [0, 1.5, .5], size: touch ? 128 : 256 });
+probe.capture(scene, { instead: balls.map(b => [b, null]) });   // 拍房間時還是原本的材質
+const { pbrReflect } = indoorReflectNodes(TSL), all = [...walls, floor, ...balls], off = all.map(m => m.material);
+const dress = quality => off.map(m => { const c = std({ color: m.color, roughness: m.roughness, metalness: m.metalness, roughnessMap: m.roughnessMap }); Object.assign(c, pbrReflect({ probe }, { quality, ambient: .6 })); return c; });
+const looks = { off, high: dress(touch ? 'low' : 'high') };
+let look = q.get('look') || 'high', yaw = 0;
+const choose = () => { all.forEach((m, i) => { m.material = looks[look][i]; }); for (const e of document.querySelectorAll('[data-look]')) e.classList.toggle('on', e.dataset.look === look); };
+const aim = () => { const far = Math.max(3.1, 2.75 / camera.aspect); camera.position.set(Math.sin(yaw) * far, 1.55, -.6 + Math.cos(yaw) * far); camera.lookAt(0, .85, -.6); };
+for (const e of document.querySelectorAll('[data-look]')) e.onclick = () => { look = e.dataset.look; choose(); };
+let drag = null; const el = renderer.domElement; el.onpointerdown = e => { drag = e.clientX; el.setPointerCapture(e.pointerId); }; el.onpointerup = el.onpointercancel = () => { drag = null; };
+el.onpointermove = e => { if (drag === null) return; yaw = Math.max(-.6, Math.min(.6, yaw - (e.clientX - drag) * .004)); drag = e.clientX; };
+const resize = () => { renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }; addEventListener('resize', resize); resize();
+choose(); aim();
+if (q.has('still')) {
+  document.getElementById('bar').style.display = 'none'; renderer.render(scene, camera);
+  window.demo = { renderer, scene, camera, webgpu: !!renderer.backend.isWebGPUBackend, show(l) { look = l; choose(); aim(); renderer.render(scene, camera); } };
+} else {
+  let was = 0, mean = 0; const n = document.getElementById('n');
+  renderer.setAnimationLoop(t => { const ms = Math.min(1000, t - was); mean += (ms - mean) * .05; was = t; aim(); renderer.render(scene, camera); n.textContent = `${renderer.backend.isWebGPUBackend ? 'WebGPU' : 'WebGL 2'}，每格 ${mean.toFixed(0)} 毫秒`; });
+}
+</script>

@@ -13,9 +13,9 @@ const min = [-2, 0, -4], max = [2.5, 3, 4], at = [.4, 1.3, -.5], size = max.map(
 const where = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide }); where.colorNode = positionWorld.sub(vec3(...min)).div(vec3(...size));
 const room = new THREE.Mesh(new THREE.BoxGeometry(...size), where); room.position.set(...mid); scene.add(room);
 const wall = new THREE.Mesh(new THREE.PlaneGeometry(size[2], size[1]).rotateY(Math.PI / 2)), floor = new THREE.Mesh(new THREE.PlaneGeometry(size[0], size[2]).rotateX(-Math.PI / 2)); wall.position.set(min[0] + .002, mid[1], mid[2]); floor.position.set(mid[0], .002, mid[2]); scene.add(wall, floor);
-const grey = new THREE.MeshBasicNodeMaterial({ color: 0x808080 }), probe = createRoomProbe(THREE, R, { min, max, at, size: 256 }), picture = createWearPicture(THREE, { size: 256 }), { brushedSteel, floorSheen, roomLook } = indoorReflectNodes(TSL);
+const grey = new THREE.MeshBasicNodeMaterial({ color: 0x808080 }), probe = createRoomProbe(THREE, R, { min, max, at, size: 256 }), picture = createWearPicture(THREE, { size: 256 }), { brushedSteel, floorSheen, pbrReflect, roomLook } = indoorReflectNodes(TSL);
 const draw = async () => { scene.updateMatrixWorld(true); cam.updateMatrixWorld(true); R.setRenderTarget(rt); R.render(scene, cam); R.setRenderTarget(null); const d = await R.readRenderTargetPixelsAsync(rt, 0, 0, W, H), o = new Float32Array(W * H * 4), row = d.length / H; for (let y = 0; y < H; y++) o.set(d.subarray(y * row, y * row + W * 4), (out.webgpu ? y : H - 1 - y) * W * 4); for (const v of o) if (!Number.isFinite(v)) throw Error('not a number in the picture'); return o; };   // row 0 on top
-const std = slots => Object.assign(new THREE.MeshStandardNodeMaterial({ color: 0x909090, roughness: .5 }), slots), code = async (mesh, m) => { mesh.material = m; return (await R.debug.getShaderAsync(scene, cam, mesh)).fragmentShader; }, reads = t => (t.match(/textureSampleLevel\\(|textureLod\\(|textureSample\\(|texture\\(/g) || []).length;
+const std = slots => Object.assign(new THREE.MeshStandardNodeMaterial({ color: 0x909090, roughness: .5 }), slots), code = async (mesh, m) => { mesh.material = m; return (await R.debug.getShaderAsync(scene, cam, mesh)).fragmentShader; }, reads = t => (t.match(/textureSampleLevel\\(|textureSampleGrad\\(|textureLod\\(|textureGrad\\(|textureSample\\(|texture\\(/g) || []).length;
 const look = (from, to) => { cam.position.set(...from); cam.lookAt(...to); cam.updateMatrixWorld(true); };
 
 // the probe: what stands in for the mirrors is taken off again, hidden things come back
@@ -38,6 +38,30 @@ look([.9, 1.7, 3], [.1, 0, .2]); wall.material = grey; floor.material = std({ co
 // switched off: the shader it was. On: how often pictures are read
 const bare = await code(floor, std()); out.off = []; for (const s of [brushedSteel({ probe, picture }, { quality: 'off' }), brushedSteel({ picture }), floorSheen({ probe }, { strength: 0 }), floorSheen({ probe }, { quality: 'off' })]) out.off.push(Object.keys(s).length === 0 && await code(floor, std(s)) === bare);
 const three = reads(await code(wall, std({ metalnessNode: TSL.float(1), envNode: vec3(0) }))); /* every metal reads a table of three.js' own */ out.reads = { bare: reads(bare) }; for (const quality of ['high', 'low']) { out.reads['steel ' + quality] = reads(await code(wall, std(brushedSteel({ probe, picture }, { quality })))) - three; out.reads['floor ' + quality] = reads(await code(floor, std(floorSheen({ probe, picture }, { quality })))); }
+
+// pbrReflect: nothing but what the material is. Every mirror is where a true one would show it; Karis' share of a white metal that smooth is .97
+{ const smooth = q => { const m = new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 0, metalness: 1 }); Object.assign(m, pbrReflect({ probe }, { quality: q, tint: [1 / .972, 1 / .972, 1 / .972] })); return m; };
+  out.pbr = {}; for (const q of ['high', 'low']) { look([1.2, 1.7, 1.5], [-2, 1.1, -.6]); floor.material = grey; wall.material = smooth(q); out.pbr[q] = await truth(wall, [1, 0, 0]); }
+  const bare = await code(floor, std()); out.pbr.off = []; for (const s of [pbrReflect({ probe }, { quality: 'off' }), pbrReflect(), pbrReflect({ probe }, { strength: 0 })]) out.pbr.off.push(Object.keys(s).length === 0 && await code(floor, std(s)) === bare);
+  const base = reads(await code(floor, std({ metalnessNode: TSL.float(1), envNode: vec3(0) }))); out.pbr.reads = {}; for (const quality of ['high', 'low']) out.pbr.reads[quality] = reads(await code(floor, std(pbrReflect({ probe }, { quality })))) - base;
+
+  // how much comes back, in a room that is white all over: looking straight down and along the floor
+  const white = new THREE.MeshBasicNodeMaterial({ color: 0xffffff, side: THREE.BackSide }); room.material = white; const plain = createRoomProbe(THREE, R, { min, max, at, size: 128 }); plain.capture(scene, { instead: [[wall, null], [floor, null]] });
+  const dot = async () => { const d = await draw(), i = ((H >> 1) * W + (W >> 1)) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+  const both = async (o, q = 'high', extra) => { const m = new THREE.MeshStandardNodeMaterial(o); Object.assign(m, pbrReflect({ probe: plain }, { quality: q, ...extra })); floor.material = m; look([.4, 2.6, .01], [.4, 0, 0]); const down = await dot(); look([.4, .2, 3.4], [.4, 0, 0]); return { down, along: await dot() }; };
+  const flat = v => { const t = new THREE.DataTexture(new Uint8Array([v, v, v, 255]), 1, 1); t.needsUpdate = true; return t; };
+  out.much = {}; for (const q of ['high', 'low']) out.much[q] = { paint: await both({ color: 0, roughness: .15, metalness: 0 }, q), rough: await both({ color: 0, roughness: .9, metalness: 0 }, q), metal: await both({ color: new THREE.Color().setRGB(.8, .4, .2), roughness: .15, metalness: 1 }, q) };
+  out.much.numbers = await both({ color: 0x808080, roughness: .4, metalness: 1 }); out.much.maps = await both({ color: 0x808080, roughness: 1, metalness: 1, roughnessMap: flat(102), metalnessMap: flat(255) });   // 102 / 255 = .4
+  out.much.own = (await both({ color: 0, roughness: .5, emissive: 0xff0000, emissiveIntensity: 2 })).down;
+  out.much.lit = (await both({ color: new THREE.Color().setRGB(.5, .5, .5), roughness: .9 }, 'high', { ambient: 1 })).down;
+  // taken again, the blurred copy follows
+  white.color.setRGB(0, 0, 1); plain.capture(scene, { instead: [[wall, null], [floor, null]] }); out.much.again = (await both({ color: 0xffffff, roughness: .3, metalness: 1 })).down;
+
+  // rougher is more blurred, from the material alone: a lamp in a dark room
+  const dim = new THREE.MeshBasicNodeMaterial({ color: 0, side: THREE.BackSide }), one = new THREE.Mesh(new THREE.BoxGeometry(.02, .3, .3), new THREE.MeshBasicNodeMaterial()); one.material.colorNode = vec3(6); one.position.set(max[0] - .02, 1.5, 0); scene.add(one); room.material = dim; floor.visible = false;
+  const night = createRoomProbe(THREE, R, { min, max, at, size: 128 }); night.capture(scene, { instead: [[wall, null], [floor, null]] }); one.visible = false; look([1.5, 1.5, 0], [-2, 1.5, 0]);
+  out.blur = {}; for (const q of ['high', 'low']) { out.blur[q] = []; for (const roughness of [.1, .35, .65]) { const m = new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness, metalness: 1 }); Object.assign(m, pbrReflect({ probe: night }, { quality: q })); wall.material = m; const d = await draw(); let peak = 0; for (let i = 0; i < d.length; i += 4) peak = Math.max(peak, d[i]); out.blur[q].push(peak); } }
+  scene.remove(one); floor.visible = true; room.material = where; plain.dispose(); night.dispose(); }
 
 // one lamp on the far wall of a dark room: drawn out across the lines
 const black = new THREE.MeshBasicNodeMaterial({ color: 0, side: THREE.BackSide }), lamp = new THREE.Mesh(new THREE.BoxGeometry(.02, .3, .3), new THREE.MeshBasicNodeMaterial({ color: 0xffffff })); lamp.position.set(max[0] - .02, 1.5, 0); lamp.material.colorNode = vec3(4); scene.add(lamp); room.material = black; floor.visible = false;
@@ -71,5 +95,17 @@ try { for (const [name, how, view] of RUNS) {
   assert.deepEqual(o.off, [true, true, true, true], 'switched off it is the shader it was'); assert.deepEqual(o.reads, { bare: 0, 'steel high': 9, 'floor high': 4, 'steel low': 5, 'floor low': 2 }, 'looks at pictures');
   for (const q of ['high', 'low']) { const a = o.lamp[q + ' level'], b = o.lamp[q + ' up']; assert.ok(a.high > a.wide * 1.5 && b.wide > b.high * 1.5, `${q}: drawn out across the lines: ${JSON.stringify([a, b])}`); for (const s of [a, b]) assert.ok(Math.abs(s.at[0] - .5) < .03 && Math.abs(s.at[1] - .5) < .03, 'and stays where the lamp is: ' + s.at); } assert.ok(o.lamp.given.wide > o.lamp.given.high * 1.5, 'lines given as a direction');
   assert.ok(o.wear.apart > .0003 && o.wear.share > .6 && o.wear.share < 1.5, 'worn: ' + JSON.stringify(o.wear)); assert.ok(o.strength[0] > 1 && o.strength[1] === 0, 'strength as a node: ' + o.strength);
+  for (const q of ['high', 'low']) {
+    const k = o.pbr[q]; assert.ok(k.count > 100 && k.spread > .4 && k.mean < .02 && k.worst < .07, `pbrReflect ${q} mirrors the right place: ${JSON.stringify(k)}`);
+    const { paint, rough, metal } = o.much[q], says = q + ': ' + JSON.stringify(o.much[q]);
+    assert.ok(paint.down[0] > .02 && paint.down[0] < .06 && paint.along[0] > paint.down[0] * 6, 'not metal: little straight down, much along it ' + says);
+    assert.ok(rough.along[0] < paint.along[0] * .6 && rough.down[0] < .06, 'rough paint does not flare up at a slant ' + says);
+    assert.ok([.8, .4, .2].every((c, i) => metal.down[i] > c * .88 && metal.down[i] <= c) && metal.down[0] > paint.down[0] * 12 && metal.along[0] >= metal.down[0] * .9, 'metal: strong and its own colour ' + says);
+    assert.ok(o.blur[q][0] > o.blur[q][1] * 1.5 && o.blur[q][1] > o.blur[q][2] * 1.5, `${q}: rougher is more blurred: ${o.blur[q]}`);
+  }
+  assert.deepEqual(o.pbr.off, [true, true, true], 'pbrReflect switched off is the shader it was'); assert.ok([1, 2].includes(o.pbr.reads.high) && o.pbr.reads.low === o.pbr.reads.high, 'reads written in the shader (r188 writes the two blurred sizes as one call used twice, r183 as two): ' + JSON.stringify(o.pbr.reads));
+  for (const k of ['down', 'along']) o.much.maps[k].forEach((v, i) => assert.ok(Math.abs(v - o.much.numbers[k][i]) < .02, 'maps count as the numbers do: ' + JSON.stringify([o.much.maps, o.much.numbers])));
+  assert.ok(o.much.own[0] > 1.9 && o.much.own[1] < .2, 'what the material gives off stays: ' + o.much.own); assert.ok(o.much.lit[0] > .45 && o.much.lit[0] < .62, 'ambient lights what is not metal: ' + o.much.lit);
+  assert.ok(o.much.again[2] > .7 && o.much.again[0] < .05, 'taken again: ' + o.much.again);
   assert.ok(o.foot[0] < o.foot[1] * .5, 'sharper where it touches the floor: ' + o.foot); assert.equal(o.built, 0, 'dist is the same'); assert.deepEqual(o.old, [null, 1]); console.log('indoorreflect', name, o.webgpu ? 'WebGPU' : 'WebGL 2', 'ok');
 } } finally { await br.close(); srv.close(); }

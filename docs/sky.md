@@ -62,6 +62,35 @@ Object.assign(floor, floorSheen({ probe, picture, gloss: 1 }, { quality }));    
 
 同機位，左關右開（「關」是原本的 `roomReflection`）：![室內倒影](../demo/indoor-reflect-compare.jpg) 手機直拿、橫拿（`low`）：![手機](../demo/indoor-reflect-phone.jpg) 示範頁 `demo/indoor-reflect.html`。
 
+## 反射依材質自動調整（`indoor` 的 `pbrReflect`，WebGPU）
+
+任何 `MeshStandardNodeMaterial`／`MeshPhysicalNodeMaterial` 照自己的粗糙度、金屬度、顏色（含貼圖和法線貼圖）決定反光多清楚、多強，不用逐個調：磁磚亮、縫和髒污霧，非金屬正看淡、斜看強，金屬反得多且帶自己的顏色。房間一樣用 `createRoomProbe` 拍一次。
+
+```js
+const probe = createRoomProbe(THREE, renderer, { min, max, size: 手機 ? 128 : 256 });
+probe.capture(scene);                                                                    // 先拍，再裝上反射；重拍時會反射的東西要放進 instead
+const { pbrReflect } = indoorReflectNodes(TSL);
+for (const m of materials) Object.assign(m, pbrReflect({ probe }, { ambient: .6 }));      // 沒有別的要設
+```
+
+- 回 `{ emissiveNode, envNode }`。`envNode` 是黑的：房間取代 `scene.environment`。非金屬原本靠 `scene.environment` 打的底光會跟著沒有，用 `ambient`（預設 0）讓房間補回來；場景的光已經烤好、本來就沒有 `environment` 的維持 0。
+- 材質自己的 `emissive`、`emissiveMap` 照舊；要換成別的給 `emissive`。法線要自己給就傳 `normal`（世界座標）。
+- `strength`、`tint`、`ambient` 在 `INDOOR_REFLECT.pbr`。`quality: 'off'`、`strength: 0`、沒有 `probe` 回 `{}`，著色器逐字相同。`'high'`、`'low'` 畫面一樣。
+- **限制**：即時燈自己的亮點照舊，燈已經拍進房間又是亮面時會出現兩次；不看 `aoMap`、清漆層；`scene.environmentRotation` 有轉的話反射會跟著轉；透明玻璃不在內。倒影的限制同上一節。
+
+### 成本
+
+- 每像素讀圖：反射 2 次（模糊的兩層各一次，同一張圖），另加 three.js 金屬原本就有的；`ambient` 不是 0 再加 2 次。
+- `capture` 後第一次畫會做一份模糊好的圖：`size` 128 約 1.5 MB、256 約 6 MB（估算，非實測）。
+- 每格毫秒（示範場景、`ambient` .6，**軟體繪圖，只能互相比；真手機、真顯示卡未實測**），關／開：
+
+| | 1000×600 | 390×844 | 844×390 |
+|---|---|---|---|
+| WebGL 2 | 158／178 | 97／110 | 92／110 |
+| WebGPU | 364／487 | 229／282 | 219／273 |
+
+WebGL 2 同機位，左關右開（「關」是原本的 `roomReflection`）：![反射依材質](../demo/pbr-reflect-compare.jpg) 手機直拿、橫拿：![手機](../demo/pbr-reflect-phone.jpg) 示範頁 `demo/pbr-reflect.html`（上排非金屬、下排金屬，左到右越來越粗糙；地板是粗糙度貼圖）。
+
 ## 預烤光照（`bakedlight`，WebGPU）
 
 不會動的場景，影子和牆面互相反光先算好存成貼圖，遊戲裡只讀圖：不加即時燈、不多畫一次。要 three.js r188 以上、`WebGPURenderer`（含 WebGL 2 後備）；更舊的會提醒，畫面照舊。
@@ -195,6 +224,8 @@ light.apply({ toSun, ground, clouds, rain, overcast });
 - 預烤的圖在反鋸齒的邊緣冒亮點：邊上的像素會讀到三角形外面一點點，那裡是圖上另一塊。第二組 UV 用 centroid 取值（`test/bakedlight.mjs` 的 `sparkle`；拿掉會紅）。也因此不能有縮小的圖（mipmap）。
 - 烤過的材質如果還吃即時的太陽，同一道光會算兩次：給 `lights`。
 - TSL 的 `select` 給三個分量的條件，three.js r183 會三個一起決定，倒影跑到別面牆：改用 `step` 加 `mix`（`indoor`）。
+- 立方圖自己的縮小層當模糊用，很粗糙的表面還看得出燈的形狀（最粗只到每面 4×4）：依材質的反射用 `pmremTexture`，重拍後要設 `needsPMREMUpdate`（`indoor`）。
+- three.js r183 的 TSL 沒有匯出 `specularColorBlended`：自己用 `specularColor`、`diffuseColor`、`metalness` 混（`indoor`）。
 - three.js r183 的 `CubeCamera.update` 把模糊的幾層留到最後一面才做，結果沒有做出來：自己畫六面（`indoor`）。
 
 - 雨的顏色在 `WebGPURenderer` 會跟整個畫面一起過曝光和色調：白天剛好的灰，夜裡會發亮，所以 `uniforms.uColor` 要跟著天色調暗（`rain`）。

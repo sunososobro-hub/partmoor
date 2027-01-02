@@ -1,4 +1,4 @@
-/* partmoor 0.101.0 route | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.102.0 route | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';const turnOf=(angle)=>Math.atan2(Math.sin(angle),Math.cos(angle));const createRoadNet=({scale=1,join=0.6}={})=>({scale,join:join*scale,size:0,version:0,nodes:new Map(),cells:new Map(),tiles:new Map(),ids:0});const Cell=60;const cellKey=(i,j)=>`${i},${j}`;function nodeAt(net,x,z){const[i,j]=[Math.floor(x/net.join),Math.floor(z/net.join)];for(let a=i-1;a<=i+1;a++){for(let b=j-1;b<=j+1;b++){const node=net.nodes.get(cellKey(a,b));if(node&&Math.hypot(node.x-x,node.z-z)<net.join){return node;}}}
 const key=cellKey(i,j);const node=net.nodes.get(key)??{id:net.ids++,key,x,z,out:[],uses:0};net.nodes.set(key,node);return node;}
 function*cellsOf(net,{a,b},around=0){const size=Cell*net.scale;for(let i=Math.floor(Math.min(a.x,b.x)/size-around);i<=Math.floor(Math.max(a.x,b.x)/size+around);i++){for(let j=Math.floor(Math.min(a.z,b.z)/size-around);j<=Math.floor(Math.max(a.z,b.z)/size+around);j++){yield cellKey(i,j);}}}
@@ -59,4 +59,4 @@ const restOfRoute=({points},{x,z,i})=>[[x,z],...points.slice(i+1)];function next
 continue;}
 const turn=turnAt(ats[i]);if(Math.abs(turn)>=least&&(!best||Math.abs(turn)>Math.abs(best.turn))){best={i,turn};}}
 return best&&{distance:Math.max(0,ats[best.i]-place.at),turn:best.turn,x:points[best.i][0],z:points[best.i][1],name:names[best.i]??null};}
-const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{createRoadNet,removeRoads,addRoads,clipRoad,findRoute,followRoute,aheadOn,restOfRoute,nextTurn});P.parts.route='0.101.0';})();
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{createRoadNet,removeRoads,addRoads,clipRoad,findRoute,followRoute,aheadOn,restOfRoute,nextTurn});P.parts.route='0.102.0';})();

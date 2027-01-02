@@ -12,8 +12,8 @@ test('wear: lines and dents even on average, no seam, the same every time', () =
   assert.deepEqual(createWearPicture(THREE, { size: N }).image.data, d); assert.notDeepEqual(createWearPicture(THREE, { size: N, seed: 8 }).image.data, d); assert.throws(() => createWearPicture(THREE, { size: 100 }), /power of two/);
 });
 test('switched off, or no probe: no slots at all; a quality nobody knows is said', () => {
-  const TSL = new Proxy({}, { get: (_, k) => k === 'normalWorldGeometry' ? { mul: () => 'geometry' } : () => String(k) }), { brushedSteel, floorSheen } = indoorReflectNodes(TSL), probe = {};
-  for (const f of [brushedSteel, floorSheen]) { assert.deepEqual(f(), {}); assert.deepEqual(f({ probe }, { quality: 'off' }), {}); assert.deepEqual(f({ probe }, { strength: 0 }), {}); assert.throws(() => f({ probe }, { quality: 'best' }), /no quality best/); }
+  const TSL = new Proxy({}, { get: (_, k) => k === 'normalWorldGeometry' ? { mul: () => 'geometry' } : () => String(k) }), { brushedSteel, floorSheen, pbrReflect } = indoorReflectNodes(TSL), probe = {};
+  for (const f of [brushedSteel, floorSheen, pbrReflect]) { assert.deepEqual(f(), {}); assert.deepEqual(f({ probe }, { quality: 'off' }), {}); assert.deepEqual(f({ probe }, { strength: 0 }), {}); assert.throws(() => f({ probe }, { quality: 'best' }), /no quality best/); }
   assert.ok(INDOOR_REFLECT.steel.taps.low < INDOOR_REFLECT.steel.taps.high);
 });
 test('a three.js that cannot: a warning and no probe; corners the wrong way round are said', () => {
