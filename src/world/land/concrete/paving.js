@@ -11,11 +11,12 @@ import { poolsOf } from './water.js';
 
 /** PAVING: somewhere to start from, see pavingNodes. Metres. A strength of plain 0 (step, corner, chip, uneven, crown, grain, tone) is not in the shader */
 export const PAVING = {
-  quality: 'high',                                          // 'low' (phones): no search along the line of sight, no shade, the slopes come out of the same sums
+  quality: 'high',                                          // 'low' (phones): no search along the line of sight, no shade, no `chip`, the slopes come out of the same sums
   turn: 0, fade: [.004, .02], grainSize: .5,                // as in CONCRETE.close; `turn` only where the game gives no `tile`
   size: [.16, .16],                                         // one stone, from the middle of a joint to the middle of the next
   gap: .0055, gapDepth: .012, bevel: .005,                  // a joint: half as wide as this twice, so deep; how broad the shoulder of a stone is
-  sand: .45, gapColor: [1.12, 1.03, .88],                   // how far sand fills the joints, 0..1, more here than there; its colour
+  sand: .45, gapColor: [1.12, 1.03, .88],                   // how far sand fills the joints, 0..1, more here than there; its colour, where the picture shows a joint too
+  pitColor: [.82, .74, .62],                                // and where the picture shows stone: corners and edges that are gone
   step: .009, uneven: .0015, crown: 0,                      // how much higher one stone may lie than the next; how much wider and narrower the joints get; how round the top is
   corner: .05, cornerSize: .026,                            // so many stones have lost a corner, about so large; sand lies there
   chip: 1, chipSize: .016, chipDepth: .005,                 // shells sprung off the edges, here and there, as far in and as deep as this
@@ -61,10 +62,10 @@ export function pavingNodes(TSL, { groundHash }) {
 
     const close = ground(place, { ...o, turn: 0 }, ({ at, pixel, size, read: sharp, quickRead, high }) => {
       const read = high ? sharp : quickRead(), uv = at.div(size).toVar(), broad = (high ? read(1, uv, .31, .8, .6) : vec4(.54, .47, .54, .51)).toVar(), blur = pixel.mul(.5).toVar();
-      const stepped = on(o.step), corners = on(o.corner), chipped = on(o.chip), uneven = on(o.uneven), round = on(o.crown), half = every.mul(.5);
+      const stepped = on(o.step), corners = on(o.corner), chipped = on(o.chip) && high, uneven = on(o.uneven), round = on(o.crown), half = every.mul(.5);
       // how deep the sand lies, and where edges are weak
       const bottom = float(o.gapDepth).toVar(), flaw = float(0).toVar(), look = () => { bottom.assign(smoothstep(.25, .8, broad.x).mul(.9).add(.55).mul(o.sand).min(.9).oneMinus().mul(o.gapDepth)); flaw.assign(smoothstep(.4, .65, broad.y).mul(o.chip)); };
-      const bevel = float(o.bevel).add(blur).toVar(), fine = vec4(.385, .5, .5, 0).toVar(); if (high) look();
+      const bevel = float(o.bevel).add(blur).toVar(), fine = vec4(.385, .5, .5, 0).toVar(); look();
       // what has sprung off, `e` metres in from the edge of a stone
       const shell = (e, n, small) => smoothstep(-.0005, float(.004).add(blur), smoothstep(.4, .75, n).mul(flaw).mul(o.chipSize).add(small.sub(.5).mul(.006).mul(flaw)).sub(e)).toVar();
       const dome = a => half.sub(a).div(half).toVar(), line = floor(tile.add(.5)).toVar(), off = tile.sub(line).mul(every).toVar();
@@ -83,7 +84,7 @@ export function pavingNodes(TSL, { groundHash }) {
           const r = bevel.mul(1.5).toVar(), edge = r.sub(vec2(r).sub(e).max(0).length()).toVar(), open = smoothstep(0, bevel, edge).oneMinus().toVar();
           if (corners) open.assign(open.max(smoothstep(-.004, .003, slabs.fault(a, w, o.cornerSize, float(o.cornerSize).mul(1.2)).add(n ? n.w.sub(.5).mul(.012) : 0)).oneMinus().mul(w.dot(broken))));
           down.addAssign(open.mul(bottom)); if (chipped && n) down.addAssign(lost.mul(open.oneMinus()).mul(o.chipDepth)); if (round) { const d = dome(a); down.addAssign(d.dot(d).mul(.5).mul(o.crown).mul(open.oneMinus())); }
-          return { down, own, open, lost, number: w.dot(hash) };
+          return { down, own, open, lost, number: w.dot(hash), inside: a.x.min(a.y) };
         };
         const near = off.x.abs().min(off.y.abs()).lessThan(reach.mul(deepest).add(bevel).add(o.gap).add(chipped ? o.chipSize : 0).add(.004)); let busy = near; if (corners) busy = near.or(slabs.share(off).dot(broken).greaterThan(0));
         Object.assign(recipe, {
@@ -94,38 +95,36 @@ export function pavingNodes(TSL, { groundHash }) {
       } else {
         // asked once, one stone, how steep it is comes with it
         recipe.below = () => {
-          const id = floor(tile).toVar(), h = groundHash(id.add(601)).toVar(), more = k => fract(h.mul(k)), side = off.sign(), a = off.abs().toVar(), up = vec2(0).toVar(), down = float(0).toVar(), lost = float(0).toVar();
+          const id = floor(tile).toVar(), h = groundHash(id.add(601)).toVar(), more = k => fract(h.mul(k)), side = off.sign(), a = off.abs().toVar(), up = vec2(0).toVar(), down = float(0).toVar();
           const open = float(0).toVar(), gap = uneven ? more(77.3).sub(.3).mul(o.uneven).mul(1.4).add(o.gap).toVar() : float(o.gap);
           // (which corner has come off, and how steep it is there, is simpler than in slabs.js)
-          const broke = corners ? select(fract(h.mul(877.1)).lessThan(o.corner).and(side.x.mul(h.sub(.5)).greaterThan(0)).and(side.y.mul(more(311.7).sub(.5)).greaterThan(0)), 1, 0).toVar() : null;
+          const broke = corners ? select(fract(h.mul(877.1)).lessThan(o.corner).and(side.x.mul(h.sub(.5)).greaterThan(0)).and(side.y.mul(more(311.7).sub(.5)).greaterThan(0)), float(1), float(0)).toVar() : null;
           // most of it is the face of a stone: the pictures are only read round the joints
-          let here = a.x.min(a.y).lessThan(gap.add(bevel).add(chipped ? float(o.chipSize).mul(.4) : 0).add(.002)); if (corners) here = here.or(broke.greaterThan(0).and(a.x.add(a.y).lessThan(float(o.cornerSize).mul(3.6))));
+          let here = a.x.min(a.y).lessThan(gap.add(bevel).add(.002)); if (corners) here = here.or(broke.greaterThan(0).and(a.x.add(a.y).lessThan(float(o.cornerSize).mul(3.6))));
           If(here, () => {
-            broad.assign(read(1, uv, .55, .8, .6)); look();
-            const e = a.sub(gap).add(broad.zw.sub(.5).mul(.004)).toVar(), t = e.x.min(e.y).div(bevel).clamp(0, 1).toVar(); open.assign(t.mul(t).mul(float(3).sub(t.mul(2))).oneMinus());
-            if (chipped) lost.assign(shell(e.x.min(e.y), broad.w, broad.z));
+            if (on(o.grain)) fine.assign(read(0, uv, 2.3, .38, .925));
+            const e = a.sub(gap).add(fine.yz.sub(.5).mul(.0035)).toVar(), t = e.x.min(e.y).div(bevel).clamp(0, 1).toVar(); open.assign(t.mul(t).mul(float(3).sub(t.mul(2))).oneMinus());
             if (corners) open.assign(open.max(smoothstep(-.004, .003, a.x.mul(more(91.7).mul(.82).add(.61)).add(a.y).sub(more(523.3).mul(1.2).add(1).mul(o.cornerSize))).oneMinus().mul(broke)));
-            down.assign(open.mul(bottom)); if (chipped) down.addAssign(lost.mul(open.oneMinus()).mul(o.chipDepth)); up.assign(select(e.x.lessThan(e.y), vec2(side.x, 0), vec2(0, side.y)).mul(t.mul(t.oneMinus()).mul(6).mul(bottom).div(bevel).min(1.1)));
-            if (on(o.grain)) If(open.greaterThan(.3), () => { fine.assign(read(0, uv, 2.3, .38, .925)); });
+            down.assign(open.mul(bottom)); up.assign(select(e.x.lessThan(e.y), vec2(side.x, 0), vec2(0, side.y)).mul(t.mul(t.oneMinus()).mul(6).mul(bottom).div(bevel).min(1.1)));
           });
           if (round) { const d = dome(a); down.addAssign(d.dot(d).mul(.5).mul(o.crown)); up.addAssign(d.mul(side).div(half).mul(o.crown)); }
           const own = float(0).toVar(); if (stepped) { const tilt = vec2(more(157.31), more(311.7)).sub(.5).mul(.5).mul(o.step).div(every).toVar(); own.assign(h.mul(.5).add(.25).mul(o.step).sub(tilt.dot(tile.sub(id).sub(.5).mul(every)))); down.addAssign(own); up.addAssign(tilt); }
-          return { down, rise: outOf(up), own, open, lost, number: h };
+          return { down, rise: outOf(up), own, open, lost: null, number: h, inside: a.x.min(a.y) };
         };
       }
 
       recipe.paint = ({ q, here, deep, color, slope, roughness }) => {
-        const { open, lost, own, number } = here, p = uv.add(q.div(size)).toVar();
+        const { open, lost, own, number, inside } = here, p = uv.add(q.div(size)).toVar();
         if (on(o.tone)) color.mulAssign(fract(number.mul(37.7)).sub(.5).mul(o.tone).add(1));
         color.mulAssign(three(o.stoneColor));
-        const shade = float(1).toVar();
+        const shade = float(1).toVar(), worn = lost ? open.max(lost) : open;
         if (on(o.grain)) {
           if (high) fine.assign(read(0, p, 3.1, .38, .925)); const bump = turnBack(fine.yz.sub(.5)).toVar();
-          // (sand in the joints is coarser to look at than the face of a stone)
-          shade.assign(fine.x.sub(.385).mul(mix(.35, 1.1, open.max(lost))).mul(o.grain).add(1)); slope.addAssign(bump.mul(mix(.22, .6, open.max(lost))).mul(o.grain));
+          // sand in the joints is coarser to look at than the face of a stone (which for phones has none: the picture was not read there)
+          shade.assign(fine.x.sub(.385).mul(mix(high ? .35 : 0, 1.1, worn)).mul(o.grain).add(1)); slope.addAssign(bump.mul(mix(high ? .22 : 0, .6, worn)).mul(o.grain));
           if (high) { const stone = read(0, p, 1).toVar(); shade.mulAssign(stone.x.sub(.33).mul(.3).mul(o.grain).add(1)); slope.addAssign(stone.yz.sub(.5).mul(mix(.16, .3, lost)).mul(o.grain)); }
         }
-        color.assign(mix(color, three(o.gapColor).mul(broad.z.mul(.5).add(.73)), smoothstep(.35, .9, open).max(lost.mul(.5)))); color.mulAssign(shade);
+        color.assign(mix(color, mix(three(o.gapColor), three(o.pitColor), smoothstep(.9, 1.7, inside.div(o.gap))).mul(broad.z.mul(.5).add(.73)), lost ? smoothstep(.35, .9, open).max(lost.mul(.5)) : smoothstep(.35, .9, open))); color.mulAssign(shade);
         // dirt lies against the shoulders
         color.mulAssign(open.mul(open.oneMinus()).mul(-.5).add(1)); roughness.addAssign(open.mul(.1));
         return { open, low: deep.sub(own.mul(.5)) };
