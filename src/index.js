@@ -9,6 +9,7 @@ export * from './perf/models.js';
 export * from './world/land/batch.js';
 export * from './people/crowd.js';
 export * from './world/sky/indoor.js';
+export * from './world/sky/bakedlight.js';
 export * from './control/pause.js';
 export * from './perf/quality.js';
 export * from './perf/frame/resolution.js';

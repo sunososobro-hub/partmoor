@@ -46,7 +46,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `water` | 河、池塘、海：波紋、倒映天色、岸邊變淺、石頭和船旁的水沫 | 自己寫，給 three.js |
 | `underwaterview` | 水下畫面：水色和霧（紅光先消失、越深越遠越藍）、套在遊戲材質上的水底光紋、從水下看的水面（圓窗和晃動）；鏡頭穿過水面平順切換，水上不多畫任何東西；手機有低檔 | TSL，給 three.js r180 以上的 `WebGPURenderer`；水色、霧、圓窗改寫自 Abyssal Garden（MIT），光紋自己寫 |
 | `water`（`flowWaterNodes`） | 流動水面：每處各自的流向和坡度，波紋、亮暗條紋、白水、貼岸泡沫，遠海接得上；只畫表面，回傳顏色、粗糙度、法線給遊戲的材質。顏色和流速都能調。水在哪、多高、往哪流由遊戲決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer`；靜水和顏色源自 Streets GL（MIT） |
-| `water`（`clearWaterNodes`） | 清楚的河面：深淺水色、菲涅耳天空反射、三層會重新長出來的波紋、風斑、斷續泡沫，沿流向走。不用倒影相機、不多畫一次場景，一格一格的地圖也能用；回傳顏色、反射光、粗糙度、法線給遊戲的材質。可選：石頭邊泡沫、倒映畫面上岸邊的東西 | 從 [Cozywater](https://github.com/LeanEntropy/cozywater) 0.4.4（MIT）移植畫法；倒影走光線的做法參考 three.js 的 SSRNode（MIT）。不整包用：它自己管一片有邊界的水、深度圖和倒影相機，接不上圖磚 |
+| `water`（`clearWaterNodes`） | 清楚的河面：深淺水色、菲涅耳天空反射、三層會重新長出來的波紋、風斑、斷續泡沫，沿流向走。不用倒影相機、不多畫一次場景，一格一格的地圖也能用；回傳顏色、反射光、粗糙度、法線給遊戲的材質。可選：石頭邊泡沫、倒映畫面上岸邊的東西、山溪順流的白水 | 從 [Cozywater](https://github.com/LeanEntropy/cozywater) 0.4.4（MIT）移植畫法；倒影走光線的做法參考 three.js 的 SSRNode（MIT）。不整包用：它自己管一片有邊界的水、深度圖和倒影相機，接不上圖磚 |
 | `grass` | 鏡頭周圍的草：同一個地方永遠長同一叢，遠處慢慢變少，會隨風擺；可換成 meshmoor 的草；`WebGPURenderer` 也能用，人走過會撥開 | 自己寫，給 three.js |
 | `seawaves` | 會起伏的海：風速、吹送距離、湧浪高度和週期算出來的浪，給頂點位移、法線、浪花；照水深收到 0；查某點水面高度。完整版用運算著色器做 FFT，輕量版 16 道波相加 | 頻譜和 FFT 移植自 [web-ocean](https://github.com/Noniv/web-ocean)（MIT）；給 three.js r180 以上的 `WebGPURenderer`，完整版要 r183 |
 | `surf` | 拍岸的浪：玩家四周 64 公尺見方用淺水方程一格一格算，會碎、會沖上沙灘再退回，留下泡沫和濕沙；跟著玩家搬，外面接 `seawaves`；回報哪裡剛被浪打到、多大力。電腦 20 公分一格，手機 40 公分 | 解法、泡沫、白頭、水花移植自 [three-waterworks](https://github.com/voyager-so/three-waterworks)（MIT）；要 WebGPU 和 three.js r183 以上，不然就是原本的海 |
@@ -64,6 +64,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `sound` | 聲音：點一下解鎖、遠近左右、遠的比較慢到也比較悶、同時太多會擋、音量（總的和分組）和靜音、整體悶住（`muffle`，接在 `direct` 的聲音不悶）；放檔案或現場合成 | 自己寫，用瀏覽器的 WebAudio |
 | `soundlist` | 音效清單：代號 → 檔案（可多個）、音量、距離；設定換檔；搭 `assets` 抓素材庫和打包備份；放的還是 `sound` | 自己寫，從鐵皮末日搬來 |
 | `underwater` | 水下聲音：悶響、水面聲（越淺越大）、划水（跟著游速）、氣泡；鐘聲、長音、鯨魚各自可開，預設關。走 `sound` 的總音量、點擊啟動和暫停；在水上什麼都不跑 | 移植改寫自 [abyssal-garden](https://github.com/Noniv/abyssal-garden) 的 `audio.js`（MIT） |
+| `bakedlight` | 靜態場景的預烤光照：柔和的影子、窗光、彩色牆面反過來的光，都先算進貼圖；日、夜各一張可以照比例相加，不加即時燈、不多畫一次 | 自己寫，給 three.js（`WebGPURenderer`，r188 以上）；圖用 meshmoor 的 `tools/light_bake.py` 烤 |
 | `indoor` | 室內燈光開場先算好、乘進零件，不用即時燈；給金屬和大理石一個能反光的房間；拉絲不鏽鋼（拉長霧化的倒影、刮痕、手印、微凹）和地板的淡淡倒影，房間只拍一次、不每格重畫 | 自己寫；倒影要 `WebGPURenderer` |
 | `pause` | 暫停原因、切到背景、聲音跟著停和恢復、時間不暴衝 | 自己寫 |
 | `menu` | 遊戲中的選單：暗化模糊的畫面、大標題、繼續、畫質切換、鍵帽說明、「更多」、底部連結、電腦寬版三欄；開著時暫停、不吃按鍵 | 自己寫；版型參考 [abyssal-garden](https://github.com/Noniv/abyssal-garden)（MIT） |
@@ -136,7 +137,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `concrete` `water` `batch` `shoal` `underwaterview` `cables` `imprint` |
 | [模型的表面](docs/surface.md) | `detail` |
 | [會起伏的海、拍岸的浪、撞上硬東西的水花](docs/sea.md) | `seawaves` `surf` `seaspray` |
-| [天光、室內燈、雨、煙塵、天氣狀態](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
+| [天光、室內燈、雨、煙塵、天氣狀態](docs/sky.md) | `light` `outdoor` `indoor` `bakedlight` `rain` `particles` `weatherstate` |
 | [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` `frontcam` `cutout` `portrait` `photo` `phoneturn` |
 | [畫質、預熱、載入](docs/perf.md) | `quality` `resolution` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` `assets` `enter` `behind` `darklights` |
 | [房間、排行、統計、分享、斷線退單機](docs/net.md) | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` `weather` |
