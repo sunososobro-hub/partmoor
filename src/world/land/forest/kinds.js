@@ -18,4 +18,11 @@ export const FOREST_DEFAULTS = {
 export const FOREST_KINDS = {
   tree_slim_a: 'big', tree_slim_b: 'big', tree_round_a: 'big', tree_round_b: 'big', cryptomeria_a: 'big', cryptomeria_b: 'big', bamboo_clump: 'big',
   sapling_a: 'young', sapling_b: 'young', shrub_wild: 'under', weed_flower: 'under', fern_clump: 'under', giant_taro: 'under', silvergrass: 'under',
+  taiwan_red_pine_a: 'big', taiwan_red_pine_b: 'big', taiwan_cypress_a: 'big', taiwan_cypress_b: 'big', taiwan_hemlock_a: 'big', taiwan_hemlock_b: 'big',
+  taiwan_fir_a: 'big', taiwan_fir_b: 'big', taiwan_fir_dead: 'big', casuarina_a: 'big', casuarina_b: 'big', mangrove_a: 'big', mangrove_b: 'big',
+};
+/** Which of them share their pictures, by their folder in meshmoor (silvergrass stands beside it). A wood may be made of both, see createForestAround; the first is what loadForestPlants loads by itself */
+export const FOREST_SETS = {
+  forest: ['tree_slim_a', 'tree_slim_b', 'tree_round_a', 'tree_round_b', 'cryptomeria_a', 'cryptomeria_b', 'bamboo_clump', 'sapling_a', 'sapling_b', 'shrub_wild', 'weed_flower', 'fern_clump', 'giant_taro', 'silvergrass'],
+  forest_trees: ['taiwan_red_pine_a', 'taiwan_red_pine_b', 'taiwan_cypress_a', 'taiwan_cypress_b', 'taiwan_hemlock_a', 'taiwan_hemlock_b', 'taiwan_fir_a', 'taiwan_fir_b', 'taiwan_fir_dead', 'casuarina_a', 'casuarina_b', 'mangrove_a', 'mangrove_b'],
 };

@@ -143,11 +143,11 @@ export function asphaltNodes(TSL, { groundHash }) {
           rim.assign(smoothstep(.022, .0, edge.sub(n.w.mul(.008))).mul(tired)); down.addAssign(tone.mul(tone).mul(crumb).mul(worst.mul(.7).add(.3)).mul(tired).add(rim.mul(worst).mul(.004)).add(open.mul(crackDepth).mul(n.y.mul(.5).add(.75))));
           if (finer && !coarse) { const hair = gap(finer(frayed.div(small)).edge.mul(small), worst.mul(.0021)).mul(smoothstep(.0, .5, worst)).mul(o.fine).toVar(); down.addAssign(hair.mul(.004).mul(open.oneMinus())); open.assign(open.max(hair.mul(.8))); }
         }
-        if (pits) {
+        if (pits) If(pit.lessThan(.3), () => {
           d.assign(pit.add(to.dot(mid.mul(tall).mul(tall)).div(mid.mul(tall).length().max(.02))).add(n.x.sub(.54).mul(.12)).add(n.w.sub(.51).mul(.045)).add(grainy.x.sub(.4).mul(.012)));
           lip.assign(smoothstep(.004, -.014, d)); const floorOf = smoothstep(-.02, -.05, d), pebbles = coarse ? float(.25) : read(0, there, .36, .8, .6).w;
           down.assign(mix(down, down.mul(.25), lip).add(bowl(d)).sub(pebbles.sub(.25).mul(.011).mul(floorOf))); open.mulAssign(lip.oneMinus()); rim.mulAssign(lip.oneMinus());
-        }
+        });
         return { down, n, open, rim, tone, seal, inside, lip, d };
       }, below = high ? shape(false) : plain;
       let deepest = float(level).mul(2); if (cracks) deepest = deepest.add(crackDepth.mul(1.25).add(crumb).add(.0045).mul(tired)); if (pits) deepest = deepest.add(select(pit.lessThan(.2), deepHole.add(.006), 0));
@@ -179,7 +179,7 @@ export function asphaltNodes(TSL, { groundHash }) {
               // crumbs strewn round the rim
               if (high) { const crumbs = smoothstep(.3, .5, big.w).mul(smoothstep(.16, .0, d)).mul(lip.oneMinus()).mul(smoothstep(.42, .62, here.n.z)).toVar(); color.mulAssign(crumbs.mul(.35).add(1)); slope.addAssign(big.yz.sub(.5).mul(crumbs)); }
             };
-            if (high) bed(); else If(d.lessThan(.01), bed);
+            If(d.lessThan(high ? .17 : .01), bed);
           }
           if (mends) {
             if (!cut) { color.mulAssign(mix(one, mix(vec3(1.06), three(o.mendColor), smoothstep(.25, .75, fresh)), inside)); color.assign(mix(color, three(o.sealColor), seal.mul(.85).mul(lip.oneMinus()))); }
@@ -197,7 +197,7 @@ export function asphaltNodes(TSL, { groundHash }) {
     if (pits || (mends && !cut)) If(close.near.lessThan(1).and(pixel.lessThan(o.far[1])), () => {
       const seen = smoothstep(float(o.far[0]), float(o.far[1]), pixel).oneMinus().mul(close.near.oneMinus()); let tint = one; const edge = pixel.mul(.6).add(.01), covered = given(place.cover) ? float(place.cover).mul(1.6).clamp(0, 1).oneMinus() : 1;
       if (mends && !cut) { const inside = smoothstep(edge.negate(), edge, border).oneMinus(); tint = mix(tint, mix(vec3(1.06), three(o.mendColor), smoothstep(.25, .75, fresh)), inside); tint = mix(tint, three(o.sealColor), smoothstep(0, edge.add(o.seal), border.abs()).oneMinus().mul(float(o.seal).div(edge.add(o.seal)))); }
-      if (pits) { const inside = smoothstep(edge.negate(), edge, pit).oneMinus(); tint = mix(tint, three(o.holeColor).mul(.8), inside); kept.assign(kept.sub(inside.mul(seen)).max(0)); }
+      if (pits) { const rim = edge.add(.05), inside = smoothstep(rim.negate(), rim, pit).oneMinus(); tint = mix(tint, three(o.holeColor).mul(.66), inside); kept.assign(kept.sub(inside.mul(seen)).max(0)); }
       close.color.mulAssign(mix(one, tint, seen.mul(covered)));
     });
     if (on(wetness) && on(o.puddle)) {

@@ -114,12 +114,17 @@
 | 潛到水下：紅色先消失、越深越遠越藍、水底晃動的光紋、從下面看水面是一圈看得到天空的圓窗（`WebGPURenderer`） | `underwaterview`（水上的水面用 `water`） |
 | 吊橋的主纜、吊索、拉到岸上的斜纜，也能當電線、纜車索、繩橋：纜繩怎麼垂、吊索在哪、斜纜落在地上哪裡、每一段怎麼擺（只算數字，不用 three.js） | `cables`（桿子和橋塔的模型在 meshmoor `modern/realistic/street/`，由遊戲畫） |
 | 草地 | `grass`（`WebGPURenderer` 給 `TSL`） |
-| 整片山林：樹、林下、路邊的芒草、遠山的樹冠 | `forest`（three.js r180 以上、`WebGPURenderer`；植物在 meshmoor `nature/forest/`）。開放世界、地圖用 `createForestAround`：跟著鏡頭長，整片兩次繪製 |
+| 整片山林：樹、林下、路邊的芒草、遠山的樹冠 | `forest`（three.js r180 以上、`WebGPURenderer`；植物在 meshmoor `nature/forest/`）。開放世界、地圖用 `createForestAround`：跟著鏡頭長，整片兩次繪製；松、檜木、鐵杉、冷杉、木麻黃、紅樹林在 `nature/forest_trees/`，可以晚點再加進來、各有樹距 |
 | 路邊的土坡：長草壓過路緣、灌木、半埋的石頭 | `forest` 的 `bankRules` 加 `createForestAround`（植物和石頭在 meshmoor `nature/bank/`） |
 | 地面：水泥、土、雜草混在一起，不重複、不用畫遮罩 | `ground`（GLSL，不用 three.js 也行；好幾層一起用 `layerGround`；`WebGPURenderer` 用 `groundNodes`，另有畫線 `paintLine`）；高山植被、岩石過渡用 `groundAlpine` / `groundAlpineShare`，數值由遊戲提供；山脊與山谷坡面明暗用 `groundRelief`（可在頂點算） |
 | 近看像雪的雪：陰影偏藍、逆光微透、細碎閃光、風吹的紋路；積多少由外面給（0 到 1），遠處不閃 | `ground` 的 `snowNodes`、`addSnowLight`（`WebGPURenderer`；手機給 `quality: 'low'`；積雪比例可用 `groundSnow`） |
 | 舊水泥：碼頭、廣場、路面的水漬和鹽漬、磨白、修補塊和補縫、低處積水（吃共用天氣的濕度）；海堤、擋土牆由上往下的黑水痕、水線青苔、模板線，整面牆照朝向、離水遠近、多潮自動變深變橄欖（`damp`）。近看要立體（縫有深度、崩邊、石子起伏）再加 `concreteClose`。單位公尺，每一層給 0 就不進著色器 | `concrete`（`WebGPURenderer`，搭 `groundNodes`；房子的牆、一般鋪面用 `grime`） |
 | 土近看要立體（底層土、泥土路、工地土）：踩實剝落、土塊、乾裂，積水在低處，長草、踩過、有雪的地方自己收平 | `concrete` 的 `soilNodes(…).soilClose`（`WebGPURenderer`）：疊在 `ground` 的 `groundSoil`、`groundTexture` 上，不取代它們；哪裡長草先問 `groundSoilCover` |
+| 沙灘、樹林地面近看要立體：風吹的沙紋（靠近水邊變平）；樹根、落葉堆、落葉，積水在低處，踩過、有雪的地方自己收平 | `concrete` 的 `sandNodes(…).sandClose`、`woodlandNodes(…).woodlandClose`（`WebGPURenderer`）：疊在遊戲原本的貼圖上；岸邊的濕沙和泡沫是 `surf` 的 `ground`，不要畫兩次 |
+| 碎石、道碴近看要一顆一顆：圓的或有稜角的石頭互相疊、縫裡暗、積水在石頭之間，稀的地方露出土 | `concrete` 的 `gravelNodes(…).gravelClose`（`WebGPURenderer`）：疊在原本的碎石貼圖上；道碴給 `BALLAST` |
+| 農田、畦、沙土路近看要立體：一條條犁溝、溝頂土塊、兩條壓實的車痕，水先積在溝裡，條對齊貼圖 | `concrete` 的 `fieldNodes(…).fieldClose`、`trackClose`（`WebGPURenderer`、TSL，也跑它的 WebGL 2；跟土近景同一份土、同一張圖；條距、方向、溝深由遊戲給） |
+| 柏油馬路、停車場近看要立體：龜裂、坑洞、補丁沿著車道走，輪子常壓的地方比較平，積水在坑裡，標線跟著裂開 | `concrete` 的 `asphaltNodes(…).asphaltClose`（`WebGPURenderer`）：疊在遊戲原本的柏油上；遊戲自己畫的輪跡、龜裂、補丁交給它，不畫兩次 |
+| 路磚、石板近看要立體：磚縫有深度和沙土、高低傾斜、缺角崩邊，積水先在縫裡；縫對齊遊戲自己的貼圖 | `concrete` 的 `pavingNodes(…).pavingClose`（`WebGPURenderer`）：疊在遊戲的方格磚貼圖上，走遠淡回貼圖 |
 | 牆腳濺泥、雨水流痕、污漬、鋪面的髒斑：顏色、大小、高度、強度都能調，不用貼圖 | `grime`（`WebGPURenderer`，搭 `groundNodes`） |
 | 踩過、壓過會留下痕跡再慢慢恢復的地面：雪、沙、泥；腳印、輪胎、滑雪板、拖行都用同一個函式寫進去 | `imprint`（`WebGPURenderer`；回傳高度差、法線、壓實程度給遊戲的材質；什麼時候踩、什麼顏色由遊戲給） |
 | 密錄器、監視器那種鏡頭：魚眼、色差、暗角、顆粒、銳化、轉頭的動態模糊；走路和開槍的鏡頭晃動；進出室內的曝光適應 | `lens`（畫面那半要 `WebGPURenderer`；晃動 `createShake`、曝光 `stepExposure` 不用 three.js） |
