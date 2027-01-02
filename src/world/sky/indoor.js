@@ -45,7 +45,8 @@ export function roomReflection(THREE, renderer, { wall = '#5a4632', lamp = '#ffd
 /* ---- What brushed steel and polished floors mirror, without drawing the room again every frame (WebGPURenderer and its WebGL 2 fallback, TSL).
  * createRoomProbe      the room around one point, drawn once into a small cube; every pixel then looks into it from where it really is, so lamps and doors stand where they belong
  * createWearPicture    use: brush lines, scratches, smears, dents, one small picture worked out while loading
- * indoorReflectNodes   the shader. Opt in: `quality: 'off'` or no probe gives {} and the material is the one it was */
+ * indoorReflectNodes   the shader. Opt in: `quality: 'off'` or no probe gives {} and the material is the one it was
+ *                      brushedSteel and floorSheen are looks with numbers of their own; pbrReflect mirrors by the roughness and metalness the material already has */
 
 /** Lengths in metres, angles in radians, strengths 0 to 1 and above. All can be given over, and apart from quality and taps each may be a TSL node.
  *  taps: how often the room is looked at; off: never. haze: how blurred all ways; spread: how much further across the brush lines (steel) or towards the eye (floor).
@@ -59,6 +60,8 @@ export const INDOOR_REFLECT = {
     foot: 1.2, footHeight: .35, hand: .6, handHeight: [1.15, .35],   // more of it along the floor, and where hands reach: [middle, half as wide]
   },
   floor: { taps: { high: 3, low: 1 }, tint: [1, 1, 1], haze: .02, spread: .04, facing: .06, grazing: .6, strength: 1, wear: .6, wearSize: 2.6 },   // facing, grazing: share mirrored looking straight down, and along it
+  // pbrReflect. taps 2: blurred the way three.js blurs scene.environment; 1: one look into the room, coarser and with nothing more on the graphics card
+  pbr: { taps: { high: 2, low: 1 }, tint: [1, 1, 1], strength: 1, ambient: 0 },   // ambient: how much the room also lights what is not metal, in place of scene.environment
 };
 
 /**
@@ -90,6 +93,7 @@ export function createRoomProbe(THREE, renderer, { min, max, at = min.map((v, i)
     capture(scene, { instead = [] } = {}) {
       const was = instead.map(([mesh]) => [mesh, mesh.material, mesh.visible]);
       try { for (const [mesh, material] of instead) if (material) mesh.material = material; else mesh.visible = false; sixWays(scene); } finally { for (const [mesh, material, visible] of was) { mesh.material = material; mesh.visible = visible; } }
+      target.texture.needsPMREMUpdate = true;   // the blurred copy pbrReflect reads is made again from the new picture
     },
     dispose() { target.dispose(); },
   };
@@ -141,18 +145,27 @@ export function createWearPicture(THREE, { size: n = 512, scratches = 150, seed 
  *     probe, picture, normal   as above
  *     gloss     number or node (1): less where it is rough or dirty: 1 minus the roughness of its picture, 0 in the joints
  *     emissive  what the material gives off already
+ *   pbrReflect(input, options) -> { emissiveNode, envNode }   for any MeshStandard- or MeshPhysicalNodeMaterial, nothing to set per material: how sharp comes from its roughness,
+ *     how strong and what colour from its metalness and colour, maps included; more at a slant. envNode is black: the probe takes the place of scene.environment
+ *     probe     as above
+ *     normal    unit vec3 node in the world (the material's, with its normal map)
+ *     emissive  what the material gives off already (its own emissive, emissiveIntensity and emissiveMap)
  *   roomLook(probe, { position, direction, cone }) -> vec3   one look into the room along a unit direction, `cone` radians wide. For looks of your own
- *   options     INDOOR_REFLECT.steel or .floor by name, and quality: 'high' | 'low' | 'off'
+ *   options     INDOOR_REFLECT.steel, .floor or .pbr by name, and quality: 'high' | 'low' | 'off'
  */
 export function indoorReflectNodes(TSL) {
   const { Fn, float, vec2, vec3, mix, step, smoothstep, texture, cubeTexture, uniform, positionWorld, cameraPosition, normalWorldGeometry, faceDirection } = TSL;
   const own = new WeakMap(), three = v => Array.isArray(v) ? vec3(...v) : vec3(v);
   // numbers of a room are uniforms: rooms of the same kind share one shader
   const room = probe => { if (!own.has(probe)) { const live = v => uniform(vec3(...v)); own.set(probe, { min: live(probe.min), max: live(probe.max), at: live(probe.at), size: uniform(probe.size) }); } return own.get(probe); };
-  const roomLook = (probe, { position = positionWorld, direction, cone = 0 }) => {
+  // where a line meets the walls: how far that is, and which way it lies from the point the picture was taken from
+  const meet = (probe, position, direction) => {
     const r = room(probe), p = vec3(position), d = vec3(direction).toVar(), on = step(vec3(0), d).toVar();   // 1 where it goes up an axis, 0 down. Not select(): in r183 that decides for all three at once
-    // where that line meets the walls
     const walls = mix(r.min, r.max, on).sub(p).div(d.abs().max(1e-5).mul(on.mul(2).sub(1))).toVar(), far = walls.x.min(walls.y).min(walls.z).max(0).toVar(), to = p.add(d.mul(far)).sub(r.at).toVar();
+    return { r, far, to };
+  };
+  const roomLook = (probe, { position = positionWorld, direction, cone = 0 }) => {
+    const { r, far, to } = meet(probe, position, direction);
     // wider the further it goes: sharp where a thing touches the floor
     const texels = float(cone).mul(far).div(to.length().max(.05)).mul(r.size);
     return cubeTexture(probe.texture, to).level(texels.max(1).log2().min(r.size.log2().sub(2))).rgb;
@@ -203,5 +216,26 @@ export function indoorReflectNodes(TSL) {
     })();
     return { emissiveNode: emissive ? vec3(emissive).add(reflection) : reflection };
   }
-  return { brushedSteel, floorSheen, roomLook };
+  function pbrReflect({ probe, normal = TSL.normalWorld, emissive = TSL.materialEmissive } = {}, options) {
+    const o = pick('pbr', options); if (off(o, probe)) return {};
+    const { roughness, metalness, diffuseColor, specularColor, specularColorBlended, diffuseContribution, pmremTexture, vec4, exp2 } = TSL, soft = often(o) > 1 && !!pmremTexture;
+    // the room along a direction, as blurred as `rough` makes it
+    const look = (direction, rough) => {
+      if (!soft) return roomLook(probe, { direction, cone: rough.mul(rough).mul(.8) });
+      const { far, to } = meet(probe, positionWorld, direction);
+      return pmremTexture(probe.texture, to.normalize(), rough.mul(far.div(to.length().max(.05)).clamp(.2, 1).sqrt()));   // sharper close to what is mirrored
+    };
+    const reflection = Fn(() => {
+      // what the material has worked out for this pixel, maps and all (r183 does not give out the last two)
+      const f0 = specularColorBlended || mix(specularColor, diffuseColor.rgb, metalness), N = vec3(normal).normalize().toVar(), eye = positionWorld.sub(cameraPosition).normalize().toVar(), facing = N.dot(eye.negate()).clamp(0, 1).toVar();
+      const mirrored = eye.sub(N.mul(eye.dot(N).mul(2))), direction = mix(mirrored, N, roughness.mul(roughness).mul(roughness).mul(roughness)).normalize();   // rough surfaces lean to where they face, as in three.js
+      // share mirrored, by angle and roughness, with no picture to read for it (Karis, "Physically Based Shading on Mobile")
+      const a = vec4(-1, -.0275, -.572, .022).mul(roughness).add(vec4(1, .0425, 1.04, -.04)), b = a.x.mul(a.x).min(exp2(facing.mul(-9.28))).mul(a.x).add(a.y), share = vec2(-1.04, 1.04).mul(b).add(a.zw);
+      let light = look(direction, roughness).mul(f0.mul(share.x).add(share.y)).mul(three(o.tint));
+      if (o.ambient !== 0) light = light.add(look(N, float(1)).mul(diffuseContribution || diffuseColor.rgb.mul(metalness.oneMinus())).mul(o.ambient));
+      return light.mul(o.strength);
+    })();
+    return { emissiveNode: vec3(emissive).add(reflection), envNode: vec3(0) };
+  }
+  return { brushedSteel, floorSheen, pbrReflect, roomLook };
 }
