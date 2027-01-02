@@ -25,6 +25,7 @@
 | `src/people/look/` | 人的樣子：受光 | `bodylight` |
 | `src/people/ride/` | 沿固定路線走的載具、前方的彎 | `rail` `bends` |
 | `src/world/land/` | 地、草、林、水、成批的東西 | `ground` `grass` `forest` `grime` `concrete` `water` `underwaterview` `batch` `shoal` `cables` |
+| `src/world/surface/` | 模型的表面：近看才出現的細節 | `detail` |
 | `src/world/sea/` | 會起伏的海、拍岸的浪、浪撞上硬東西的水花 | `seawaves` `surf` `seaspray` |
 | `src/world/land/mark/` | 地上留下的痕跡 | `imprint` |
 | `src/world/sky/` | 天光、室內燈、雨、煙塵、天氣狀態 | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
@@ -39,7 +40,7 @@
 
 `src/<零件>.js` 是舊路徑的轉接檔，只有一行 `export *`；改東西改資料夾裡那份。`dist/<零件>.js` 沒有分資料夾，而且去掉了註解和空白：要讀程式看 `src/`（[為什麼](docs/tools.md)）。
 
-太大的零件把程式放在零件檔旁的同名資料夾（現在是 `src/world/land/forest/`、`src/world/land/ground/`、`src/world/land/mark/imprint/`）：零件檔只轉出公開名字，資料夾裡的檔不算零件，打包時併回一個 `dist/<零件>.js`。
+太大的零件把程式放在零件檔旁的同名資料夾（現在是 `src/world/land/forest/`、`src/world/land/ground/`、`src/world/surface/detail/`、`src/world/land/mark/imprint/`）：零件檔只轉出公開名字，資料夾裡的檔不算零件，打包時併回一個 `dist/<零件>.js`。
 
 ## 我要做…… → 用這個（程式）
 
@@ -127,6 +128,7 @@
 | 農田、畦、沙土路近看要立體：一條條犁溝、溝頂土塊、兩條壓實的車痕，水先積在溝裡，條對齊貼圖 | `concrete` 的 `fieldNodes(…).fieldClose`、`trackClose`（`WebGPURenderer`、TSL，也跑它的 WebGL 2；跟土近景同一份土、同一張圖；條距、方向、溝深由遊戲給） |
 | 柏油馬路、停車場近看要立體：龜裂、坑洞、補丁沿著車道走，輪子常壓的地方比較平，積水在坑裡，標線跟著裂開 | `concrete` 的 `asphaltNodes(…).asphaltClose`（`WebGPURenderer`）：疊在遊戲原本的柏油上；遊戲自己畫的輪跡、龜裂、補丁交給它，不畫兩次 |
 | 路磚、石板近看要立體：磚縫有深度和沙土、高低傾斜、缺角崩邊，積水先在縫裡；縫對齊遊戲自己的貼圖 | `concrete` 的 `pavingNodes(…).pavingClose`（`WebGPURenderer`）：疊在遊戲的方格磚貼圖上，走遠淡回貼圖 |
+| 模型近看糊（樹幹、木頭、石頭、金屬、牆）：疊一層近看才出現的細節，只改明暗、法線、粗糙度；底圖夠清楚或走遠就不讀；會轉會搖的東西花紋也不滑 | `detail`（three.js r183 以上、`WebGPURenderer`；地面的近景用 `concrete` 那幾個，不重疊） |
 | 牆腳濺泥、雨水流痕、污漬、鋪面的髒斑：顏色、大小、高度、強度都能調，不用貼圖 | `grime`（`WebGPURenderer`，搭 `groundNodes`） |
 | 踩過、壓過會留下痕跡再慢慢恢復的地面：雪、沙、泥；腳印、輪胎、滑雪板、拖行都用同一個函式寫進去 | `imprint`（`WebGPURenderer`；回傳高度差、法線、壓實程度給遊戲的材質；什麼時候踩、什麼顏色由遊戲給） |
 | 密錄器、監視器那種鏡頭：魚眼、色差、暗角、顆粒、銳化、轉頭的動態模糊；走路和開槍的鏡頭晃動；進出室內的曝光適應 | `lens`（畫面那半要 `WebGPURenderer`；晃動 `createShake`、曝光 `stepExposure` 不用 three.js） |
@@ -153,7 +155,7 @@
 | 真實天氣：某片海現在的風和浪、山上的氣溫和積雪；抓不到就用遊戲的預設值並標明不是即時（非商用，畫面要標來源） | `weather` 加 `server/weather.js`（接在 `guard` 後面；地點和預設值由遊戲給） |
 | 回報送出前清掉網址參數、座標、信箱、長數字，只留列出的欄位（頁面和伺服器同一份） | `scrub` |
 
-除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`underwaterview`、`grass`、`grime`、`concrete`、`imprint`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders`、`behind`、`bodylight`、`shoal`、`rail`、`seawaves`、`surf`、`seaspray` 要 three.js，其他任何網頁遊戲都能用。
+除了 `light`、`outdoor`、`indoor`、`models`、`batch`、`crowd`、`horde`、`particles`、`rain`、`water`、`underwaterview`、`grass`、`grime`、`concrete`、`imprint`、`lens`、`forest`、`warmup`、`sendless`、`keepshaders`、`behind`、`bodylight`、`shoal`、`rail`、`seawaves`、`surf`、`detail`、`seaspray` 要 three.js，其他任何網頁遊戲都能用。
 
 ## 會連到伺服器的，先看這頁
 
