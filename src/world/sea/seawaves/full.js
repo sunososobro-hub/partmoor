@@ -8,7 +8,7 @@ import { CELLS, LOOP, PATCHES, breaking, patchPlaces, steepnessOf } from './spec
 /** Has this three.js and this renderer what fullWaves() needs? Before r183 a level of an array of textures cannot be read (textureSampleLevel is written without the layer) */
 export const canRunFull = (THREE, TSL, renderer) => !!(renderer?.backend?.isWebGPUBackend && parseInt(THREE.REVISION) >= 183 && THREE.StorageArrayTexture && TSL.workgroupArray && TSL.workgroupBarrier && TSL.computeKernel);
 
-export function fullWaves(THREE, TSL, o) {
+export function fullWaves(THREE, TSL, o, rich = false) {
   const { Fn, If, attributeArray, instancedArray, instanceIndex, invocationLocalIndex, workgroupId, workgroupArray, workgroupBarrier, textureStore, texture, uniform, uvec2, int, uint, float, vec2, vec4, cos, sin, exp, mix, smoothstep } = TSL;
   const N = CELLS, C = PATCHES.length, BITS = Math.log2(N), HALF = N / 2, all = N * N * C;
   const time = uniform(0), chop = uniform(1);
@@ -52,19 +52,23 @@ export function fullWaves(THREE, TSL, o) {
   });
 
   // Foam lies on the water of a square round the player, made where the crests of all patches together fold over, and fades in seconds
-  const F = o.foamCells, fine = o.foamArea / F, foamPicture = made('seaFoam', F), foamLeft = instancedArray(F * F, 'vec2');
+  const F = o.foamCells, fine = o.foamArea / F, foamPicture = made('seaFoam', F), foamLeft = instancedArray(F * F, rich ? 'vec4' : 'vec2');
   // cells are counted over the whole sea and laid into the picture going round and round; only differences go to the card, so a place far from [0, 0] is as exact as any
   const corner = uniform(new THREE.Vector2()), gone = uniform(new THREE.Vector2(F, F)), step = uniform(0), fold = uniform(new THREE.Vector2(.6, 2)), cornerIn = PATCHES.map(() => uniform(new THREE.Vector2()));
   const folding = J => fold.x.sub(J).mul(fold.y).clamp(0, 1);
+  // where nothing is known of what went before, old foam is guessed from the crests that stand there now: wider than what breaks, and thinner
+  const guess = J => fold.x.add(float(.9).div(fold.y)).sub(J).mul(fold.y).mul(.5).clamp(0, 1).mul(.6);
   const foamKernel = Fn(() => {
     const cell = vec2(float(instanceIndex.mod(F)), float(instanceIndex.div(F))), from = cell.sub(corner).add(F).mod(F).toVar(), at = from.add(.5).mul(fine).toVar();
     const jxx = float(1).toVar(), jzz = float(1).toVar(), jxz = float(0).toVar();
     for (let c = 0; c < C; c++) { const level = Math.max(0, Math.log2(fine * N / PATCHES[c])), uv = at.div(PATCHES[c]).add(cornerIn[c]).toVar(), s = texture(sloped, uv).level(level).depth(c); jxx.addAssign(s.z); jzz.addAssign(s.w); jxz.addAssign(texture(moved, uv).level(level).depth(c).w); }
-    const now = folding(jxx.mul(jzz).sub(jxz.mul(jxz))).toVar(), left = foamLeft.element(instanceIndex).toVar(), was = from.add(gone).toVar();
+    const J = jxx.mul(jzz).sub(jxz.mul(jxz)).toVar(), now = folding(J).toVar(), left = foamLeft.element(instanceIndex).toVar(), was = from.add(gone).toVar();
     // the square has moved on: what was not in it before starts clean
-    If(was.x.lessThan(0).or(was.y.lessThan(0)).or(was.x.greaterThanEqual(F)).or(was.y.greaterThanEqual(F)), () => { left.assign(vec2(0)); });
+    If(was.x.lessThan(0).or(was.y.lessThan(0)).or(was.x.greaterThanEqual(F)).or(was.y.greaterThanEqual(F)), () => { left.assign(rich ? vec4(0, 0, guess(J), 0) : vec2(0)); });
     const old = left.x.mul(exp(step.mul(-.22))).max(now).add(now.mul(step)).min(1.5), fresh = left.y.mul(exp(step.mul(-1.6))).max(now), next = vec2(old, fresh).toVar();
-    foamLeft.element(instanceIndex).assign(next); textureStore(foamPicture, uvec2(instanceIndex.mod(F), instanceIndex.div(F)), vec4(next, 0, 1));
+    // The thin film that is left long after: a crest runs over the water much faster than the water itself goes, so what it leaves is a trail along the wind
+    const film = rich ? left.z.mul(exp(step.mul(-.07))).add(now.mul(step).mul(1.6).mul(left.z.oneMinus())).clamp(0, 1).toVar() : float(0);
+    foamLeft.element(instanceIndex).assign(rich ? vec4(next, film, 0) : next); textureStore(foamPicture, uvec2(instanceIndex.mod(F), instanceIndex.div(F)), vec4(next, film, 1));
   })().compute([F * F / 64, 1, 1], [64]);
 
   // ---- for the materials. `shift`: where the game's [0, 0] lies in each patch, so that an origin that moves does not move the sea
@@ -75,14 +79,17 @@ export function fullWaves(THREE, TSL, o) {
     for (let c = 0; c < C; c++) { const level = wide.mul(N / PATCHES[c]).log2().add(.5).max(0).toVar(); sum.addAssign(texture(moved, uvOf(at, c)).level(level).depth(c).mul(level.lessThan(BITS).select(1, 0))); }
     return sum.xyz;
   };
-  /** In a pixel: slopes, and how much white water there is */
-  const surface = (at, share) => {
+  /** In a pixel: slopes, and how much white water there is. `kept`, only with streaks: the share of the slopes that this pixel still sees. Far off the crests are
+   *  averaged out of the pictures, so what turns white is measured by what is left, or the sea would be clean from a hundred metres on */
+  const surface = (at, share, kept) => {
     const sum = vec4(0).toVar(); for (let c = 0; c < C; c++) sum.addAssign(texture(sloped, uvOf(at, c)).depth(c));
     sum.mulAssign(share);
     const jx = sum.z.add(1).toVar(), jz = sum.w.add(1).toVar(), slope = vec2(sum.x.div(jx.max(.25)), sum.y.div(jz.max(.25)));
     // outside the square only what breaks at this moment
     const away = at.sub(foamAt).abs().toVar(), inside = smoothstep(o.foamArea * .36, o.foamArea * .48, away.x.max(away.y)).oneMinus(), left = texture(foamPicture, at.div(o.foamArea).add(foamShift)).toVar();
-    return { slope, foam: mix(folding(jx.mul(jz)).mul(.8), left.x.add(left.y.mul(.5)), inside).mul(share) };
+    if (!rich) return { slope, foam: mix(folding(jx.mul(jz)).mul(.8), left.x.add(left.y.mul(.5)), inside).mul(share) };
+    const fold1 = jx.mul(jz).oneMinus().div(kept.max(.12)).oneMinus().toVar(), far = folding(fold1).mul(.8), trail = guess(fold1);
+    return { slope, foam: mix(far, left.x.add(left.y.mul(.5)), inside).mul(share), film: mix(trail, left.z, inside).mul(share) };
   };
   const rest = v => v - Math.floor(v), mod = (v, n) => v - Math.floor(v / n) * n; // point 0 of a transform lies in the middle of texel 0, half a texel in
   const middle = .5 / N; let before = null, foamy = true;

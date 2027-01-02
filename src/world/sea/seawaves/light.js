@@ -19,9 +19,11 @@ export function lightWaves(THREE, TSL, o) {
       return { moved, slope, pull };
     },
     /** In a pixel, from what the vertex found */
-    surface(slope, pull, share) {
+    surface(slope, pull, share, crest, wind) {
       const jx = pull.x.mul(share).add(1).toVar(), jz = pull.y.mul(share).add(1).toVar(), jxz = pull.z.mul(share);
-      return { slope: vec2(slope.x.mul(share).div(jx.max(.25)), slope.y.mul(share).div(jz.max(.25))), foam: fold.x.sub(jx.mul(jz).sub(jxz.mul(jxz))).mul(fold.y).clamp(0, 1).mul(share) };
+      // with streaks: nothing stays behind here, so the old foam is laid where a crest has just been: on top, and on the side that looks back to where the wind comes from
+      const film = crest === undefined ? undefined : smoothstep(.1, .85, crest.add(slope.dot(wind).mul(1.6))).mul(.55).mul(share);
+      return { film, slope: vec2(slope.x.mul(share).div(jx.max(.25)), slope.y.mul(share).div(jz.max(.25))), foam: fold.x.sub(jx.mul(jz).sub(jxz.mul(jxz))).mul(fold.y).clamp(0, 1).mul(share) };
     },
     /** x, z: the place where a change must not be seen */
     change(next, o, x, z) {

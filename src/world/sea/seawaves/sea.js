@@ -1,9 +1,9 @@
 /* createSeaWaves: one sea out of weather numbers, whole or light, and the water's height for who swims or sails in it. */
-import { LOOP, PATCHES, SEA_WAVES, addUp, calmShare, energyFrom, fewWaves, patchWaves, seaState, travelWay } from './spectrum.js';
+import { LOOP, PATCHES, SEA_WAVES, addUp, calmShare, energyFrom, fewWaves, patchWaves, seaState, streaked, travelWay } from './spectrum.js';
 import { canRunFull, fullWaves } from './full.js';
 import { lightWaves } from './light.js';
 
-const LIVE = ['windSpeed', 'windFrom', 'fetch', 'swellHeight', 'swellPeriod', 'swellFrom', 'choppiness', 'foam', 'most'];
+const LIVE = ['windSpeed', 'windFrom', 'fetch', 'swellHeight', 'swellPeriod', 'swellFrom', 'choppiness', 'foam', 'streaks', 'most'];
 
 /**
  * Waves that really rise, for WebGPURenderer (TSL). Only their shape: colour, mirrored sky and foam at the shore stay with `clearWaterNodes` (water), which takes
@@ -18,11 +18,13 @@ export function createSeaWaves(THREE, TSL, { renderer = null, tier = 'auto', ...
   const o = { ...SEA_WAVES, ...options }, can = canRunFull(THREE, TSL, renderer), full = tier !== 'light' && can;
   if (tier === 'full' && !can) console.warn('partmoor seawaves: no compute shaders here (WebGPU and three.js r183 or newer are needed), the light sea is used');
   const { Fn, float, vec2, vec3, varyingProperty, uniform, uniformArray, fwidth, smoothstep, mix, int } = TSL;
-  const engine = full ? fullWaves(THREE, TSL, o) : lightWaves(THREE, TSL, o), height = uniform(1), steepList = Array(14).fill(0), steep = uniformArray(steepList, 'float');
+  const rich = o.streaks > 0, blow = rich ? uniform(new THREE.Vector3(1, 0, 0)) : null, whole = rich ? uniform(new THREE.Vector2(1, 1)) : null;   // which way the wind goes and how streaked the sea is; mean square slope of all waves, and of those of a metre and more
+  const engine = full ? fullWaves(THREE, TSL, o, rich) : lightWaves(THREE, TSL, o), height = uniform(1), steepList = Array(14).fill(0), steep = uniformArray(steepList, 'float');
   let state, rows, seconds = 0, left = 0, ox = 0, oz = 0, px = 0, pz = 0, changed = 0, waiting = false;
   const change = () => {
     changed = seconds; waiting = false;
     state = seaState(o); height.value = Math.max(.05, state.height); state.steep.forEach((v, i) => { steepList[i] = v; });
+    if (rich) { const [x, z] = travelWay(o.windFrom, o.north); blow.value.set(x, z, streaked(o)); const all = state.steep.at(-1); whole.value.set(all, Math.max(1e-6, all - state.steep[3])); }
     if (full) { const waves = patchWaves(state, o.seed); rows = waves.found; engine.change(waves, o); left = Math.sqrt(energyFrom(rows, o.heightWaves)); }
     else { engine.change(fewWaves(state, o.waves, o.seed), o, px + ox, pz + oz); rows = engine.rows; engine.update(seconds, ox, oz); }
   };
@@ -54,22 +56,28 @@ export function createSeaWaves(THREE, TSL, { renderer = null, tier = 'auto', ...
      *   waterDepth  how deep the still water is there; leave it out at sea. 0 and less: the water does not move
      *   shore       metres to the nearest bank or wall; leave it out if there is none
      *   spacing     metres between neighbouring vertices there
-     * Gives offset (vec3, add it to the vertex: it must be used, the rest hangs on it) and for the pixels slope (vec2), normal (vec3, y up), foam (0..1 and a little more), roughness */
+     * Gives offset (vec3, add it to the vertex: it must be used, the rest hangs on it) and for the pixels slope (vec2), normal (vec3, y up), foam (0..1 and a little more), roughness.
+     * Made with `streaks`, three more, for the look `offshore` of clearWaterNodes: film (0..1, old foam), crest (height over half the significant height, about -1..1.5), blow (vec3:
+     * the way the wind goes, x and z, and how streaked the sea is) */
     waves({ at, waterDepth, shore, spacing = .5 }) {
-      const rest = varyingProperty('vec2', 'seaRest'), share = varyingProperty('float', 'seaShare'), slopes = varyingProperty('vec2', 'seaSlopes'), pulls = varyingProperty('vec3', 'seaPulls');
+      const rest = varyingProperty('vec2', 'seaRest'), share = varyingProperty('float', 'seaShare'), slopes = varyingProperty('vec2', 'seaSlopes'), pulls = varyingProperty('vec3', 'seaPulls'), crests = rich ? varyingProperty('float', 'seaCrest') : null;
       const offset = Fn(() => {
         const p = vec2(at).toVar(), some = calm(waterDepth, shore).toVar(); rest.assign(p); share.assign(some); let moved;
         if (full) moved = engine.offset(p, spacing); else { const got = engine.offset(p, spacing); slopes.assign(got.slope); pulls.assign(got.pull); moved = got.moved; }
         const out = moved.mul(some).toVar();
         if (waterDepth !== undefined && waterDepth !== Infinity) { const most = float(waterDepth).max(0).mul(.9); out.y.assign(out.y.clamp(most.negate(), most)); }
+        if (rich) crests.assign(out.y.div(height.mul(.5)));
         return out;
       })();
       const pixel = Fn(() => {
-        const got = full ? engine.surface(rest, share) : engine.surface(slopes, pulls, share);
+        const got = rich ? null : full ? engine.surface(rest, share) : engine.surface(slopes, pulls, share);
         // what a pixel far away swallows makes the water rougher instead (after the far water of web-ocean's ocean.js)
         const place = fwidth(rest).length().mul(3).max(.001).log2().add(3).clamp(0, 12.99).toVar(), low = int(place.floor()), lost = mix(steep.element(low), steep.element(low.add(1)), place.fract());
-        return TSL.vec4(got.slope, got.foam, lost.mul(share.mul(share).add(.05)).sqrt().sqrt());
+        const rough = lost.mul(share.mul(share).add(.05)).sqrt().sqrt(); if (!rich) return TSL.vec4(got.slope, got.foam, rough);
+        const more = full ? engine.surface(rest, share, whole.x.sub(lost).div(whole.y).clamp(0, 1).sqrt()) : engine.surface(slopes, pulls, share, crests, blow.xy);
+        return TSL.mat3(vec3(more.slope, more.foam), vec3(rough, more.film.mul(blow.z), 0), vec3(0));
       })().toVar();
+      if (rich) { const a = pixel.element(0), b = pixel.element(1); return { offset, slope: a.xy, normal: vec3(a.x.negate(), 1, a.y.negate()).normalize(), foam: a.z, roughness: b.x, film: b.y, crest: crests, blow }; }
       return { offset, slope: pixel.xy, normal: vec3(pixel.x.negate(), 1, pixel.y.negate()).normalize(), foam: pixel.z, roughness: pixel.w };
     },
     /** Only the offset (vec3) of waves(), the same numbers, as a node that may stand anywhere: in a compute shader, or twice in one material. `surf` drives its water with it */
