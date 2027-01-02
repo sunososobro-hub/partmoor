@@ -19,6 +19,7 @@ export const SEA_WAVES = {
   north: [0, -1],                                    // which way north is in the game's [x, z]
   choppiness: 1,                                     // how pointed the crests are: 0 = round hills, 1 = like water, more = sharper
   foam: 1,                                           // how much white water: 0 = none
+  streaks: 0,                                        // old foam that a strong wind draws out into lines: 0 = none and nothing is worked out for it, 1 = as in a storm. Above 0 when it is made, or it stays off
   shallowShare: .6,                                  // near the shore the sea is no higher than about this share of the depth
   shoreWidth: 15,                                    // metres from a bank (`shore`) over which the waves die out
   most: 6,                                           // metres: a wilder sea than this (significant height) is scaled down to it
@@ -171,6 +172,8 @@ export function breaking(o, steepness, more = 1) {
   const t = Math.sqrt(-2 * Math.log(white)), z = t - (2.30753 + .27061 * t) / (1 + .99229 * t + .04481 * t * t);   // the share of a bell curve beyond z
   return [1 - z * spread, 1 / (.7 * spread)];
 }
+/** 0..1: how far a wind has the old foam lying in lines. None in a breeze; from about 14 m/s the whole sea is streaked (Beaufort 7) */
+export const streaked = (o, t = Math.min(1, Math.max(0, (o.windSpeed - 6) / 10))) => t * t * (3 - 2 * t) * o.streaks;
 /** Mean square slope of rows of waves that are at least `shortest` metres long */
 export const steepnessOf = (rows, shortest = 0) => { let e = 0; for (let j = 0; j < rows.length; j += WAVE) if (Math.PI * 2 * rows[j + 5] >= shortest) e += 2 * (rows[j + 3] ** 2 + rows[j + 4] ** 2) / rows[j + 5] ** 2; return e; };
 

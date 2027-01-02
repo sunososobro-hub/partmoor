@@ -101,6 +101,7 @@
 | 太陽、天空、時辰、霧、影子、電影色調 | `light`（`WebGPURenderer` 用 `outdoor`） |
 | 陰影不灰不黑、遠山退後、逆光的霧、月光、陰天、牆腳和車底的接觸陰影 | `outdoor`（three.js r188 以上、`WebGPURenderer`） |
 | 室內燈光、金屬反光 | `indoor` |
+| 拉絲不鏽鋼的牆、電梯門：倒影順著拉絲的垂直方向拉長、霧霧的，有刮痕、手印、微凹；磁磚、磨石子地板的淡淡倒影；燈和門的倒影在對的位置，不每格重畫房間 | `indoor` 的 `createRoomProbe`、`createWearPicture`、`indoorReflectNodes`（three.js r183 以上、`WebGPURenderer` 和它的 WebGL 2；窗玻璃、車漆不在內） |
 | 從 R2 載模型、貼圖、音效檔 | `models` |
 | 不用 three.js 拿素材：代號對檔案、設定檔換檔、抓不到用打包的備份、遠近三級（只給網址和位元組） | `assets` |
 | 很多一樣的東西（牆、椅子、燈） | `batch` |
@@ -112,7 +113,7 @@
 | 河、池塘、海 | `water` |
 | 順著河道流的水面：每處自己的流向、坡度越陡越快越白、貼岸泡沫（`WebGPURenderer`） | `water`（`flowWaterNodes`） |
 | 清楚好看的河面：近岸淺綠、河心深藍、倒映天空、碎亮點、斷續白線，順流走；也能當池塘和海（`WebGPURenderer`） | `water`（`clearWaterNodes`，貼圖用 `rippleNoise` 現做；石頭、柱子邊的泡沫和倒映岸上的樹、房子是可選的，用 `drawnBefore`） |
-| 真的會起伏的海浪：給風速、風向、湧浪高度和週期（跟 `weather` 同名同單位），靠岸自己收平；查某點水面多高給游泳和船；電腦完整版、手機輕量版（`WebGPURenderer`） | `seawaves`（`createSeaWaves`；水色和倒影接 `clearWaterNodes` 的 `waves`） |
+| 真的會起伏的海浪：給風速、風向、湧浪高度和週期（跟 `weather` 同名同單位），靠岸自己收平；查某點水面多高給游泳和船；大風時滿海被風拉開的白沫、浪頭透光；電腦完整版、手機輕量版（`WebGPURenderer`） | `seawaves`（`createSeaWaves`；水色和倒影接 `clearWaterNodes` 的 `waves`，大浪的樣子開 `streaks` 和 `offshore`） |
 | 拍岸的浪：靠岸變陡、碎掉、沖上沙灘、退回，留下泡沫和濕沙；範圍跟著玩家走，外面接 `seawaves`；濕沙給地面材質接，浪打到岸會告訴遊戲（放聲音用）；電腦和手機同一種效果（`WebGPURenderer`，沒有 WebGPU 退回原本的海） | `surf`（`createSurf`；風浪數字都在 `seawaves`，水色和倒影接 `clearWaterNodes`） |
 | 浪打到堤防、消波塊、礁石往上噴一片水花，飄散、落下、從牆面流回去，水面留白沫；平靜時不噴；每次撞擊給位置和力道（放聲音用）（`WebGPURenderer`，沒有 WebGPU 就什麼都不畫） | `seaspray`（`createSeaSpray`；水是 `surf` 的，牆線和物件位置由遊戲給） |
 | 成群的魚、魟魚：一種一次畫完，動作在顯卡算，玩家靠近會散開再聚回來（`WebGPURenderer`） | `shoal`（`createShoal`、`createManta`；模型由遊戲給：面向 +Z、+Y 向上、公尺） |

@@ -308,3 +308,4 @@ prompt.textContent = offer ? offer.label : '';
 - 清單分組後，收合把亮著的那列藏掉，Enter 會進到看不見的項目：收合時改亮組名；組全空時連組名一起藏（`modelist`）。
 - 遊戲放進標題格子的招牌用 `height:100%` 卻比格子高：中間那層沒有高度，`title` 裡的格子要撐滿（`homepage`）。
 - 鎖定奔跑聽手指要聽在 `window` 的 capture：`input` 的搖桿區會把第二指攔掉，掛在元素上收不到（`spots`）。
+- 測試用固定毫秒等畫面，CI 慢時讀到上一格的搖桿值就紅：等兩格，`move` 直接讀 `run.move`（`spots`，`test/spots.mjs` 有一段故意放慢畫格）。

@@ -1,7 +1,7 @@
 // The numbers of the sea: directions, period and length, significant height, calm shores, the height at a place. What is drawn is checked in seawaves.mjs.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { SEA_WAVES, seaSheet, swellWavelength, travelWay } from '../src/world/sea/seawaves.js';
-import { CELLS, LOOP, PATCHES, WAVE, addUp, breaking, calmShare, energyFrom, fewWaves, patchWaves, seaState, steepnessOf } from '../src/world/sea/seawaves/spectrum.js';
+import { CELLS, LOOP, PATCHES, WAVE, addUp, breaking, calmShare, energyFrom, fewWaves, patchWaves, seaState, steepnessOf, streaked } from '../src/world/sea/seawaves/spectrum.js';
 const near = (a, b, room, what) => assert.ok(Math.abs(a - b) <= room, `${what ?? ''} ${a} is not ${b}`), both = (a, b, what) => a.forEach((v, i) => near(v, b[i], 1e-9, what));
 const state = o => seaState({ ...SEA_WAVES, ...o }), high = rows => 4 * Math.sqrt(energyFrom(rows)), seas = [{ windSpeed: 2.5, swellHeight: .3, swellPeriod: 7 }, { windSpeed: 7, swellHeight: 1.8 }, { windSpeed: 15, swellHeight: 3.5, swellPeriod: 11 }];
 
@@ -42,4 +42,9 @@ test('the sheet: small cells near by, large ones far off, facing up, closed', ()
   const { position, spacing, index } = seaSheet({ near: .5, far: 3000, around: 96 }), at = i => [position[i * 3], position[i * 3 + 2]], n = position.length / 3; assert.equal(spacing.length, n); assert.ok(n < 12000); assert.equal(spacing[0], .5); assert.ok(spacing.at(-1) > 100); near(Math.hypot(...at(n - 1)), 3000, .01);
   const edges = new Map(); for (let i = 0; i < index.length; i += 3) { const t = [...index.slice(i, i + 3)], [a, b, c] = t.map(at); assert.ok((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) > 0, 'a triangle seen from above'); for (const [p, q] of [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]]) { const k = Math.min(p, q) * n + Math.max(p, q); edges.set(k, (edges.get(k) ?? 0) + 1); } }
   assert.equal([...edges.values()].filter(v => v === 1).length, 96, 'open only at the rim'); assert.ok([...edges.values()].every(v => v <= 2));
+});
+
+test('old foam in lines: off unless asked for, none in a breeze, all of it in a storm', () => {
+  assert.equal(SEA_WAVES.streaks, 0); const at = (windSpeed, streaks = 1) => streaked({ windSpeed, streaks }); for (const U of [0, 3, 6]) assert.equal(at(U), 0); assert.equal(at(30, 0), 0);
+  let was = 0; for (let U = 6.5; U <= 16; U += .5) { const now = at(U); assert.ok(now > was, `${U} m/s`); was = now; } assert.equal(at(16), 1); assert.equal(at(40), 1); near(at(11), .5, .01); near(at(40, .4), .4, 1e-9);
 });
