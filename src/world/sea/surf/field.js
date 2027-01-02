@@ -196,7 +196,17 @@ fn surfFlux(c:vec4f,b:vec4f,n:vec2f)->vec3f{
     for (let r = 0; r < count; r++) for (let a = 0; a < N; a++) { const cx = first[0] + (axis ? a : from + r), cz = first[1] + (axis ? from + r : a), h = ground(cx * dx - ox, cz * dx - oz); heights[r * N + a] = Number.isFinite(h) ? h : -40; }
     field.changed = true; strip.value.needsUpdate = true; stripAxis.value = axis; stripFirst.value = from; stripCount.value = count; stripKeep.value = keep ? 1 : 0; renderer.compute(lays[turn]);
   };
+  // the same buffers as others may read them: toReadOnly() changes the node it is called on, and the shaders here still write with the first one
+  const seen = [[state, air], [state2, air2]].map(pair => pair.map(b => TSL.storage(b.value, 'vec4', all).toReadOnly()));
   const field = {
+    read(at, turn) {
+      const q = vec2(at).sub(corner).div(dx).round().clamp(0, N - 1), i = index(uint(q.x).add(baseX).mod(uint(N)), uint(q.y).add(baseZ).mod(uint(N)));
+      return { water: seen[turn][0].element(i), air: seen[turn][1].element(i) };
+    },
+    whiten(at, turn, much) {
+      const q = vec2(at).sub(corner).div(dx).round().clamp(0, N - 1), cell = [air, air2][turn].element(index(uint(q.x).add(baseX).mod(uint(N)), uint(q.y).add(baseZ).mod(uint(N)))), was = cell.toVar();
+      cell.assign(vec4(was.x.max(much), was.yzw));
+    },
     N, dx, half, corner, shift, way, time, soak, tick: 0, baseX, baseZ, moved, look, rest, slot, cellOf, index,
     get state() { return turn ? state2 : state; },
     /** both of them, for shaders that are made once: what stands in it is that of the last full pair of steps */
