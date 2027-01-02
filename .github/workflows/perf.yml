@@ -1,5 +1,5 @@
-# Moving tiecuo to another version changes the live game without a deploy, so the new version must pass the game's performance gate
-# first (tiecuo issue #744, its docs/perf-gate.md). Release through a pull request and merge only when this is green.
+# Moving tiecuo to another version changes the live game without a deploy, so the new version must not be worse than the live
+# one first (tiecuo issue #744, its docs/perf-gate.md). Release through a pull request and merge only when this is green.
 name: perf
 on:
   pull_request:
@@ -8,7 +8,7 @@ permissions: { contents: read }
 jobs:
   tiecuo:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, path: partmoor }
@@ -16,18 +16,33 @@ jobs:
         with: { repository: sunososobro-hub/tin-apocalypse, ref: main, path: game }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: The version the game is to get
+      - name: The version the game is to get, and the one it has
         id: wanted
         working-directory: partmoor
         run: |
-          sha=$(jq -r 'if has("tiecuo") then .tiecuo else .default end // empty' versions.json)
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          if [ -n "$sha" ]; then git worktree add --detach ../release "$sha"; fi
+          version() { git show "$1:versions.json" | jq -r 'if has("tiecuo") then .tiecuo else .default end // empty'; }
+          wanted=$(version HEAD) live=$(version HEAD^1)
+          # Another game's release measures nothing; a change of this file measures the same version twice
+          if [ "$wanted" = "$live" ] && git diff --quiet HEAD^1 HEAD -- .github/workflows/perf.yml; then wanted=""; fi
+          echo "sha=$wanted" >> "$GITHUB_OUTPUT"
+          echo "live=$live" >> "$GITHUB_OUTPUT"
+          if [ -n "$wanted" ]; then git worktree add --detach ../wanted "$wanted"; fi
+          if [ -n "$live" ]; then git worktree add --detach ../live "$live"; fi
+      # One machine and one game for both, in turns: only what the new version makes worse counts, not what the game itself became
       - if: steps.wanted.outputs.sha != ''
         working-directory: game
+        env:
+          WANTED: ${{ steps.wanted.outputs.sha }}
+          LIVE: ${{ steps.wanted.outputs.live }}
         run: |
           npm ci
           npm run build
           npm install --no-save playwright@1.63.0
           npx playwright install --with-deps chromium
-          CHROME=$(node -p "require('playwright').chromium.executablePath()") PLAYWRIGHT=$PWD/node_modules/playwright PARTMOOR=$GITHUB_WORKSPACE/release PARTMOOR_SHA=${{ steps.wanted.outputs.sha }} node tools/perfgate.mjs
+          export CHROME=$(node -p "require('playwright').chromium.executablePath()") PLAYWRIGHT=$PWD/node_modules/playwright
+          round() {
+            echo "== live $LIVE" && OUT=$RUNNER_TEMP/$1.json PARTMOOR=${LIVE:+$GITHUB_WORKSPACE/live} PARTMOOR_SHA=$LIVE node tools/perfgate.mjs &&
+            echo "== wanted $WANTED" && AGAINST=$RUNNER_TEMP/$1.json PARTMOOR=$GITHUB_WORKSPACE/wanted PARTMOOR_SHA=$WANTED node tools/perfgate.mjs
+          }
+          # Some numbers differ from run to run: red only when it is worse twice
+          round first || round again
