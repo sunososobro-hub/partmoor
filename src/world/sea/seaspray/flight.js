@@ -23,7 +23,7 @@ export const strikeOf = TSL => TSL.wgslFn(`fn sprayStrike(c:vec4f,feed:vec4f,chu
   let head=max(0.,stage-feed.x-feed.w);
   let facing=saturate(-dot(way,away)*1.15);
   let rising=smoothstep(.06,.42,incoming);
-  let swell=facing*rising*(incoming+max(0.,stage)*sqrt(9.81/max(.9,-c.w)));
+  let swell=.9*facing*rising*(incoming+max(0.,stage)*sqrt(9.81/max(.9,-c.w)));
   let load=max(max(max(toe,incoming),sqrt(19.62*head)*saturate(churn)),swell);
   let wet=smoothstep(.055,.33,c.x)*smoothstep(.05,.52,max(c.x,feed.x));
   let jet=smoothstep(1.7,2.8,stage)*smoothstep(1.56,3.24,load);
@@ -72,7 +72,7 @@ export const pathOf = TSL => TSL.wgslFn(`fn sprayPath(id:u32,k:u32,h:vec4f,a:vec
   let fan=sin(2.3*p.y-1.82*p.x+2.1*h.x);
   let core=smoothstep(-.83,.63,.76*fold+.43*fan);
   let part=k%8u;
-  if(part==7u&&b.y<1.5){
+  if(part==7u&&b.y<1.5&&rough<.5){
     // water that runs down the face again, in threads, from as high as the sheet wetted it
     let upTo=min(b.x-.04,h.y+(.5+4.2*h.z)*(.35+.65*group.x));
     let go=age-.5-1.1*group.z-.35*r.x;
@@ -84,7 +84,7 @@ export const pathOf = TSL => TSL.wgslFn(`fn sprayPath(id:u32,k:u32,h:vec4f,a:vec
     // here a broad run of water, there next to none
     let much=mix(.06,1.,smoothstep(-.5,.9,sin(1.7*line+2.*sin(.9*line))+.7*sin(5.3*line+1.)));
     let size=(.008+.017*r.z*r.z)*sqrt(sqrt(coarse));
-    return mat3x3f(vec3f(xz.x,y,xz.y),vec3f(0.,-.7-3.*go,0.),vec3f(-size,(.16+1.1*r.y*r.y)*much*low*smoothstep(0.,.12,go)*(1.-smoothstep(.9,1.7,go))*(1.-.7*rough),0.));
+    return mat3x3f(vec3f(xz.x,y,xz.y),vec3f(0.,-.7-3.*go,0.),vec3f(-size,(.16+1.1*r.y*r.y)*much*low*smoothstep(0.,.12,go)*(1.-smoothstep(.9,1.7,go)),0.));
   }
   let thick=part==2u;
   let mist=part==0u||part==6u;
@@ -112,7 +112,7 @@ export const pathOf = TSL => TSL.wgslFn(`fn sprayPath(id:u32,k:u32,h:vec4f,a:vec
   let opening=smoothstep(.19,1.13,age);
   let veil=(.19+.22*age+.12*dt)*(.5+1.01*r.x);
   let ligament=mix(.163,.015,smoothstep(.12,.86+.64*r.z,age))*(.46+.96*group.z);
-  let radius=select(select(fine*min(coarse,2.),veil*sqrt(coarse),mist),ligament*sqrt(coarse),thick);
+  let radius=select(select(fine*min(coarse,2.),veil*sqrt(coarse),mist),ligament*pow(coarse,.36),thick);
   let density=select(4.7,(.174-.112*opening)/(1.+dt*dt*2.52),mist);
   let fade=smoothstep(0.,.061,age)*(1.-smoothstep(2.43,3.58,age));
   var mass=select(density,1.34,thick)*fade*h.z*(.59+.63*core)*select(1.,1.68,skirt);

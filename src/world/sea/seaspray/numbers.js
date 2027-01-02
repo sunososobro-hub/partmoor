@@ -16,7 +16,7 @@ export const SEA_SPRAY = {
  *  spray is added up in, against the screen's; coarse: how much larger a piece is, so that fewer of them cover as much; dense: and how much water is in it */
 export const SEA_SPRAY_TIERS = {
   full: { sites: 256, every: .4, each: 48, most: 4800, scale: .75, coarse: 1.4, dense: .5 },
-  phone: { sites: 96, every: .8, each: 24, most: 1000, scale: .5, coarse: 3.2, dense: .7 },
+  phone: { sites: 96, every: .8, each: 24, most: 1000, scale: .5, coarse: 3.2, dense: .8 },
 };
 /** A place keeps its last SLOTS strikes, RATE of them in a second; a strike is over after LIFE seconds */
 export const SLOTS = 48;
@@ -68,7 +68,7 @@ export const reachOf = v => v * v / 19.62;
 /** Metres a strike of that strength, 0..1, goes up: what the shader's middle pieces do (see LIFT in flight.js) */
 export const heightOf = (power, height = 1) => reachOf((4.1 + 9.3 * power) * .9 * Math.sqrt(Math.max(0, height)));
 /** 0..1 for a loudness */
-export const loudOf = power => Math.min(1, Math.max(0, (power - .1) / .8)) ** .7;
+export const loudOf = power => Math.min(1, Math.max(0, (power - .1) / .9)) ** .7;
 
 /** Makes single strikes out of places that go on being hit while a wave runs along the wall. near: metres, quiet: seconds without a report until the same stretch can be told again, wait: a wave is told
  *  when it grows no more, but no later than this many seconds after it was first seen */
