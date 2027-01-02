@@ -7,7 +7,7 @@
 import { closeUp } from './closeup.js';
 import { pairOf } from './seams.js';
 import { slabsOf } from './slabs.js';
-import { standing } from './water.js';
+import { poolsOf } from './water.js';
 
 /** PAVING: somewhere to start from, see pavingNodes. Metres. A strength of plain 0 (step, corner, chip, uneven, crown, grain, tone) is not in the shader */
 export const PAVING = {
@@ -42,11 +42,11 @@ export const PAVING = {
  *             water     0..1, how much is under water
  */
 export function pavingNodes(TSL, { groundHash }) {
-  const { If, vec2, vec3, vec4, float, mix, smoothstep, fract, floor, select, dFdx, dFdy } = TSL, pair = pairOf(TSL, groundHash), ground = closeUp(TSL), pond = standing(TSL);
-  const three = v => Array.isArray(v) ? vec3(...v) : vec3(v), two = v => Array.isArray(v) ? vec2(...v) : vec2(v), on = v => v !== 0 && v !== undefined, one = vec3(1);
+  const { If, vec2, vec3, vec4, float, mix, smoothstep, fract, floor, select, dFdx, dFdy } = TSL, pair = pairOf(TSL, groundHash), ground = closeUp(TSL), poolOver = poolsOf(TSL);
+  const three = v => Array.isArray(v) ? vec3(...v) : vec3(v), two = v => Array.isArray(v) ? vec2(...v) : vec2(v), on = v => v !== 0 && v !== undefined;
 
   const pavingClose = (place, look = {}) => {
-    const o = { ...PAVING, ...look }, { wetness, low } = place, every = two(o.size).toVar(), metres = vec2(place.at).toVar();
+    const o = { ...PAVING, ...look }, every = two(o.size).toVar(), metres = vec2(place.at).toVar();
     // how the stones lie in the ground: along `u` and across it, `v`. They may be turned, and turned over
     const u = vec2(1, 0).toVar(), v = vec2(0, 1).toVar(); let tile;
     if (place.tile === undefined) { const t = float(o.turn); u.assign(vec2(t.cos(), t.sin())); v.assign(vec2(t.sin().negate(), t.cos())); tile = vec2(metres.dot(u), metres.dot(v)).div(every).toVar(); } else {
@@ -106,7 +106,7 @@ export function pavingNodes(TSL, { groundHash }) {
             if (chipped) lost.assign(shell(e.x.min(e.y), broad.w, broad.z));
             if (corners) open.assign(open.max(smoothstep(-.004, .003, a.x.mul(more(91.7).mul(.82).add(.61)).add(a.y).sub(more(523.3).mul(1.2).add(1).mul(o.cornerSize))).oneMinus().mul(broke)));
             down.assign(open.mul(bottom)); if (chipped) down.addAssign(lost.mul(open.oneMinus()).mul(o.chipDepth)); up.assign(select(e.x.lessThan(e.y), vec2(side.x, 0), vec2(0, side.y)).mul(t.mul(t.oneMinus()).mul(6).mul(bottom).div(bevel).min(1.1)));
-            if (on(o.grain)) If(open.add(lost).greaterThan(.05), () => { fine.assign(read(0, uv, 2.3, .38, .925)); });
+            if (on(o.grain)) If(open.greaterThan(.3), () => { fine.assign(read(0, uv, 2.3, .38, .925)); });
           });
           if (round) { const d = dome(a); down.addAssign(d.dot(d).mul(.5).mul(o.crown)); up.addAssign(d.mul(side).div(half).mul(o.crown)); }
           const own = float(0).toVar(); if (stepped) { const tilt = vec2(more(157.31), more(311.7)).sub(.5).mul(.5).mul(o.step).div(every).toVar(); own.assign(h.mul(.5).add(.25).mul(o.step).sub(tilt.dot(tile.sub(id).sub(.5).mul(every)))); down.addAssign(own); up.addAssign(tilt); }
@@ -132,12 +132,7 @@ export function pavingNodes(TSL, { groundHash }) {
       };
       return recipe;
     });
-    const under = float(0).toVar();
-    if (on(wetness) && on(o.puddle)) {
-      const lowest = (low === undefined ? float(close.low) : float(low).clamp(0, 1).mul(close.near).add(close.low).min(1)).toVar(), { water, hem } = pond({ full: float(wetness).clamp(0, 1).toVar(), lowest, edge: float(o.puddleEdge), much: o.puddle });
-      under.assign(water); close.color.mulAssign(mix(one, three(o.puddleColor), under.mul(.55).add(hem.mul(.45)))); close.slope.mulAssign(under.oneMinus());
-    }
-    return { ...close, tile: tile.add(into(close.at.sub(metres)).div(every)), water: under };
+    return { ...poolOver(close, place, o), tile: tile.add(into(close.at.sub(metres)).div(every)) };
   };
   return { pavingClose };
 }
