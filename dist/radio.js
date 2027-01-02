@@ -1,7 +1,7 @@
-/* partmoor 0.76.0 radio | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.77.0 radio | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';function roundOrder(count,round,seed,random){const shuffled=which=>random(`${seed}/${which}`).shuffle(Array.from({length:count},(_,i)=>i));const order=shuffled(round);if(count>2&&order[0]===shuffled(round-1)[count-1])[order[0],order[1]]=[order[1],order[0]];return order;}
 function createRadio(songs,seed,{random}={}){if(typeof random!=='function')throw new Error('createRadio: give {random: createRandom}');const total=songs.reduce((sum,song)=>sum+song.seconds,0);let ahead=0;const at=now=>{if(!(total>0))return null;const time=now+ahead,round=Math.floor(time/total),order=roundOrder(songs.length,round,seed,random);let offset=time-round*total;for(const index of order){if(offset<songs[index].seconds)return{song:songs[index],offset};offset-=songs[index].seconds;}
 const song=songs[order[order.length-1]];return{song,offset:song.seconds};};return{at,skip(now){const on=at(now);if(on)ahead+=on.song.seconds-on.offset+1e-3;},};}
 const radioGain=knob=>knob*knob;function readRadioChoice(kept,standard={isOn:true,knob:0.75}){let was;try{was=JSON.parse(kept);}catch{}
 const{isOn,knob}=was??{};return{isOn:typeof isOn==='boolean'?isOn:standard.isOn,knob:typeof knob==='number'&&knob>=0&&knob<=1?knob:standard.knob,};}
-const nextRadioStop=(knob,stops=[0.45,0.75,1])=>stops.find(stop=>stop>knob+0.01)??stops[0];const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{roundOrder,createRadio,radioGain,readRadioChoice,nextRadioStop});P.parts.radio='0.76.0';})();
+const nextRadioStop=(knob,stops=[0.45,0.75,1])=>stops.find(stop=>stop>knob+0.01)??stops[0];const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{roundOrder,createRadio,radioGain,readRadioChoice,nextRadioStop});P.parts.radio='0.77.0';})();
