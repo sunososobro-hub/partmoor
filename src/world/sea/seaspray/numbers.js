@@ -13,10 +13,10 @@ export const SEA_SPRAY = {
   far: 46,              // metres from the camera within which water flies up
 };
 /** sites: places that can spray at one time; every: metres between them; each: pieces to a strike (a multiple of 8); most: strikes in the air at one time; scale: the size of the picture the
- *  spray is added up in, against the screen's; coarse: how much larger a piece is, so that fewer of them cover as much */
+ *  spray is added up in, against the screen's; coarse: how much larger a piece is, so that fewer of them cover as much; dense: and how much water is in it */
 export const SEA_SPRAY_TIERS = {
-  full: { sites: 256, every: .4, each: 48, most: 4800, scale: .75, coarse: 1.5 },
-  phone: { sites: 96, every: .8, each: 24, most: 1000, scale: .5, coarse: 3.4 },
+  full: { sites: 256, every: .4, each: 48, most: 4800, scale: .75, coarse: 1.4, dense: .5 },
+  phone: { sites: 96, every: .8, each: 24, most: 1000, scale: .5, coarse: 3.2, dense: .7 },
 };
 /** A place keeps its last SLOTS strikes, RATE of them in a second; a strike is over after LIFE seconds */
 export const SLOTS = 48;

@@ -66,7 +66,7 @@ if (which !== 0) {
 // ---- 水面：水色、倒影、波紋是 clearWaterNodes 的；浪的形狀、泡沫、透明是 surf 的
 const whole = surf.tier !== 'light', sheet = whole ? surfSheet({ tier: surf.tier, far: 5000, rim: surf.tier === 'phone' ? 36 : 56 }) : seaSheet({ around: phone ? 96 : 160, far: 5000, near: .5 }), g = new THREE.BufferGeometry();
 g.setAttribute('position', new THREE.BufferAttribute(sheet.position, 3)); g.setAttribute('spacing', new THREE.BufferAttribute(sheet.spacing, 1)); g.setIndex(new THREE.BufferAttribute(sheet.index, 1));
-const center = uniform(new THREE.Vector2()), water = clearWaterNodes(TSL), LOOK = { ...(day ? { shallow: '#2c9a86', middle: '#0f6268', deep: '#0b3a5a' } : { shallow: '#1d5b57', middle: '#0c3f45', deep: '#0a2c38' }), foam: '#ffffff', shelf: 4, depthAt: 26, bank: 0, strands: 0, drift: [.3, .4], reflection: .5, heights: [.14, .34, .34] };
+const center = uniform(new THREE.Vector2()), water = clearWaterNodes(TSL), LOOK = { ...(day ? { shallow: '#2c9a86', middle: '#0f6268', deep: '#0b3a5a' } : { shallow: '#1f6560', middle: '#0d4648', deep: '#0b3338' }), foam: '#ffffff', shelf: 4, depthAt: 26, bank: 0, strands: 0, drift: [.3, .4], reflection: .5, heights: [.14, .34, .34] };
 {
   const m = new THREE.MeshStandardNodeMaterial({ transparent: true }), at = positionGeometry.xz.add(center), dry = which === 0 ? at.y.greaterThan(0).and(at.x.lessThan(CORNER)) : at.y.greaterThan(which === 1 ? 0 : 7), depth = dry.select(float(-3), bedNode(which === 0 ? at.y.min(0) : at.y)), waves = surf.waves({ at, waterDepth: depth, spacing: attribute('spacing', 'float') }), light = property('vec3', 'waterLight'), rough = property('float', 'waterRough'), normal = property('vec3', 'waterNormal');
   m.positionNode = vec3(at.x, 0, at.y).add(waves.offset);

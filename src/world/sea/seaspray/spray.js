@@ -39,8 +39,15 @@ export function createSeaSpray(THREE, TSL, { renderer = null, surf, walls = [], 
       events.element(slot).assign(now.y.greaterThan(gentle).and(amount.greaterThan(0)).and(seedOf(i, time).lessThan(room)).select(vec4(time, now.x, now.y, now.z), vec4(0)));
     });
   })().compute(N).setName('Sea spray strikes'));
+  // what comes down again turns the water in front of the face white; a shader of its own, for none may read and write the same water
+  const seen = read(events, 'vec4', all), whites = [0, 1].map(turn => Fn(() => {
+    const i = instanceIndex, a = site(i, 0).toVar(), h = seen.element(i.mul(uint(SLOTS)).add(uint(time.mul(RATE)).mod(uint(SLOTS)))).toVar();
+    If(site(i, 2).y.greaterThan(0).and(h.z.greaterThan(0)).and(time.sub(h.x).lessThan(.1)), () => {
+      for (const d of [0, .45, .95, 1.6, 2.3]) { const dice = seedOf(i.mul(uint(7)).add(uint(d * 20)), time).toVar(); If(dice.lessThan(1 - d * .3), () => { probe.whiten(a.xy.add(a.zw.mul(probe.cell * .8 + .1 + d)).add(vec2(a.w, a.z.negate()).mul(dice.sub(.3).mul(1.2))), turn, h.z.mul(1.9 - d * .4).min(.97)); }); }
+    });
+  })().compute(N).setName('Sea spray foam'));
   const begin = Fn(() => { atomicStore(count.element(uint(0)), uint(0)); })().compute(1).setName('Sea spray count');
-  const seen = read(events, 'vec4', all), gather = Fn(() => {
+  const gather = Fn(() => {
     const h = seen.element(instanceIndex).toVar(), age = time.sub(h.x);
     If(h.z.greaterThan(0).and(age.greaterThanEqual(0)).and(age.lessThan(LIFE)).and(h.x.greaterThanEqual(site(instanceIndex.div(uint(SLOTS)), 2).x)), () => {
       const j = atomicAdd(count.element(uint(0)), uint(1)).toVar(); If(j.lessThan(uint(T.most)), () => { list.element(j).assign(instanceIndex); });
@@ -54,15 +61,16 @@ export function createSeaSpray(THREE, TSL, { renderer = null, surf, walls = [], 
   const flown = pathOf(TSL)({ id, k, h: seen.element(event), a, b: site(at, 1), c: site(at, 2).xy, shift, t: time, wind, coarse: float(T.coarse), high });
   // what would be in the ground, or under the water, is not there: other walls, the land behind, a quay with water on the other side
   const clear = TSL.wgslFn('fn sprayClear(f:mat3x3f,water:vec4f,amount:f32)->mat3x3f{var g=f;let level=water.w+water.x;g[2].y*=amount*select(0.,smoothstep(-.02,.1,f[0].y-water.w),f[0].y>water.w)*smoothstep(-.35,-.05,f[0].y-level);return g;}');
-  const centre = TSL.wgslFn('fn sprayAt(f:mat3x3f,away:vec2f,cell:f32)->vec2f{return f[0].xz+away*cell;}'), piece = clear(flown, probe.read(centre(flown, a.zw, float(probe.cell)), 0).water, amount);
+  const centre = TSL.wgslFn('fn sprayAt(f:mat3x3f,away:vec2f,cell:f32)->vec2f{return f[0].xz+away*cell;}'), piece = clear(flown, probe.read(centre(flown, a.zw, float(probe.cell)), 0).water, amount.mul(T.dense));
   const cloud = sprayCloud(THREE, TSL, { piece, indirect, seed: id.mod(uint(65521)), split, sun, sunColor, skyColor, scale: T.scale }); group.add(cloud.mesh);
 
   // ---- the processor's side
   let places = [], ox = 0, oz = 0, pinX = null, pinZ = 0, seconds = 0, asking = false, since = 0, chosen = -9, told = 0, lively = 0, disposed = false; const kept = siteSlots(N), hits = strikes(), eye = new THREE.Vector3(), data = sites.array;
   // places are kept as they were when the first ones came; the game's [0, 0] may have moved since
   const write = i => { const p = kept.slots[i]; data.set(p ? [p.x + pinX - ox, p.z + pinZ - oz, p.nx, p.nz, p.top, p.slope, p.rough, p.thick] : new Array(8).fill(0), i * 12); };
+  // the last metres of the surf's square are led by the sea around it, walls or not: a strike there would be none
   const choose = (x, y, z) => {
-    const [mx, mz] = probe.middle, reach = probe.radius - 1.5, far = o.far;
+    const [mx, mz] = probe.middle, reach = probe.radius - 6, far = o.far;
     const changed = kept.choose(places, p => { const gx = p.x + pinX - ox, gz = p.z + pinZ - oz; if (Math.hypot(gx - mx, gz - mz) > reach) return Infinity; const d = Math.hypot(gx - x, y - p.top, gz - z); return d > far ? Infinity : d; });
     for (const i of changed) { write(i); data[i * 12 + 8] = seconds; data[i * 12 + 9] = kept.slots[i] ? T.every : 0; } if (changed.length) sites.needsUpdate = true;
   };
@@ -105,7 +113,7 @@ export function createSeaSpray(THREE, TSL, { renderer = null, surf, walls = [], 
       time.value = seconds; camera.updateMatrixWorld(); eye.setFromMatrixPosition(camera.matrixWorld);
       if (seconds - chosen > .25 || chosen > seconds) { chosen = seconds; choose(eye.x, eye.y, eye.z); }
       const any = kept.slots.some(Boolean); if (!any && seconds - lively > LIFE + .5 && told > 2) { cloud.mesh.visible = false; return; }
-      if (dt > 0) { renderer.compute(looks[probe.turn]); if (!asking && since > .12) { since = 0; ask(); } }
+      if (dt > 0) { renderer.compute(looks[probe.turn]); renderer.compute(whites[probe.turn]); if (!asking && since > .12) { since = 0; ask(); } }
       // the picture is put together only while something may be in the air, and in the first moments, so that its shaders are there when the first wave comes
       cloud.mesh.visible = o.amount > 0 && (told < 3 || seconds - lively < LIFE + .5); if (!cloud.mesh.visible) return;
       renderer.compute([begin, gather, finish]);
@@ -115,7 +123,7 @@ export function createSeaSpray(THREE, TSL, { renderer = null, surf, walls = [], 
     /** Waves that struck since the last call, a few pictures late: [{ x, y, z, power: 0..1, height: about how many metres it goes up, force: kN on a metre of wall, loud: 0..1 }]. A wave that runs along a wall is
      *  told again every 6 metres */
     takeHits() { return hits.take(); },
-    dispose() { disposed = true; cloud.dispose(); group.removeFromParent(); for (const c of [...looks, begin, gather, finish, forget]) c.dispose(); for (const b of [events, list, count, peaks]) b.value.dispose?.(); sites.dispose?.(); indirect.dispose?.(); },
+    dispose() { disposed = true; cloud.dispose(); group.removeFromParent(); for (const c of [...looks, ...whites, begin, gather, finish, forget]) c.dispose(); for (const b of [events, list, count, peaks]) b.value.dispose?.(); sites.dispose?.(); indirect.dispose?.(); },
   };
   return spray.set({}).place({ walls, blocks });
 }

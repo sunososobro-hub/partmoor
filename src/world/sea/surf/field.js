@@ -203,6 +203,10 @@ fn surfFlux(c:vec4f,b:vec4f,n:vec2f)->vec3f{
       const q = vec2(at).sub(corner).div(dx).round().clamp(0, N - 1), i = index(uint(q.x).add(baseX).mod(uint(N)), uint(q.y).add(baseZ).mod(uint(N)));
       return { water: seen[turn][0].element(i), air: seen[turn][1].element(i) };
     },
+    whiten(at, turn, much) {
+      const q = vec2(at).sub(corner).div(dx).round().clamp(0, N - 1), cell = [air, air2][turn].element(index(uint(q.x).add(baseX).mod(uint(N)), uint(q.y).add(baseZ).mod(uint(N)))), was = cell.toVar();
+      cell.assign(vec4(was.x.max(much), was.yzw));
+    },
     N, dx, half, corner, shift, way, time, soak, tick: 0, baseX, baseZ, moved, look, rest, slot, cellOf, index,
     get state() { return turn ? state2 : state; },
     /** both of them, for shaders that are made once: what stands in it is that of the last full pair of steps */
