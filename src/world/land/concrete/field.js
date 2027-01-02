@@ -14,7 +14,7 @@ export const FIELD = {
   ragged: .5,                                               // how unevenly the plough went
   fade: [.008, .05], drain: 6,                             // furrows are wider than clods and may be seen from further away; they are deep: the same rain must not drown the ridges
   clods: 1, clodSize: .13, clodDepth: .04, packed: .6, craze: 0,
-  ridgeColor: [1.21, 1.2, 1.19], furrowColor: [.88, .85, .83], // dry on top, damp in the furrow
+  ridgeColor: [1.19, 1.18, 1.17], furrowColor: [.88, .85, .83], // dry on top, damp in the furrow
 };
 /** TRACK: a road of sand or earth with two wheel tracks. Metres */
 export const TRACK = {
@@ -41,20 +41,20 @@ export function fieldNodes(TSL, noises) {
   // which way `run` lies against `at`: as an angle, both ways of the screen asked
   const lay = (place, o, given) => {
     if (place.run === undefined) return [place, o];
-    const run = vec2(place.run).toVar(); if (given !== undefined) return [{ ...place, run }, o];
+    const { run } = place; if (given !== undefined) return [place, o];
     const x = place.dx ?? dFdx(place.at), y = place.dy ?? dFdy(place.at), u = dFdx(run), v = dFdy(run);
-    return [{ ...place, run }, { ...o, turn: TSL.atan(x.y.mul(u.x).sub(x.x.mul(u.y)).add(y.y.mul(v.x)).sub(y.x.mul(v.y)), x.dot(u).add(y.dot(v))).toVar() }];
+    return [place, { ...o, way: vec2(x.dot(u).add(y.dot(v)), x.y.mul(u.x).sub(x.x.mul(u.y)).add(y.y.mul(v.x)).sub(y.x.mul(v.y))).normalize().toVar() }];
   };
-  const moved = (place, { turn }, close) => {
-    if (place.run === undefined) return close;
-    const by = close.at.sub(place.at).toVar(), c = float(turn).cos(), s = float(turn).sin(); return { ...close, run: place.run.add(vec2(by.x.mul(c).add(by.y.mul(s)), by.y.mul(c).sub(by.x.mul(s)))) };
+  const moved = (place, { turn, way, quality }, close) => {
+    if (place.run === undefined) return close; if (quality === 'low') return { ...close, run: place.run };   // nothing is looked for along the line of sight there
+    const by = close.at.sub(place.at).toVar(), c = way ? way.x : float(turn).cos(), s = way ? way.y : float(turn).sin(); return { ...close, run: place.run.add(vec2(by.x.mul(c).add(by.y.mul(s)), by.y.mul(c).sub(by.x.mul(s)))) };
   };
   // a soft step from 0 to 1, and how steep it is there
   const ease = t => ({ up: t.mul(t).mul(float(3).sub(t.mul(2))), steep: t.mul(t.oneMinus()).mul(6) });
 
   const fieldClose = (place, look = {}) => {
     const o = { ...SOIL, ...FIELD, ...look }, drilled = on(o.drills), form = ({ run, high, pair, broad }) => {
-      const spacing = float(o.spacing).toVar(), sway = pair(vec2(run.x.div(1.9), run.y.div(2.7)).add(307)).toVar(), uneven = high ? pair(run.div(vec2(.31, .47)).add(331)).toVar() : broad.xy.sub(.5).mul(.6).toVar();
+      const spacing = float(o.spacing).toVar(), sway = high ? pair(vec2(run.x.div(1.9), run.y.div(2.7)).add(307)).toVar() : broad.xy.sub(.525).mul(1.3).toVar(), uneven = high ? pair(run.div(vec2(.31, .47)).add(331)).toVar() : broad.zw.sub(.525).mul(1.2).toVar();
       // the plough does not go straight, nor always as deep
       const bent = run.x.add(sway.x.mul(.1).add(uneven.x.mul(.05)).mul(o.ragged).mul(spacing.min(1))).toVar(), deep = float(o.depth).mul(sway.y.add(uneven.y.mul(.6)).mul(o.ragged).add(1).min(1.25)).toVar();
       const pitch = drilled ? spacing.div(o.drills).toVar() : null, fine = drilled ? float(o.drillDepth).mul(uneven.y.mul(.9).add(sway.y.mul(.6)).mul(o.ragged).add(1).min(1.25)).toVar() : null;
@@ -75,13 +75,15 @@ export function fieldNodes(TSL, noises) {
 
   const trackClose = (place, look = {}) => {
     const o = { ...SOIL, ...TRACK, ...look }, form = ({ run, high, pair, broad }) => {
-      const sway = pair(vec2(3.1, run.y.div(3.7)).add(347)).toVar(), uneven = high ? pair(run.div(vec2(.35, .6)).add(359)).toVar() : broad.xy.sub(.5).mul(.6).toVar(), half = float(o.rut).mul(uneven.y.mul(.35).add(1)).mul(.5).toVar();
-      const bent = run.x.add(sway.x.mul(o.wander).mul(2)).add(uneven.x.mul(.07)).add(high ? pair(run.div(vec2(.07, .09)).add(367)).x.mul(.03) : 0).toVar(), deep = float(o.rutDepth).mul(sway.y.mul(.9).add(1)).toVar(), rim = float(o.rim).mul(uneven.x.mul(1.2).add(1)).toVar();
+      const sway = high ? pair(vec2(3.1, run.y.div(3.7)).add(347)).toVar() : broad.xy.sub(.525).mul(.5).toVar(), uneven = high ? pair(run.div(vec2(.35, .6)).add(359)).toVar() : broad.zw.sub(.525).mul(1.2).toVar(), half = float(o.rut).mul(uneven.y.mul(.35).add(1)).mul(.5).toVar();
+      const bent = run.x.add(sway.x.mul(o.wander).mul(2)).add(uneven.x.mul(.07)).add(high ? pair(run.div(vec2(.07, .09)).add(367)).x.mul(.03) : 0).toVar(), deep = float(o.rutDepth).mul(sway.y.mul(.9).add(1)).toVar(), rim = float(o.rim).mul(uneven.x.mul(1.2).add(1)).toVar(), wall = half.mul(.9).toVar();
       return {
         at(q) {
           const x = bent.add(q.x).toVar(), side = x.sign(), from = x.abs().sub(float(o.gauge).mul(.5)).toVar(), off = from.abs().toVar();
-          const wall = half.mul(.9).toVar(), t = off.sub(half.sub(wall.mul(.5))).div(wall).clamp(0, 1).toVar(), { up, steep } = ease(t), far = off.sub(half.mul(1.35)).div(half.mul(1.7)).clamp(0, 1).toVar(), fall = ease(far);
-          const out = from.sign().mul(side);
+          const t = off.sub(half.sub(wall.mul(.5))).div(wall).clamp(0, 1).toVar(), { up, steep } = ease(t), out = from.sign().mul(side);
+          // for phones the earth beside the track is level
+          if (!high) return { down: up.oneMinus().mul(deep), rise: vec2(steep.div(wall).mul(deep).mul(out), 0), soft: up, rut: up.oneMinus() };
+          const far = off.sub(half.mul(1.35)).div(half.mul(1.7)).clamp(0, 1).toVar(), fall = ease(far);
           return { down: up.oneMinus().mul(deep.add(rim)).add(fall.up.mul(rim)), rise: vec2(steep.div(wall).mul(deep.add(rim)).sub(fall.steep.div(half.mul(1.7)).mul(rim)).mul(out), 0), soft: up, rut: up.oneMinus() };
         },
         deepest: float(o.rutDepth).mul(1.45).add(float(o.rim).mul(1.6)),
