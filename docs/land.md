@@ -172,6 +172,7 @@ const w = concreteWall({ at: vec2(沿牆幾公尺, 高度), pixel, wetness, abov
 - `turn` 是弧度，縫、補塊、磨痕朝哪；弧形碼頭可以改給沿著岸邊的 `at`。
 - 每格時間（軟體繪圖，只能互相比；**真手機、真顯示卡未實測**），整個畫面、濕度 .6，以前的畫法／`low`／`high`：1000×600 WebGPU 近 553、715、876，遠 486、617、758，牆 243、354、390 毫秒；1000×600 WebGL 2 近 175、212、249，遠 158、187、214，牆 129、160、173；390×844 直拿近 86、120、120；844×390 橫拿近 102、121、140。`low` 只開 `tone`、`stain`、`puddle` 跟以前的畫法差不多：1000×600 近 175、直拿 87、橫拿 102。單開一層（1000×600 WebGL 2、`high`，比全關多幾毫秒）：`tone` 11、`stain` 28、`ring` 20、`salt` 26、`puddle` 22（這四個共用同一塊形狀，一起開不會相加）、`worn` 12、`patch` 4、`seam` 12；牆 `tone` 13、`streak` 17、`moss` 20、`form` 10。繪製次數一樣。0.71.0 的黑水痕（4 公尺海堤占滿畫面，改前／改後）：1000×600 WebGL 2 `high` 166／166、`low` 149／149，直拿 88／88，橫拿 94／94；WebGPU `high` 1271／1280，`low` 直拿 540／527、橫拿 609／612。
 - 看 `demo/concrete.html`（`?view=near|far|wall|top|sea|seafar|low|lowfar`、`?look=old|high|low`、`?wet=.6`、`?only=stain,ring`）。左邊是以前的畫法（`groundYard` 加 `groundGrime`，牆只有貼圖）、右邊是這個，上到下：近、遠、牆。![新舊](../demo/concrete-before-after.jpg) 濕了以後：![濕](../demo/concrete-wet.jpg) 手機直拿、橫拿（`low`）：![直拿](../demo/concrete-portrait.jpg) ![橫拿](../demo/concrete-landscape.jpg)
+- 水漬的邊和方向、遠處開著的縫（0.76.0，遊戲裡拍的，兩張都開 `open`）：![水漬](../demo/concrete-stains.jpg)
 - 黑水痕 0.71.0 改過形狀（參數不變、預設畫面會變）：4 公尺海堤近、遠，1 公尺矮牆近、遠：![黑水痕](../demo/concrete-streaks.jpg) 手機橫拿、直拿（`low`）：![手機](../demo/concrete-streaks-phone.jpg)
 
 ### 整面牆的潮濕舊色（`concreteWall` 的 `damp`，選配）
