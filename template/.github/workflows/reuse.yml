@@ -1,0 +1,7 @@
+# 擋下重做共用零件的改動（partmoor 的 PARTS.md「自動檢查」）
+name: reuse
+on:
+  pull_request: { types: [opened, synchronize, reopened, edited] }
+permissions: { contents: read }
+jobs:
+  reuse: { uses: sunososobro-hub/partmoor/.github/workflows/reuse.yml@main }
