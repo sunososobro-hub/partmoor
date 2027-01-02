@@ -54,7 +54,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `forest` | 整片山林：給範圍、地面高度、種子，長出疏密不一的樹和林下；近的有枝有葉，遠的是照片，換的時候不跳；葉子透光、隨風動；再遠直接在地面畫樹冠 | 自己寫，給 three.js r180 以上（WebGPU，不支援就自動退 WebGL 2） |
 | `ground` | 地面：幾張貼圖照雜訊混，接縫處高的先露出來；水泥地的格線、污漬、縫裡的草；`groundSoil` 給 `block` 和 `usageAt` 時鋪面整塊鋪或整塊不鋪、外圈缺塊缺角、泥土蓋到磚邊；一張貼圖鋪兩次看不出重複；`layerGround` 疊任意幾層並帶法線，還能蓋到路緣上。純 GLSL，另有 three.js 的接法；`groundNodes` 是同一套算式的 TSL 版（`WebGPURenderer`），多一個畫線；`snowNodes`、`addSnowLight` 是雪的表面：藍陰影、透光、閃光、風吹的紋路 | 自己寫，任何 WebGL 2 都能用 |
 | `grime` | 髒污：牆腳濺的泥、雨水往下流的痕、污漬、鋪面上的大塊濕斑和小斑；顏色、大小、泥的高度、每一種的強度都是參數，也能給 uniform 邊玩邊調；回傳一個乘在顏色上的值，哪面牆髒由遊戲用 `strength` 決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer` |
-| `concrete` | 舊水泥的風化。地面：邊緣不規則的水漬、乾掉的邊線、鹽漬、磨白、修補塊、補縫、低處積水；立面：黑水痕、青苔、模板線，選配整面的潮濕舊色（背光、靠水深而偏橄欖，向陽、牆頂淺而偏暖）。回傳顏色倍率、粗糙度、坡度（給法線），哪裡是水泥、多舊、多濕由遊戲決定；遠處淡成平均色，不閃。`concreteClose`（選配）是鏡頭附近的立體：板縫有深度、崩邊、缺角、裂縫、板和板的高低差、石子起伏，走遠淡回原本的畫法 | 自己寫，TSL，給 three.js r180 以上的 `WebGPURenderer`；近景那層改寫自 [GroundsJS](https://github.com/maxliebscher/GroundsJS)（**Apache-2.0**） |
+| `concrete` | 舊水泥的風化。地面：邊緣不規則的水漬、乾掉的邊線、鹽漬、磨白、修補塊、補縫、低處積水；立面：黑水痕、青苔、模板線，選配整面的潮濕舊色（背光、靠水深而偏橄欖，向陽、牆頂淺而偏暖）。回傳顏色倍率、粗糙度、坡度（給法線），哪裡是水泥、多舊、多濕由遊戲決定；遠處淡成平均色，不閃。`concreteClose`（選配）是鏡頭附近的立體：板縫有深度、崩邊、缺角、裂縫、板和板的高低差、石子起伏，走遠淡回原本的畫法。`soilNodes` 的 `soilClose`（選配）是土的近景，同一套引擎、同一張圖：踩實的土、鬆土塊、乾裂照比例混，積水在低處，草、踩痕、雪蓋到的地方自己收平 | 自己寫，TSL，給 three.js r180 以上的 `WebGPURenderer`；近景那層改寫自 [GroundsJS](https://github.com/maxliebscher/GroundsJS)（**Apache-2.0**） |
 | `imprint` | 地面的踩痕：腳、輪胎、滑雪板、拖行蓋上去，記住壓多深、旁邊隆起多少、壓實多少，照每種地面自己的速度恢復；跟著玩家走的一塊，沒人踩就不畫也不佔記憶體；回傳高度差、法線、壓實程度給遊戲的材質 | TSL，給 three.js r180 以上的 `WebGPURenderer`；改寫自 [snowflow_demo](https://github.com/Noniv/snowflow_demo)（MIT） |
 | `bodylight` | 人身上的光：皮膚、布、頭髮在同一個材質裡各照各的方式受光，不多一次繪製；數字都能調，`strength` 0 等於原樣 | 自己寫，給 three.js（`WebGPURenderer`）；內建的 `MeshSSSNodeMaterial`、`sheen` 要換材質，也不能一個材質分三種 |
 | `lens` | 胸前小鏡頭看到的畫面：魚眼、色差、暗角、顆粒、銳化、動態模糊，每個強度都能調，也能給 uniform 邊玩邊調，全關等於原畫面；`createShake` 算走路、轉身、急停、開槍的晃動，`stepExposure` 算進出室內要適應一下的亮度；誰看得到、畫面上的字、著色器壞掉怎麼辦由遊戲決定 | 從鐵皮末日搬來，TSL，給 three.js r180 以上的 `WebGPURenderer`；晃動和曝光只有數字 |
@@ -103,6 +103,10 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `pace` | 每秒跑幾格由遊戲說了算：手機鎖 30、選單和暫停更少，節拍穩；面板底下少畫；鎖住時 `quality` 還是判斷得出手機快慢 | 自己寫 |
 | `caption` | 字幕、提示、警告：照字數停留、排隊、只說一次、暫停就停 | 自己寫 |
 | `titlesign` | 招牌字：傳文字、顏色、大小，畫成 SVG（厚邊加兩道斜線），2～6 字自動排一或兩行；字的外框由遊戲打包時做好傳進來，沒傳就用網頁字型 | 自己寫 |
+| `photo` | 拍照：`composePhoto(畫布, {layers, lines})` 存下剛畫好的那一格，角落放小字；`photoFile`、`savePhoto` 出檔、下載；`createFigure` 一個可以拖、兩指縮放、左右翻的圖層；`sceneTone` 量風景的光 | 自己寫 |
+| `frontcam` | 開前鏡頭：開不了說得出原因；關閉、切到背景、離開頁面、被系統收走都會把鏡頭真的關掉 | 自己寫 |
+| `cutout` | 把人從自己的背景裡即時切出來，全在裝置上；柔邊、不留白邊，跑不動自己降級；叫它之前什麼都不下載 | MediaPipe Selfie Segmentation（Apache-2.0，固定版本、逐檔驗證，不隨附） |
+| `phoneturn` | 轉手機畫面跟著轉：陀螺儀算出左右、上下各轉多少，已平滑 | 自己寫 |
 | `dash` | 角落的儀表板：上緣或下緣、一行可以當按鈕並標按鍵、位置、避開瀏海、手機橫拿自動排成一列、值沒變就不動畫面；有哪幾行、長什麼樣由遊戲決定 | 自己寫 |
 | `share` | 分享和複製：手機開分享選單，電腦複製，舊瀏覽器也行 | 自己寫 |
 | `stream` | 先進場、再變漂亮：開場只等小圖，大圖和模型照重要順序在背景換上，抓不到就留著小的 | 自己寫，給 three.js |
@@ -125,7 +129,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `concrete` `water` `batch` `shoal` `underwaterview` `cables` `imprint` |
 | [會起伏的海](docs/sea.md) | `seawaves` |
 | [天光、室內燈、雨、煙塵、天氣狀態](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
-| [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
+| [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` `frontcam` `cutout` `photo` `phoneturn` |
 | [畫質、預熱、載入](docs/perf.md) | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` `assets` `enter` `behind` |
 | [房間、排行、統計、分享、斷線退單機](docs/net.md) | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` `weather` |
 | [工具與檢查](docs/tools.md) | 手指測試 `tools/fingers.mjs`、線上載入 `loader.js`、共用的 PR 檢查 |
@@ -170,4 +174,4 @@ git commit -am "Release" && git push
 
 ## 授權
 
-MIT，見 `LICENSE`。內含的 nipplejs 也是 MIT，見 `NOTICE`。`underwater` 移植自 abyssal-garden（MIT，Copyright (c) 2026 Maksymilian Dendura），全文在 `NOTICE`。`rail` 直接用 [train_sim](https://github.com/pondahai/train_sim) 的原檔（MIT，Copyright (c) 2025-2026 彭大海，放在 `vendor/train_sim/`），謝謝作者；只用程式，沒收他的素材。**`concrete` 的近景層不是 MIT**：`src/world/land/concrete/close.js`、`grit.js` 改寫自 [GroundsJS](https://github.com/maxliebscher/GroundsJS)（Apache-2.0，Copyright 2026 Max Liebscher），`dist/concrete.js` 含它們；聲明在 `NOTICE`，全文在 `vendor/groundsjs.LICENSE`，複製到遊戲時 `vendor.mjs` 一起帶。打包用的 [acorn](https://github.com/acornjs/acorn)（MIT，`vendor/acorn.LICENSE`）不會進 `dist/`。
+MIT，見 `LICENSE`。內含的 nipplejs 也是 MIT，見 `NOTICE`。`underwater` 移植自 abyssal-garden（MIT，Copyright (c) 2026 Maksymilian Dendura），全文在 `NOTICE`。`rail` 直接用 [train_sim](https://github.com/pondahai/train_sim) 的原檔（MIT，Copyright (c) 2025-2026 彭大海，放在 `vendor/train_sim/`），謝謝作者；只用程式，沒收他的素材。**`concrete` 的近景層不是 MIT**：`src/world/land/concrete/` 的 `close.js`、`closeup.js`、`soil.js`、`grit.js` 改寫自 [GroundsJS](https://github.com/maxliebscher/GroundsJS)（Apache-2.0，Copyright 2026 Max Liebscher），`dist/concrete.js` 含它們；聲明在 `NOTICE`，全文在 `vendor/groundsjs.LICENSE`，複製到遊戲時 `vendor.mjs` 一起帶。打包用的 [acorn](https://github.com/acornjs/acorn)（MIT，`vendor/acorn.LICENSE`）不會進 `dist/`。
