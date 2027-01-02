@@ -52,8 +52,8 @@ export const CONTACT_DEFAULTS = {
 /** `bounceAlways`: what the ground throws back is part of every picture, see `light.finish` */
 const BOUNCE_ALWAYS_DEFAULTS = {
   strength: CONTACT_DEFAULTS.bounce, fade: CONTACT_DEFAULTS.fade,   // as in the full picture
-  wall: .7,                       // how much sunlit ground a wall in the sun has before it, 1 = as much as open ground
-  away: .25,                      // the same for what faces away from the sun
+  wall: .65,                      // how much sunlit ground a wall in the sun has before it, 1 = as much as open ground
+  away: .5,                       // the same for what faces away from the sun
   clouds: [.86, .96],             // under so many clouds it goes, and is gone
 };
 
