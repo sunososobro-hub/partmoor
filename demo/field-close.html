@@ -46,7 +46,7 @@ const makeFloor = (look, kind) => {
     if (close && rows) TSL.If(close.near.lessThan(1), lean); else lean();
     // 近處的起伏由近景畫，貼圖自己的條紋法線收掉
     if (close) { color.mulAssign(close.color); color.mulAssign(mix(1, close.lit, .75)); b.mulAssign(rows ? close.near.oneMinus() : close.water.oneMinus().mul(close.near.mul(-.6).add(1))); rough.assign(mix(rough.add(close.roughness), .07, close.water)); }
-    face.assign(vec3(b.x.mul(c).sub(b.y.mul(s)), 1, b.x.mul(s).add(b.y.mul(c)))); if (close) face.assign(vec3(face.x.sub(close.slope.x), 1, face.z.sub(close.slope.y))); if (mark) { face.assign(vec3(face.x.sub(mark.slope.x), face.y, face.z.sub(mark.slope.y))); color.mulAssign(mark.packed.mul(-.25).add(1)); } face.assign(face.normalize());
+    face.assign(vec3(b.x.mul(c).sub(b.y.mul(s)), 1, b.x.mul(s).add(b.y.mul(c)))); if (close) face.assign(vec3(face.x.sub(close.slope.x), 1, face.z.sub(close.slope.y))); if (mark) { const dry = close ? close.water.oneMinus() : 1; face.assign(vec3(face.x.sub(mark.slope.x.mul(dry)), face.y, face.z.sub(mark.slope.y.mul(dry)))); color.mulAssign(mark.packed.mul(-.25).add(1)); } face.assign(face.normalize());
     return vec4(color, 1);
   })();
   m.roughnessNode = rough; m.normalNode = cameraViewMatrix.mul(vec4(face, 0)).xyz.normalize(); return m;
