@@ -288,7 +288,8 @@ const gravelClose = (place, look = {}) => { const o = { ...GRAVEL, ...look }; re
    - **手機版**在 `high` 是 false 時換一個 `below`：只會被叫一次，連坡度 `rise` 一起回傳；圖用 `quickRead()`。目標：讀圖 3 次以內、每格不多一成。
    - 找的時候不用看小東西：另外給一個粗的 `rough` 和步數 `steps`，最後一步才用 `below`。
    - 鬆土塊：`lumps.js` 的 `lumpsOf(TSL, groundHash)` 給一個 `soilLumps(p)`，一個單位一坨，回傳 `vec3`：多高（0 到約 .36）、往 x 和 y 各多陡。位置除以最大土塊多寬再問，回來的高度乘回去；疊兩三種大小才像土（`soil.js`）。
-   - 裂縫、磚縫這種線：在配方裡算一次最近的幾塊，`below` 裡只做加減（`soil.js` 的 `plates`、`close.js` 的 `seamLines`），不要每次重找。
+   - 裂縫、磚縫這種線：在配方裡算一次最近的幾塊，`below` 裡只做加減（`plates.js`、`close.js` 的 `seamLines`），不要每次重找。
+   - 裂片：`plates.js` 的 `const { plates, plateHere, gapOf } = platesOf(TSL, groundHash)`（龜裂、乾泥、不規則石板）。長度以「片」計：公尺先除以一片多寬，`edge` 再乘回來。`plates(p, 哪裡要)` 每個像素問一次，回傳 `q => ({ edge, number })`：離最近的裂縫多遠、第幾片（0 到 1），`below` 裡隨便叫。`plateHere(p)` 是手機版，只答這一點，放在 `If()` 裡。`gapOf(半個像素)(edge 公尺, 半條縫寬)`：縫開多少，0 到 1。
    - 積水用 `water.js` 的 `poolsOf(TSL)`：配方最後一行 `return poolOver(close, place, o)`，吃 `wetness`、`low` 和 `puddle` `puddleEdge` `puddleColor`，不要另寫算式。
    - 兩三種樣子一塊一塊混：`share.js` 的 `shareOf(TSL)`，`share(要佔幾成, 雜訊)` 回傳 0 到 1；給 .25 就是四分之一的地。
    - `place.cover` 引擎會處理；草、踩痕要不要收平由配方決定。
