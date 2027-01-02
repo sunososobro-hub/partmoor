@@ -173,6 +173,24 @@ const w = concreteWall({ at: vec2(沿牆幾公尺, 高度), pixel, wetness, abov
 - 看 `demo/concrete.html`（`?view=near|far|wall|top|sea|seafar|low|lowfar`、`?look=old|high|low`、`?wet=.6`、`?only=stain,ring`）。左邊是以前的畫法（`groundYard` 加 `groundGrime`，牆只有貼圖）、右邊是這個，上到下：近、遠、牆。![新舊](../demo/concrete-before-after.jpg) 濕了以後：![濕](../demo/concrete-wet.jpg) 手機直拿、橫拿（`low`）：![直拿](../demo/concrete-portrait.jpg) ![橫拿](../demo/concrete-landscape.jpg)
 - 黑水痕 0.71.0 改過形狀（參數不變、預設畫面會變）：4 公尺海堤近、遠，1 公尺矮牆近、遠：![黑水痕](../demo/concrete-streaks.jpg) 手機橫拿、直拿（`low`）：![手機](../demo/concrete-streaks-phone.jpg)
 
+### 整面牆的潮濕舊色（`concreteWall` 的 `damp`，選配）
+
+老牆不是哪裡髒就黑哪裡，是整面養出一層暗橄欖色，曬得到太陽的地方淺而偏暖。哪裡深由一條規則算，海堤、碼頭直牆、擋土牆、水溝壁都用同一套，只換「有多潮」。不給 `damp`（或寫死 0、或 `patina: 0`）就不進著色器，逐字不變。
+
+```js
+const w = concreteWall({ at, pixel, wetness, above, below, damp: .9, facing: 牆面朝外的世界法線 }, { sunSide: [0, 1] });   // 其他參數照舊
+```
+
+- **`damp`**：0 到 1，這面牆待的地方有多潮。起點：海堤、碼頭直牆 .9，水溝壁 .8，靠山的擋土牆 .5，內陸乾的矮牆 .25。可以給 uniform，降到 0 就完全沒有。
+- **朝向二選一**：`facing` 給世界法線，配 `sunSide`（太陽大多在哪一邊，世界的 x、z；北半球就是南方，預設 +z 是南）；或自己算好給 `sunny`（0 背光、1 整天曬）。朝東朝西算曬得到一半以上，往後仰的斜面多曬一點。兩個都不給當 .5。
+- **`above`、`below`** 就是原本那兩個：越靠水越深（`patinaReach` 公尺內），牆頂被風和太陽弄乾（`patinaTop` 公尺內）。
+- 一起調的：`patina` 強度、`patinaColor` 薄的地方、`patinaDeep` 最潮的地方、`patinaDry` 曬白的地方、`patinaSize` 一塊深色大約幾公尺。回傳多一個 `film`（0 到 1，這裡有多少舊色）。
+- 是乘上去的：模板線、黑水痕跟牆的對比不變；青苔本來就深，只吃四成。`wetness`（下雨）再乘在最外面，兩個是不同的東西。
+- 手機（`low`）每像素多兩次雜訊，邊緣比較軟；`high` 多六次。
+- 量到的（示範頁、WebGL 2、`damp` .9，畫面亮度除以旁邊曬得到的舊水泥地，前／後）：4 公尺海堤背光面 .61／.44、端面 .66／.60、向陽面 .76／.80；1 公尺矮牆端面 .70／.74。同一塊端面上有黑水痕，所以比矮牆深。
+- 每格時間（軟體繪圖，只能互相比；**真手機、真顯示卡未實測**），牆占大半畫面，不開／開，毫秒：手機版（`low`）WebGL 2 直拿 73／77、橫拿 77／81，WebGPU 直拿 377／394、橫拿 473／476；電腦版（`high`）1000×600 WebGPU 1028／1059，WebGL 2 171／195（多一成四；另一個鏡頭 202／208）。手機版八組都在 −2% 到 6% 之間。繪製次數、貼圖都不變。
+- 左改前、右改後，上到下：4 公尺海堤向陽、背光、端面、遠，1 公尺矮牆向陽、背光、端面、遠：![潮濕舊色](../demo/concrete-patina.jpg) 手機橫拿、直拿（`low`）：![手機](../demo/concrete-patina-phone.jpg) 示範頁 `?view=blocksun|blockback|blockend|blockfar|kerbsun|kerbback|kerbend|kerbfar`，`?damp=0` 是改前。
+
 ### 近景立體（`concreteClose`，選配）
 
 鏡頭附近的水泥：開著的縫有深度、積土；填過的縫微微凹下去；板邊崩掉、露出石子；有的板缺一角、有裂縫；板和板差幾公釐；表面有石子和砂的起伏。走遠淡回上面那套。不呼叫就不進著色器，畫面不變。
@@ -297,6 +315,7 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 
 - 遠山在影子圖以外：只用樹冠自己的朝向打光，背光坡也會整片閃亮，半山腰還有一條橫的明暗線（就是影子圖的盡頭）。樹冠受的光不能比山坡多：`forestCanopy` 的 `hold`（`forest`）。
 - TSL 裡有名字的函式（`setLayout`），同一個著色器出現兩份就編不過：`groundNodes` 同一份 three.js 只做一套，叫幾次都拿到同一套。
+- 牆的舊色拿大塊雜訊去推邊緣，推太多（超過一塊的高度）深色就變成一座座平頂的塔；每塊之間留下全乾的洞，背光面會有一塊塊發藍的亮斑。推三成就好，潮的牆留一層底色（`concrete` 的 `patina.js`）。
 - 水泥地像鋪磁磚：格線等距、筆直、一樣深，板的明暗又在板中間換一次，等於多一組格線。`groundYard` 第四個參數讓遊戲調淡、斷開、加裂縫，明暗改沿著縫換（`ground`）。
 - 批次畫的東西轉個頭整批消失：three.js 只拿第一個的位置判斷在不在鏡頭裡，要關掉這個判斷。
 - 水面只倒映天空顏色，晴天缺少沿波峰移動的日光亮帶：可選 `water.sunGlint`（建立時的參數），不另畫一次場景。
