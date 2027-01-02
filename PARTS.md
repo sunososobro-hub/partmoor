@@ -124,6 +124,7 @@
 | 沙灘、樹林地面近看要立體：風吹的沙紋（靠近水邊變平）；樹根、落葉堆、落葉，積水在低處，踩過、有雪的地方自己收平 | `concrete` 的 `sandNodes(…).sandClose`、`woodlandNodes(…).woodlandClose`（`WebGPURenderer`）：疊在遊戲原本的貼圖上；岸邊的濕沙和泡沫是 `surf` 的 `ground`，不要畫兩次 |
 | 碎石、道碴近看要一顆一顆：圓的或有稜角的石頭互相疊、縫裡暗、積水在石頭之間，稀的地方露出土 | `concrete` 的 `gravelNodes(…).gravelClose`（`WebGPURenderer`）：疊在原本的碎石貼圖上；道碴給 `BALLAST` |
 | 農田、畦、沙土路近看要立體：一條條犁溝、溝頂土塊、兩條壓實的車痕，水先積在溝裡，條對齊貼圖 | `concrete` 的 `fieldNodes(…).fieldClose`、`trackClose`（`WebGPURenderer`、TSL，也跑它的 WebGL 2；跟土近景同一份土、同一張圖；條距、方向、溝深由遊戲給） |
+| 柏油馬路、停車場近看要立體：龜裂、坑洞、補丁沿著車道走，輪子常壓的地方比較平，積水在坑裡，標線跟著裂開 | `concrete` 的 `asphaltNodes(…).asphaltClose`（`WebGPURenderer`）：疊在遊戲原本的柏油上；遊戲自己畫的輪跡、龜裂、補丁交給它，不畫兩次 |
 | 路磚、石板近看要立體：磚縫有深度和沙土、高低傾斜、缺角崩邊，積水先在縫裡；縫對齊遊戲自己的貼圖 | `concrete` 的 `pavingNodes(…).pavingClose`（`WebGPURenderer`）：疊在遊戲的方格磚貼圖上，走遠淡回貼圖 |
 | 牆腳濺泥、雨水流痕、污漬、鋪面的髒斑：顏色、大小、高度、強度都能調，不用貼圖 | `grime`（`WebGPURenderer`，搭 `groundNodes`） |
 | 踩過、壓過會留下痕跡再慢慢恢復的地面：雪、沙、泥；腳印、輪胎、滑雪板、拖行都用同一個函式寫進去 | `imprint`（`WebGPURenderer`；回傳高度差、法線、壓實程度給遊戲的材質；什麼時候踩、什麼顏色由遊戲給） |
