@@ -74,7 +74,7 @@ export function lookTables({ bright = 1, tint = null, calm = 0 } = {}, glare = 0
   const c = Math.max(0, Math.min(1, calm)) * glare, up = Math.min(1, Math.max(0, bright - 1)), down = Math.max(0, Math.min(1, bright));
   return [0, 1, 2].map(k => Uint8ClampedArray.from({ length: 256 }, (_, i) => { let x = i / 255; x = calm > 0 ? x + up * (x - x * x) : Math.min(1, x * (1 + up)); return 255 * x * calmed(c, x) * Math.max(0, Math.min(1, (tint?.[k] ?? 1) * down)); }));
 }
-const CALM = [0.42, 0.12];       // at the most: how much darker the middle gets beside the light parts, and all of it
+const CALM = [0.42, 0.1];       // at the most: how much darker the middle gets beside the light parts, and all of it
 const calmed = (c, x) => (1 - CALM[1] * c) * (1 - CALM[0] * c * (1 - x));
 
 /** Fetches the files, each from the first address whose file has the right hash -> what the model is started with */
@@ -131,8 +131,8 @@ export function createCutout(options = {}) {
   /** How light each pixel of the input is; and, a little further each time, how much of the person is nearly white */
   const watch = (source, w, h) => {
     readG.globalCompositeOperation = 'copy'; readG.drawImage(source, 0, 0, w, h); const d = readG.getImageData(0, 0, w, h).data; let all = 0, white = 0;
-    for (let i = 0; i < light.length; i++) { const v = light[i] = (0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2]) / 255; if (sure[i] > 230) { all++; if (v > 0.86) white++; } }
-    if (!all) return; const now = Math.max(0, Math.min(1, (white / all - 0.04) / 0.2)); glare = ready ? glare + (now - glare) * 0.12 : now;
+    for (let i = 0; i < light.length; i++) { const v = light[i] = (0.2126 * d[i * 4] + 0.7152 * d[i * 4 + 1] + 0.0722 * d[i * 4 + 2]) / 255; if (sure[i] > 230) { all++; if (v > 0.9) white++; } }
+    if (!all) return; const now = Math.max(0, Math.min(1, (white / all - 0.05) / 0.25)); glare = ready ? glare + (now - glare) * 0.12 : now;
   };
   /** source is w x h; `found` its mask, drawn or as bytes */
   const cut = (source, found) => {
