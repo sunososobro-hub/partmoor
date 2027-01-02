@@ -17,8 +17,8 @@ export const GRAVEL = {
   broken: false,                                            // false: worn round. true: broken stone with edges, as on a railway. Not a uniform
   size: .036, depth: .018,                                  // from one large stone to the next; from the highest top down to the bed
   small: 1,                                                 // smaller stones in the gaps of the large ones
-  share: 1, patch: 1.1,                                     // how much of the ground lies under stones, 0..1; the rest is earth, in patches so wide
-  tones: [1.1, 2], warm: [1.05, 1, .92], cold: [.98, 1, 1.01],   // the darkest stone and the palest; each leans to one of these two colours
+  share: 1, patch: .9,                                     // how much of the ground lies under stones, 0..1; the rest is earth, in patches so wide
+  tones: [.97, 1.77], warm: [1.05, 1, .92], cold: [.98, 1, 1.01],   // the darkest stone and the palest; each leans to one of these two colours
   gap: [.34, .32, .3],                                      // down between the stones
   grain: 1,                                                 // specks and roughness of the stone itself
   earth: 1, soil: {},                                       // how strong soilClose is in the bare places, and what differs from SOIL there
@@ -27,8 +27,8 @@ export const GRAVEL = {
   drain: 16, shade: .8,                                     // as in CONCRETE.close
   puddle: 1, puddleEdge: .1, puddleColor: [.72, .68, .62], waterRoughness: .07,
 };
-/** The same for the stones under rails */
-export const BALLAST = { ...GRAVEL, broken: true, size: .062, depth: .034, fade: [.0035, .03], drain: 9, tones: [1, 1.9], warm: [1.06, 1, .92], cold: [.98, 1, 1.01], gap: [.26, .25, .24] };
+/** What is different for the broken stones under rails: gravelClose(place, { ...BALLAST, quality }) */
+export const BALLAST = { broken: true, size: .062, depth: .034, fade: [.0035, .03], drain: 9, tones: [.91, 1.73], warm: [1.06, 1, .92], cold: [.98, 1, 1.01], gap: [.26, .25, .24] };
 
 const gravelKits = new WeakMap();
 // functions with a name may be in a shader only once
@@ -74,6 +74,7 @@ function stonesOf(TSL, groundHash) {
  *     place   as for soilClose: at, dx, dy, pixel, grit, view, sun, and optional cover, grass, pressed, wetness, low
  *     look    what differs from GRAVEL or BALLAST. Numbers, uniforms or nodes, except `quality` and `broken`
  *     gives   what soilClose gives ({ at, dx, dy, pixel, near, lit, sink, color, roughness, slope, water, … }), and bare: 0..1, where earth shows and no stone lies: draw a picture of earth there.
+ *             With a share below 1 it goes on in the distance, as patches, or the ground would change its colour where the stones begin; with a share of 1 it is 0.
  *             dx and dy are wide close by, so that a picture read with them gives its plain colour: the stones painted on it would lie across these
  */
 export function gravelNodes(TSL, { groundHash }) {
@@ -82,32 +83,35 @@ export function gravelNodes(TSL, { groundHash }) {
 
   const gravelClose = (place, look = {}) => {
     const o = { ...GRAVEL, ...look }, { grass, pressed, wetness, low } = place, sparse = o.share !== 1, little = on(o.small), heap = o.broken ? stones.broken : stones.round, tall = o.broken ? .47 : .5;
-    const bare = float(0).toVar();
+    // how many stones lie here, at any distance; the noise is bent so that a share asked for is about that share of the ground
+    const there = float(1).toVar(), bare = float(0).toVar(); let patches = null;
+    if (sparse) {
+      const p = vec2(place.at), wide = float(place.pixel).toVar(), calm = smoothstep(float(o.patch).mul(.3), float(o.patch).mul(1.2), wide).oneMinus(), t = float(o.share).sub(.5).toVar();
+      const n = o.quality === 'low' ? pair(p.div(o.patch).add(311)).x.mul(1.15) : pair(p.div(o.patch).add(311)).x.add(pair(p.div(float(o.patch).mul(.27)).add(323)).x.mul(.5));
+      there.assign(smoothstep(-.36, .36, n.mul(calm).add(t.mul(t.mul(t).mul(2.9).add(.6))))); patches = smoothstep(.86, .26, there).toVar();
+    }
     const close = ground(place, o, ({ at, run, pixel, back, turn, size, read: sharp, quickRead, high }) => {
       const quick = quickRead(), read = high ? sharp : quick, cell = float(o.size).toVar(), depth = float(o.depth), up = depth.div(tall).toVar(), steep = up.div(cell).toVar();
       let hold = float(1); if (on(grass)) hold = hold.mul(float(grass).clamp(0, 1).mul(o.calm).oneMinus()); if (on(pressed)) hold = hold.mul(float(pressed).clamp(0, 1).mul(.6).oneMinus());
       hold = hold.toVar();
       const uv = at.div(size).toVar(), broad = read(1, uv, .31, .8, .6).toVar();
-      // how many stones lie here; the noise is bent so that a share asked for is about that share of the ground
-      let much = float(1), bed = float(.04);
-      if (sparse) {
-        const n = (high ? pair(run.div(o.patch).add(311)).x.add(pair(run.div(float(o.patch).mul(.27)).add(323)).x.mul(.4)) : pair(run.div(o.patch).add(311)).x.mul(1.1)).toVar(), t = float(o.share).sub(.5).toVar();
-        much = smoothstep(-.3, .3, n.add(t.mul(t.mul(t).mul(2.6).add(.55)))).mul(1.06).toVar(); bed = much.oneMinus().clamp(0, 1).mul(.26).add(.06).toVar();
-      }
-      // (.18: about where the small ones end; what is too small for the pixel is left out)
-      const fine = little ? smoothstep(cell.mul(.07), cell.mul(.2), pixel).oneMinus().mul(o.small).toVar() : null;
+      const much = there, stay = sparse ? much.mul(1.45).sub(.4).toVar() : float(1), bed = sparse ? much.oneMinus().mul(.26).add(.06).toVar() : float(.04);
+      // small ones smaller than the pixel: only how high and how pale they are on average
+      const fine = little ? smoothstep(cell.mul(.07), cell.mul(.2), pixel).oneMinus().toVar() : null;
       const sway = vec2(broad.y.sub(.47), broad.z.sub(.54)).toVar(), bent = run.div(cell).add(sway).toVar();
+      const usual = (sparse ? stay.oneMinus().mul(-.8).add(.3) : float(.3)).toVar();
       const plain = () => {
-        const s = heap(bent, much).toVar(), k = float(.031).div(cell), n = read(0, uv, k).toVar(), h = s.x.mul(up).toVar(), chips = bed.add(n.w.mul(.9)).mul(depth).toVar(), over = smoothstep(-.0012, .0012, h.sub(chips)).toVar();
-        return { down: depth.sub(h.max(chips)).clamp(0, depth).mul(hold), rise: mix(n.yz.sub(.5).mul(2.4), s.yz.mul(steep).clamp(-1.1, 1.1), over).mul(hold), tone: mix(smoothstep(.2, .75, n.x), s.w, over), over: sparse ? over.max(smoothstep(.05, .25, n.w)) : over, grain: n };
+        const s = heap(bent, stay).toVar(), k = float(.031).div(cell), n = read(0, uv, k).toVar(), h = s.x.mul(up).toVar(), chips = bed.add(n.w.mul(.9).mul(much)).mul(depth).toVar(), over = smoothstep(-.0012, .0012, h.sub(chips)).toVar();
+        const rise = mix(n.yz.sub(.5).mul(much.mul(2.4)), s.yz.mul(steep), over).mul(hold).toVar(); rise.mulAssign(float(1.1).div(rise.length().max(1e-4)).min(1));
+        return { down: depth.sub(h.max(chips)).clamp(0, depth).mul(hold), rise, tone: mix(smoothstep(.2, .75, n.x), s.w, over), over: sparse ? over.max(smoothstep(.05, .25, n.w).mul(smoothstep(.3, .7, much))) : over, grain: n };
       };
       const shape = coarse => q => {
-        const p = bent.add(q.div(cell)).toVar(), s = heap(p, much).toVar(), h = s.x.mul(up).toVar(), tone = s.w.toVar(), floorAt = bed.mul(depth).toVar();
-        if (coarse) return { down: depth.sub(h.max(little ? floorAt.add(fine.mul(.34).mul(depth)) : floorAt)).clamp(0, depth).mul(hold) };
+        const p = bent.add(q.div(cell)).toVar(), s = heap(p, stay).toVar(), h = s.x.mul(up).toVar(), tone = s.w.toVar(), floorAt = bed.mul(depth).toVar();
+        if (coarse) return { down: depth.sub(h.max(little ? floorAt.max(usual.mul(up).mul(.5).add(depth.mul(.2)).mul(o.small)) : floorAt)).clamp(0, depth).mul(hold) };
         const over = float(1).toVar();
         if (little) {
-          const t = heap(vec2(p.y, p.x.negate()).mul(2.3).add(57), much).toVar(), k = t.x.mul(up).mul(.5).add(depth.mul(.2)).mul(fine).toVar();
-          TSL.If(k.greaterThan(h), () => { h.assign(k); tone.assign(t.w); });
+          const t = heap(vec2(p.y, p.x.negate()).mul(2.3).add(57), stay).toVar(), k = mix(usual, t.x, fine).mul(up).mul(.5).add(depth.mul(.2)).mul(o.small).toVar();
+          TSL.If(k.greaterThan(h), () => { h.assign(k); tone.assign(mix(.5, t.w, fine)); });
         }
         const n = read(0, uv.add(back(q).div(size)), 2.1, .6, .8).toVar(), sand = floorAt.add(n.w.mul(.1).mul(depth));
         over.assign(smoothstep(-.0006, .0006, h.sub(sand))); h.assign(h.max(sand));
@@ -118,25 +122,25 @@ export function gravelNodes(TSL, { groundHash }) {
         paint({ moved, here, deep, color, slope, roughness }) {
           const { tone, over, grain } = here, p = uv.add(moved.div(size)).toVar(), strong = hold.mul(.6).add(.4), lie = smoothstep(.2, .95, deep.div(depth.mul(hold).max(1e-4))).toVar();
           const pale = mix(float(o.tones[0]), float(o.tones[1]), tone).toVar(), hue = mix(three(o.warm), three(o.cold), smoothstep(.25, .75, tone.mul(7.13).fract()));
-          const stone = hue.mul(pale).mul(broad.x.sub(.54).mul(.35).add(1)).toVar();
+          const stone = hue.mul(pale.mul(high ? 1 : sparse ? much.mul(.2).add(.84) : 1.04)).mul(broad.x.sub(.54).mul(.35).add(1)).toVar();
           if (on(o.grain)) {
             const speck = high ? read(0, p, 3.7, .38, .925).toVar() : grain;
             stone.mulAssign(speck.x.sub(.385).mul(high ? .8 : .5).mul(o.grain).add(1));
             if (high) slope.addAssign(turn(speck.yz.sub(.5), .38, -.925).mul(.35).mul(o.grain)); 
           }
           stone.mulAssign(mix(one, three(o.gap), lie)); roughness.addAssign(over.mul(-.08));
-          if (sparse) { bare.assign(over.oneMinus().mul(smoothstep(.1, .45, much.oneMinus()))); stone.assign(mix(stone, one, bare)); }
+          if (sparse) { bare.assign(over.oneMinus().mul(smoothstep(0, .24, much.oneMinus()))); stone.assign(mix(stone, one, bare)); }
           color.mulAssign(mix(one, stone, strong));
           return { open: lie, low: deep };
         },
       };
     });
-    bare.mulAssign(close.near);
+    const bareClose = bare.mul(close.near).toVar(); if (sparse) bare.assign(mix(patches, bare, close.near));
     // the picture beneath: read over so wide a piece that the stones on it are gone
     const wide = float(o.soften).mul(close.near.pow(4)).toVar(), dx = vec2(close.dx.x.add(wide), close.dx.y).toVar(), dy = vec2(close.dy.x, close.dy.y.add(wide)).toVar(), lowest = float(close.low).toVar();
     if (sparse && on(o.earth)) {
       // the earth of soil.js where no stone lies; where one does it is covered, and not worked out
-      const earth = soilClose({ at: close.at, dx: close.dx, dy: close.dy, pixel: close.pixel, grit: place.grit, cover: bare.oneMinus(), ...(on(grass) ? { grass } : {}), ...(on(pressed) ? { pressed } : {}) }, { quality: o.quality, turn: o.turn, fade: o.fade, grainSize: o.grainSize, craze: 0, ...o.soil });
+      const earth = soilClose({ at: close.at, dx: close.dx, dy: close.dy, pixel: close.pixel, grit: place.grit, cover: bareClose.oneMinus(), ...(on(grass) ? { grass } : {}), ...(on(pressed) ? { pressed } : {}) }, { quality: o.quality, turn: o.turn, fade: o.fade, grainSize: o.grainSize, craze: 0, ...o.soil });
       const much = float(o.earth); close.color.mulAssign(mix(one, earth.color, much)); close.slope.addAssign(earth.slope.mul(much)); close.roughness.addAssign(earth.roughness.mul(much)); lowest.addAssign(earth.low.mul(much));
     }
     // water in the lowest places: only close by, further off they are smaller than a pixel
