@@ -34,12 +34,14 @@ const laySand = x => { const at = Math.round(x / 20) * 20; if (at === sandLaid) 
 {
   const m = new THREE.MeshStandardNodeMaterial(), rough = property('float', 'sandRough');
   m.colorNode = Fn(() => {
-    const p = positionWorld.xz.toVar(), g = surf.ground(p), a = texture(picture, p.div(3.7)).toVar(), b = texture(picture, p.yx.div(.61)).toVar(), c = texture(picture, p.div(.137)).toVar(), grain = a.w.sub(.5).mul(.22).add(b.z.sub(.5).mul(.2)).add(c.x.sub(.5).mul(.3)).add(1);
+    const p = positionWorld.xz.toVar(), g = surf.ground(p), turned = (c, s) => vec2(p.dot(vec2(c, -s)), p.dot(vec2(s, c)));
+    // 兩層大小不整除、各轉一個角度，粗的推著細的走：同一張小圖，看不出一格一格
+    const a = texture(picture, turned(.934, .358).div(5.3)).toVar(), b = texture(picture, turned(.469, -.883).div(.31).add(a.zw.mul(1.2))).toVar(), grain = a.w.sub(.5).mul(.2).add(b.z.sub(.5).mul(.14)).add(b.x.sub(.5).mul(.24)).add(1);
     const rock = smoothstep(.12, .4, positionWorld.y.add(depthNode(p))).toVar(), high = positionWorld.y.add(a.z.sub(.5).mul(.3)), damp = smoothstep(.1, .5, high).oneMinus().mul(.55).max(g.wet).toVar();
     const sand = mix(vec3(.60, .45, .29), vec3(.235, .165, .10), damp), stone = mix(vec3(.27, .23, .19), vec3(.07, .068, .06), damp);
-    const white = g.bubbles.mul(smoothstep(.45, .7, b.w.mul(.6).add(c.y.mul(.4)).add(g.bubbles.mul(.25)))).mul(rock.oneMinus());
+    const white = g.lace.mul(rock.oneMinus()).toVar();
     rough.assign(mix(float(.95), float(.16), g.film.max(g.wet.mul(.35))).add(white.mul(.5)).min(1));
-    return vec4(mix(mix(sand, stone, rock).mul(grain), vec3(.8, .84, .85), white.mul(.8)), 1);
+    return vec4(mix(mix(sand, stone, rock).mul(grain), vec3(.8, .84, .85), white.mul(.6)), 1);
   })();
   m.roughnessNode = rough; sandMesh.material = m; sandMesh.frustumCulled = false; scene.add(sandMesh);
 }
