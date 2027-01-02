@@ -1,6 +1,6 @@
 # 人、動作、載具、人群（`src/people/`）
 
-零件：`people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `unstuck` `bodylight` `rail` `bends`
+零件：`people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `unstuck` `bodylight` `rail` `bends` `route` `course`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -73,6 +73,42 @@ const bend = road && getNextBend(road, place, { hold: 5, below: 22 });        //
 - 直路不管，油門原樣傳回去。路口挑最直的那條接。
 - 每個鏡頭、每種裝置都一樣（不碰畫面和按鈕）；箭頭畫在哪由遊戲決定。
 - 範例 `demo/bends.html`（從上面看的彎路，電腦、手機直拿橫拿都能騎）。
+
+## 沿著路找路（導航）
+
+`route` 只算數字。遊戲把路一塊一塊（圖磚）加進去，兩條線有同一個點才能轉過去，只是交叉的（橋）不行：
+
+```js
+const net = createRoadNet({ scale });
+addRoads(net, tileKey, clipped);                               // [{points: [[x, z]…], oneway, cost, name}]；圖磚會超出自己的邊就先用 clipRoad 切
+const route = findRoute(net, car, shop, { heading });          // null：沒有路，遊戲退回直線箭頭
+place = followRoute(route, x, z, place);                       // 每格或每隔一下；第一次給 { at: 0 }。{at, left（還剩幾公尺）, aside（離路線幾公尺）}
+if (place.aside > 30) route = findRoute(…);                    // 走錯了就重算
+const turn = nextTurn(route, place);                           // {distance, turn（弧度，右正）}
+```
+
+- `cost` 是一公尺算幾公尺：不想帶人走的小路寫 1.5、2，完全不走寫 `Infinity`。`isClosed(a, b)` 是現在不通的（路障、深水）。
+- 兩個點差 0.6 公尺以內算同一個（`join`）：每塊圖磚各自四捨五入。
+- 一張圖兩萬段路，找一次約 2～15 毫秒（雲端容器量的），不要每格找。
+
+## 從起點跑到終點，計時計分
+
+`course` 只算數字。什麼算犯規、扣幾分、畫面長什麼樣，都由遊戲給：
+
+```js
+const run = createRun({ ...route, halves }, { full: 100, faults: { line: { once: 5, each: 2 }, off: { once: 3, after: 0.2 }, bump: { once: 10 }, fall: { once: 15 } } });
+startRun(run, 3);                                              // 倒數 3 秒
+for (const event of stepRun(run, { x, z, heading, speed, isRiding }, seconds)) …   // go、astray（離開路線）、back、done
+const at = watchLine(watch, yellowLines, pose, spec, run.way, { scale });          // 整台車過線才算
+show(holdFault(run, 'line', at.isOver, seconds, at.hasCrossed));                   // 過線扣一次，留在對面每秒再扣
+show(addFault(run, 'bump'));                                                      // 撞一下
+const result = getResult(run);                                 // {score, seconds, top, faults: [{name, times, seconds, points}]}
+if (isBetter(result, kept)) …
+```
+
+- 每格都要把車的位置給它，人摔下車、走路時也一樣（`isRiding: false`）：車滑出去的那一段才接得上。車被搬走（一格移動太遠）不算騎的。
+- 進度只跟著路長：離開路線就停在那裡，回到離開的地方才繼續。彎可以切，髮夾彎中間不能直接穿過去。
+- 從路口、沒畫線的缺口騎到對面，不算跨線，但留在對面照秒扣（`hasCrossed` 是 `false`）。
 
 ## 列車在軌道上跑
 

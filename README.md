@@ -98,6 +98,8 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `drive` | 上車、駕駛、下車：找最近的車、撞到東西就停、下車找空位、第一人稱和後方鏡頭、鍵盤和拇指同一套；給 `spec.feel` 就有慣性、側滑、壓車、坡度、撞擊反彈，重機給 `feel.tilt` 就靠壓車轉彎，給 `spec.camera` 鏡頭會跟著甩和震；只算數字，任何畫圖引擎都能用 | 自己寫（完整物理引擎對手機太重，手感也難調） |
 | `rail` | 列車在軌道上跑：路徑點給里程回位置和朝向，加速、煞車、倒車、端點停住或繞回起點，車身架在兩組轉向架上、可接多節；行駛聲的數字；不畫、不放聲音 | 用 train_sim 的原檔（MIT），外面包一層 |
 | `bends` | 前方的路怎麼彎、多快過得去：把一段一段的中心線接起來，算下一個彎的方向、距離、建議時速，還有過彎輔助（自動減速、放手跟路）；不畫、不碰頁面 | 自己寫：現成的路線跟隨程式都綁地圖服務或物理引擎 |
+| `route` | 沿著路找路和導航：路一塊一塊加進去，單行道不逆向、橋上橋下不互通；走到哪、還剩多遠、下一個轉角；只算數字 | 自己寫：現成的找路套件要先把路整理成它的圖，也不管圖磚接縫 |
+| `course` | 沿一段路計時計分：倒數、進度、扣分表、跨線、結算；只算數字 | 自己寫：沒有找到不綁引擎的現成零件 |
 | `engine` | 引擎聲的數字：油門、車速算出轉速、換檔、怠速和行駛循環的音量與速度；有檔車和速克達兩種；不放聲音、不碰物理 | 自己寫（現成的多半要自己的錄音切法和音訊框架） |
 | `radio` | 電台節目表：`createRadio(歌單, 種子, {random: createRandom})`，`at(秒)` 回現在哪首、播到第幾秒，`skip` 跳掉抓不到的；每輪每首一次；`radioGain`、`readRadioChoice`、`nextRadioStop` 管音量和記住的選擇；歌自己用 `<audio>` 串流 | 自己寫，只有幾十行；現成的是播放器，不是一直走的節目表 |
 | `unstuck` | 卡住脫困：`createStuck()`，每格 `stepStuck(...)` 回要不要提示，`findWayOut(位置, {isClear, isFree}, 比例)` 回不穿牆的最近空地或 `null` | 自己寫，只有幾十行；現成的尋路要先建整張導航網格 |
@@ -132,7 +134,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 |---|---|
 | [操作、版面、主迴圈](docs/control.md) | `screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist` `spots` `sideways` `homepage` `interact` |
 | [存檔、亂數、線上數字、裝置](docs/data.md) | `save` `random` `config` `settings` `startlog` `device` `lossrecord` |
-| [人、動作、載具、人群](docs/people.md) | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `unstuck` `rail` `bodylight` `bends` |
+| [人、動作、載具、人群](docs/people.md) | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` `swim` `unstuck` `rail` `bodylight` `bends` `route` `course` |
 | [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `concrete` `water` `batch` `shoal` `underwaterview` `cables` `imprint` |
 | [模型的表面](docs/surface.md) | `detail` |
 | [會起伏的海、拍岸的浪、撞上硬東西的水花](docs/sea.md) | `seawaves` `surf` `seaspray` |
