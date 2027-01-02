@@ -122,6 +122,7 @@
 | 土近看要立體（底層土、泥土路、工地土）：踩實剝落、土塊、乾裂，積水在低處，長草、踩過、有雪的地方自己收平 | `concrete` 的 `soilNodes(…).soilClose`（`WebGPURenderer`）：疊在 `ground` 的 `groundSoil`、`groundTexture` 上，不取代它們；哪裡長草先問 `groundSoilCover` |
 | 碎石、道碴近看要一顆一顆：圓的或有稜角的石頭互相疊、縫裡暗、積水在石頭之間，稀的地方露出土 | `concrete` 的 `gravelNodes(…).gravelClose`（`WebGPURenderer`）：疊在原本的碎石貼圖上；道碴給 `BALLAST` |
 | 農田、畦、沙土路近看要立體：一條條犁溝、溝頂土塊、兩條壓實的車痕，水先積在溝裡，條對齊貼圖 | `concrete` 的 `fieldNodes(…).fieldClose`、`trackClose`（`WebGPURenderer`、TSL，也跑它的 WebGL 2；跟土近景同一份土、同一張圖；條距、方向、溝深由遊戲給） |
+| 路磚、石板近看要立體：磚縫有深度和沙土、高低傾斜、缺角崩邊，積水先在縫裡；縫對齊遊戲自己的貼圖 | `concrete` 的 `pavingNodes(…).pavingClose`（`WebGPURenderer`）：疊在遊戲的方格磚貼圖上，走遠淡回貼圖 |
 | 牆腳濺泥、雨水流痕、污漬、鋪面的髒斑：顏色、大小、高度、強度都能調，不用貼圖 | `grime`（`WebGPURenderer`，搭 `groundNodes`） |
 | 踩過、壓過會留下痕跡再慢慢恢復的地面：雪、沙、泥；腳印、輪胎、滑雪板、拖行都用同一個函式寫進去 | `imprint`（`WebGPURenderer`；回傳高度差、法線、壓實程度給遊戲的材質；什麼時候踩、什麼顏色由遊戲給） |
 | 密錄器、監視器那種鏡頭：魚眼、色差、暗角、顆粒、銳化、轉頭的動態模糊；走路和開槍的鏡頭晃動；進出室內的曝光適應 | `lens`（畫面那半要 `WebGPURenderer`；晃動 `createShake`、曝光 `stepExposure` 不用 three.js） |
