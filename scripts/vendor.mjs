@@ -17,7 +17,8 @@ const [to, ...parts] = process.argv.slice(2), root = fileURLToPath(new URL('../'
 if (!to || !parts.length) { console.error('usage: node scripts/vendor.mjs <folder> <part> [part ...]'); process.exit(1); }
 if (git('status --porcelain')) { console.error('commit first: a copy must point at a real version'); process.exit(1); }
 mkdirSync(to, { recursive: true });
-for (const p of parts) p === 'fingers' ? copyFileSync(path.join(root, 'tools/fingers.mjs'), path.join(to, 'fingers.mjs')) : copyFileSync(path.join(root, 'dist', p + '.js'), path.join(to, p + '.js'));   // fingers is a test tool, not a script for the page
+// two that are no parts: fingers is a test tool, never for the page; loader is what brings the parts from the CDN
+for (const p of parts) { const from = p === 'fingers' ? 'tools/fingers.mjs' : p === 'loader' ? `${p}.js` : `dist/${p}.js`; copyFileSync(path.join(root, from), path.join(to, path.basename(from))); }
 for (const f of ['LICENSE', 'NOTICE']) copyFileSync(path.join(root, f), path.join(to, f));
 // NOTICE goes along whole, so every licence it points at goes too, beside it
 for (const f of new Set(readNotices(f => readFileSync(path.join(root, f), 'utf8')).map(n => n.file).filter(Boolean))) copyFileSync(path.join(root, f), path.join(to, path.basename(f)));

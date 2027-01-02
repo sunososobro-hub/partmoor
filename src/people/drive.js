@@ -47,7 +47,9 @@
  *   look (radians the driver's eyes turn into the bend at full lock), buzz (meters the engine shakes the seat)
  *   rush (meters the wind trembles the picture at top speed, for either view: it is in camera.x and y)
  *   camera.heading   for getForwardYaw;  camera.wide   degrees to add to the angle of view;  camera.x, y   meters to the side and up;  camera.roll   radians
- *   camera.look   radians to add to the heading for the driver's own eyes;  camera.buzz   meters up for them */
+ *   camera.look   radians to add to the heading for the driver's own eyes;  camera.buzz   meters up for them
+ *
+ * A two-wheeler that lost its rider: fallen = {share: 0, vx, vz} (m/s, as it was going), then every frame stepFallen(state, fallen, seconds, scale, canLie) */
 
 /** Longer steps than this could jump through a wall, meters */
 const Step = 0.25;
@@ -482,6 +484,32 @@ export function getExitSpot(pose, { length, width }, radius, scale, isFree) {
         }
     }
     return null;
+}
+
+/** Without its rider: goes over on its side (fallen.share, 0 upright to 1 flat) and slides until it stops.
+ *  canLie(x, z) false: a wall, a tree, water, too far from the road. It stops short of it, and stays where it is if it lies in one already.
+ *  Left out it slides through everything. fallSeconds until it lies flat, drag what the ground takes, m/s². True while it still slides */
+export function stepFallen(state, fallen, seconds, scale, canLie = () => true, { fallSeconds = 0.45, drag = 6 } = {}) {
+    fallen.share = Math.min(1, fallen.share + seconds / fallSeconds);
+    const before = Math.hypot(fallen.vx, fallen.vz);
+    if (before === 0) {
+        return false;
+    }
+    const left = Math.max(0, before - drag * seconds) / before;
+    fallen.vx *= left;
+    fallen.vz *= left;
+    const [dx, dz] = [fallen.vx * seconds * scale, fallen.vz * seconds * scale];
+    const count = Math.ceil(Math.hypot(dx, dz) / (Step * scale));
+    for (let i = 0; i < count; i++) {
+        const [x, z] = [state.x + dx / count, state.z + dz / count];
+        if (!canLie(x, z)) {
+            fallen.vx = fallen.vz = 0;
+            break;
+        }
+        state.x = x;
+        state.z = z;
+    }
+    return fallen.vx !== 0 || fallen.vz !== 0;
 }
 
 /** Keys as `KeyboardEvent.code` and a thumb stick (x right, y up, each -1 to 1) into what the driver does */

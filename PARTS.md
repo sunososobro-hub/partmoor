@@ -1,6 +1,6 @@
 # 開工先看這頁：有現成的就不要重寫
 
-給所有做遊戲的代理。**開新遊戲**先看[最短清單](docs/shared-inventory.md#開新遊戲最短清單)，兩個倉庫各拿什麼都在那裡。順序固定，照做：
+給所有做遊戲的代理。**開新遊戲**先複製[範本 `template/`](template/README.md)，要接哪些零件看[最短清單](docs/shared-inventory.md#開新遊戲最短清單)，兩個倉庫各拿什麼都在那裡。順序固定，照做：
 
 1. **找**：下面兩張表。程式零件在這裡（partmoor），模型、貼圖、音效在 [meshmoor](https://github.com/sunososobro-hub/meshmoor)。
 2. **有就用。** 參數寫在零件檔最上面（在哪個資料夾看 [src/ 目錄](#src-目錄)；拆過的零件看同名資料夾裡），用法在那一類的分冊 `docs/<分類>.md`（[分冊表](README.md#說明書)）。
@@ -29,6 +29,7 @@
 | `src/world/land/mark/` | 地上留下的痕跡 | `imprint` |
 | `src/world/sky/` | 天光、室內燈、雨、煙塵、天氣狀態 | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
 | `src/av/` | 聲音、鏡頭、字幕、儀表 | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
+| `src/av/selfie/` | 自拍和拍照 | `frontcam` `cutout` `photo` `phoneturn` |
 | `src/perf/` | 畫質、預熱、載入 | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` |
 | `src/perf/load/` | 素材在哪、抓不到怎麼辦；首頁到進場 | `assets` `enter` |
 | `src/net/` | 房間、排行、統計、分享、斷線退單機 | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` `weather` |
@@ -64,7 +65,7 @@
 | 貼在人身上、跟著彎的東西：繃帶、傷口、臂章、錶帶（不用 three.js） | `wear`（傷口貼圖在 meshmoor `base/textures/skin/wounds.webp`） |
 | 人不像塑膠：皮膚的明暗交界柔和偏紅、布邊有細毛亮邊、頭髮有光帶，一個材質一次畫完 | `bodylight`（three.js r180 以上、`WebGPURenderer`） |
 | 遊戲中的選單：後面變暗變糊、大標題、「繼續」大按鈕、畫質分段切換、電腦的鍵帽說明、其他收進「更多」、最下面 GitHub／Support；直拿橫拿都排得下；電腦寬螢幕可分三欄（位置與導航含羅盤、操作與選單、按鍵說明） | `menu`（字、按鈕、顏色、連結由遊戲給；接 `pause`、`input`、`quality`） |
-| 整個首頁：一份設定決定背景、標題、標語、模式（分組、順序、名稱、顯示與否、顏色）、左下和角落放什麼 | `homepage`（清單用 `modelist`，由遊戲傳進來；代號對動作由遊戲給） |
+| 整個首頁：一份設定決定背景（選到哪個模式就換哪張圖）、標題、標語、模式（分組、順序、名稱、顯示與否、顏色）、左下和角落放什麼 | `homepage`（清單用 `modelist`，由遊戲傳進來；代號對動作由遊戲給） |
 | 首頁模式清單（進遊戲前選模式）：直列大字、選中列亮條、副字、電腦上下鍵和 Enter、手機點了就進、可分組收合，直拿橫拿可捲 | `modelist`（模式用資料給；標題和背景圖由遊戲放） |
 | 手機開車：左手拖的方向滑桿、右手油門和煞車踏板（滑著換、煞停後再按才倒車） | `drivepad`（接 `buttons` 的 `press`、`drive` 的 `stepDrive`；字、樣子、死區由遊戲給） |
 | 主迴圈，60 和 120 Hz 手機跑一樣快 | `loop` |
@@ -115,13 +116,18 @@
 | 路邊的土坡：長草壓過路緣、灌木、半埋的石頭 | `forest` 的 `bankRules` 加 `createForestAround`（植物和石頭在 meshmoor `nature/bank/`） |
 | 地面：水泥、土、雜草混在一起，不重複、不用畫遮罩 | `ground`（GLSL，不用 three.js 也行；好幾層一起用 `layerGround`；`WebGPURenderer` 用 `groundNodes`，另有畫線 `paintLine`）；高山植被、岩石過渡用 `groundAlpine` / `groundAlpineShare`，數值由遊戲提供；山脊與山谷坡面明暗用 `groundRelief`（可在頂點算） |
 | 近看像雪的雪：陰影偏藍、逆光微透、細碎閃光、風吹的紋路；積多少由外面給（0 到 1），遠處不閃 | `ground` 的 `snowNodes`、`addSnowLight`（`WebGPURenderer`；手機給 `quality: 'low'`；積雪比例可用 `groundSnow`） |
-| 舊水泥：碼頭、廣場、路面的水漬和鹽漬、磨白、修補塊和補縫、低處積水（吃共用天氣的濕度）；海堤、擋土牆由上往下的黑水痕、水線青苔、模板線。近看要立體（縫有深度、崩邊、石子起伏）再加 `concreteClose`。單位公尺，每一層給 0 就不進著色器 | `concrete`（`WebGPURenderer`，搭 `groundNodes`；房子的牆、一般鋪面用 `grime`） |
+| 舊水泥：碼頭、廣場、路面的水漬和鹽漬、磨白、修補塊和補縫、低處積水（吃共用天氣的濕度）；海堤、擋土牆由上往下的黑水痕、水線青苔、模板線，整面牆照朝向、離水遠近、多潮自動變深變橄欖（`damp`）。近看要立體（縫有深度、崩邊、石子起伏）再加 `concreteClose`。單位公尺，每一層給 0 就不進著色器 | `concrete`（`WebGPURenderer`，搭 `groundNodes`；房子的牆、一般鋪面用 `grime`） |
+| 土近看要立體（底層土、泥土路、工地土）：踩實剝落、土塊、乾裂，積水在低處，長草、踩過、有雪的地方自己收平 | `concrete` 的 `soilNodes(…).soilClose`（`WebGPURenderer`）：疊在 `ground` 的 `groundSoil`、`groundTexture` 上，不取代它們；哪裡長草先問 `groundSoilCover` |
 | 牆腳濺泥、雨水流痕、污漬、鋪面的髒斑：顏色、大小、高度、強度都能調，不用貼圖 | `grime`（`WebGPURenderer`，搭 `groundNodes`） |
 | 踩過、壓過會留下痕跡再慢慢恢復的地面：雪、沙、泥；腳印、輪胎、滑雪板、拖行都用同一個函式寫進去 | `imprint`（`WebGPURenderer`；回傳高度差、法線、壓實程度給遊戲的材質；什麼時候踩、什麼顏色由遊戲給） |
 | 密錄器、監視器那種鏡頭：魚眼、色差、暗角、顆粒、銳化、轉頭的動態模糊；走路和開槍的鏡頭晃動；進出室內的曝光適應 | `lens`（畫面那半要 `WebGPURenderer`；晃動 `createShake`、曝光 `stepExposure` 不用 three.js） |
 | 音效、背景聲、遠近左右、爆炸聲、腳步聲 | `sound` |
 | 音效清單：代號對到哪幾個素材檔、幾個版本輪流、各自多大聲傳多遠、設定檔換檔、抓不到用備份 | `soundlist`（接 `sound` 和 `assets`；清單和數字由遊戲給） |
 | 水下的聲音：悶響、水面聲、划水、氣泡，可加鐘聲、長音、鯨魚；不用音檔 | `underwater`（搭 `sound`） |
+| 拍照：把畫好的那一格存成圖、角落放小字、出檔案、下載；圖上疊一個可以拖、兩指縮放、左右翻的圖層（人像、貼紙） | `photo`（分享用 `share`；字由遊戲給） |
+| 開前鏡頭，而且保證會關（關閉、切到背景、離開頁面、被系統收走）；開不了時說得出原因：沒有鏡頭、不給權限、在別的 app 的瀏覽器裡、被嵌在別站 | `frontcam` |
+| 把人從自己的背景裡切出來，即時、全在裝置上；柔邊、邊緣不留白邊；跑不動自己降級；沒叫它之前什麼都不下載 | `cutout`（MediaPipe，固定版本、逐檔驗證） |
+| 轉手機，畫面跟著轉（陀螺儀）：自拍時背景像真的站在那裡 | `phoneturn`（只算角度，鏡頭由遊戲轉） |
 | 暫停、切到背景、每格時間 | `pause` |
 | 手機太卡自動降畫質（分得出程式慢還是顯卡慢） | `quality` |
 | 多少人玩（分得出同一台裝置）、玩多久、有沒有玩完 | `stats` 加 `server/stats.js`（`auto: true` 就不用在遊戲裡叫它；多款收在一起用 `overview`） |

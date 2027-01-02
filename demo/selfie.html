@@ -1,0 +1,58 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Partmoor：自拍</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#123;font:16px/1.5 system-ui,sans-serif;color:#fff;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:8px 8px calc(10px + env(safe-area-inset-bottom,0px))}
+#say{position:fixed;left:8px;right:8px;top:8px;text-align:center;text-shadow:0 1px 3px #000;pointer-events:none}
+button{min-height:44px;min-width:44px;padding:8px 14px;font:inherit;border:1px solid #fff8;border-radius:999px;background:#0008;color:#fff}
+#shot{position:fixed;inset:0;background:#000c;display:grid;place-content:center;justify-items:center;gap:12px}#shot[hidden]{display:none}#shot img{max-width:90vw;max-height:70vh}
+</style>
+<canvas id="scene"></canvas><canvas id="over"></canvas>
+<div id="say">按「開鏡頭」：影像只在這台裝置上處理，不會上傳</div>
+<div id="bar"><button id="open">開鏡頭</button><button id="flip">翻轉</button><button id="take">拍</button></div>
+<div id="shot" hidden><img alt=""><button id="save">下載</button><button id="again">再拍一張</button></div>
+<script src="../dist/frontcam.js"></script><script src="../dist/cutout.js"></script><script src="../dist/photo.js"></script><script src="../dist/phoneturn.js"></script><script src="../dist/share.js"></script>
+<script>
+const $ = s => document.querySelector(s), P = Partmoor, WORDS = { denied: '沒有鏡頭權限，可以在瀏覽器設定打開', none: '找不到鏡頭', busy: '鏡頭被別的程式用著', framed: '嵌在別的網站裡開不了鏡頭', inside: '這個 app 裡的瀏覽器開不了鏡頭，請用手機自己的瀏覽器開', insecure: '要用 https 才能開鏡頭', missing: '這個瀏覽器沒有鏡頭功能', failed: '鏡頭打不開', closed: '' };
+const scene = $('#scene'), over = $('#over'), turn = P.createPhoneTurn(), figure = P.createFigure(), query = new URLSearchParams(location.search);
+// ?fake: an oval in the middle stands for the person, and nothing is fetched (the tests)
+const fake = { loader: async () => ({ find: async c => { const m = document.createElement('canvas'); m.width = c.width; m.height = c.height; const g = m.getContext('2d'); g.beginPath(); g.ellipse(c.width / 2, c.height * 0.6, c.width * 0.28, c.height * 0.45, 0, 0, 7); g.fill(); return m; }, close() { demo.closed++; } }) };
+const cutout = P.createCutout(query.has('fake') ? fake : {});
+const cam = P.createFrontCam({ onClose: why => { demo.why = why; turn.stop(); cutout.stop(); $('#open').textContent = '開鏡頭'; $('#say').textContent = ''; } });
+let file = null, last = performance.now(), yaw = 0, pitch = 0;
+const demo = window.demo = { cam, cutout, figure, turn, closed: 0, why: '', canvas: null };
+// a made-up evening: hills that go round with the phone
+function landscape(g, w, h) {
+  const sky = g.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#24406b'); sky.addColorStop(0.6, '#e39a63'); sky.addColorStop(1, '#3c2c34'); g.fillStyle = sky; g.fillRect(0, 0, w, h);
+  for (let k = 0; k < 3; k++) { g.fillStyle = ['#5c4a5e', '#3b3a4c', '#1d2a2e'][k]; g.beginPath(); g.moveTo(0, h); const up = h * (0.55 + k * 0.1) + pitch * h; for (let x = 0; x <= w; x += 8) g.lineTo(x, up - h * 0.06 * Math.sin(x / w * 5 + yaw * (3 + k) + k * 2) - h * 0.02 * Math.sin(x / w * 23 + yaw * 9 + k)); g.lineTo(w, h); g.fill(); }
+}
+function frame(now) {
+  requestAnimationFrame(frame); const d = Math.min(2, devicePixelRatio || 1);
+  for (const c of [scene, over]) if (c.width !== Math.round(innerWidth * d) || c.height !== Math.round(innerHeight * d)) { c.width = Math.round(innerWidth * d); c.height = Math.round(innerHeight * d); }
+  if (turn.on) ({ yaw, pitch } = turn.step((now - last) / 1000)); last = now;
+  landscape(scene.getContext('2d'), scene.width, scene.height);
+  const g = over.getContext('2d'); g.clearRect(0, 0, over.width, over.height);
+  if (!cam.live) return;
+  if (now - (frame.toned ?? -9e9) > 1000) { frame.toned = now; cutout.look = P.sceneTone(scene); }
+  const v = cam.video; if (v.videoWidth && figure.shape !== v.videoWidth / v.videoHeight) figure.place(innerWidth, innerHeight, v.videoWidth / v.videoHeight);
+  cutout.step(v, now).catch(e => { $('#say').textContent = '去背失敗：' + e.message; });
+  if (cutout.ready) figure.draw(g, over.width, over.height, cutout.picture);
+}
+requestAnimationFrame(frame);
+figure.bind(window, { active: () => cam.live && $('#shot').hidden });
+$('#open').onclick = async () => {
+  if (cam.live || cam.opening) { cam.close(); return; }
+  turn.ask(); $('#say').textContent = '請允許使用前鏡頭…'; $('#open').textContent = '關鏡頭';
+  const ready = cutout.load(); ready.catch(() => {});
+  const got = await cam.open({ width: 640 }); if (!got.ok) { $('#open').textContent = '開鏡頭'; $('#say').textContent = WORDS[got.why]; return; }
+  turn.start(); $('#say').textContent = '去背載入中…';
+  try { await ready; if (cam.live) $('#say').textContent = ''; } catch (e) { if (cam.live) $('#say').textContent = '去背載入失敗，等一下再試'; }
+};
+$('#flip').onclick = () => { figure.at.mirror = !figure.at.mirror; };
+$('#take').onclick = async () => {
+  landscape(scene.getContext('2d'), scene.width, scene.height);
+  demo.canvas = P.composePhoto(scene, { layers: cam.live && cutout.ready ? [(g, w, h) => figure.draw(g, w, h, cutout.picture)] : [], lines: ['示範的山', 'partmoor'] });
+  file = await P.photoFile(demo.canvas, 'selfie.png'); const img = $('#shot img'); URL.revokeObjectURL(img.src); img.src = URL.createObjectURL(file); $('#shot').hidden = false;
+};
+$('#save').onclick = () => P.savePhoto(file); $('#again').onclick = () => { $('#shot').hidden = true; };
+</script></html>

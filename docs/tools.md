@@ -107,7 +107,13 @@ const P = await loadPartmoor('my-game', { parts: ['input', 'quality', 'stats'], 
 
 - **去註解和空白：讀程式用 [acorn](https://github.com/acornjs/acorn)**（MIT，8.19.2 原檔放在 `vendor/acorn.mjs`，換版就換那個檔），自己只寫「哪裡可以不留空白」。esbuild 和 terser 會把程式重印一遍，同樣只去空白時全部零件加起來只差約 1 KB；而且 CI 的 `npm test` 不裝套件，一個放在庫裡的檔才能每台機器都產生一模一樣的 `dist/`。沒有改短名字：別人要用的名字和著色器拼字都不能賭。
 
+## 新遊戲範本怎麼測
+
+[`template/`](../template/README.md) 是給人複製的遊戲，零件複製品不放在這裡。`test/template.mjs` 照它的說明做一遍：複製到倉庫外的空資料夾、跑 `npm run parts`、跑範本自己的 `test/play.mjs`（直拿、橫拿、電腦從首頁玩到重新載入，全程斷網），再查線上優先、斷線退回自己那份、統計預設不送。`test/template.test.js` 對清單、設定和接線。`vendor.mjs` 認得兩個不是零件的名字：`fingers`（測試工具）和 `loader`（`loader.js`）。
+
 ## 已經踩過的坑
+
+- 選單關掉只拿走自己那個暫停原因：切到別的分頁再回來，`hidden` 還在，遊戲就停著不動。`onClose` 要叫 `pause.resume()`（範本的 `test/play.mjs` 有測）。
 
 - 去空白會黏在一起的不只兩個字：`+ +b`、`/ /x/`、`/x/ in y`、`1 .toFixed()`、`< !--b`，`return` 後面的換行也有意義。都寫在 `test/strip.test.js`。
 

@@ -1,6 +1,18 @@
 // ground: a soil surface in TSL, with paving.
 import { groundNodes } from './nodes.js';
 
+const bend = ({ vec2 }, groundNoise, at) => at.add(vec2(groundNoise(at.div(27).add(3)), groundNoise(at.div(48).add(9))).mul(5));
+const whereTrodden = ({ smoothstep }, groundNoise, at, bent) => smoothstep(0.35, 0.8, groundNoise(bent.div(16).add(61)).mul(0.7).add(groundNoise(at.div(2.3).add(12)).mul(0.3)));
+const whereGreen = ({ smoothstep }, groundNoise, at, bent, trodden, profile) => smoothstep(0.25, 0.75, groundNoise(bent.div(11)).mul(0.55)
+  .add(groundNoise(bent.div(3.7).add(40)).mul(0.3)).add(groundNoise(at.div(1.1).add(80)).mul(0.15))).mul(trodden.mul(-0.6).add(1)).mul(profile.cover);
+
+/** Where groundSoil has grass and where its earth is trodden, 0..1 each, for what has to know that before the ground is drawn (soilClose of `concrete`).
+ *  Hand the whole of it to groundSoil as `grown`: then it is worked out once. Of profile only `cover` is read. Ask inside the fragment Fn. */
+export function groundSoilCover(TSL, { ground: { at } }, profile, { groundNoise } = groundNodes(TSL)) {
+  const bent = bend(TSL, groundNoise, at).toVar(), trodden = whereTrodden(TSL, groundNoise, at, bent).toVar();
+  return { trodden, cover: whereGreen(TSL, groundNoise, at, bent, trodden, profile).toVar() };
+}
+
 /** Build a TSL soil surface once, inside the fragment Fn. All layers refer to
  * array textures. The caller supplies palette, world sizes in metres, blend
  * weights and the existing ground kit to share named shader functions.
@@ -11,29 +23,26 @@ import { groundNodes } from './nodes.js';
  * Whole blocks: with profile.block (metres) and input.usageAt(offset) (the paving mask `offset` metres from the pixel) a block is laid
  * or not as a whole, the outer ones miss here and there, have broken corners, and earth lies over their rim; far away, where a
  * block is under a pixel, it fades to the soft mask. One slab sample less, so that usageAt may take one. Without either, as before.
+ * input.grown: what groundSoilCover gave for this pixel, so that grass and trodden earth are not worked out twice. Left out, as before.
  */
-export function groundSoil(TSL, { ground, land, grass, usage, usageAt, groundGrime }, profile, kit = groundNodes(TSL)) {
+export function groundSoil(TSL, { ground, land, grass, usage, usageAt, groundGrime, grown }, profile, kit = groundNodes(TSL)) {
   const { vec2, vec3, float, texture, smoothstep, mix, floor, If } = TSL;
   const { groundHash, groundNoise, groundTexture, groundYard } = kit;
   const { at } = ground;
   const luminance = picture => picture.rgb.dot(vec3(0.3, 0.6, 0.1));
-  const bent = at.add(vec2(groundNoise(at.div(27).add(3)), groundNoise(at.div(48).add(9))).mul(5)).toVar();
+  const bent = bend(TSL, groundNoise, at).toVar();
   const bentGround = {...ground, at: vec2(bent.y, bent.x), dx: ground.dx.yx, dy: ground.dy.yx};
   const near = smoothstep(0.08, 0.6, ground.pixel).oneMinus().toVar();
 
   const grain = mix(1, luminance(groundTexture(land, profile.soilLayer, ground, profile.soilSize)).div(0.35), near.mul(0.7).add(0.15));
   const coarse = luminance(groundTexture(land, profile.coarseLayer, bentGround, profile.coarseSize)).div(0.35).toVar();
   const light = grain.mul(mix(1, coarse, profile.coarseMix)).toVar();
-  const patchy = groundNoise(bent.div(11)).mul(0.55).add(groundNoise(bent.div(3.7).add(40)).mul(0.3))
-    .add(groundNoise(at.div(1.1).add(80)).mul(0.15));
   const straw = smoothstep(0.25, 0.75, groundNoise(bent.div(29).add(17)));
-  const trodden = smoothstep(
-    0.35, 0.8, groundNoise(bent.div(16).add(61)).mul(0.7).add(groundNoise(at.div(2.3).add(12)).mul(0.3))
-  ).toVar();
+  const trodden = grown?.trodden ?? whereTrodden(TSL, groundNoise, at, bent).toVar();
   const blade = mix(1, luminance(groundTexture(land, profile.bladeLayer, ground, profile.bladeSize)).div(0.3), near.mul(0.55));
   const earth = mix(vec3(...profile.damp), vec3(...profile.dry), trodden).mul(light).toVar();
   const green = mix(vec3(...profile.leaf), vec3(...profile.straw), straw).mul(blade).mul(mix(1, coarse, 0.3));
-  const cover = smoothstep(0.25, 0.75, patchy).mul(trodden.mul(-0.6).add(1)).mul(profile.cover).toVar();
+  const cover = grown?.cover ?? whereGreen(TSL, groundNoise, at, bent, trodden, profile).toVar();
 
   const color = mix(earth, green, cover).mul(groundNoise(bent.div(43).add(5)).mul(0.2).add(0.9)).toVar();
   const soilBump = texture(land, at.div(profile.soilSize)).depth(profile.soilNormal).xyz;

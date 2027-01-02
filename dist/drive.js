@@ -1,4 +1,4 @@
-/* partmoor 0.74.0 drive | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.80.0 drive | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';const Step=0.25;const Touch=0.001;function createDriveState({x,z,heading}){return{x,z,heading,speed:0,steer:0,lean:0,run:0};}
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));const towards=(value,target,step)=>(value<target?Math.min(target,value+step):Math.max(target,value-step));function getVehiclePoint({x,z,heading},left,forward,scale){const sin=Math.sin(heading);const cos=Math.cos(heading);return[x+(sin*forward+cos*left)*scale,z+(cos*forward-sin*left)*scale];}
 function getFootprint(pose,{length,width},scale){const radius=width/2;const reach=Math.max(0,length/2-radius);const count=Math.max(1,Math.ceil(2*reach/radius)+1);return Array.from({length:count},(_,i)=>{const forward=count===1?0:-reach+2*reach*i/(count-1);const[x,z]=getVehiclePoint(pose,0,forward,scale);return{x,z,radius:radius*scale};});}
@@ -51,9 +51,13 @@ function findVehicle(vehicles,x,z,reach,scale){let nearest=null;let least=reach;
 return nearest;}
 function getExitSpot(pose,{length,width},radius,scale,isFree){const aside=width/2+radius+0.15;const along=length/2+radius+0.15;const spots=[[aside,0],[-aside,0],[aside,length/3],[aside,-length/3],[-aside,length/3],[-aside,-length/3],[0,-along],[0,along],[aside+1,0],[-aside-1,0],[0,-along-1.5]];for(const[left,forward]of spots){const spot=getVehiclePoint(pose,left,forward,scale);if(isFree(spot[0],spot[1])){return spot;}}
 return null;}
+function stepFallen(state,fallen,seconds,scale,canLie=()=>true,{fallSeconds=0.45,drag=6}={}){fallen.share=Math.min(1,fallen.share+seconds/fallSeconds);const before=Math.hypot(fallen.vx,fallen.vz);if(before===0){return false;}
+const left=Math.max(0,before-drag*seconds)/before;fallen.vx*=left;fallen.vz*=left;const[dx,dz]=[fallen.vx*seconds*scale,fallen.vz*seconds*scale];const count=Math.ceil(Math.hypot(dx,dz)/(Step*scale));for(let i=0;i<count;i++){const[x,z]=[state.x+dx/count,state.z+dz/count];if(!canLie(x,z)){fallen.vx=fallen.vz=0;break;}
+state.x=x;state.z=z;}
+return fallen.vx!==0||fallen.vz!==0;}
 function getDriveInput(keys,stickX=0,stickY=0){const axis=(positive,negative)=>((positive.some(key=>keys.has(key))?1:0)-(negative.some(key=>keys.has(key))?1:0));return{throttle:clamp(axis(['KeyW','ArrowUp'],['KeyS','ArrowDown'])+stickY,-1,1),steer:clamp(axis(['KeyD','ArrowRight'],['KeyA','ArrowLeft'])+stickX,-1,1),handbrake:keys.has('Space')};}
 function getDriverEye(pose,{eye},ground,scale){const[x,z]=getVehiclePoint(pose,eye.left,eye.forward,scale);return{x,y:ground+eye.up*scale,z};}
 function getChaseCamera({x,z},{chase},ground,yaw,pitch,scale,isBlocked){const at=(distance)=>({x:x-Math.cos(pitch)*Math.cos(yaw)*distance*scale,y:ground+(chase.up+Math.sin(pitch)*distance)*scale,z:z-Math.cos(pitch)*Math.sin(yaw)*distance*scale,distance});let distance=0;while(distance<chase.back){const next=Math.min(chase.back,distance+Step);const point=at(next);if(isBlocked(point.x,point.y,point.z)){break;}
 distance=next;}
 return at(distance);}
-const getForwardYaw=(heading)=>Math.PI/2-heading;const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{createDriveState,getVehiclePoint,getFootprint,stepDrive,createDriveCamera,stepDriveCamera,getDistanceToVehicle,findVehicle,getExitSpot,getDriveInput,getDriverEye,getChaseCamera,getForwardYaw});P.parts.drive='0.74.0';})();
+const getForwardYaw=(heading)=>Math.PI/2-heading;const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{createDriveState,getVehiclePoint,getFootprint,stepDrive,createDriveCamera,stepDriveCamera,getDistanceToVehicle,findVehicle,getExitSpot,stepFallen,getDriveInput,getDriverEye,getChaseCamera,getForwardYaw});P.parts.drive='0.80.0';})();

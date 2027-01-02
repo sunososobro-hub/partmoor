@@ -1,6 +1,6 @@
 # 聲音、鏡頭、字幕、儀表（`src/av/`）
 
-零件：`sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater`
+零件：`sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` `frontcam` `cutout` `photo` `phoneturn`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -94,6 +94,51 @@ renderer.autoClear = false; quad.render(renderer);                              
 - **聲音：自己寫。** howler.js 還堪用，但要的「音速延遲、遠的變悶、每秒上限、現場合成」都得自己加，包起來比直接寫還長。
 - **音效清單：自己寫。** 現成的聲音函式庫有多版本寫法的都綁自己的播放器；這裡只要一張表接 `sound` 和 `assets`，寫法從鐵皮末日的音效表搬來。
 - **水下聲音：移植 [abyssal-garden](https://github.com/Noniv/abyssal-garden)（MIT）的 `audio.js` 改寫。** 音層和數值沿用；原版自己開 AudioContext、綁它的鏡頭、聲音一直開著，這裡改接 `sound`、由遊戲傳深度和游速、離水就拆掉。
+
+## 拍照和自拍（`photo` `frontcam` `cutout` `phoneturn`）
+
+四個各自獨立，只拍風景就只要 `photo`。範例：`demo/selfie.html`（`?fake` 不抓模型）。
+
+```js
+// 拍風景：要在畫好那一格的同一段程式裡存，不然是黑圖
+const canvas = Partmoor.composePhoto(renderer.domElement, { lines: ['地名', 'example.com'] });
+const file = await Partmoor.photoFile(canvas, 'photo.png');
+shareButton.onclick = () => Partmoor.shareIt({ files: [file] });   // 零件 share；不支援就 Partmoor.savePhoto(file)
+
+// 自拍
+const turn = Partmoor.createPhoneTurn(), cutout = Partmoor.createCutout(), figure = Partmoor.createFigure();
+const cam = Partmoor.createFrontCam({ onClose: why => { turn.stop(); cutout.stop(); ui.off(why); } });
+selfieButton.onclick = async () => {
+  turn.ask();                                         // iPhone 要在按下的當下問，前面不能有 await
+  const ready = cutout.load();                        // 這時才下載（傳輸約 2.1 MB）
+  const got = await cam.open({ width: 640 }); if (!got.ok) return say(WORDS[got.why]);   // 照樣可以拍風景
+  turn.start(); await ready;
+};
+// 每一格
+const { yaw, pitch } = turn.step(seconds);            // 疊在遊戲的鏡頭上
+if (cam.live) { cutout.step(cam.video, now); if (cutout.ready) figure.draw(g, w, h, cutout.picture); }
+// 快門
+Partmoor.composePhoto(canvas, { layers: [(g, w, h) => figure.draw(g, w, h, cutout.picture)], lines });
+```
+
+- `cam.open` 開不了時的 `why`：`denied` 不給權限、`none` 沒有鏡頭、`busy` 別的程式用著、`framed` 被嵌在別站、`inside` 在別的 app 的瀏覽器裡、`insecure` 不是 https、`missing` 沒有這功能、`failed`、`closed` 自己先關了。文字由遊戲寫。
+- 鏡頭一定關：`close()`、切到背景、離開頁面、被系統收走，全部停掉每個 track，並叫 `onClose(why)`。
+- 影像不離開頁面。先跟玩家講清楚再開鏡頭，那段文字由遊戲放。
+- `cutout.look = Partmoor.sceneTone(canvas)` 讓人的亮度和色調靠近風景；`bright`、`smooth`（柔膚）、`tint` 也可以自己給。
+- 跑不動時 `cutout` 自己降一級（輸入、輸出、每秒幾次一起降），現在第幾級看 `level`、每秒幾次看 `rate`。
+
+用現成還是自己寫：
+
+- **找出人在哪：用現成。** `@mediapipe/selfie_segmentation` 0.1.1675465747（Google 官方 npm，Apache-2.0），程式和模型在同一個套件，版本鎖死、逐檔比對雜湊，對不上就不執行。較新的 `tasks-vision` 要另外從 Google 的網址抓模型；1.x 版會回報使用數據。要自己放檔案就給 `files: { roots: [你的網址], hashes: CUTOUT_FILES.hashes }`。
+- **邊緣、拖拉、合成、開關鏡頭、轉手機：自己寫。** 現成的多半綁視訊會議或整套相機介面。
+- 沒在真的手機上量過速度；軟體繪圖的機器每秒 8～10 次。
+
+踩過的坑：
+
+- 邊緣的顏色有一半是原本的房間，直接用柔邊去切會有一圈白邊：顏色改從人身內側往外推（`cutout`，`test/selfie.mjs` 會抓）。
+- 肩膀超出鏡頭會被切成一條直線：左右兩側淡出（`cutout` 的 `sides`）。
+- 找人是非同步的，等遮罩回來鏡頭已經往前走，邊緣會拖在動的人後面：用送去找的那一格來切（`cutout`）。
+- 瀏覽器還在問權限時玩家就關掉，晚到的鏡頭會一直亮著：晚到就直接停（`frontcam`）。
 
 ## 已經踩過的坑
 

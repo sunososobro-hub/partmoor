@@ -60,7 +60,8 @@ export function nextMode(ids, id, step) {
  *                    One level deep; ids are unique over all groups; a group with nothing to show is not shown
  *   parent    where it goes (document.body); it fills that box. Its font-size sets the size of the words
  *   footer    a node of the game's for the slot under the list (or fill `footer` of what comes back)
- *   onSelect(id)
+ *   onSelect(id)   another row is the chosen one
+ *   onOpen(id)     another group is the open one, null when the open one was closed
  * @returns {{element, footer, selected, open, select(id), toggle(id), key(event), update(next), refresh(), destroy()}}
  */
 export function createModeList(opts = {}) {
@@ -91,7 +92,7 @@ export function createModeList(opts = {}) {
     const r = rows.get(id);
     if (id === chosen || !r || r.item.hidden) return;
     // one of a group that is closed: the group opens
-    if (r.group != null && r.group !== open) { if (rows.get(r.group).item.hidden) return; open = r.group; fold(); }
+    if (r.group != null && r.group !== open) { if (rows.get(r.group).item.hidden) return; open = r.group; fold(); o.onOpen?.(open); }
     if (r.button.hidden) return;
     chosen = id; mark(); reveal(); o.onSelect?.(id);
   }
@@ -112,7 +113,7 @@ export function createModeList(opts = {}) {
     mark();
     // as much of the group as fits, its own row first of all
     if (open === id) reveal(rows.get(id).item.items.filter(i => i && !i.hidden).pop()?.id);
-    reveal(id);
+    reveal(id); o.onOpen?.(open);
   }
 
   function row(id) {

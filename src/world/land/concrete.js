@@ -1,6 +1,14 @@
-/* Old concrete outdoors, worked out per pixel. This file only passes the public names on; the code is in concrete/: nodes.js has the weathered floor and wall,
- * seams.js where the joints and cracks run, close.js the floor near the camera with grains, broken edges and joints that go down, grit.js the picture that takes.
- * close.js and grit.js are rewritten from GroundsJS and are under its licence, Apache-2.0 (NOTICE, vendor/groundsjs.LICENSE); the rest is MIT. */
+/* Old concrete outdoors, worked out per pixel, and what other grounds look like near the camera. This file only passes the public names on; the code is in concrete/:
+ * nodes.js     the weathered floor and wall, as they are seen from a distance; water.js where water stands
+ * seams.js     where the joints and cracks of concrete run
+ * closeup.js   near the camera, the same for every ground: where the line of sight meets it, shade, slopes, how it fades out. A ground brings only a recipe:
+ * close.js     concrete: grains, broken edges, joints that go down
+ * soil.js      bare earth: trodden, in lumps, dried and cracked
+ * grit.js      the one picture all of these take their grains from
+ * close.js, closeup.js, soil.js and grit.js are rewritten from GroundsJS and are under its licence, Apache-2.0 (NOTICE, vendor/groundsjs.LICENSE); the rest is MIT.
+ * How to add another ground: docs/land.md. Top-level names are shared by all files here, so each of them may be used in one file only. */
 export { CONCRETE } from './concrete/nodes.js';
 export { concreteNodes } from './concrete/nodes.js';
 export { createConcreteGrit } from './concrete/grit.js';
+export { SOIL } from './concrete/soil.js';
+export { soilNodes } from './concrete/soil.js';

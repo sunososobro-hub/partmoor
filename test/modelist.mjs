@@ -35,6 +35,9 @@ try {
   assert.ok(await p.evaluate(() => { const b = demo.modes.element.querySelector('[data-stat=home-view]'); demo.items[1].hidden = false; demo.items[3].sub = '下雨'; demo.modes.update({ items: demo.items }); return demo.modes.element.querySelector('[data-stat=home-view]') === b && b.textContent === '風景下雨'; }));
   assert.ok(await p.getByRole('button', { name: '繼續' }).isVisible());
   if (out) await p.screenshot({ path: `${out}/modelist-desk.png` });
+  // who is told what: another row chosen, another group open
+  assert.deepEqual(await p.evaluate(() => { const told = [], go = () => {}; demo.modes.update({ items: [{ id: 'g', label: '甲', items: [{ id: 'g1', label: '一', onPick: go }] }, { id: 'h', label: '乙', items: [{ id: 'h1', label: '二', onPick: go }] }], onSelect: id => told.push(id), onOpen: id => told.push('open ' + id) });
+    for (const does of [m => m.select('h1'), m => m.toggle('g'), m => m.toggle('g')]) { does(demo.modes); told.push('/'); } return told.join(' '); }), 'open h h1 / h open g / open null /');
   await p.evaluate(() => demo.modes.destroy()); await p.keyboard.press('Enter'); assert.equal(await p.locator('.pm-modes').count(), 0);
   assert.deepEqual(errs, []);
 } finally { await br.close(); site.close(); }

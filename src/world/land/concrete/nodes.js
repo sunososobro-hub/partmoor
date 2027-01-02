@@ -8,6 +8,8 @@
  * Nothing is imported here: TSL and the noise (groundNodes of `ground`) are handed in. */
 import { pairOf, seamLines, bayCrack } from './seams.js';
 import { CLOSE, closeNodes } from './close.js';
+import { standing } from './water.js';
+import { PATINA, wallPatina } from './patina.js';
 
 /** Somewhere to start from: middling old concrete, not the numbers of any one place. Colours: what clean white turns into, in the colour space the
  *  caller multiplies in (meant for pictures still in sRGB). Metres, unless it says otherwise. Any number may be a uniform or a node, except `quality`. */
@@ -17,11 +19,13 @@ export const CONCRETE = {
     turn: 0,                                                  // radians: which way the joints, patches and worn streaks run
     tone: .5, toneSize: 9,                                    // one part paler than the next, and fine specks
     stain: .6, stainColor: [.56, .54, .5], stainSize: 3.4, stainShare: .4,   // about what share of the floor is stained
+    stainEdge: .035, stainStretch: 1,                         // how soft its edge is (.035 a clear line, .5 no line at all); so many times longer along `turn` than across, as on a floor that drains one way
     ring: .5,                                                 // the dark line a stain has dried back from
     salt: .4, saltColor: [1.24, 1.24, 1.22],                  // white crust along those edges
     worn: .5, wornColor: [1.2, 1.19, 1.15], wornSize: 7,      // rubbed pale by wheels, boats, feet; length of a streak
     patch: .6, patchColor: [1.14, 1.13, 1.1], patchEvery: 8, patchShare: .3,   // mended with newer concrete: one to a square so wide, in so many of them
     seam: .6, seamColor: [1.2, 1.18, 1.12], seamWidth: .045, seamEvery: [6, 7.5], seamGaps: .35, seamCracks: .3,   // filled joints; how much of them is missing; how many bays have a filled crack
+    open: 0, gap: .012, gapColor: [.56, .49, .42],            // the joint where its filler is missing: how dark, half as wide as this, twice; the dirt in it. With `close`: the last two as in CONCRETE.close, and 1
     puddle: 1, puddleColor: [.62, .64, .66], standing: 0,     // water in the low places when it is wet; standing: this wet there even in dry weather, 0..1
     puddleEdge: .1,                                           // how soft its shore is, in parts of `wetness`
     wetDark: .4, wetRoughness: .7, waterRoughness: .08,       // all over: how much darker when soaked, roughness times this; roughness of water
@@ -35,6 +39,7 @@ export const CONCRETE = {
     moss: .9, mossColor: [.6, .64, .46], mossDeep: [.3, .32, .25], mossHeight: 1.1, mossRagged: .8,   // mossDeep: nearest to the water
     form: .6, formColor: [.55, .54, .51], formHeight: 1.2, formWidth: 2.4, formLine: .018,   // one lift of the formwork, one board or panel
     wetDark: .4, wetRoughness: .75, roughness: .9, relief: 0,
+    ...PATINA,                                                // the whole wall gone dark with years of damp (patina.js); only where `damp` is handed over
   },
   close: CLOSE,
 };
@@ -51,11 +56,15 @@ export const CONCRETE = {
  *             low      0..1, how low the place lies, if the game knows; left out, the water stands where the stains are
  *             close    what concreteClose gave for this pixel. Left out: nothing of it in the shader
  *     look    what differs from CONCRETE.floor
- *   concreteWall(place, look)          { color, roughness, slope, moss }
+ *   concreteWall(place, look)          { color, roughness, slope, moss, film }
  *     place   at       vec2: metres along the wall, metres up
  *             pixel, wetness
  *             above    metres above the water, or above the foot of a wall on land (at.y)
  *             below    metres below the upper edge, where most streaks begin (a few begin at the lines of the formwork); left out, they come and go all over
+ *             damp     0..1, how damp a place the wall stands in: by the sea high, inland low. The whole wall goes dark and olive with it, most of all out of the sun
+ *                      and near the water, and pale and warm in the sun and at its upper edge. Left out or plain 0: nothing of it in the shader
+ *             facing   unit vector out of the wall, in the world, y up; with look.sunSide it says how much sun the wall gets. Or hand that over as
+ *             sunny    0 never any sun .. 1 all day. Neither: .5. Both count only with `damp`
  *     look    what differs from CONCRETE.wall
  *   concreteClose(place, look)         the floor near the camera: grains, joints that go down, broken edges, slabs that lie a little higher or lower. Ask it first,
  *                                      then draw the picture and concreteFloor at the `at` it gives, and hand all of it to concreteFloor as `close`
@@ -67,10 +76,10 @@ export const CONCRETE = {
  *     gives   { at, dx, dy, pixel: the place to go on with; near: 1 close by, 0 where it has faded out; lit: 0..1, how much of the sun gets there (multiply the
  *             sun with it, or a good part of the colour); sink: metres below the highest slab; open: 0..1, in a joint or crack; color, roughness (to add), slope, low: for concreteFloor }
  *   color: vec3 to multiply with, may be a little above 1. slope: vec2, how the surface rises per metre along at.x and at.y (0, 0 without `relief`).
- *   water: 0..1, how much is under water: a picture's own bumps should go by as much. moss: 0..1, the same for moss
+ *   water: 0..1, how much is under water: a picture's own bumps should go by as much. moss: 0..1, the same for moss. film: 0..1, how much of the dark of `damp`
  */
 export function concreteNodes(TSL, { groundHash, paintLine }) {
-  const { float, vec2, vec3, If, mix, smoothstep, floor, fract, select } = TSL, pair = pairOf(TSL, groundHash), noise = { pair, groundHash };
+  const { float, vec2, vec3, If, mix, smoothstep, floor, fract, select } = TSL, pair = pairOf(TSL, groundHash), pond = standing(TSL), noise = { pair, groundHash };
   const three = v => Array.isArray(v) ? vec3(...v) : vec3(v), fade = (from, to, pixel) => smoothstep(from, to, pixel).oneMinus(), one = vec3(1), on = v => v !== 0;
   /** Noise of several sizes, each turned against the one before so that no grid shows; a size finer than the pixels is its average, 0 */
   const rough = (p, size, pixel, sizes, keep = .5) => {
@@ -128,10 +137,13 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
         const crack = bayCrack(TSL, noise, run, lines, o);
         If(crack.here.and(pixel.lessThan(.3)), () => { const { bent, open } = crack.line(); all.assign(all.max(paintLine(bent.abs(), thick.mul(.7), pixel).mul(open).mul(fade(.12, .3, pixel)))); });
       }
+      // the same dark line `close` has there, as thin as it is
+      const bare = on(o.open) ? paintLine(off.x.abs(), float(o.gap).add(.004), pixel).mul(filled(goneX).oneMinus()).max(paintLine(off.y.abs(), float(o.gap).add(.004), pixel).mul(filled(goneY).oneMinus())).toVar() : null;
       if (close) all.mulAssign(close.near.oneMinus());   // what fills them is drawn there
       color.assign(mix(color, three(o.seamColor), all.mul(o.seam).min(1)));
+      if (bare) { if (close) bare.mulAssign(close.near.oneMinus()); color.mulAssign(mix(one, three(o.gapColor).mul(.7), bare.mul(o.open).min(1))); }
     };
-    if (on(o.seam)) { if (close) If(close.near.lessThan(1), seams); else seams(); }
+    if (on(o.seam) || on(o.open)) { if (close) If(close.near.lessThan(1), seams); else seams(); }
 
     if (on(o.worn)) {
       const size = float(o.wornSize), bend = pair(run.div(size.mul(1.7)).add(11)).mul(size.mul(.5)).toVar(), w = run.add(bend).toVar();
@@ -144,17 +156,18 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
     // One shape for the stains, for what is left at their edges and for where water stands: a stain is a puddle that has dried
     const deep = float(0).toVar();
     if (stains || (stands && low === undefined)) {
-      const size = float(o.stainSize), bent = at.add(pair(at.div(size.mul(1.3)).add(5)).mul(size.mul(.5))).toVar(), two = rough(bent, size, pixel, high ? 6 : 4, .6).toVar();
+      const size = float(o.stainSize), lie = o.stainStretch === 1 ? at : vec2(run.x.div(o.stainStretch), run.y).toVar(), bent = lie.add(pair(lie.div(size.mul(1.3)).add(5)).mul(size.mul(.5))).toVar(), two = rough(bent, size, pixel, high ? 6 : 4, .6).toVar();
       // none for a while, then many
-      deep.assign(two.x.add(pair(at.div(size.mul(5.3)).add(71)).x.mul(.5)).sub(mix(.49, -.37, float(o.stainShare))));
+      deep.assign(two.x.add(pair(lie.div(size.mul(5.3)).add(71)).x.mul(.5)).sub(mix(.49, -.37, float(o.stainShare))));
       const blur = pixel.div(size).mul(1.6).toVar(), seen = fade(size.mul(.1), size.mul(.5), pixel).toVar();
       if (on(o.stain)) {
         // darkest where the edge was, washed out further in, and never even
-        const body = smoothstep(blur.negate(), blur.add(.035), deep).mul(smoothstep(.02, .5, deep).mul(-.45).add(1)).mul(smoothstep(-.3, .3, two.y).mul(.7).add(.35));
+        // softer to both sides of where the clear line was: as much is stained as before
+        const soft = o.stainEdge === .035 ? 0 : float(o.stainEdge).sub(.035).mul(.5), body = (soft ? smoothstep(blur.add(soft).negate(), blur.add(.035).add(soft), deep) : smoothstep(blur.negate(), blur.add(.035), deep)).mul(smoothstep(.02, .5, deep).mul(-.45).add(1)).mul(smoothstep(-.3, .3, two.y).mul(.7).add(.35));
         let amount = mix(float(o.stainShare).mul(.55), body, seen);
         if (high) {
           // drips and splashes, a hand or two wide, in some places only
-          const small = rough(at, size.mul(.16), pixel, 3, .7).toVar(), spill = smoothstep(.27, .36, small.x.mul(.85).add(two.y.mul(.95))).mul(small.y.add(.6)).mul(fade(size.mul(.02), size.mul(.08), pixel));
+          const small = rough(lie, size.mul(.16), pixel, 3, .7).toVar(), spill = smoothstep(soft ? float(.27).sub(soft.mul(.5)) : .27, soft ? float(.36).add(soft.mul(.5)) : .36, small.x.mul(.85).add(two.y.mul(.95))).mul(small.y.add(.6)).mul(fade(size.mul(.02), size.mul(.08), pixel));
           amount = amount.max(spill.mul(.8));
         }
         color.mulAssign(mix(one, three(o.stainColor), amount.mul(o.stain).mul(mended.mul(.5).oneMinus()).min(1)));
@@ -175,22 +188,18 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
     if (close) { color.mulAssign(close.color); roughness.assign(roughness.add(close.roughness).clamp(.05, 1)); slope.assign(slope.mul(close.near.oneMinus()).add(close.slope)); }
     if (wet) damp(color, roughness, float(wetness).clamp(0, 1), o);
     if (stands) {
-      // the same sum as in the tracks of a wet road: the lowest places fill first, a flat one not before .65
-      // (close by, joints and broken places are low as well)
+      // close by, joints and broken places are low as well
       const basin = low === undefined ? smoothstep(-.06, .42, deep) : float(low).clamp(0, 1), lowest = close ? basin.add(close.low).min(1).toVar() : basin, full = float(wetness).max(float(o.standing)).toVar();
-      const shore = full.sub(lowest.oneMinus().mul(.65)).toVar(), edge = float(o.puddleEdge).add(pixel.div(float(o.stainSize)).mul(.6));
-      water.assign(smoothstep(0, edge, shore).mul(smoothstep(0, .05, lowest)).mul(smoothstep(0, .1, full)).mul(o.puddle).min(1));
-      // the ground drinks some of it: a dark hem round the water
-      const hem = smoothstep(-.12, .02, shore).mul(smoothstep(0, .05, lowest)).mul(smoothstep(0, .1, full)).mul(o.puddle).min(1);
+      const stands = pond({ full, lowest, edge: float(o.puddleEdge).add(pixel.div(float(o.stainSize)).mul(.6)), much: o.puddle }), { hem } = stands; water.assign(stands.water);
       color.mulAssign(mix(one, three(o.puddleColor), water.mul(.55).add(hem.mul(.45)))); roughness.assign(mix(mix(roughness, roughness.mul(o.wetRoughness), hem), float(o.waterRoughness), water));
       slope.mulAssign(water.oneMinus());
     }
     return { color, roughness, slope, water };
   };
 
-  const concreteWall = ({ at: place, pixel: wide, wetness = 0, above, below }, look = {}) => {
+  const concreteWall = ({ at: place, pixel: wide, wetness = 0, above, below, damp: moist = 0, sunny, facing }, look = {}) => {
     const o = { ...CONCRETE.wall, ...look }, high = o.quality !== 'low', at = vec2(place).toVar(), pixel = float(wide).max(1e-4).toVar();
-    const color = vec3(1).toVar(), roughness = float(o.roughness).toVar(), slope = vec2(0).toVar(), moss = float(0).toVar();
+    const color = vec3(1).toVar(), roughness = float(o.roughness).toVar(), slope = vec2(0).toVar(), moss = float(0).toVar(); let film = float(0);
     if (on(o.tone)) {
       const big = rough(at, float(o.toneSize), pixel, high ? 4 : 2, .6); color.mulAssign(big.x.mul(.42).mul(o.tone).add(1));
     }
@@ -256,8 +265,11 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
       roughness.assign(mix(roughness, mix(.95, .5, deep), moss)); slope.mulAssign(moss.mul(.7).oneMinus());
     }
 
+    // Over all of it, times what is there: lines and streaks stay as far apart from the wall as they were. Moss is dark already
+    if (on(moist) && on(o.patina)) { const old = wallPatina(TSL, { pair, fade }, { at, pixel, above, below, damp: moist, sunny, facing }, o); film = old.film; color.mulAssign(mix(old.color, one, moss.mul(.6))); }
+
     if (on(wetness)) damp(color, roughness, float(wetness).clamp(0, 1), o);
-    return { color, roughness, slope, moss };
+    return { color, roughness, slope, moss, film };
   };
   return { concreteFloor, concreteWall, concreteClose: closeNodes(TSL, { groundHash }) };
 }

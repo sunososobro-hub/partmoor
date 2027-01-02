@@ -10,14 +10,18 @@
 <script>
   // a picture made here, so that the page needs no file: a light street with a dark door
   const sky = `<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="850"><rect width="1800" height="850" fill="#c9b48a"/><path d="M0 560h1800v290H0z" fill="#6b6a66"/><path d="M1100 180h420v420h-420z" fill="#3c4a58"/><path d="M1230 300h150v300h-150z" fill="#111"/></svg>`;
+  // two more for the quiet group: a bay, and for its first row what lies under the water of it
+  const bay = `<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="850"><rect width="1800" height="850" fill="#f3c9a0"/><circle cx="1330" cy="330" r="90" fill="#fff3d0"/><path d="M700 430l260-190 210 120 190-70 440 140z" fill="#7d8ba6"/><path d="M0 430h1800v420H0z" fill="#3f86a0"/><path d="M1180 470h300l-60 26h-180zM1050 540h560l-90 30h-380z" fill="#fbe3bd" opacity=".7"/></svg>`;
+  const reef = `<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="850"><defs><linearGradient id="w" x2="0" y2="1"><stop stop-color="#5fd0d8"/><stop offset="1" stop-color="#0b3c5d"/></linearGradient></defs><rect width="1800" height="850" fill="url(#w)"/><path d="M1150 0h90L1000 850H760zM1400 0h60l60 850h-200z" fill="#fff" opacity=".12"/><path d="M900 850q60-190 190-150 60-150 200-90 120-120 230 40 170-20 280 200z" fill="#c8605a"/><g fill="#ffd25e"><path d="M1180 400q60-50 120 0l40-30v60l-40-30q-60 50-120 0z"/><path d="M1420 300q40-34 80 0l28-20v40l-28-20q-40 34-80 0z"/></g></svg>`;
+  const drawn = svg => 'data:image/svg+xml,' + encodeURIComponent(svg);
   const layout = {
-    background: { image: 'data:image/svg+xml,' + encodeURIComponent(sky), at: '45% 50%', upright: '80% 50%' },
+    background: { image: drawn(sky), at: '45% 50%', upright: '80% 50%' },
     title: '遊戲標題', tagline: { text: '一句話說這是什麼', only: 'upright' }, selected: 'play',
     modes: [
       { id: 'resume', label: '繼續' },
       { id: 'story', label: '故事模式', items: [{ id: 'play', label: '開始', sub: '▶\uFE0E 點這裡' }, { id: 'hard', label: '挑戰', sub: '測試中' }, { id: 'two', label: '雙人連線', hidden: true }, { id: 'board', label: '排行榜' }] },
-      { id: 'calm', label: '放鬆模式', items: [{ id: 'dive', label: '浮潛', color: '#1f6f8b' }, { id: 'calm-board', action: 'board', label: '排行榜' }] },
-      { id: 'settings', label: '設定' },
+      { id: 'calm', label: '放鬆模式', background: { image: drawn(bay), at: '70% 50%', upright: '76% 50%' }, items: [{ id: 'dive', label: '浮潛', color: '#1f6f8b', background: { image: drawn(reef), at: '60% 50%', upright: '72% 50%' } }, { id: 'calm-board', action: 'board', label: '排行榜' }] },
+      { id: 'settings', label: '設定', background: 'keep' },
     ],
     foot: [{ node: 'progress' }, { text: '署名' }],
     corners: { 'top-right': [{ text: '更多遊戲', href: '#more', stat: 'home-more' }, { badge: ['輔', '15'], label: '輔15 級' }], bottom: [{ text: '純屬虛構' }] },
@@ -27,5 +31,6 @@
   const actions = { resume: { onPick: pick, hidden: true }, play: pick, hard: pick, two: pick, board: pick, dive: pick, settings: pick };
   const home = Partmoor.createHomePage({ list: Partmoor.createModeList, layout, actions });
   home.slot('progress').textContent = '載入中 40%';
-  window.demo = { home, layout, actions, picked };
+  const art = src => ({ [drawn(sky)]: 'street', [drawn(bay)]: 'bay', [drawn(reef)]: 'reef' })[src];
+  window.demo = { home, layout, actions, picked, art };
 </script>

@@ -152,11 +152,12 @@ const w = concreteWall({ at: vec2(沿牆幾公尺, 高度), pixel, wetness, abov
 | 地面 | 是什麼 | 一起調的 |
 |---|---|---|
 | `tone` | 大片深淺和細顆粒 | `toneSize` |
-| `stain` | 水漬，邊緣不規則；另有少數小灘 | `stainColor` `stainSize` `stainShare`（大約占幾成地） |
+| `stain` | 水漬，邊緣不規則；另有少數小灘 | `stainColor` `stainSize` `stainShare`（大約占幾成地）`stainEdge`（邊多軟：預設 .035 是一條清楚的線，.3 看不到線）`stainStretch`（順著 `turn` 拉長幾倍，像往一邊排水的地） |
 | `ring` `salt` | 水漬乾掉的邊線；邊上的白色鹽漬 | `saltColor` |
 | `worn` | 磨白的長痕 | `wornColor` `wornSize` |
 | `patch` | 後來補的水泥塊，有新有舊 | `patchColor` `patchEvery`（幾公尺一格）`patchShare`（幾成的格子有） |
 | `seam` | 填過的縫和裂縫 | `seamColor` `seamWidth` `seamEvery` `seamGaps`（斷掉幾成）`seamCracks`（幾成的板有） |
+| `open` | 填料掉了的那幾段縫：一條深色細線。跟 `concreteClose` 一起用時給 1，走遠了開著的縫才不會不見；預設 0 | `gap` `gapColor`（跟 `CONCRETE.close` 給一樣的） |
 | `puddle` | 低處積水 | `puddleColor` `puddleEdge` `standing` `waterRoughness` |
 
 | 牆 | 是什麼 | 一起調的 |
@@ -172,7 +173,26 @@ const w = concreteWall({ at: vec2(沿牆幾公尺, 高度), pixel, wetness, abov
 - `turn` 是弧度，縫、補塊、磨痕朝哪；弧形碼頭可以改給沿著岸邊的 `at`。
 - 每格時間（軟體繪圖，只能互相比；**真手機、真顯示卡未實測**），整個畫面、濕度 .6，以前的畫法／`low`／`high`：1000×600 WebGPU 近 553、715、876，遠 486、617、758，牆 243、354、390 毫秒；1000×600 WebGL 2 近 175、212、249，遠 158、187、214，牆 129、160、173；390×844 直拿近 86、120、120；844×390 橫拿近 102、121、140。`low` 只開 `tone`、`stain`、`puddle` 跟以前的畫法差不多：1000×600 近 175、直拿 87、橫拿 102。單開一層（1000×600 WebGL 2、`high`，比全關多幾毫秒）：`tone` 11、`stain` 28、`ring` 20、`salt` 26、`puddle` 22（這四個共用同一塊形狀，一起開不會相加）、`worn` 12、`patch` 4、`seam` 12；牆 `tone` 13、`streak` 17、`moss` 20、`form` 10。繪製次數一樣。0.71.0 的黑水痕（4 公尺海堤占滿畫面，改前／改後）：1000×600 WebGL 2 `high` 166／166、`low` 149／149，直拿 88／88，橫拿 94／94；WebGPU `high` 1271／1280，`low` 直拿 540／527、橫拿 609／612。
 - 看 `demo/concrete.html`（`?view=near|far|wall|top|sea|seafar|low|lowfar`、`?look=old|high|low`、`?wet=.6`、`?only=stain,ring`）。左邊是以前的畫法（`groundYard` 加 `groundGrime`，牆只有貼圖）、右邊是這個，上到下：近、遠、牆。![新舊](../demo/concrete-before-after.jpg) 濕了以後：![濕](../demo/concrete-wet.jpg) 手機直拿、橫拿（`low`）：![直拿](../demo/concrete-portrait.jpg) ![橫拿](../demo/concrete-landscape.jpg)
+- 水漬的邊和方向、遠處開著的縫（0.76.0，遊戲裡拍的，兩張都開 `open`）：![水漬](../demo/concrete-stains.jpg)
 - 黑水痕 0.71.0 改過形狀（參數不變、預設畫面會變）：4 公尺海堤近、遠，1 公尺矮牆近、遠：![黑水痕](../demo/concrete-streaks.jpg) 手機橫拿、直拿（`low`）：![手機](../demo/concrete-streaks-phone.jpg)
+
+### 整面牆的潮濕舊色（`concreteWall` 的 `damp`，選配）
+
+老牆不是哪裡髒就黑哪裡，是整面養出一層暗橄欖色，曬得到太陽的地方淺而偏暖。哪裡深由一條規則算，海堤、碼頭直牆、擋土牆、水溝壁都用同一套，只換「有多潮」。不給 `damp`（或寫死 0、或 `patina: 0`）就不進著色器，逐字不變。
+
+```js
+const w = concreteWall({ at, pixel, wetness, above, below, damp: .9, facing: 牆面朝外的世界法線 }, { sunSide: [0, 1] });   // 其他參數照舊
+```
+
+- **`damp`**：0 到 1，這面牆待的地方有多潮。起點：海堤、碼頭直牆 .9，水溝壁 .8，擋土牆 .7。.5 以下背光面是灰綠相間的一塊一塊，內陸乾的牆先看過再開，或不給。可以給 uniform，降到 0 就完全沒有。
+- **朝向二選一**：`facing` 給世界法線，配 `sunSide`（太陽大多在哪一邊，世界的 x、z；北半球就是南方，預設 +z 是南）；或自己算好給 `sunny`（0 背光、1 整天曬）。朝東朝西算曬得到一半以上，往後仰的斜面多曬一點。兩個都不給當 .5。
+- **`above`、`below`** 就是原本那兩個：越靠水越深（`patinaReach` 公尺內），牆頂被風和太陽弄乾（`patinaTop` 公尺內）。
+- 一起調的：`patina` 強度、`patinaColor` 薄的地方、`patinaDeep` 最潮的地方、`patinaDry` 曬白的地方、`patinaSize` 一塊深色大約幾公尺。回傳多一個 `film`（0 到 1，這裡有多少舊色）。
+- 是乘上去的：模板線、黑水痕跟牆的對比不變；青苔本來就深，只吃四成。`wetness`（下雨）再乘在最外面，兩個是不同的東西。
+- 手機（`low`）每像素多兩次雜訊，邊緣比較軟；`high` 多六次。
+- 量到的（示範頁、WebGL 2、`damp` .9，畫面亮度除以旁邊曬得到的舊水泥地，前／後）：4 公尺海堤背光面 .61／.44、端面 .66／.60、向陽面 .76／.80；1 公尺矮牆端面 .70／.74。同一塊端面上有黑水痕，所以比矮牆深。
+- 每格時間（軟體繪圖，只能互相比；**真手機、真顯示卡未實測**），牆占大半畫面，不開／開，毫秒：手機版（`low`）WebGL 2 直拿 73／77、橫拿 77／81，WebGPU 直拿 377／394、橫拿 473／476；電腦版（`high`）1000×600 WebGPU 1028／1059，WebGL 2 171／195（多一成四；另一個鏡頭 202／208）。手機版八組都在 −2% 到 6% 之間。繪製次數、貼圖都不變。
+- 左改前、右改後，上到下：4 公尺海堤向陽、背光、端面、遠，1 公尺矮牆向陽、背光、端面、遠：![潮濕舊色](../demo/concrete-patina.jpg) 手機橫拿、直拿（`low`）：![手機](../demo/concrete-patina-phone.jpg) 示範頁 `?view=blocksun|blockback|blockend|blockfar|kerbsun|kerbback|kerbend|kerbfar`，`?damp=0` 是改前。
 
 ### 近景立體（`concreteClose`，選配）
 
@@ -205,6 +225,76 @@ color.mulAssign(f.color); color.mulAssign(mix(1, close.lit, 晴天 * .75));     
 | 844×390 橫拿 `low` | 150／200 | 167／200 | 535／750 | 830／950 |
 - 看 `demo/concrete-close.html`（`?view=near|low|eye`、`?look=old|high|low`、`?wet=.6`、`?walk`）。左：沒有近景，中：這個，右：GroundsJS 原版。![三格](../demo/concrete-close-compare.jpg) 右欄由 GroundsJS 的程式算出（© 2026 [Max Liebscher](https://github.com/maxliebscher/GroundsJS)），未裁切。濕度 .45 和 1：![濕](../demo/concrete-close-wet.jpg) 手機直拿、橫拿（每對左 `high` 右 `low`）：![直拿](../demo/concrete-close-portrait.jpg) ![橫拿](../demo/concrete-close-landscape.jpg)
 - 改寫自 GroundsJS（Apache-2.0）。**它的衍生物，包括 `createConcreteGrit` 算出來的圖，不可以放進 meshmoor（整庫 CC0）。**
+
+### 土的近景（`soilClose`，選配）
+
+鏡頭附近的土：踩實的皮一片片剝落、露出石子、有細裂；鬆土塊有大有小、縫裡暗；乾裂的泥片邊緣翹起、裂縫有深度。三種照比例混，走遠淡回原本的 `groundSoil`／`groundTexture`。不呼叫就不進著色器，畫面不變。跟水泥近景同一套引擎、同一張顆粒圖。
+
+```js
+const { soilClose } = Partmoor.soilNodes(TSL, kit);                                      // kit = groundNodes(TSL)；grit 用水泥那一張，不要再做一張
+const grown = Partmoor.groundSoilCover(TSL, { ground }, profile, kit);                   // 先問哪裡長草、哪裡踩實；下面整包交給 groundSoil，不會算兩次
+const close = soilClose({ ...ground, grit, view: 地面指向鏡頭的單位向量, sun: 朝太陽的單位向量, wetness, grass: grown.cover, pressed: mark.packed, cover: 積雪或鋪面 }, { quality, clods: .3, cracked: .2 });
+const { color, bump } = Partmoor.groundSoil(TSL, { ground: { ...ground, at: close.at }, land, grass, usage, grown }, profile, kit);
+color.mulAssign(close.color); color.mulAssign(mix(1, close.lit, 晴天 * .75));            // lit：曬不曬得到；能只乘在太陽光上更好
+bump 的凹凸.mulAssign(close.water.oneMinus());                                           // 水面是平的
+normal = 原本的法線再往 -close.slope 倒；roughness = mix(原本.add(close.roughness), Partmoor.SOIL.waterRoughness, close.water);
+```
+
+- **比例**：`clods`（鬆土塊）、`cracked`（乾裂）各 0 到 1，是佔多少地，不是多深；剩下的是踩實的土，`packed` 是它的強度。一塊一塊換，寬 `patch` 公尺。可以給節點（例如 `grown.trodden` 越大 `clods` 越小）。寫死 0 就不進著色器。**用得到幾種就只開幾種**：每多一種，著色器都變長。
+- **草**：`grass` 給 1，起伏和裂縫剩 `1 - calm`（兩成）；草葉還是 `grass` 零件的事。
+- **踩痕**：`pressed` 給 `imprint` 的 `read(…).packed`，踩到的地方剩一成起伏；坑本身的法線照 `imprint` 自己的接。
+- **雪、鋪面、馬路**：`cover` 給蓋住多少，六成以上就完全沒有，位置也不推。要用**沒推過**的 `at` 先算好雪量再給。
+- **積水**只看近處的高低（遊戲知道大地形多低就再給 `low`），吃同一個 `wetness`，跟水泥、濕路面同一條算式。整片濕了變暗、遠處的水窪照原本的做法，這裡不管。
+- **數字在 `Partmoor.SOIL`**：`clodSize` `clodDepth`（最大的土塊、多深）、`plate` `crackWidth` `crackDepth` `curl`（泥片、裂縫、翹起）、`flake` `craze`（剝落多厚、細裂）、`stones` `grain`。顏色都是倍率，預設調成近處跟遠處一樣亮；改顏色要再看一次遠近會不會差一階。
+- **地面網格還是平的**：最高點跟網格一樣高，土塊之間看起來低 `clodDepth`（3.4 公分）。腳和輪子會踩在土塊頂上；看起來懸空就把 `clodDepth` 調小。
+- **`at` 離原點不要超過 4 公里左右**，跟水泥近景一樣。
+- **手機**：`quality: 'low'` 不往視線方向找、沒有土塊的影子、沒有細裂，坡度直接從算式來、每像素只讀圖 1 到 2 次，泥片只找四片、記兩片。圖用 `createConcreteGrit(THREE, { size: 256, quick: true })`（`quick`：讀一次只要一半的量，斜看時稍微軟一點；水泥的手機版也可以用）。
+- **代價**（軟體繪圖，只能互相比；**真手機、真顯示卡未實測**）。讀圖次數（每個像素）：`high` 平的地方 5 次、有土塊或裂縫的最多 20 次；`low` 1 到 2 次。顯示卡記憶體：跟水泥近景共用一張（512 的 2.8 MB、256 的 .7 MB），沒有多的圖、不多一次繪製。每格毫秒，沒有／有近景；「低頭」是整個畫面都是土（最壞），「走路」是站著往前看。比的是只有一片 `groundSoil` 的場景，遊戲裡還有別的東西，比例會更小：
+
+| | 踩實 | 土塊 | 乾裂 | 三種混 |
+|---|---|---|---|---|
+| 390×844 `low` WebGL 2 低頭 | 118／126 | 118／128 | 119／130 | 117／130 |
+| 390×844 `low` WebGL 2 走路 | 116／120 | 116／122 | 116／121 | 115／122 |
+| 844×390 `low` WebGL 2 低頭 | 123／132 | 122／134 | 125／136 | 125／137 |
+| 844×390 `low` WebGL 2 走路 | 147／151 | 147／149 | 145／149 | 142／147 |
+| 390×844 `low` WebGPU 低頭 | 386／426 | 382／421 | 374／414 | 387／438 |
+| 390×844 `low` WebGPU 走路 | 424／444 | 428／439 | 439／472 | 423／458 |
+| 1000×600 `high` WebGL 2 低頭 | 210／377 | 212／576 | 212／479 | 209／568 |
+| 1000×600 `high` WebGL 2 走路 | 241／327 | 237／414 | 245／372 | 241／415 |
+
+  手機單開一種：走路多 1% 到 8%，低頭多 7% 到 11%；三種一起開、WebGPU、低頭時多到 13% 至 18%，**手機請只開踩實加另一種**。電腦版不便宜（最壞 2.7 倍，WebGPU 3.2 倍），先在弱的內顯量過再全開；省一點就把 `craze` 給 0、`fade` 調小。整支地面著色器第一次編譯加畫一張（毫秒，WebGL 2／WebGPU）：沒有近景 51／199、`low` 一種 75／269、`low` 三種 92／290、`high` 踩實 116／364、土塊 171／615、乾裂 164／577、三種 219／822。電腦版要排進預熱。
+- 看 `demo/soil-close.html`（`?kind=packed|clods|cracked|mixed`、`?view=near|low|eye`、`?look=old|high|low`、`?wet=.5`、`?grass=.8`、`?marks`、`?snow=.5`、`?walk`）。左：現在的 `groundSoil`，中：這個，右：GroundsJS 原版。![三格](../demo/soil-close-compare.jpg) 右欄由 GroundsJS 的程式算出（© 2026 [Max Liebscher](https://github.com/maxliebscher/GroundsJS)），未裁切。積水、踩痕、薄雪、長草：![一起開](../demo/soil-close-with.jpg) 手機直拿、橫拿（`low`，左邊沒有近景）：![直拿](../demo/soil-close-portrait.jpg) ![橫拿](../demo/soil-close-landscape.jpg)
+- 改寫自 GroundsJS（Apache-2.0），規矩跟水泥近景一樣：衍生物不可以放進 meshmoor。
+
+### 怎麼加一種新地面（近景）
+
+引擎只有一份，`src/world/land/concrete/closeup.js`：往視線方向找高低、自我遮蔽、坡度、讀顆粒圖、遠處淡出、被蓋住就收掉。一種地面只寫一個配方檔，回答「這一點低多少、是什麼顏色」。照著 `soil.js` 抄最快。
+
+1. **開檔** `src/world/land/concrete/<地面>.js`，匯出 `<大寫>`（數字）和 `<地面>Nodes(TSL, { groundHash })`（回傳 `{ <地面>Close }`），在 `src/world/land/concrete.js` 各加一行 `export { … } from`。為什麼在 `concrete/` 裡：零件不能互相引入，`src/base/` 不准碰 TSL，所以引擎只能待在一個零件裡，用它的都住同一個資料夾。
+2. **寫配方**：
+
+```js
+const ground = closeUp(TSL);
+const gravelClose = (place, look = {}) => { const o = { ...GRAVEL, ...look }; return ground(place, o, ({ at, run, pixel, read, size, back, high }) => {
+  const uv = at.div(size).toVar();                                   // 這個像素只算一次的東西放這裡：哪裡多哪裡少、縫往哪走
+  const below = q => ({ down: 離這個像素 q 公尺的地方，比最高點低幾公尺 }); // 高的版本每個像素最多叫 14 次（給了 `rough` 就是 4 次細的、9 次粗的）：裡面越少越好
+  return { below, deepest: 最深幾公尺, shadeDepth: 影子找多深,
+    paint({ moved, here, deep, color, slope, roughness }) { color.mulAssign(…); return { open: 縫裡 0 到 1, low: deep }; } };   // 顏色是倍率，平均要是 1
+}); };
+```
+
+   - `o` 一定要有 `quality` `turn` `fade` `grainSize` `drain` `shade`（引擎會讀）。`fade` 照最大的那個形狀定：形狀小於三四個像素就要淡完。
+   - 大部分是平的地面（柏油、磚面）給 `close`（哪裡才需要找）和 `flat`（其他地方一步到位），省很多。
+   - **手機版**在 `high` 是 false 時換一個 `below`：只會被叫一次，連坡度 `rise` 一起回傳；圖用 `quickRead()`。目標：讀圖 3 次以內、每格不多一成。
+   - 找的時候不用看小東西：另外給一個粗的 `rough` 和步數 `steps`，最後一步才用 `below`。
+   - 裂縫、磚縫這種線：在配方裡算一次最近的幾塊，`below` 裡只做加減（`soil.js` 的 `plates`、`close.js` 的 `seamLines`），不要每次重找。
+   - 積水用 `water.js` 的 `standing`，不要另寫算式。`place.cover` 引擎會處理；草、踩痕要不要收平由配方決定。
+3. **圖不要再做**：全部共用 `createConcreteGrit` 那一張（第 0 層石子：多淡、坡度 x、坡度 y、高；第 1 層四種柔和雜訊）。用不同倍率、轉個角度讀，看起來就不一樣。柔和雜訊四格的平均是 .54 .47 .54 .51，不是 .5。
+4. **名字**：同一個資料夾的檔打包時併成一個，檔案最外層的名字（函式、`const`）不可以跟別的檔重複；有 `setLayout` 的函式名字也一樣，而且照 `groundHash` 存起來只做一份（看 `lumpsOf`）。
+5. **不要動到別人**：改 `closeup.js` 之後水泥的著色器文字要逐字一樣，`test/soilclose.mjs` 會比；自己的新功能用選配的欄位加，別的配方不給就不產生程式。
+6. **授權**：改寫 GroundsJS 的檔，檔頭照 `soil.js` 五樣都要（來源、版權、SPDX、改自哪個檔哪個 commit、改了什麼），`NOTICE` 那一段補檔名和它的來源檔，`README.md`「授權」補檔名。`npm test` 會抓漏。
+7. **測試**：抄 `test/soilclose.mjs`：遠處和被蓋住時完全不變、近處平均一樣亮（差 3% 內）、坡度跟深度一致、水在低處而且平、寫死 0 就不進著色器、走動時沒有哪一段特別閃、`dist/` 一樣。在 `test/run.mjs` 的 `TESTS` 加名字和秒數。公開的名字變了跑 `node test/same.mjs --write`。
+8. **先出三格比較**（現在／改寫後／原版，同鏡頭同光線，近和斜），自己打開看過再往下做。
 
 ## 雪的表面（`ground` 的 `snowNodes`、`addSnowLight`，WebGPU）
 
@@ -293,11 +383,13 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - 雪的表面（2026-12）：three.js 沒有現成的；snowflow_demo（MIT）綁 Babylon 和 WGSL，收它的風吹紋路和受光，用 TSL 改寫。它靠 TAA 壓閃爍，這裡沒有 TAA，改成每一層紋路、每顆閃光小於像素就淡掉。它的雜訊沙丘地形沒搬。
 - 舊水泥（2027-01）：找到的 [tsl-textures](https://github.com/boytchev/tsl-textures)（MIT）的 Concrete 只有表面小坑的法線，沒有水漬、積水、遠處淡出，也不吃濕度；所以自己寫，雜訊用 `ground` 的。不併進 `grime`：那邊座標以窗寬和樓層計、只回傳顏色，併進去用 `grime` 的遊戲都要多下載。
 - 水泥近景（2027-01）：改寫 [GroundsJS](https://github.com/maxliebscher/GroundsJS)（Apache-2.0，commit `8313d356`）的板縫、崩邊、缺角、石子和視差搜尋。不整包引入：它先把一塊約 40 公尺的地烘成圖、把網格壓低，不能無限延伸；node 版還是實驗，沒有手機數據。這裡每個像素照公尺現算，縫用 `concrete` 原本的縫。
+- 土近景（2027-01）：同一個來源的 `tilth`、`rammedEarth`、`crackedClay`。它的乾裂泥片是烘出來的圖加上翹起的網格，散落的石子是模型；這裡泥片每個像素現算，只收得到畫面裡的起伏，整塊掀起來的泥片和石子模型沒有搬。
 
 ## 已經踩過的坑
 
 - 遠山在影子圖以外：只用樹冠自己的朝向打光，背光坡也會整片閃亮，半山腰還有一條橫的明暗線（就是影子圖的盡頭）。樹冠受的光不能比山坡多：`forestCanopy` 的 `hold`（`forest`）。
 - TSL 裡有名字的函式（`setLayout`），同一個著色器出現兩份就編不過：`groundNodes` 同一份 three.js 只做一套，叫幾次都拿到同一套。
+- 牆的舊色拿大塊雜訊去推邊緣，推太多（超過一塊的高度）深色就變成一座座平頂的塔；每塊之間留下全乾的洞，背光面會有一塊塊發藍的亮斑。推三成就好，潮的牆留一層底色（`concrete` 的 `patina.js`）。
 - 水泥地像鋪磁磚：格線等距、筆直、一樣深，板的明暗又在板中間換一次，等於多一組格線。`groundYard` 第四個參數讓遊戲調淡、斷開、加裂縫，明暗改沿著縫換（`ground`）。
 - 批次畫的東西轉個頭整批消失：three.js 只拿第一個的位置判斷在不在鏡頭裡，要關掉這個判斷。
 - 水面只倒映天空顏色，晴天缺少沿波峰移動的日光亮帶：可選 `water.sunGlint`（建立時的參數），不另畫一次場景。
@@ -318,12 +410,17 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - 一格一段的輪胎痕，每一段頭尾的隆起疊在溝裡，變成一顆一顆：接著上一段的那一頭不隆起，已經壓下去的地方也不隆起（`imprint`）。
 - 水漬用一層柔邊雜訊，近看是一坨坨一樣大的圓斑，像迷彩：六種大小疊起來再切一刀，邊緣才會碎；每種大小各轉一個角度，不然看得出格子（`concrete`）。
 - 水漬的座標扭太多、邊線畫太多圈，變成大理石紋：扭動不超過半個斑，邊線兩圈就好（`concrete`）。
+- 水漬一塊一塊還是像迷彩：邊是一條線、每個方向一樣長。`stainEdge` 把邊往兩側散開（染到的面積不變），`stainStretch` 順著一個方向拉長（`concrete`，tin-apocalypse#1375）。
+- 近景開著的縫，走遠了就不見：原本遠處只畫有填料的那幾段。`open` 在同一個地方畫深色的線（`concrete`，tin-apocalypse#1375）。
 - 青苔照高度加大塊雜訊，長成一叢叢灌木：上緣跟著水線走，越靠近水雜訊越小，只留細碎的邊（`concrete`）。
 - 黑水痕拿一層雜訊切門檻、越往下門檻越高：每道都收成尖的，一排像牙齒。改成一道一道的長條，往下只變淡、不變窄；長短和起點用每道自己的亂數（`concrete`）。
 - 細節淡掉之後，遠處比近處亮一階：淡到的是那一層的平均占比，不是 0；測試比遠近的平均亮度（`concrete`）。
 - 板和板的高低差在縫中間直接換，填過的縫上多一條黑線：在縫的寬度裡慢慢換過去（`concreteClose`）。
 - 往視線方向找只內插一次，縫的壁上有一圈圈等高線：找到之後在那一小段裡再夾一次（`concreteClose`）。
 - 低的板整塊積水，走遠又乾掉：板的高低只拿來畫，積水只看縫和崩掉的地方（`concreteClose`）。
+- 乾裂的縫每往視線方向走一步就重找一次最近的泥片，太貴；只記最近兩片，三條縫交會的地方會斷一截。記最近三片，兩兩比距離，走幾公分都對（`soilClose`）。
+- 比例直接拿去比雜訊，給 .25 實際只有 1% 的地：雜訊大多擠在中間，要照它的分布彎一下；測試量 0、.25、.5、.75、1 各佔多少（`soilClose`）。
+- 乾的時候土塊很好看，一濕就整片淹掉、走遠又乾：近景的高低換算成「多低」不能太大，3 公分的坑濕度 .4 以上才開始有水（`soilClose` 的 `drain`）。
 - 雪的風紋離原點幾公里就不見了，近看一片平：方向和寬窄是拿座標去轉、去拉長的，離原點越遠轉動越多，紋路擠到比一個像素還細（tin-apocalypse#1292）。改成把位置往旁邊推幾公尺，推多少跟離原點多遠無關。
 - 雪的閃光照原作的做法，遠一點就一閃一閃：原作靠 TAA 壓。閃光點不可以畫得比一個像素小，變大就照面積變暗，再遠就沒有（`ground` 的 `snowNodes`）。
 - 測試用幾公里的大平面只切兩個三角形，WebGPU 上連純白地面都會微微變動，像是閃爍：地面切細再比，並且拿純白的當對照。
