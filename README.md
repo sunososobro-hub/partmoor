@@ -108,6 +108,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `photo` | 拍照：`composePhoto(畫布, {layers, lines})` 存下剛畫好的那一格，角落放小字；`photoFile`、`savePhoto` 出檔、下載；`createFigure` 一個可以拖、兩指縮放、左右翻的圖層；`sceneTone` 量風景的光 | 自己寫 |
 | `frontcam` | 開前鏡頭：開不了說得出原因；關閉、切到背景、離開頁面、被系統收走都會把鏡頭真的關掉 | 自己寫 |
 | `cutout` | 把人從自己的背景裡即時切出來，全在裝置上；柔邊、不留白邊，跑不動自己降級；叫它之前什麼都不下載 | MediaPipe Selfie Segmentation（Apache-2.0，固定版本、逐檔驗證，不隨附） |
+| `portrait` | 按快門那一張的人像去背：髮絲清楚、邊緣沒有房間的顏色；背景執行緒跑，超時、失敗、省流量、記憶體小都有說法 | MODNet（Apache-2.0）、ONNX Runtime Web（MIT），固定版本、逐檔驗證，不隨附 |
 | `phoneturn` | 轉手機畫面跟著轉：陀螺儀算出左右、上下各轉多少，已平滑 | 自己寫 |
 | `dash` | 角落的儀表板：上緣或下緣、一行可以當按鈕並標按鍵、位置、避開瀏海、手機橫拿自動排成一列、值沒變就不動畫面；有哪幾行、長什麼樣由遊戲決定 | 自己寫 |
 | `share` | 分享和複製：手機開分享選單，電腦複製，舊瀏覽器也行 | 自己寫 |
@@ -131,7 +132,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `concrete` `water` `batch` `shoal` `underwaterview` `cables` `imprint` |
 | [會起伏的海、拍岸的浪](docs/sea.md) | `seawaves` `surf` |
 | [天光、室內燈、雨、煙塵、天氣狀態](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
-| [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` `frontcam` `cutout` `photo` `phoneturn` |
+| [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` `frontcam` `cutout` `portrait` `photo` `phoneturn` |
 | [畫質、預熱、載入](docs/perf.md) | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` `assets` `enter` `behind` |
 | [房間、排行、統計、分享、斷線退單機](docs/net.md) | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` `weather` |
 | [工具與檢查](docs/tools.md) | 手指測試 `tools/fingers.mjs`、線上載入 `loader.js`、共用的 PR 檢查 |
