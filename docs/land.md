@@ -293,6 +293,7 @@ const gravelClose = (place, look = {}) => { const o = { ...GRAVEL, ...look }; re
    - 積水用 `water.js` 的 `poolsOf(TSL)`：配方最後一行 `return poolOver(close, place, o)`，吃 `wetness`、`low` 和 `puddle` `puddleEdge` `puddleColor`，不要另寫算式。
    - 兩三種樣子一塊一塊混：`share.js` 的 `shareOf(TSL)`，`share(要佔幾成, 雜訊)` 回傳 0 到 1；給 .25 就是四分之一的地。
    - `place.cover` 引擎會處理；草、踩痕要不要收平由配方決定。
+   - 一塊一塊的板（路磚、石板）：高低、傾斜、缺角用 `slabs.js` 的 `slabsOf(TSL, groundHash, line, every, { step, corner })`，在配方裡叫一次。`line` 是最近的縫交叉點的編號，`every` 是板的長寬（公尺）；它給最近四塊：`share(p)`（離交叉點 `p` 公尺的地方歸哪塊）、`down(p, w)`（低多少）、`rise(() => w)`（斜多少）、`broken` 和 `fault(a, w, at, more)`（缺的那一角，離斷線幾公尺；角有多大用 `at`、`more` 給，預設是水泥大板的 14 到 43 公分）。`step`、`corner` 寫死 0 就不進著色器。水泥也吃這一份。
 3. **圖不要再做**：全部共用 `createConcreteGrit` 那一張（第 0 層石子：多淡、坡度 x、坡度 y、高；第 1 層四種柔和雜訊）。用不同倍率、轉個角度讀，看起來就不一樣。柔和雜訊四格的平均是 .54 .47 .54 .51，不是 .5。
 4. **名字**：同一個資料夾的檔打包時併成一個，檔案最外層的名字（函式、`const`）不可以跟別的檔重複；有 `setLayout` 的函式名字也一樣，而且照 `groundHash` 存起來只做一份（看 `lumps.js`）。
 5. **不要動到別人**：改 `closeup.js` 之後水泥的著色器文字要逐字一樣，`test/soilclose.mjs` 會比；自己的新功能用選配的欄位加，別的配方不給就不產生程式。
