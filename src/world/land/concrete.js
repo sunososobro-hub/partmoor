@@ -5,6 +5,7 @@
  * close.js     concrete: grains, broken edges, joints that go down
  * share.js     which patches of a ground have which look
  * soil.js      bare earth: trodden, in lumps, dried and cracked
+ * asphalt.js   asphalt: cracks, holes, mends, and what is left of the paint on it
  * gravel.js    loose stones, worn round or broken, and the earth between them where they lie thin (soil.js)
  * field.js     ploughed fields, beds and roads with wheel tracks: the shape bare earth lies in
  * lumps.js     heaps of loose earth, for every ground that has some
@@ -14,7 +15,7 @@
  * sand.js      sand: ripples of the wind, flat by the water
  * woodland.js  the ground of a wood: roots, drifts of litter, leaves
  * grit.js      the one picture all of these take their grains from
- * close.js, closeup.js, soil.js, gravel.js, field.js, lumps.js, plates.js, slabs.js, paving.js, sand.js, woodland.js and grit.js are rewritten from GroundsJS and are under its licence, Apache-2.0 (NOTICE, vendor/groundsjs.LICENSE); the rest is MIT.
+ * close.js, closeup.js, soil.js, gravel.js, field.js, lumps.js, plates.js, slabs.js, paving.js, sand.js, woodland.js, asphalt.js and grit.js are rewritten from GroundsJS and are under its licence, Apache-2.0 (NOTICE, vendor/groundsjs.LICENSE); the rest is MIT.
  * How to add another ground: docs/land.md. Top-level names are shared by all files here, so each of them may be used in one file only. */
 export { CONCRETE } from './concrete/nodes.js';
 export { concreteNodes } from './concrete/nodes.js';
@@ -32,3 +33,5 @@ export { SAND } from './concrete/sand.js';
 export { sandNodes } from './concrete/sand.js';
 export { WOODLAND } from './concrete/woodland.js';
 export { woodlandNodes } from './concrete/woodland.js';
+export { ASPHALT } from './concrete/asphalt.js';
+export { asphaltNodes } from './concrete/asphalt.js';
