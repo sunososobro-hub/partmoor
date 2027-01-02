@@ -55,7 +55,7 @@ export const CONCRETE = {
  *     place   at       vec2: metres along the wall, metres up
  *             pixel, wetness
  *             above    metres above the water, or above the foot of a wall on land (at.y)
- *             below    metres below the upper edge, where streaks begin; left out, they begin anywhere
+ *             below    metres below the upper edge, where most streaks begin (a few begin at the lines of the formwork); left out, they come and go all over
  *     look    what differs from CONCRETE.wall
  *   concreteClose(place, look)         the floor near the camera: grains, joints that go down, broken edges, slabs that lie a little higher or lower. Ask it first,
  *                                      then draw the picture and concreteFloor at the `at` it gives, and hand all of it to concreteFloor as `close`
@@ -212,7 +212,7 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
 
     if (on(o.streak)) {
       // Each is a strip of its own, about as wide at its end as where it begins: it gets weaker downwards, not narrower
-      const size = float(o.streakWidth), long = float(o.streakLength), sway = pair(at.div(vec2(.7, 1.3)).add(3)).toVar(), x = at.x.add(sway.x.mul(size.mul(.2))).toVar(), seen = k => fade(size.mul(k * .3), size.mul(k * .9), pixel);
+      const size = float(o.streakWidth), long = float(o.streakLength).max(.05), sway = pair(at.div(vec2(.7, 1.3)).add(3)).toVar(), x = at.x.add(sway.x.mul(size.mul(.2))).toVar(), seen = k => fade(size.mul(k * .3), size.mul(k * .9), pixel);
       // stretches with none at all, others where they run into one another
       const many = float(o.streakShare).add(pair(vec2(x.div(size.mul(7.3)), 5)).x.mul(1.9)).add(high ? pair(vec2(x.div(size.mul(1.9)), 9)).x.mul(.9).mul(seen(1.9)) : 0).clamp(0, 1).toVar();
       // threads in them: each ends somewhere else, and is darker or paler
@@ -220,18 +220,20 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
       const clean = float(1).toVar(), from = below === undefined ? null : float(below).max(0).toVar();
       /** One to a strip of the wall, every (times streakWidth) wide, if there is one. thin, wide: half of it, in parts of that strip; rate: how many of the strips; dark: the darkest */
       const strips = (seed, every, thin, wide, rate, dark, reach, down, row = float(0)) => {
-        const room = size.mul(every).toVar(), p = x.div(room).toVar(), n = floor(p).toVar(), h = groundHash(vec2(n, row.add(seed))).toVar(), g = groundHash(vec2(n, row.add(seed + 41))).toVar();
-        const more = k => fract(h.mul(k)).toVar(), other = k => fract(g.mul(k)).toVar(), size2 = more(157.31), half = mix(thin, wide, size2.mul(size2)).mul(sway.y.mul(.5).add(1)).toVar(), soft = half.max(pixel.div(room).mul(.8)).toVar();
-        const off = p.sub(n).sub(.5).sub(g.sub(.5).mul(half.mul(2).oneMinus().max(0))).abs().div(soft), across = smoothstep(.15, 1, off).oneMinus().mul(half.div(soft));
-        let along, usual = float(.55);
-        if (from) {
-          const far = other(157.31), late = other(311.7).greaterThan(.7).toVar(), t = down.sub(select(late, other(71.3).mul(reach).mul(.25), 0)).toVar(), run = t.div(reach.mul(mix(.24, 1.3, far.mul(far.add(.5)).div(1.5)))).add(grain.y.mul(.5)).toVar();
-          along = smoothstep(reach.mul(-.03), reach.mul(select(late, .16, .06)), t).mul(smoothstep(.1, 1, run).oneMinus()); usual = smoothstep(0, 1, down.div(reach)).oneMinus();
-        } else along = smoothstep(-.12, .2, pair(vec2(n.mul(3.7).add(seed), at.y.div(reach.mul(.55)))).x.add(grain.y.mul(.3)));
-        const here = smoothstep(0, .25, many.mul(rate).sub(h)).mul(more(61.7).mul(.5).add(.5)).mul(dark);
+        const room = size.mul(every).toVar(), p = x.div(room).toVar(), n = floor(p).toVar(), h = groundHash(vec2(n, row.add(seed))).toVar(), often = many.mul(rate).toVar(), blurred = smoothstep(.3, .8, pixel.div(room)).toVar();
+        If(h.lessThan(often).and(blurred.lessThan(1)), () => {
+          const g = groundHash(vec2(n, row.add(seed + 41))).toVar(), more = k => fract(h.mul(k)).toVar(), other = k => fract(g.mul(k)).toVar(), big = more(157.31);
+          const half = mix(thin, wide, big.mul(big)).mul(sway.y.mul(.5).add(1)).toVar(), soft = half.max(pixel.div(room).mul(.8)).toVar(), off = p.sub(n).sub(.5).sub(g.sub(.5).mul(half.mul(2).oneMinus().max(0))).abs().div(soft);
+          const across = smoothstep(.15, 1, off).oneMinus().mul(half.div(soft)); let along;
+          if (from) {
+            const far = other(157.31), late = other(311.7).greaterThan(.7).toVar(), t = down.sub(select(late, other(71.3).mul(reach).mul(.2), 0)).toVar(), run = t.div(reach.mul(mix(.24, 1.3, far.mul(far.add(.5)).div(1.5)))).add(grain.y.mul(.5)).toVar();
+            along = smoothstep(reach.mul(-.03), reach.mul(select(late, .16, .06)), t).mul(smoothstep(.1, 1, run).oneMinus()).mul(select(late, .75, 1));
+          } else along = smoothstep(-.12, .2, pair(vec2(n.mul(3.7).add(seed), at.y.div(reach.mul(.55)))).x.add(grain.y.mul(.3)));
+          const here = smoothstep(0, .25, often.sub(h)).mul(more(61.7).mul(.5).add(.5)).mul(dark);
+          clean.mulAssign(across.mul(along).mul(here).mul(grain.x.add(blotch).mul(1.1).add(1)).clamp(0, 1).mul(blurred.oneMinus()).oneMinus());
+        });
         // too narrow to tell apart: as dark as all of them together
-        const all = many.mul(rate).mul(dark * .5 * (thin + (wide - thin) / 3)).mul(usual);
-        clean.mulAssign(mix(across.mul(along).mul(here).mul(grain.x.add(blotch).mul(1.1).add(1)).clamp(0, 1), all, smoothstep(.3, .8, pixel.div(room))).oneMinus());
+        clean.mulAssign(often.mul(dark * .5 * (thin + (wide - thin) / 3)).mul(from ? smoothstep(0, 1, down.div(reach)).oneMinus() : .55).mul(blurred).oneMinus());
       };
       // from the upper edge, some from a little below it; where nobody said where that is, they come and go
       strips(101, 1.7, .16, .5, .8, .9, long, from); strips(211, .6, .14, .4, 1, 1, long, from); if (high) strips(307, .29, .16, .42, .95, .9, long, from);
