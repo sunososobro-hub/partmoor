@@ -181,7 +181,7 @@ home.update({ actions });                           // 遊戲狀態變了（例�
 - `image` 可以給好幾個網址，前面的載不到就換下一個（例如先遠端、再隨站那份）。
 - 標題要自己畫（例如 `titlesign`）：`title: { node: 'title' }`，再往 `home.slot('title')` 放。
 - 鍵盤、分組的規則同上面的模式清單；遊戲自己攔鍵盤就給 `keyboard: false`，叫 `home.key(event)`。
-- 範例 `demo/homepage.html`。
+- 範例 `demo/homepage.html`；換圖的樣子 `demo/homepage-background.jpg`（電腦、橫拿、直拿）。
 
 ## 手機開車面板
 
