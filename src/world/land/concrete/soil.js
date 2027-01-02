@@ -9,16 +9,17 @@ import { closeUp } from './closeup.js';
 import { pairOf } from './seams.js';
 import { standing } from './water.js';
 
-/** SOIL: somewhere to start from, see soilNodes. Metres. A share or strength of plain 0 (clods, cracked, packed, grain, grass, pressed) is not in the shader */
+/** SOIL: somewhere to start from, see soilNodes. Metres. A share or strength of plain 0 (clods, cracked, packed, craze, grain) is not in the shader */
 export const SOIL = {
   quality: 'high',                                          // 'low' (phones): no search along the line of sight, no shade, slopes straight from the picture
-  turn: 0, fade: [.006, .024], grainSize: .5,               // as in CONCRETE.close
+  turn: 0, fade: [.006, .034], grainSize: .5,               // as in CONCRETE.close
   packed: 1,                                                // trodden earth: how strong its thin flakes and stones are. It lies wherever the other two do not
   clods: 0, cracked: 0,                                     // what share of the ground is loose lumps, what share has dried and cracked, 0..1. Together no more than 1
   patch: 1.7,                                               // so wide are the patches one look takes from another
   clodSize: .12, clodDepth: .034, clodColor: [.52, .47, .43],   // the largest lumps; from their tops down to the bottom; what the damp earth between them looks like
-  plate: .25, crackWidth: .005, crackDepth: .016, curl: .005, crackColor: [.36, .31, .27],   // one dried plate; half a crack at its widest; how far the rims have curled up
-  flake: .0025,                                             // how thick the trodden skin is that comes off
+  plate: .25, crackWidth: .006, crackDepth: .016, curl: .007, crackColor: [.36, .31, .27],   // one dried plate; half a crack at its widest; how far the rims have curled up
+  flake: .003, skinColor: [1.14, 1.13, 1.11], bareColor: [.82, .78, .74],   // how thick the trodden skin is that comes off; the skin, and what is under it
+  craze: .7,                                                // hair cracks in the trodden skin, here and there
   grain: 1, stones: .35, stoneColor: [1.28, 1.25, 1.2],     // crumbs and stones; about what share of the stones shows
   calm: .8,                                                 // how much of the relief grass takes away where it is thick
   drain: 22, shade: .75,                                    // as in CONCRETE.close
@@ -82,8 +83,8 @@ export function soilNodes(TSL, { groundHash }) {
   };
 
   const soilClose = (place, look = {}) => {
-    const o = { ...SOIL, ...look }, { grass, pressed, wetness, low } = place, lumpy = on(o.clods), cracks = on(o.cracked), trodden = on(o.packed), grains = on(o.grain);
-    const close = ground(place, o, ({ at, run, pixel, back, turn, size, read, high }) => {
+    const o = { ...SOIL, ...look }, { grass, pressed, wetness, low } = place, lumpy = on(o.clods), cracks = on(o.cracked), trodden = on(o.packed), crazed = on(o.craze), grains = on(o.grain);
+    const close = ground(place, o, ({ at, run, pixel, along, back, turn, size, read, high }) => {
       // who has the ground here: patches with soft rims, as much of them as was asked for
       let hold = float(1); if (on(grass)) hold = hold.mul(float(grass).clamp(0, 1).mul(o.calm).oneMinus()); if (on(pressed)) hold = hold.mul(float(pressed).clamp(0, 1).mul(.9).oneMinus());
       hold = hold.toVar();
@@ -91,53 +92,76 @@ export function soilNodes(TSL, { groundHash }) {
       const share = (much, n) => smoothstep(-.12, .12, n.add(float(much).sub(.5).mul(1.7)));
       const loose = lumpy ? share(o.clods, patch.x).toVar() : float(0), dry = cracks ? share(o.cracked, patch.y).mul(loose.oneMinus()).toVar() : float(0), firm = loose.add(dry).oneMinus().clamp(0, 1).toVar();
 
-      const uv = at.div(size).toVar(), broad = read(1, uv, .31, .8, .6).toVar(), blur = pixel.mul(.5).toVar();
-      const clod = float(o.clodSize), clodDepth = float(o.clodDepth), crackDepth = float(o.crackDepth), curl = float(o.curl);
-      // plates do not end in straight lines: bent in the large here, frayed in the small below
-      let cut = null, split = null; const wide = float(0).toVar(), dust = float(0).toVar();
+      const uv = at.div(size).toVar(), broad = read(1, uv, .31, .8, .6).toVar(), blur = pixel.mul(.5).toVar(), none = float(0);
+      const clod = float(o.clodSize), clodDepth = float(o.clodDepth), crackDepth = float(o.crackDepth), curl = float(o.curl), bend = lumpy || cracks || crazed ? pair(run.div(.38).add(17)).toVar() : null;
+      // plates do not end in straight lines: bent in the large here, frayed in the small below. A second, finer net of cracks in the driest of them; hair cracks in trodden earth
+      let cut = null, split = null, craze = null; const wide = float(0).toVar(), dust = float(0).toVar(), fine = float(0).toVar();
       if (cracks) {
-        const bend = pair(run.div(.38).add(17)).mul(.1).toVar(); cut = plates(run.add(bend).div(o.plate));
-        wide.assign(smoothstep(-.3, .35, pair(run.div(.3).add(37)).x).mul(.85).add(.15).mul(o.crackWidth)); dust.assign(smoothstep(.45, .7, broad.y).mul(.7));
-        if (high) split = plates(run.add(bend.yx.mul(.7)).div(float(o.plate).mul(.44)).add(91));
+        cut = plates(run.add(bend.mul(.13)).div(o.plate));
+        wide.assign(smoothstep(-.34, .36, pair(run.div(.3).add(37)).x).mul(.88).add(.12).mul(o.crackWidth)); dust.assign(smoothstep(.45, .7, broad.y).mul(.7));
       }
-      const below = q => {
-        const there = uv.add(back(q).div(size)).toVar(), p = run.add(q).toVar(), n = read(1, there, 1).toVar(), down = float(0).toVar(), heap = float(1).toVar(), open = float(0).toVar(), rim = float(0).toVar(), tone = float(.5).toVar(), skin = float(0).toVar();
-        const small = read(0, there, .9, .6, .8).toVar();
+      if (high && (cracks || crazed)) {
+        // one net for both: they are never in the same place
+        const s = float(o.plate).mul(.42).toVar(), net = plates(run.add(bend.yx.mul(.09)).div(s).add(91)); split = q => net(q.div(s)).edge.mul(s);
+        if (cracks) fine.assign(smoothstep(.02, .3, patch.x.add(broad.z.sub(.5))).mul(dry).mul(.0024)); if (crazed) fine.addAssign(smoothstep(.43, .6, broad.w.mul(.7).add(broad.z.mul(.35))).mul(firm).mul(o.craze).mul(.0017));
+      }
+      const gap = (e, w) => smoothstep(w.mul(.3).sub(blur), w.add(blur).add(.0008), e).oneMinus();
+      const peeled = n => smoothstep(.44, .56, n).mul(o.packed);
+      // the cheap one: the large lumps, and how steep they are, out of the same picture
+      const plain = () => {
+        const down = float(0).toVar(), rise = vec2(0).toVar(), open = float(0).toVar(), rim = float(0).toVar(), tone = float(.5).toVar(), heap = float(1).toVar(), skin = trodden ? peeled(broad.x).toVar() : none;
         if (lumpy) {
-          const bent = p.add(n.xy.sub(.5).mul(.045)).add(n.zw.sub(.5).mul(.012)).div(clod).toVar();
-          heap.assign(lumps(bent).mul(.8).add(lumps(bent.yx.mul(2.55).add(41)).mul(.7 / 2.55)).mul(clod).add(small.w.mul(.0065)).div(clodDepth).clamp(0, 1)); down.addAssign(heap.oneMinus().mul(clodDepth).mul(loose));
+          const bent = run.add(bend.mul(.1)).add(broad.xy.sub(.5).mul(.06)).toVar(), up = p => lumps(p.div(clod)).mul(.8).mul(clod).add(lumps(p.yx.div(clod).mul(2.55).add(41)).mul(.7 / 2.55).mul(clod)), e = pixel.mul(.6).max(.003).toVar();
+          const h = up(bent).toVar(); rise.addAssign(vec2(up(bent.add(vec2(e, 0))).sub(h), up(bent.add(vec2(0, e))).sub(h)).div(e).mul(loose)); rise.mulAssign(float(1.1).div(rise.length().max(1e-4)).min(1));
+          heap.assign(h.div(clodDepth).add(.08).clamp(0, 1)); down.addAssign(heap.oneMinus().mul(clodDepth).mul(loose));
         }
         if (cracks) {
-          const ragged = n.y.sub(.5).mul(.006).add(small.x.sub(.4).mul(.002)), plate = cut(q.div(o.plate)), edge = plate.edge.mul(o.plate).add(ragged).max(0).toVar(); tone.assign(plate.number);
-          const gap = (e, w) => smoothstep(w.mul(.3).sub(blur), w.add(blur).add(.0008), e).oneMinus(); open.assign(gap(edge, wide));
-          if (split) { const s = float(o.plate).mul(.44), e = split(q.div(s)).edge.mul(s).add(ragged), w = smoothstep(.02, .3, patch.x.add(broad.z.sub(.5))).mul(smoothstep(.0, .05, edge)).mul(.0022); open.assign(open.max(gap(e, w).mul(smoothstep(.0004, .0016, w)))); }
-          rim.assign(smoothstep(.045, .006, edge).mul(tone.mul(tone).mul(.8).add(.2)));
-          down.addAssign(rim.mul(open.oneMinus()).oneMinus().mul(curl).add(open.mul(crackDepth).mul(dust.oneMinus())).mul(dry));
+          const plate = cut(broad.xz.sub(.5).mul(.2)), edge = plate.edge.mul(o.plate).add(broad.w.sub(.5).mul(.006)).max(0).toVar(); tone.assign(plate.number); open.assign(gap(edge, wide).mul(dry)); rim.assign(smoothstep(.045, .006, edge).mul(tone));
+          down.addAssign(open.mul(crackDepth).mul(dust.oneMinus()));
         }
+        return { down: down.mul(hold), rise: rise.mul(hold), n: broad, heap, open, rim, tone, skin };
+      };
+      const below = high ? q => {
+        const there = uv.add(back(q).div(size)).toVar(), p = run.add(q).toVar(), n = read(1, there, 1).toVar(), down = float(0).toVar(), heap = float(1).toVar(), open = float(0).toVar(), rim = float(0).toVar(), tone = float(.5).toVar(), skin = float(0).toVar();
+        const small = lumpy || cracks ? read(0, there, .9, .6, .8).toVar() : null;
+        if (lumpy) {
+          const bent = p.add(bend.mul(.1)).add(n.xy.sub(.5).mul(.06)).add(n.zw.sub(.5).mul(.012)).div(clod).toVar();
+          heap.assign(lumps(bent).mul(.8).add(lumps(bent.yx.mul(2.55).add(41)).mul(.7 / 2.55)).mul(clod).add(small.w.mul(.0065)).div(clodDepth).clamp(0, 1)); down.addAssign(heap.oneMinus().mul(clodDepth).mul(loose));
+        }
+        const frayed = q.add(n.xz.sub(.5).mul(.035)).toVar();
+        if (cracks) {
+          const plate = cut(frayed.div(o.plate)), edge = plate.edge.mul(o.plate).add(small.x.sub(.4).mul(.004)).max(0).toVar(); tone.assign(plate.number); open.assign(gap(edge, wide).mul(dry));
+          rim.assign(smoothstep(.05, .006, edge).mul(tone.mul(tone).mul(.85).add(.15)));
+          down.addAssign(rim.mul(open.oneMinus()).oneMinus().mul(curl).mul(dry).add(open.mul(crackDepth).mul(dust.oneMinus())));
+        }
+        if (split) { const hair = gap(split(frayed), fine).mul(smoothstep(.0002, .0012, fine)).toVar(); open.assign(open.max(hair)); down.addAssign(hair.mul(.0035)); }
         if (trodden) {
           // the skin feet have pressed firm comes off in thin flakes
-          skin.assign(smoothstep(.44, .56, broad.x.mul(.55).add(n.x.mul(.33)).add(n.w.mul(.17))).mul(o.packed)); down.addAssign(skin.mul(o.flake).mul(firm));
+          skin.assign(peeled(broad.x.mul(.55).add(n.x.mul(.33)).add(n.w.mul(.17)))); down.addAssign(skin.mul(o.flake).mul(firm));
         }
-        return { down: down.mul(hold), n, small, heap, open, rim, tone, skin };
-      };
-      let deepest = float(0); if (lumpy) deepest = deepest.max(clodDepth.mul(loose)); if (cracks) deepest = deepest.max(crackDepth.add(curl).mul(dry)); if (trodden) deepest = deepest.add(float(o.flake).mul(o.packed));
+        return { down: down.mul(hold), n, heap, open, rim, tone, skin };
+      } : plain;
+      let deepest = float(0); if (lumpy) deepest = deepest.max(clodDepth.mul(loose)); if (cracks) deepest = deepest.max(crackDepth.add(curl).mul(dry)); if (trodden) deepest = deepest.add(float(o.flake).mul(o.packed)); if (split) deepest = deepest.add(.0035);
       return {
         below, deepest: deepest.mul(hold), shadeDepth: deepest.mul(hold).max(.002).toVar(),
         paint({ moved, here, deep, color, slope, roughness }) {
-          const { n, small, heap, open, rim, tone, skin } = here, p = uv.add(moved.div(size)).toVar(), strong = hold.mul(.6).add(.4);
+          const { n, heap, open, rim, tone, skin } = here, p = uv.add(moved.div(size)).toVar(), strong = hold.mul(.6).add(.4);
           if (lumpy) {
             // dry and pale on top, damp and dark below
             const up = smoothstep(.1, .8, heap.add(broad.y.sub(.5).mul(.5))); color.mulAssign(mix(one, mix(three(o.clodColor), vec3(1.2), up), loose.mul(strong)));
           }
           if (cracks) {
-            const plain = tone.mul(.3).add(.86).add(rim.mul(.16)); color.mulAssign(mix(one, mix(vec3(plain), three(o.crackColor), open.mul(dust.mul(.6).oneMinus())), dry.mul(strong)));
+            const clay = tone.mul(.3).add(.86).add(rim.mul(.16)); color.mulAssign(mix(one, vec3(clay), dry.mul(strong)));
           }
-          if (trodden) color.mulAssign(mix(1, mix(1.08, .86, skin), firm.mul(strong)));
+          if (trodden) color.mulAssign(mix(one, mix(three(o.skinColor), three(o.bareColor), skin), firm.mul(strong)));
+          if (cracks || split) color.mulAssign(mix(one, three(o.crackColor), open.mul(dust.mul(.6).oneMinus()).mul(strong)));
           if (grains) {
             const bare = firm.mul(skin.mul(.6).add(.3)).add(loose.mul(.35)).add(dry.mul(.12)).mul(o.stones).mul(2).toVar(), stone = read(0, p, 1).toVar(), shown = smoothstep(.1, .3, stone.w).mul(smoothstep(.62, .5, stone.x.mul(.3).add(n.z).sub(bare.mul(.5)))).mul(bare.min(1)).toVar();
             color.mulAssign(mix(one, three(o.stoneColor).mul(mix(.55, 1.3, smoothstep(.19, .79, stone.x))), shown.mul(o.grain).min(1)));
             const bump = stone.yz.sub(.5).mul(1.2).mul(shown).toVar();
             if (high) { const sand = read(0, p, 3.3, .38, .925).toVar(); bump.addAssign(turn(sand.yz.sub(.5), .38, -.925).mul(.6)); color.mulAssign(sand.x.sub(.385).mul(.9).mul(o.grain).add(1)); }
+            // no sand there: the lumps take their crumbs from the stones
+            else if (lumpy) { bump.addAssign(stone.yz.sub(.5).mul(loose).mul(1.1)); color.mulAssign(stone.w.sub(.35).mul(loose).mul(.7).add(1)); }
             slope.addAssign(bump.mul(o.grain)); roughness.addAssign(shown.mul(-.12).mul(o.grain));
           }
           return { open, low: deep };

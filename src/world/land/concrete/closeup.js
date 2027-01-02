@@ -13,6 +13,7 @@
  *           water, a metre lower counts for so much of `wetness`; quality: 'low' has no search and no shade
  *   recipe  (spot) => the ground at this pixel, asked once, inside the If() that leaves out what is far away. Of it:
  *     below(q)   metres below the highest the ground gets, `q` metres from the pixel (along and across `turn`), as `down`; whatever else it gives comes back in `here`.
+ *                May give `rise` (vec2, along `turn`) as well, if the picture says how steep it is: then it is not asked three times to find out, and there is no shade (for 'low').
  *                It is put into the shader six times and runs up to 14 times a pixel: keep what does not change within a few centimetres out of it
  *     deepest    the most `down` can be: how far the search goes. shadeDepth: how deep the sun's shade is looked for
  *     close      optional: only here is it searched. flat(q, down): then, where nothing is searched, say where the line of sight meets the ground. rise(q, rise): adds to the slope there
@@ -53,7 +54,7 @@ export function closeUp(TSL) {
         }, () => ground.flat?.(q, down));
       }
       const here = below(q), rise = vec2(0).toVar(), deep = here.down.toVar(), e = pixel.mul(.6).max(.0012).toVar();
-      where(() => {
+      if (here.rise) rise.assign(here.rise); else where(() => {
         rise.assign(vec2(deep.sub(below(q.add(vec2(e, 0))).down), deep.sub(below(q.add(vec2(0, e))).down)).div(e)); rise.mulAssign(float(1.1).div(rise.length().max(1e-4)).min(1));
         if (high && sun !== undefined) {
           const l = vec3(sun).toVar(), to = along(l.xz).div(l.y.max(.2)).toVar(), hides = float(0).toVar();
