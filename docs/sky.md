@@ -23,6 +23,45 @@ day.apply(el, dir); shadow(); Partmoor.scaleLight({ renderer, sun, hemi }, { exp
 
 範例和模型庫、批次寫在同一段：[perf.md 的「模型、批次、室內燈光」](perf.md#模型批次室內燈光)。
 
+## 室內金屬和地板的倒影（`indoor`，WebGPU）
+
+拉絲不鏽鋼牆有拉長、霧霧的倒影和使用痕跡，地板有淡淡倒影，不每格重畫房間。房間從一個點**只拍一次**，存成小張立方圖；每個像素從自己的位置往房間的牆上找，所以燈、門的倒影在對的地方。要 three.js r183 以上（r183、r186、r188 跑過）、`WebGPURenderer`，含它的 WebGL 2。窗玻璃、車漆不在這裡。
+
+```js
+const probe = createRoomProbe(THREE, renderer, { min: [-2.2, 0, -4.5], max: [2.2, 2.8, 4.5], size: 手機 ? 128 : 256 });   // 房間的兩個角，公尺，牆要對齊座標軸
+const picture = createWearPicture(THREE, { size: 手機 ? 256 : 512 });                                                       // 刮痕、手印、微凹：整款遊戲一張，載入時現算
+probe.capture(scene, { instead: [[steelWall, greyMaterial], [mirror, null]] });                                              // 場景擺好後叫一次；會倒映的東西要換掉或藏起來
+const { brushedSteel, floorSheen } = indoorReflectNodes(TSL), quality = 手機 ? 'low' : 'high';
+Object.assign(steel, brushedSteel({ probe, picture, grain: 'level' }, { quality, lights: 0 }));                             // steel、floor：MeshStandardNodeMaterial
+Object.assign(floor, floorSheen({ probe, picture, gloss: 1 }, { quality }));                                                // 只加倒影，地板原本的樣子不動
+```
+
+- **不開等於原樣**：`quality: 'off'`、`strength: 0`、沒有 `probe` 都回 `{}`，著色器逐字相同。three.js 做不到時 `createRoomProbe` 提醒並回 `null`。
+- **`grain`**：拉絲的方向。`'level'` 橫的（倒影上下拉長）、`'up'` 直的（左右拉長，電梯門常見），或自己給方向。
+- **`lights`**：真的燈照在鋼上多亮。燈已經拍進房間就給 0，不然同一盞燈出現兩次；手電筒、槍火要照得到就留著。
+- **`place`**：會動的（電梯門）、圓的（柱子）要自己給 `vec2` 公尺座標，不然刮痕會在表面上滑。
+- **接別的零件**：`color` 可以乘 `grime` 的 `wallGrime`，也可以乘板縫；地板的 `gloss` 給磚縫 0、髒的地方小一點。
+- **數字**都在 `INDOOR_REFLECT`，用名字蓋過，除了 `quality`、`taps` 都可以是節點，執行中能調：`haze` 霧、`spread` 拉多長、`wear`（再乘 `scratch` `smear` `dent`）磨損、`foot` 牆腳和 `hand` 手摸得到的高度多一點、地板 `facing`／`grazing` 正看和斜看各反射多少。
+- 只想自己查一次房間：`roomLook(probe, { position, direction, cone })`。
+- **限制**：倒影是拍的那一刻，走動的人不會出現；門開了、燈換了再叫一次 `capture`。一間房一個 `probe`，長走廊分幾個。房間中間的家具會被當成貼在牆上，糊糊的看不出來，調得很清楚就會看出來。
+
+### 成本
+
+- 不多畫東西；`capture` 那一次把場景畫六遍。顯示記憶體：立方圖 128 約 1 MB、256 約 4.2 MB，磨損圖 512 約 1.4 MB、256 約 .35 MB。示範場景兩樣一起準備約 .2 秒（這台機器）。
+- 每像素讀圖：鋼 `high` 9 次、`low` 5 次；地板 4 次、2 次。
+- 每格毫秒（**軟體繪圖，只能互相比；真手機、真顯示卡未實測**），關／`high`／`low`：
+
+| | 走廊 | 鋼牆占大半畫面 |
+|---|---|---|
+| WebGL 2 1000×600 | 55／99／85 | 53／133／97 |
+| WebGL 2 390×844 | 35／55／50 | 32／68／51 |
+| WebGL 2 844×390 | 33／65／47 | 35／82／63 |
+| WebGPU 1000×600 | 201／388／293 | 178／527／356 |
+| WebGPU 390×844 | 112／200／155 | 98／266／187 |
+| WebGPU 844×390 | 108／212／160 | 106／291／201 |
+
+同機位，左關右開（「關」是原本的 `roomReflection`）：![室內倒影](../demo/indoor-reflect-compare.jpg) 手機直拿、橫拿（`low`）：![手機](../demo/indoor-reflect-phone.jpg) 示範頁 `demo/indoor-reflect.html`。
+
 ## 煙塵、雨
 
 ```js
@@ -104,7 +143,12 @@ light.apply({ toSun, ground, clouds, rain, overcast });
 
 - **天氣狀態自己寫**，想法來自 [AllWeatherJS](https://github.com/maxliebscher/AllWeatherJS)（MIT）：表面各自的乾濕、天氣種類表。不整包用：天空、體積雲、聲音跟 `outdoor`、`sound` 重複；它的乾濕跟每格時間長短有關，閃電落在每個觀察者四周，多人對不上；風向是「往哪去」。
 
+- **室內倒影擴充 `indoor`，不另開零件**：`roomReflection` 是假房間，倒影對不到真的燈和門；`grime` 是乘上去的顏色，直接接進來；`concrete`、`detail` 不含反射。three.js 的 `ReflectorNode` 每格重畫場景，`anisotropy` 材質只拉長燈的亮點、不看房間真正的位置，所以倒影自己寫。
+
 ## 已經踩過的坑
+
+- TSL 的 `select` 給三個分量的條件，three.js r183 會三個一起決定，倒影跑到別面牆：改用 `step` 加 `mix`（`indoor`）。
+- three.js r183 的 `CubeCamera.update` 把模糊的幾層留到最後一面才做，結果沒有做出來：自己畫六面（`indoor`）。
 
 - 雨的顏色在 `WebGPURenderer` 會跟整個畫面一起過曝光和色調：白天剛好的灰，夜裡會發亮，所以 `uniforms.uColor` 要跟著天色調暗（`rain`）。
 - 乾濕、閃電每格照 `dt` 算，60 和 120 Hz 結果就不同，閃電更是每台都不一樣：`weatherstate` 固定每 0.25 秒算一步，畫面在兩步之間取值。

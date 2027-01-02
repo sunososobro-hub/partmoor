@@ -32,7 +32,7 @@
     "homepage": "HOME_PAGE_DEFAULTS createHomePage homeModes homePicture",
     "horde": "createHorde rowsAt",
     "imprint": "IMPRINT_QUALITY IMPRINT_SURFACES createImprint",
-    "indoor": "createLampLight roomReflection",
+    "indoor": "INDOOR_REFLECT createLampLight createRoomProbe createWearPicture indoorReflectNodes roomReflection",
     "input": "INPUT_DEFAULTS createInput stickVector",
     "interact": "pickInteraction",
     "keepshaders": "KEEPSHADERS_DEFAULTS SPREADSHADERS_DEFAULTS buildShadersBeside keepShaders spreadShaders",
