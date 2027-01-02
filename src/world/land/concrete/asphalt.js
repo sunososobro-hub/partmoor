@@ -18,11 +18,11 @@ export const ASPHALT = {
   lane: 3, wheel: .78,                                      // how wide a lane is; how far from its middle the wheels run. Only where `road` is given
   grain: 1, stoneColor: [1.24, 1.22, 1.18], binderColor: [.88, .88, .9], polish: .6,   // the stones, what holds them, how much of them wheels have ground off
   cracked: .22, patch: 2.1,                                 // what share of the ground is a net of cracks, and how wide such a place is
-  plate: .13, crackWidth: .0042, crackDepth: .012, sink: .009, crackColor: [.34, .32, .31], dustColor: [1.15, 1.06, .94],   // one piece; half a crack at its widest; how far a piece may sink; the crack, and the pale dust by it
+  plate: .15, crackWidth: .0042, crackDepth: .012, sink: .009, crackColor: [.34, .32, .31], dustColor: [1.15, 1.06, .94],   // one piece; half a crack at its widest; how far a piece may sink; the crack, and the pale dust by it
   fine: .8,                                                 // finer cracks in the worst of it
-  holes: .16, holeEvery: 3.4, holeSize: .42, holeDepth: .05, holeColor: [1.2, 1.09, .95],   // in what share of its cells there is a hole; a cell; the widest, half across; the deepest; the stones of the bed under it
+  holes: .16, holeEvery: 3.4, holeSize: .42, holeDepth: .05, holeColor: [1.08, 1, .9],   // in what share of its cells there is a hole; a cell; the widest, half across; the deepest; the stones of the bed under it
   mends: .2, mendEvery: 7, mendStep: .006, mendColor: [.7, .7, .72], seal: .016, sealColor: [.42, .42, .43],   // as holes: pieces that were cut out and laid again; how much higher or lower they lie; the tar round them, half as wide
-  flakes: .5,                                               // how much of the paint has come off the stones beside the cracks
+  flakes: .35,                                              // how much of the paint has come off the stones beside the cracks
   far: [.05, .16],                                          // holes and mends are still seen from further off, as a tint: gone between these sizes of a pixel
   drain: 15, shade: .75,                                    // as in CONCRETE.close
   puddle: 1, puddleEdge: .1, puddleColor: [.72, .7, .67], waterRoughness: .07, sealRoughness: -.35,
@@ -113,8 +113,8 @@ export function asphaltNodes(TSL, { groundHash }) {
       const plain = () => {
         const down = float(level).toVar(), rise = vec2(0).toVar(), open = float(0).toVar(), tone = float(.5).toVar(), d = pit.add(broad.x.sub(.54).mul(.1)).add(broad.w.sub(.51).mul(.05)).toVar(), inside = float(0).toVar(), seal = float(0).toVar(), lip = float(0).toVar();
         if (mends) { inside.assign(mended(border, blur.add(.003))); down.assign(mix(level, lies, inside)); seal.assign(smoothstep(0, float(o.seal).add(blur), border.abs()).oneMinus()); }
-        if (cracks) If(tired.greaterThan(0), () => { const piece = plateHere(along.add(bend.mul(.07)).div(o.plate)); tone.assign(piece.number); open.assign(gap(piece.edge.mul(o.plate).toVar(), crackHalf).mul(some)); down.addAssign(open.mul(crackDepth).add(tone.mul(tone).mul(crumb).mul(tired))); });
-        if (pits) If(d.lessThan(.03), () => { const b = bowl(d).toVar(); rise.assign(off(mid.mul(tall).mul(tall)).normalize().mul(b.sub(bowl(d.add(.012))).div(.012)).mul(.8)); rise.mulAssign(float(1.1).div(rise.length().max(1e-4)).min(1)); down.assign(mix(down, down.mul(.3), smoothstep(.0, -.02, d)).add(b)); open.mulAssign(smoothstep(-.02, 0, d)); });
+        if (cracks) If(tired.greaterThan(0), () => { const piece = plateHere(along.add(bend.mul(.07)).add(broad.zy.sub(.5).mul(.09)).add(broad.xw.sub(.5).mul(.035)).div(o.plate)); tone.assign(piece.number); open.assign(gap(piece.edge.mul(o.plate).toVar(), crackHalf).mul(some)); down.addAssign(open.mul(crackDepth).add(tone.mul(tone).mul(crumb).mul(tired))); });
+        if (pits) If(d.lessThan(.03), () => { const b = bowl(d).toVar(); rise.assign(off(mid.mul(tall).mul(tall)).normalize().mul(b.sub(bowl(d.add(.012))).div(.012)).mul(.6)); rise.mulAssign(float(1.1).div(rise.length().max(1e-4)).min(1)); down.assign(mix(down, down.mul(.3), smoothstep(.0, -.02, d)).add(b)); open.mulAssign(smoothstep(-.02, 0, d)); });
         if (pits) lip.assign(smoothstep(.006, -.022, d));
         return { down, rise, n: broad, open, tone, seal, inside, lip, d, rim: none };
       };
@@ -171,9 +171,10 @@ export function asphaltNodes(TSL, { groundHash }) {
             if (!cut) { color.mulAssign(mix(one, mix(vec3(1.06), three(o.mendColor), smoothstep(.25, .75, fresh)), inside)); color.assign(mix(color, three(o.sealColor), seal.mul(.85).mul(lip.oneMinus()))); }
             roughness.addAssign(seal.mul(o.sealRoughness));
           }
-          const bare = smoothstep(.45, .85, stone.x.mul(.45).add(broad.x.mul(.4)).add(rim.mul(.7)).add(.1)).mul(o.flakes);
+          // paint comes off in flakes with sharp edges, first beside the cracks and where wheels run
+          const chips = high ? read(1, p, 2.7, .6, -.8).toVar() : broad, bare = smoothstep(.0, .05, chips.x.mul(.5).add(chips.z.mul(.28)).add(stone.x.mul(.16)).add(rim.mul(.16)).add(track.mul(.05)).add(float(o.flakes).mul(.3)).sub(.72)).mul(on(o.flakes) ? 1 : 0);
           kept.assign(open.mul(1.3).min(1).oneMinus().mul(smoothstep(.01, -.01, d).oneMinus()).mul(bare.oneMinus()));
-          return { open: open.max(lip.mul(.4)), low: deep.sub(level).max(0).add(open.mul(.012)) };
+          return { open: open.max(lip.mul(.4)), low: deep.sub(level).max(0).add(open.mul(high ? .012 : 0)) };
         },
       };
     });
@@ -188,7 +189,7 @@ export function asphaltNodes(TSL, { groundHash }) {
     if (on(wetness) && on(o.puddle)) {
       const lowest = (low === undefined ? float(close.low) : float(low).clamp(0, 1).mul(close.near).add(close.low).min(1)).toVar();
       const { water, hem } = pond({ full: float(wetness).clamp(0, 1).toVar(), lowest, edge: float(o.puddleEdge), much: o.puddle });
-      under.assign(water); close.color.mulAssign(mix(one, three(o.puddleColor), under.mul(.55).add(hem.mul(.45)))); close.slope.mulAssign(under.oneMinus());
+      under.assign(water); close.color.mulAssign(mix(one, three(o.puddleColor), under.mul(.55).add(hem.mul(.45)))); close.slope.mulAssign(under.max(hem.mul(.75)).oneMinus());
     }
     return { ...close, water: under, road: moved, paint: kept };
   };

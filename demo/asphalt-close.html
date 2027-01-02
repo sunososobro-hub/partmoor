@@ -27,7 +27,7 @@ const makeFloor = look => {
     const at = positionWorld.xz.add(shift).toVar(), ground = groundPlace(at), yard = q.has('yard');
     // 路的局部座標：離左邊幾公尺、沿路幾公尺。彎路是半徑 14 公尺的圓
     const r = vec2(at.x.add(14), at.y), road = (q.has('bend') ? vec2(r.length().sub(14).add(WIDE / 2), TSL.atan(r.y, r.x).mul(-14)) : vec2(at.x.add(WIDE / 2), at.y.negate())).toVar(), edge = road.x.min(road.x.oneMinus().add(WIDE - 1)).toVar();
-    const old = wear && !yard ? wear({ road, edge, seed: 3, busy: 1, laneMeters: LANE, pixel: ground.pixel }) : null, puddles = q.has('wet') || !q.has('still');
+    const old = wear && !yard ? wear({ road, edge, seed: TSL.float(3), busy: TSL.float(1), laneMeters: LANE, pixel: ground.pixel }) : null, puddles = q.has('wet') || !q.has('still');
     const close = look === 'old' ? null : asphaltClose({ ...ground, grit: grits[quality], view: cameraPosition.sub(positionWorld).normalize(), sun: sunny, ...(puddles ? { wetness: wet } : {}), ...(q.has('cover') ? { cover: covered } : {}), ...(yard ? {} : { road, seed: 3 }),
       ...(old ? { track: old.track, tired: old.net, mend: old.mend, low: old.track.mul(.5).add(.15) } : {}) }, { quality, ...lab });
     const here = close ? { ...ground, at: close.at } : ground, on = close && !yard ? close.road : road, side = on.x.min(on.x.oneMinus().add(WIDE - 1)).toVar();
@@ -35,7 +35,7 @@ const makeFloor = look => {
     const stone = groundTexture(land, 0, here, .8).rgb.dot(vec3(.3, .6, .1)).sub(.386).mul(3.5).add(.5).clamp(0, 1).toVar(), bump = groundTexture(land, 1, here, .8).xy.mul(2).sub(1).mul(.45).toVar();
     const color = vec3(.3, .3, .295).mul(mix(.9, 1.1, smoothstep(.25, .75, big))).mul(mix(.96, 1.04, fine)).mul(mix(.62, 1.38, stone)).toVar(); rough.assign(.9);
     if (old) {
-      const smooth = old.track.mul(.35).add(old.repair.mul(.3)).toVar(); color.assign(mix(color, vec3(.3, .3, .295), smooth).mul(old.tone)); color.mulAssign(old.crack.mul(.62).mul(close ? close.near.mul(old.net).oneMinus() : 1).oneMinus()); color.assign(mix(color, vec3(.12, .118, .115), old.tar.mul(.82))); rough.assign(mix(old.track.mul(-.2).add(.9), .5, old.tar)); bump.mulAssign(smooth.oneMinus().mul(old.tar.mul(.8).oneMinus()));
+      const smooth = old.track.mul(.35).add(old.repair.mul(.3)).toVar(); color.assign(mix(color, vec3(.3, .3, .295), smooth).mul(old.tone)); color.mulAssign(old.crack.mul(.62).mul(close ? close.near.mul(old.net.mul(8).min(1)).oneMinus() : 1).oneMinus()); color.assign(mix(color, vec3(.12, .118, .115), old.tar.mul(.82))); rough.assign(mix(old.track.mul(-.2).add(.9), .5, old.tar)); bump.mulAssign(smooth.oneMinus().mul(old.tar.mul(.8).oneMinus()));
     }
     if (puddles) color.mulAssign(wet.mul(.4).oneMinus());
     if (close) { color.mulAssign(close.color); color.mulAssign(mix(1, close.lit, .75)); rough.addAssign(close.roughness); }
