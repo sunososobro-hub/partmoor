@@ -21,7 +21,7 @@ export function createSurf(THREE, TSL, { renderer = null, sea, ground, tier = 'a
   if (is === 'light') return {
     tier: is, object: group, seconds: 0, ready: 0, settings: o, set() { return this; }, setOrigin() {}, update() {}, groundChanged() {}, takeHits: () => [], dispose() {},
     waves(place) { const w = sea.waves(place), deep = place.waterDepth === undefined || place.waterDepth === Infinity ? float(30) : float(place.waterDepth).toVarying(); return { ...w, lather: vec2(0, 1), glow: float(0), depth: deep, share: float(0), edge: TSL.smoothstep(0, .05, deep), through: deep.max(0).mul(-o.clearness).exp() }; },
-    ground: () => ({ wet: float(0), film: float(0), bubbles: float(0), depth: float(0) }),
+    ground: () => ({ wet: float(0), film: float(0), bubbles: float(0), depth: float(0), lace: float(0) }),
   };
   const field = surfField(THREE, TSL, { renderer, sea, ground, tier: is, options: o }), pictures = surfPictures(THREE, is === 'phone' ? 1 : 4), hits = hitList();
   const sun = uniform(new THREE.Vector3(...o.sun).normalize()), sunColor = uniform(new THREE.Vector3(...o.sunColor)), skyColor = uniform(new THREE.Vector3(...o.skyColor)), foamAmount = uniform(o.foam), drops = uniform(o.drops), share = uniform(0), middle = uniform(new THREE.Vector2());

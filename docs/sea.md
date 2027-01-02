@@ -97,7 +97,7 @@ material.transparent = true; material.positionNode = TSL.vec3(at.x, 0, at.y).add
 const s = water.surface({ picture, at: TSL.positionWorld.xz, time, toEye, sky, waves, clip: false, shore: waves.depth.mul(6).add(.5) }, { bank: 0, strands: 0, reflection: .5 });   // 在 colorNode 的 Fn 裡
 opacity = waves.edge.mul(s.opacity);                                                     // 淺的地方看得到沙、水邊收乾淨；waves.edge 很小的 Discard
 // 沙灘的材質：浪退了以後變深、變亮、留下泡沫
-const g = surf.ground(TSL.positionWorld.xz);                                             // g.wet、g.film、g.bubbles、g.depth
+const g = surf.ground(TSL.positionWorld.xz);                                             // g.wet、g.film、g.bubbles、g.depth；畫泡沫用 g.lace
 // 每格，畫之前，照這個順序。中心放在鏡頭前面十公尺左右最划算
 sea.update(dt, x, z); surf.update(dt, x, z); center.value.set(...Partmoor.surfSheetAt(x, z, { tier: surf.tier }));
 for (const { x, z, force, loud } of surf.takeHits()) 放浪聲(x, z, loud);
@@ -122,6 +122,7 @@ for (const { x, z, force, loud } of surf.takeHits()) 放浪聲(x, z, loud);
 - 地圖原點搬了：`sea.setOrigin(x, z)` 之後馬上 `surf.setOrigin(x, z)`。地面晚到或變了（圖磚載好）：`surf.groundChanged()`，分好幾格重讀，水留著。
 - 一下子跳很遠：那邊重新讀地面，讀完一秒內浪慢慢起來（`surf.ready` 0 到 1），這段時間畫的是原本的海，不會破。
 - `waves()` 比 `sea.waves()` 多的：`lather`（泡沫的濃淡和亮度）、`glow`（光穿過浪頭）、`through`（看得到多少底）三個 `clearWaterNodes` 自己會用；`depth` 這一點的水深、`edge` 水邊的淡出、`share` 這一點有幾成是碎浪算出來的。
+- 沙灘上留下的泡沫：`ground().bubbles` 只是**有多少**，`lace` 才是**畫出來的樣子**（0 到 1，有洞、邊緣薄，不會一格一格重複），直接拿來混白色就好，不要自己拿一張小圖去切 `bubbles`。`lace` 有用到才算、只能在像素裡用；乾的地方不讀貼圖。
 - `waterDepth` 和 `ground` 要講同一件事（在 2 公尺以上的深度對不起來，接縫就看得見）。
 
 ### 三檔
@@ -146,6 +147,12 @@ for (const { x, z, force, loud } of surf.takeHits()) 放浪聲(x, z, loud);
 ![並排](../demo/surf-compare.jpg)
 
 ![俯看](../demo/surf-compare-top.jpg)
+
+濕沙和泡沫放大看，左邊 0.90.0 以前、中間現在、右邊原作（前兩欄同一秒，原作挑相近的時刻；原作的沙子是它的濕度接在一片素沙上，只看乾濕）：
+
+![放大](../demo/surf-edges.jpg)
+
+俯看、三種海況、手機、走路那幾張是 0.81.0 拍的，泡沫的邊比現在硬。
 
 三種海況：![三種海況](../demo/surf-three.jpg) 手機直拿、橫拿：![手機](../demo/surf-phone.jpg) 沿岸走 200 公尺，每 20 公尺一張：![走路](../demo/surf-walk.jpg)
 
@@ -249,6 +256,8 @@ spray.set(weather.values);                                                      
 - 泡沫的紋路跟著水走久了，被水流剪成一條條長絲：相鄰兩格的紋路差超過一格寬就拉回來一點（`surf`）。
 - 半透明的薄水，泡沫和倒影的顏色被水色沖掉，水邊多一條青色的線：每一層照自己佔多少分回去（`clearWaterNodes` 給了 `through` 才會）。
 - `toReadOnly()` 改的是原本那個節點，後面的運算著色器就寫不進去：要唯讀就用同一塊緩衝另外開一個節點（`surf`）。
+- 退水後的濕沙一整排同樣的花樣：示範頁拿一張 0.61 公尺見方的圖去切 `bubbles`，泡沫淡的時候整片都剛好在門檻上，貼圖的格子就露出來。花樣改由零件給（`ground().lace`）：三層大小不整除、各轉一個角度，粗的推著細的走；沙子的顆粒也照這樣疊，對比放低（`surf`）。
+- 泡沫像剪紙：蓋住多少一過門檻就是 1，薄的地方也一樣白。改成照厚度慢慢變透明、薄的地方先從氣泡之間的洞透出水來；剛碎的浪頭照舊是厚的，不然浪前緣的蓬鬆會不見（`surf`）。
 - 長浪打到直立的牆，進來的和彈回去的抵消，牆前的水幾乎不動，只看流速就永遠不噴：改成也看水位多高、是不是正在漲（`seaspray`）。
 - `surf` 那塊水最外圈 6 公尺是跟著外海走的，不管那裡有沒有牆，水花會一直噴：靠邊的不算（`seaspray`）。
 - 同一塊緩衝在一個運算著色器裡不能又讀又寫：留白沫的另開一個（`seaspray`）。
