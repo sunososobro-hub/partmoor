@@ -20,8 +20,8 @@ export const PAVING = {
   step: .009, uneven: .0015, crown: 0,                      // how much higher one stone may lie than the next; how much wider and narrower the joints get; how round the top is
   corner: .05, cornerSize: .026,                            // so many stones have lost a corner, about so large; sand lies there
   chip: 1, chipSize: .016, chipDepth: .005,                 // shells sprung off the edges, here and there, as far in and as deep as this
-  grain: 1, tone: .12, stoneColor: [1.06, 1.05, 1.04],      // sand and small stones in the face; how much one stone differs from the next; the faces
-  drain: 30, shade: .75,                                    // as in CONCRETE.close
+  grain: 1, tone: .12, stoneColor: [1, .99, .98],         // sand and small stones in the face; how much one stone differs from the next; the faces
+  drain: 45, shade: .75,                                    // as in CONCRETE.close
   puddle: 1, puddleEdge: .1, puddleColor: [.72, .68, .62], waterRoughness: .07,
 };
 
@@ -127,7 +127,8 @@ export function pavingNodes(TSL, { groundHash }) {
         color.assign(mix(color, mix(three(o.gapColor), three(o.pitColor), smoothstep(.9, 1.7, inside.div(o.gap))).mul(broad.z.mul(.5).add(.73)), lost ? smoothstep(.35, .9, open).max(lost.mul(.5)) : smoothstep(.35, .9, open))); color.mulAssign(shade);
         // dirt lies against the shoulders
         color.mulAssign(open.mul(open.oneMinus()).mul(-.5).add(1)); roughness.addAssign(open.mul(.1));
-        return { open, low: deep.sub(own.mul(.5)) };
+        // water does not see how high a stone lies, or a low one would be a pond close by and dry from further off: only the lowest of them hold some
+        return { open, low: deep.sub(stepped ? own.min(float(o.step).mul(.6)) : 0) };
       };
       return recipe;
     });
