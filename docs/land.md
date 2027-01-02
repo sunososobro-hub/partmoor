@@ -63,6 +63,15 @@ color.mulAssign(groundGrime(place.at, .8, { size: 1.5 }));   // 公尺
 
 外海大浪的樣子（白沫、浪谷明暗、浪頭透光）是 `offshore`，要搭 `seawaves`：[sea.md](sea.md#外海的樣子白沫明暗顏色streaks-加-offshore)。
 
+### 山溪的白水（`clearWaterNodes` 可選，tin-apocalypse#1508）
+
+`slope` 大於 0 的水預設是整片均勻的白點，看不出往哪流。`look` 給 `rapids: 1` 就換成順著河岸彎的白線：陡的地方多、平緩處是清水，中間和岸邊（`rapidBank` 公尺內的碎沫）不一樣，跟著 `flow` 往下游走，走一走會斷。
+
+- `rapidSlopes`：從多陡開始有、多陡時最多。單位跟 `slope` 一樣，遊戲給的是坡度就填坡度，給的是開根號就填開根號。
+- `rapidWidth` 一條線多寬、`rapidLength` 帶著它擺動和扯斷的大波紋多長，公尺。
+- 靠 `shore`（離岸幾公尺）認出沿河的方向，所以 `shore` 要準；兩岸中間的最深處線會對稱，大波紋會把它打散。
+- 多讀 3 次貼圖，只在給了的時候。預設 0：程式碼不進 shader，畫面逐點不變。
+
 ### 石頭邊的泡沫、倒映岸上的東西（`clearWaterNodes` 可選）
 
 ```js
@@ -602,6 +611,7 @@ const groups = await forest.add(more, object => warmup.prepare(object));        
 
 ## 已經踩過的坑
 
+- 沿流向讀幾次雜訊再平均，想拉出順流的白線：取樣點隔太遠變一排複製的斑點，隔太近拉不長，讀八次都不像。改成拿離岸距離當橫向座標查雜訊，線自己會沿著河彎走，三次就夠（`clearWaterNodes` 的 `rapids`）。
 - 遠山在影子圖以外：只用樹冠自己的朝向打光，背光坡也會整片閃亮，半山腰還有一條橫的明暗線（就是影子圖的盡頭）。樹冠受的光不能比山坡多：`forestCanopy` 的 `hold`（`forest`）。
 - TSL 裡有名字的函式（`setLayout`），同一個著色器出現兩份就編不過：`groundNodes` 同一份 three.js 只做一套，叫幾次都拿到同一套。
 - 牆的舊色拿大塊雜訊去推邊緣，推太多（超過一塊的高度）深色就變成一座座平頂的塔；每塊之間留下全乾的洞，背光面會有一塊塊發藍的亮斑。推三成就好，潮的牆留一層底色（`concrete` 的 `patina.js`）。
