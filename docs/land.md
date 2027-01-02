@@ -286,8 +286,10 @@ const gravelClose = (place, look = {}) => { const o = { ...GRAVEL, ...look }; re
    - 大部分是平的地面（柏油、磚面）給 `close`（哪裡才需要找）和 `flat`（其他地方一步到位），省很多。
    - **手機版**在 `high` 是 false 時換一個 `below`：只會被叫一次，連坡度 `rise` 一起回傳；圖用 `quickRead()`。目標：讀圖 3 次以內、每格不多一成。
    - 找的時候不用看小東西：另外給一個粗的 `rough` 和步數 `steps`，最後一步才用 `below`。
-   - 裂縫、磚縫這種線：在配方裡算一次最近的幾塊，`below` 裡只做加減（`soil.js` 的 `plates`、`close.js` 的 `seamLines`），不要每次重找。
+   - 裂縫、磚縫這種線：在配方裡算一次最近的幾塊，`below` 裡只做加減（下面的裂片、`close.js` 的 `seamLines`），不要每次重找。
    - 積水用 `water.js` 的 `standing`，不要另寫算式。`place.cover` 引擎會處理；草、踩痕要不要收平由配方決定。
+   - **積木**（同一個資料夾的共用檔，不要自己再寫一份；要改就加選配的欄位，土和水泥的著色器要逐字不變）：
+     - 裂片 `plates.js`：`const { plates, plateHere, gapOf } = platesOf(TSL, groundHash)`。長度都以「片」計：公尺先除以一片多寬，`edge` 再乘回來。`plates(p, 哪裡要)` 每個像素問一次，回傳 `q => ({ edge, number })`：離最近的裂縫多遠、第幾片（0 到 1），`below` 裡隨便叫。`plateHere(p)` 是手機版，只答這一點，要放在 `If()` 裡。`gapOf(半個像素)(edge 公尺, 半條縫寬)`：縫開多少，0 到 1。
 3. **圖不要再做**：全部共用 `createConcreteGrit` 那一張（第 0 層石子：多淡、坡度 x、坡度 y、高；第 1 層四種柔和雜訊）。用不同倍率、轉個角度讀，看起來就不一樣。柔和雜訊四格的平均是 .54 .47 .54 .51，不是 .5。
 4. **名字**：同一個資料夾的檔打包時併成一個，檔案最外層的名字（函式、`const`）不可以跟別的檔重複；有 `setLayout` 的函式名字也一樣，而且照 `groundHash` 存起來只做一份（看 `lumpsOf`）。
 5. **不要動到別人**：改 `closeup.js` 之後水泥的著色器文字要逐字一樣，`test/soilclose.mjs` 會比；自己的新功能用選配的欄位加，別的配方不給就不產生程式。

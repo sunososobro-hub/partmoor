@@ -3,9 +3,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Modified for partmoor (2027): rewritten in TSL from src/surfaces/tilth.js (the heaps and how dry they are), src/surfaces/rammed-earth.js (the trodden skin, its flakes and stones)
 // and `plate`, `lipHeight` and the finish of `crackedClay` of src/surfaces/country.js, commit 8313d356eb0eb00d8fe7a4a8529641349895d24f.
-// Changed: three looks of one ground, mixed by share in patches; nothing is baked, cracks are worked out from the three nearest plates at the pixel; the small crumbs and
+// Changed: three looks of one ground, mixed by share in patches; nothing is baked, the net of cracks is in plates.js; the small crumbs and
 // the stones come out of one picture all grounds share; grass and feet hold the relief down; colours are to multiply with, slopes say how it rises; a cheap one for phones.
 import { closeUp } from './closeup.js';
+import { platesOf } from './plates.js';
 import { pairOf } from './seams.js';
 import { standing } from './water.js';
 
@@ -60,34 +61,8 @@ function lumpsOf(TSL, groundHash) {
  *     gives   what concreteClose gives ({ at, dx, dy, pixel, near, lit, sink, color, roughness, slope, … }), and water: 0..1, how much is under water
  */
 export function soilNodes(TSL, { groundHash }) {
-  const { If, Loop, vec2, vec3, float, mix, smoothstep, fract, floor, select } = TSL, pair = pairOf(TSL, groundHash), lumps = lumpsOf(TSL, groundHash), ground = closeUp(TSL), pond = standing(TSL);
+  const { If, vec2, vec3, float, mix, smoothstep } = TSL, pair = pairOf(TSL, groundHash), { plates, plateHere, gapOf } = platesOf(TSL, groundHash), lumps = lumpsOf(TSL, groundHash), ground = closeUp(TSL), pond = standing(TSL);
   const three = v => Array.isArray(v) ? vec3(...v) : vec3(v), on = v => v !== 0 && v !== undefined, one = vec3(1);
-
-  const plateAt = (k, p, even) => { const h = groundHash(k.add(701)).toVar(); return vec3(k.add(vec2(h, fract(h.mul(157.31))).mul(even).add(.5 - even / 2)).sub(p), fract(h.mul(311.7))).toVar(); };
-  /** The three plates nearest to `p` (one per unit): which way their middles lie and how far apart they are. Of a plate: its number 0..1. Not worked out where nothing is `wanted` */
-  const plates = (p, wanted) => {
-    const cell = floor(p).sub(1).toVar(), a = vec3(9).toVar(), b = vec3(9).toVar(), c = vec3(9).toVar(), la = float(99).toVar(), lb = float(99).toVar(), lc = float(99).toVar();
-    If(wanted.greaterThan(0), () => Loop(9, ({ i }) => {
-      const w = plateAt(cell.add(vec2(float(i.mod(3)), float(i.div(3)))).toVar(), p, .8), l = w.xy.dot(w.xy).toVar();
-      If(l.lessThan(la), () => { c.assign(b); lc.assign(lb); b.assign(a); lb.assign(la); a.assign(w); la.assign(l); })
-        .ElseIf(l.lessThan(lb), () => { c.assign(b); lc.assign(lb); b.assign(w); lb.assign(l); })
-        .ElseIf(l.lessThan(lc), () => { c.assign(w); lc.assign(l); });
-    }));
-    const ab = a.xy.sub(b.xy).length().mul(2).toVar(), ac = a.xy.sub(c.xy).length().mul(2).toVar(), bc = b.xy.sub(c.xy).length().mul(2).toVar();
-    /** at `q` from there: how far it is to the nearest crack, and which plate that is */
-    return q => {
-      const A = a.xy.sub(q).toVar(), B = b.xy.sub(q).toVar(), C = c.xy.sub(q).toVar(), l = vec3(A.dot(A), B.dot(B), C.dot(C)).toVar();
-      const first = l.x.lessThanEqual(l.y).and(l.x.lessThanEqual(l.z)), second = l.y.lessThanEqual(l.z);
-      const x = l.x.sub(l.y).abs().div(ab), y = l.x.sub(l.z).abs().div(ac), z = l.y.sub(l.z).abs().div(bc);
-      return { edge: select(first, x.min(y), select(second, x.min(z), y.min(z))), number: select(first, a.z, select(second, b.z, c.z)) };
-    };
-  };
-  /** The same at `p` only, for phones: four plates are asked, which have to lie more evenly then, and the nearest two kept. Inside an If() */
-  const plateHere = p => {
-    const cell = floor(p.sub(.5)).toVar(), a = plateAt(cell, p, .5), b = vec3(9).toVar(), la = a.xy.dot(a.xy).toVar(), lb = float(99).toVar();
-    for (const k of [[1, 0], [0, 1], [1, 1]]) { const w = plateAt(cell.add(vec2(...k)).toVar(), p, .5), l = w.xy.dot(w.xy).toVar(); If(l.lessThan(la), () => { b.assign(a); lb.assign(la); a.assign(w); la.assign(l); }).ElseIf(l.lessThan(lb), () => { b.assign(w); lb.assign(l); }); }
-    return { edge: lb.sub(la).div(a.xy.sub(b.xy).length().mul(2)), number: a.z };
-  };
 
   const soilClose = (place, look = {}) => {
     const o = { ...SOIL, ...look }, { grass, pressed, wetness, low } = place, lumpy = on(o.clods), cracks = on(o.cracked), trodden = on(o.packed), crazed = on(o.craze) && o.quality !== 'low', grains = on(o.grain);
@@ -115,7 +90,7 @@ export function soilNodes(TSL, { groundHash }) {
         if (cracks) fine.assign(smoothstep(.02, .3, patch.x.add(broad.z.sub(.5))).mul(dry).mul(.0024)); if (crazed) fine.addAssign(smoothstep(.43, .6, broad.w.mul(.7).add(broad.z.mul(.35))).mul(firm).mul(o.craze).mul(.0017));
         const s = float(o.plate).mul(.42).toVar(), net = plates(run.add(bend.yx.mul(.09)).div(s).add(91), fine); split = q => net(q.div(s)).edge.mul(s);
       }
-      const gap = (e, w) => smoothstep(w.mul(.3).sub(blur), w.add(blur).add(.0008), e).oneMinus();
+      const gap = gapOf(blur);
       const peeled = n => smoothstep(.44, .56, n).mul(o.packed);
       // the cheap one: asked once, how steep it is comes with it
       const plain = () => {
