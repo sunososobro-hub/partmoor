@@ -17,6 +17,7 @@
     "crowd": "createCrowd levelFor",
     "cutout": "CUTOUT_DEFAULTS CUTOUT_FILES createCutout softEdge",
     "dash": "DASH_DEFAULTS createDash dashText",
+    "detail": "DETAIL createDetailPicture detailMetres detailNodes",
     "device": "DEVICE_DEFAULTS classifyDevice createDevice readDevice",
     "drive": "createDriveCamera createDriveState findVehicle getChaseCamera getDistanceToVehicle getDriveInput getDriverEye getExitSpot getFootprint getForwardYaw getVehiclePoint stepDrive stepDriveCamera stepFallen",
     "drivepad": "DRIVEPAD_DEFAULTS createDrivePad createPedals slidePedal sliderSteer",

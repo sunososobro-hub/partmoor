@@ -88,3 +88,4 @@ export * from './av/selfie/frontcam.js';
 export * from './av/selfie/cutout.js';
 export * from './av/selfie/photo.js';
 export * from './av/selfie/phoneturn.js';
+export * from './world/surface/detail.js';
