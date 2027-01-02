@@ -15,7 +15,7 @@
     "crowd": "createCrowd levelFor",
     "dash": "DASH_DEFAULTS createDash dashText",
     "device": "DEVICE_DEFAULTS classifyDevice createDevice readDevice",
-    "drive": "createDriveCamera createDriveState findVehicle getChaseCamera getDistanceToVehicle getDriveInput getDriverEye getExitSpot getFootprint getForwardYaw getVehiclePoint stepDrive stepDriveCamera",
+    "drive": "createDriveCamera createDriveState findVehicle getChaseCamera getDistanceToVehicle getDriveInput getDriverEye getExitSpot getFootprint getForwardYaw getVehiclePoint stepDrive stepDriveCamera stepFallen",
     "drivepad": "DRIVEPAD_DEFAULTS createDrivePad createPedals slidePedal sliderSteer",
     "engine": "mixEngineLoops stepCvtEngine stepGearedEngine",
     "enter": "ENTER_COVER_DEFAULTS createEnterCover createNextStart createProgress",
