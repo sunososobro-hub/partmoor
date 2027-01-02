@@ -104,7 +104,8 @@ fn surfFlux(c:vec4f,b:vec4f,n:vec2f)->vec3f{
   const step = (from, to, old, next, name) => Fn(() => {
     const a = around(), raw = from.element(a.i).toVar(), c = cut(raw).toVar(), cells = [c, ...[a.w, a.e, a.n, a.s].map(i => cut(from.element(i)).toVar())], depth = c.w.negate().toVar();
     const off = vec2(float(a.l.x), float(a.l.y)).mul(dx).sub(half).abs().toVar(), edge = smoothstep(half - 6, half, off.x.max(off.y)).mul(smoothstep(.2, 2, depth)), weight = edge.max(smoothstep(1.95, DEEP - .01, depth)).toVar(), wave = float(0).toVar();
-    If(weight.greaterThan(0), () => { wave.assign(sea.offsetAt({ at: a.at, waterDepth: raw.w.negate(), spacing: dx }).y); });
+    // where the two meet the waves are as high as where they come in: the sea's own, lower with every step to the shore, would hold back those that break
+    If(weight.greaterThan(0), () => { wave.assign(sea.offsetAt({ at: a.at, waterDepth: raw.w.negate().max(DEEP), spacing: dx }).y); });
     const done = solve(weight, wave, way, soak, ...cells).toVar(); to.element(a.i).assign(vec4(done.xyz, raw.w));
     const right = c.y.greaterThan(0), down = c.z.greaterThan(0);
     next.element(a.i).assign(carry(...cells, old.element(a.i), old.element(select(right, a.w, a.e)), old.element(select(down, a.n, a.s)), old.element(select(right, a.e, a.w)).yz, old.element(select(down, a.s, a.n)).yz));
@@ -179,7 +180,7 @@ fn surfFlux(c:vec4f,b:vec4f,n:vec2f)->vec3f{
     const place = lean(at, surface, c, foam, bank, time).toVar(), wetNow = dry(film, c.x, passed).toVar(), share = smoothstep(1.95, DEEP - .01, raw.w.negate()).oneMinus();
     film.assign(wetNow);
     textureStore(moved, to, vec4(place, surface.w)).toWriteOnly(); textureStore(look, to, vec4(surface.yz, foam.x, foam.w)).toWriteOnly(); textureStore(rest, to, vec4(foam.yz, wetNow, share)).toWriteOnly();
-    const speed = c.yz.length().div(c.x.max(.02)), force = c.x.mul(speed).mul(speed).mul(smoothstep(.3, .6, foam.w)).mul(smoothstep(-.9, -.5, c.w)).toVar();
+    const speed = c.yz.length().div(c.x.max(.02)), force = c.x.mul(speed).mul(speed).mul(smoothstep(.3, .6, foam.w)).mul(smoothstep(-.65, -.3, c.w)).toVar();
     If(force.greaterThan(.02), () => {
       const field = a.l.y.mul(uint(FIELDS)).div(uint(N)).mul(uint(FIELDS)).add(a.l.x.mul(uint(FIELDS)).div(uint(N)));
       atomicMax(hits.element(field), uint(force.mul(SCALE).min(2 ** (32 - PLACE) - 1)).mul(uint(2 ** PLACE)).add(index(a.l.x, a.l.y)));
@@ -193,7 +194,7 @@ fn surfFlux(c:vec4f,b:vec4f,n:vec2f)->vec3f{
   const settle = () => { corner.value.set(first[0] * dx - ox, first[1] * dx - oz); shift.value.set(ox - pinX, oz - pinZ); baseX.value = slotOf(first[0], N); baseZ.value = slotOf(first[1], N); };
   const read = (axis, from, count, keep) => {
     for (let r = 0; r < count; r++) for (let a = 0; a < N; a++) { const cx = first[0] + (axis ? a : from + r), cz = first[1] + (axis ? from + r : a), h = ground(cx * dx - ox, cz * dx - oz); heights[r * N + a] = Number.isFinite(h) ? h : -40; }
-    strip.value.needsUpdate = true; stripAxis.value = axis; stripFirst.value = from; stripCount.value = count; stripKeep.value = keep ? 1 : 0; renderer.compute(lays[turn]);
+    field.changed = true; strip.value.needsUpdate = true; stripAxis.value = axis; stripFirst.value = from; stripCount.value = count; stripKeep.value = keep ? 1 : 0; renderer.compute(lays[turn]);
   };
   const field = {
     N, dx, half, corner, shift, way, time, soak, tick: 0, baseX, baseZ, moved, look, rest, slot, cellOf, index,
@@ -201,26 +202,28 @@ fn surfFlux(c:vec4f,b:vec4f,n:vec2f)->vec3f{
     /** both of them, for shaders that are made once: what stands in it is that of the last full pair of steps */
     buffers: [[state, air], [state2, air2]], get turn() { return turn; },
     /** 0..1: how much of the square has been read since it was laid somewhere new */
-    get known() { return readRow < 0 ? 1 : readRow / N; },
+    get known() { return readRow < 0 || field.keep ? 1 : readRow / N; },
     setOrigin(x, z) { if (x === ox && z === oz) return; if (!first) { pinX = x; pinZ = z; } ox = x; oz = z; if (first) settle(); },
     /** Before the steps: brings the square nearer to where it should lie. Returns true if it starts anew somewhere else */
     follow(x, z, whole = false) {
       const want = cellAt(x, z); let fresh = false;
       if (!first) { first = want; pinX = Math.round(ox); pinZ = Math.round(oz); settle(); for (let r = 0; r < N; r += most) read(1, r, Math.min(most, N - r), false); return true; }
       const go = nextStrip(first, want, N, most);
-      if (go?.far) { first = want; settle(); readRow = 0; fresh = true; }
+      if (go?.far) { first = want; settle(); readRow = 0; field.keep = false; fresh = true; }
       else if (go && readRow < 0) { first = go.corner; settle(); read(go.axis, go.first - first[go.axis], go.count, false); }
       if (readRow >= 0) do { const count = Math.min(most, N - readRow); read(1, readRow, count, field.keep); readRow += count; if (readRow >= N) { readRow = -1; field.keep = false; } } while (whole && readRow >= 0);
       return fresh;
     },
     keep: false,
+    /** Ground was read since the last publish(): also a frame in which no time goes by has to show it */
+    changed: false,
     /** The ground is not what it was: read it again, a few rows in each update, and leave the water on it */
     reread() { if (first && readRow < 0) { field.keep = true; readRow = 0; } },
     step(extra) {
       for (let i = 0; i < T.steps; i++) { renderer.compute(steps[turn]); turn = 1 - turn; }
       field.tick++; time.value = field.tick * TICK % 3600; extra?.();
     },
-    publish(seconds) { passed.value = Math.min(1, seconds / options.drySeconds); renderer.compute(publishes[turn]); },
+    publish(seconds) { field.changed = false; passed.value = Math.min(1, seconds / options.drySeconds); renderer.compute(publishes[turn]); },
     /** Asks the card for the hits, never more than one question at a time. report([{ x, z, force }]) comes a few frames later */
     askHits(dt, report) {
       sinceHits += dt; if (asking || sinceHits < .12 || disposed) return; sinceHits = 0; asking = true;

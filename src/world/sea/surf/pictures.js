@@ -61,12 +61,12 @@ export function billowData(n = 48) {
   return noise;
 }
 
-/** The three of them as textures */
-export function surfPictures(THREE) {
+/** The three of them as textures. sharp: anisotropy, the foam seen from low down; 1 on a phone, where it costs more than it shows */
+export function surfPictures(THREE, sharp = 4) {
   const flat = (data, size, anisotropy) => {
     const t = new THREE.DataTexture(data, size, size); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = anisotropy; t.needsUpdate = true; return t;
   };
   const billow = new THREE.Data3DTexture(billowData(), 48, 48, 48); billow.wrapS = billow.wrapT = billow.wrapR = THREE.RepeatWrapping; billow.minFilter = billow.magFilter = THREE.LinearFilter; billow.needsUpdate = true;
-  const made = { froth: flat(frothData(), 256, 2), holes: flat(holesData(), 512, 4), billow };
+  const made = { froth: flat(frothData(), 256, Math.min(2, sharp)), holes: flat(holesData(), 512, sharp), billow };
   return { ...made, dispose() { for (const t of Object.values(made)) t.dispose(); } };
 }

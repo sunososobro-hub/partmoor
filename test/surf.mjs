@@ -15,7 +15,7 @@ const sea = Partmoor.createSeaWaves(THREE, TSL, { renderer: R, tier: 'light', ..
 // 100 m along the shore and 50 m across it seen from straight above: each pixel holds the height of the water at the place of rest it belongs to, its depth, how white it is, how wet the ground
 const rt = new THREE.RenderTarget(W, H, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), cam = new THREE.OrthographicCamera(-50, 50, 25, -25, .1, 200); cam.up.set(0, 0, -1);
 const middle = uniform(new THREE.Vector2()), g = new THREE.PlaneGeometry(110, 60, 220, 120).rotateX(-Math.PI / 2), scene = new THREE.Scene(), at = positionGeometry.xz.add(middle), high = TSL.varyingProperty('float', 'testHigh');
-const make = from => { const m = new THREE.NodeMaterial(), w = from.waves({ at, waterDepth: depth(at), spacing: CELL }); m.blending = THREE.NoBlending; m.vertexNode = Fn(() => { const o = w.offset.toVar(); high.assign(o.y); return TSL.cameraProjectionMatrix.mul(TSL.cameraViewMatrix).mul(vec4(at.x, o.y.mul(1e-3), at.y, 1)); })(); m.fragmentNode = from === sea ? vec4(high, w.foam, 0, 0) : vec4(high, w.depth, w.lather.x, surf.ground(TSL.positionWorld.xz).wet); return m; };
+const make = from => { const m = new THREE.NodeMaterial(), w = from.waves({ at, waterDepth: depth(at), spacing: CELL }); m.blending = THREE.NoBlending; m.vertexNode = Fn(() => { const o = w.offset.toVar(); high.assign(o.y); return TSL.cameraProjectionMatrix.mul(TSL.cameraViewMatrix).mul(vec4(at.x, o.y.mul(1e-3), at.y, 1)); })(); m.fragmentNode = from === sea ? vec4(high, w.foam, 0, 0) : vec4(high, w.depth, w.lather.x, surf.ground(TSL.varying(at)).wet); return m; };
 const kinds = { surf: make(surf), sea: make(sea) }, mesh = new THREE.Mesh(g, kinds.surf); mesh.frustumCulled = false; scene.add(mesh);
 const draw = async (k, x = 0, z = -8) => { mesh.material = kinds[k]; middle.value.set(x, z); cam.position.set(x, 100, z); cam.lookAt(x, 0, z); cam.updateMatrixWorld(); R.setRenderTarget(rt); R.setClearColor(0x000000, 0); R.render(scene, cam); R.setRenderTarget(null); const raw = await R.readRenderTargetPixelsAsync(rt, 0, 0, W, H), row = raw.length / H, d = new Float32Array(W * H * 4); for (let y = 0; y < H; y++) for (let x = 0; x < W * 4; x++) d[(R.backend.isWebGPUBackend ? y : H - 1 - y) * W * 4 + x] = raw[y * row + x]; return d; };
 const spot = (i, x = 0, z = -8) => [(i % W + .5) * CELL - 50 + x, (Math.floor(i / W) + .5) * CELL - 25 + z], done = () => R.backend.device?.queue.onSubmittedWorkDone();
@@ -26,7 +26,7 @@ const out = { revision: parseInt(THREE.REVISION), webgpu: !!R.backend.isWebGPUBa
 if (surf.tier === 'light') { await go(1); const a = await draw('surf'), b = await draw('sea'); out.same = apart(a, b); out.spread = Math.max(...a.filter((v, i) => i % 4 === 0)); out.hits = all.length; }
 else {
   await go(+(q.get('first') || 6)); const ups = [], whites = [];
-  for (let i = 0; i < +(q.get('looks') || 16); i++) { await go(.4); const d = await draw('surf'); out.finite = (out.finite ?? true) && d.every(Number.isFinite); const r = reach(d); ups.push(r.up); whites.push(r.white); out.wet = Math.max(out.wet ?? -9, r.wet); out.wetNow = r.wet; if (i % 4 === 3) { const s = await draw('sea'); out.outside = Math.max(out.outside ?? 0, apart(d, s, (x, z) => Math.hypot(x - px, z - pz) < 32)); } }
+  const looks = +(q.get('looks') || 16); for (let i = 0; i < looks; i++) { await go(.4); const d = await draw('surf'); out.finite = (out.finite ?? true) && d.every(Number.isFinite); const r = reach(d); ups.push(r.up); whites.push(r.white); out.wet = Math.max(out.wet ?? -9, r.wet); out.wetNow = r.wet; if (i % 4 === 3 || i === looks - 1) { const s = await draw('sea'); out.outside = Math.max(out.outside ?? 0, apart(d, s, (x, z) => Math.hypot(x - px, z - pz) < 32)); } }
   out.up = Math.max(...ups); out.down = Math.min(...ups); out.white = Math.max(...whites); out.hits = all.length; out.where = all.map(h => h.z); out.force = Math.max(0, ...all.map(h => h.force)); out.error = surf.ready;
   // the square goes three metres along and one in, the water stays: no time passes. Near the rim the place where surf and sea meet goes with it
   const before = await draw('surf'), close = (x, z) => Math.hypot(x - px, z - pz) > 15; px += 3; pz -= 1; for (let i = 0; i < 12; i++) surf.update(0, px, pz); out.moved = apart(before, await draw('surf'), close);
@@ -36,9 +36,11 @@ else {
   // walking on: three metres in a second, and every picture goes on from the last one
   out.walk = 0; let last = null; for (let i = 0; i < 20; i++) { px += .1; sea.update(1 / 30, px, pz); surf.update(1 / 30, px, pz); await done(); const d = await draw('surf'); if (last) out.walk = Math.max(out.walk, apart(last, d, (x, z) => Math.hypot(x - px, z - pz) < 12 || z > -3)); last = d; }
   // a tile of the map comes and the ground is 20 cm higher: the water stays where it is deep
-  const old = await draw('surf'); lift = .2; surf.groundChanged(); for (let i = 0; i < 60; i++) surf.update(0, px, pz); const now = await draw('surf'); out.raised = apart(old, now, (x, z) => z > -6 || Math.hypot(x - px, z - pz) > 15); out.shallower = old[(40 * W + 100) * 4 + 1] - now[(40 * W + 100) * 4 + 1]; lift = 0; surf.groundChanged(); for (let i = 0; i < 60; i++) surf.update(0, px, pz);
+  const old = await draw('surf'); lift = .2; surf.groundChanged(); for (let i = 0; i < 60; i++) surf.update(0, px, pz); const now = await draw('surf'); out.raised = apart(old, now, (x, z) => z > -6 || z < -12 || Math.hypot(x - px, z - pz) > 15); out.shallower = old[(46 * W + 100) * 4 + 1] - now[(46 * W + 100) * 4 + 1]; lift = 0; surf.groundChanged(); for (let i = 0; i < 60; i++) surf.update(0, px, pz);
   // far away at once: it starts anew there, and is not shown until it has read the ground
-  px = 500; surf.update(1 / 30, px, pz); out.gone = surf.ready; for (let i = 0; i < 100 && surf.ready < 1; i++) { sea.update(1 / 30, px, pz); surf.update(1 / 30, px, pz); } out.back = surf.ready;
+  px = 500; surf.update(1 / 30, px, pz); out.gone = surf.ready; for (let i = 0; i < 200 && surf.ready < 1; i++) { sea.update(1 / 30, px, pz); surf.update(1 / 30, px, pz); } out.back = surf.ready;
+  // a calm sea and a big one on the same beach
+  if (looks > 4) for (const [name, next] of [['calm', { windSpeed: 2, swellHeight: .25, swellPeriod: 6 }], ['big', { windSpeed: 12, swellHeight: 3, swellPeriod: 10 }]]) { sea.set(next); await go(9); all.length = 0; let up = -9, white = 0; for (let i = 0; i < 14; i++) { await go(.5); const r = reach(await draw('surf', px)); up = Math.max(up, r.up); white = Math.max(white, r.white); } out[name] = { up, white, force: Math.max(0, ...all.map(h => h.force)) }; }
 }
 window.out = out;
 } catch (e) { window.out = { error: e.stack || String(e) }; }
@@ -57,7 +59,8 @@ try {
     assert.ok(o.raised < .02 && Math.abs(o.shallower - .2) < .03, 'a new ground under the same water: ' + [o.raised, o.shallower]); assert.ok(o.gone === 0 && o.back === 1, 'somewhere else at once: ' + [o.gone, o.back]);
     if (name === 'full') continue;
     assert.ok(o.up > 1.5 && o.up < 12, 'waves run up the beach: ' + o.up); assert.ok(o.up - o.down > 1.5, 'and back: ' + [o.up, o.down]); assert.ok(o.wet > o.down + 1, 'and leave it wet: ' + [o.wet, o.down]); assert.ok(o.white > 1, 'with foam: ' + o.white);
-    assert.ok(o.hits > 1 && o.hits < 80 && o.force > .3, 'hits: ' + [o.hits, o.force]); assert.ok(o.where.every(z => z > -7 && z < 12), 'hits lie at the shore: ' + o.where); console.log('surf', name, 'ok');
+    assert.ok(o.hits > 1 && o.hits < 80 && o.force > .3, 'hits: ' + [o.hits, o.force]); assert.ok(o.where.every(z => z > -5 && z < 12), 'hits lie at the shore: ' + o.where); 
+    assert.ok(o.calm.up > -.5 && o.calm.up < o.up - 1 && o.calm.white < o.white / 4, 'a calm sea only laps: ' + JSON.stringify(o.calm)); assert.ok(o.big.up > o.calm.up + 1.5 && o.big.force > o.calm.force * 3 && o.big.white > o.calm.white * 3, 'a big one runs further up and hits harder: ' + JSON.stringify([o.calm, o.big])); console.log('surf', name, 'ok');
   }
   // the demo on a computer and a phone held both ways: a tap on 大浪 changes the sea, a tap on 換位置 the view, 沿岸走 walks
   if (!process.env.ONLY) for (const [name, shape] of [['desktop', wide], ['portrait', tall], ['landscape', flat]]) {

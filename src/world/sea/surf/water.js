@@ -4,7 +4,7 @@
  * at the top of field.js. */
 
 export function surfWater(THREE, TSL, { field, sea, pictures, share, middle, sun, foamAmount, fade, clearness = 2.4 }) {
-  const { Fn, float, vec2, vec3, vec4, mix, smoothstep, texture, varyingProperty, positionWorld, cameraPosition, fwidth, wgslFn } = TSL;
+  const { Fn, If, float, vec2, vec3, vec4, mix, smoothstep, texture, varyingProperty, positionWorld, cameraPosition, fwidth, wgslFn } = TSL;
   const { N, dx, half, corner, shift, way, time, moved, look, rest } = field, reach = half - 1.2;
   // the square's first cell lies in some slot; the pictures go round
   const spot = at => at.sub(corner).div(dx).add(vec2(float(field.baseX), float(field.baseZ))).add(.5).div(N);
@@ -55,8 +55,10 @@ export function surfWater(THREE, TSL, { field, sea, pictures, share, middle, sun
   const waves = ({ at, waterDepth, shore, spacing = .5 }) => {
     const out = sea.waves({ at, waterDepth, shore, spacing }), place = varyingProperty('vec2', 'surfPlace'), bed = varyingProperty('float', 'surfBed');
     const offset = Fn(() => {
-      const p = vec2(at).toVar(), o = out.offset.toVar(), uv = spot(p).toVar(), m = read(moved, uv).toVar(), s = near(p).mul(read(rest, uv).w).toVar();
-      place.assign(p); bed.assign(waterDepth === undefined || waterDepth === Infinity ? float(30) : float(waterDepth).add(o.y)); return mix(o, m.xyz, s);
+      const p = vec2(at).toVar(), uv = spot(p).toVar(), m = read(moved, uv).toVar(), s = near(p).mul(read(rest, uv).w).toVar(), o = vec3(0).toVar(), deep = waterDepth === undefined || waterDepth === Infinity ? float(30) : float(waterDepth).toVar();
+      // where only the surf counts the waves of the sea need not be added up
+      If(s.lessThan(.999), () => { o.assign(out.offset); });
+      place.assign(p); bed.assign(deep.add(o.y)); return mix(o, m.xyz, s);
     })();
     // one Fn for a pixel, and its results picked from it
     const first = Fn(() => {

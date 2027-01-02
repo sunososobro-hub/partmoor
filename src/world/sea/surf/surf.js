@@ -23,7 +23,7 @@ export function createSurf(THREE, TSL, { renderer = null, sea, ground, tier = 'a
     waves(place) { const w = sea.waves(place), deep = place.waterDepth === undefined || place.waterDepth === Infinity ? float(30) : float(place.waterDepth).toVarying(); return { ...w, lather: vec2(0, 1), glow: float(0), depth: deep, share: float(0), edge: TSL.smoothstep(0, .05, deep), through: deep.max(0).mul(-o.clearness).exp() }; },
     ground: () => ({ wet: float(0), film: float(0), bubbles: float(0), depth: float(0) }),
   };
-  const field = surfField(THREE, TSL, { renderer, sea, ground, tier: is, options: o }), pictures = surfPictures(THREE), hits = hitList();
+  const field = surfField(THREE, TSL, { renderer, sea, ground, tier: is, options: o }), pictures = surfPictures(THREE, is === 'phone' ? 1 : 4), hits = hitList();
   const sun = uniform(new THREE.Vector3(...o.sun).normalize()), sunColor = uniform(new THREE.Vector3(...o.sunColor)), skyColor = uniform(new THREE.Vector3(...o.skyColor)), foamAmount = uniform(o.foam), drops = uniform(o.drops), share = uniform(0), middle = uniform(new THREE.Vector2());
   const water = surfWater(THREE, TSL, { field, sea, pictures, share, middle, sun, foamAmount, fade: o.fade, clearness: o.clearness }), flying = surfDrops(THREE, TSL, { renderer, field, pictures, tier: is, sun, sunColor, skyColor, amount: drops }); group.add(flying.group);
   let left = 0, seconds = 0, ready = 0, ox = 0, oz = 0;
@@ -50,7 +50,8 @@ export function createSurf(THREE, TSL, { renderer = null, sea, ground, tier = 'a
       while (left + 1e-9 >= TICK) { field.step(flying.step); left -= TICK; ran += TICK; }
       if (field.known < 1) ready = 0; else ready = Math.min(1, ready + dt);
       share.value = ready * ready * (3 - 2 * ready);
-      if (ran > 0 || ready === 0) { field.publish(ran); field.askHits(ran, list => hits.report(list.filter(h => h.force >= o.hitForce), seconds)); }
+      if (ran > 0 || field.changed) field.publish(ran);
+      if (ran > 0) field.askHits(ran, list => hits.report(list.filter(h => h.force >= o.hitForce), seconds));
     },
     /** The ground is not what it was (a tile of the map has come): it is read again over the next frames, and the water stays */
     groundChanged() { field.reread(); },

@@ -22,7 +22,7 @@ const sandAt = (x, z) => { const u = z - lineAt(x); return u < 0 ? Math.max(u * 
 const groundAt = (x, z) => { let h = sandAt(x, z); for (const [a, b, r, t] of ROCKS) { const d = ((x - a) / r) ** 2 + ((z - b) / (r * .8)) ** 2; if (d < 4) h = Math.max(h, t - 2.1 * d + .35 * Math.sin(x * 2.1 + z) * Math.cos(z * 1.7 - x * .6)); } return h; };
 const depthNode = p => { const u = p.y.sub(lineNode(p.x)).toVar(); return u.lessThan(0).select(u.mul(-.149).min(u.lessThan(-22).select(u.negate().sub(22).mul(.05).add(3.28), 99)).min(25), u.mul(-.162)); };
 
-const SEAS = [{ windSpeed: 2, swellHeight: .25, swellPeriod: 6 }, { windSpeed: 6, swellHeight: 1.5, swellPeriod: 6.2 }, { windSpeed: 12, swellHeight: 3, swellPeriod: 10 }], FROM = { windFrom: 340, swellFrom: 20 };
+const SEAS = [{ windSpeed: 2, swellHeight: .25, swellPeriod: 6 }, { windSpeed: 6, swellHeight: 1.5, swellPeriod: 6.2 }, { windSpeed: 12, swellHeight: 3, swellPeriod: 10 }], FROM = { windFrom: 340, swellFrom: 20, shallowShare: .8 };
 const tier = q.get('tier') || (phone ? 'phone' : 'auto'), sea = createSeaWaves(THREE, TSL, { renderer, tier: q.get('waves') || (tier === 'phone' ? 'light' : 'auto'), ...FROM, ...SEAS[+(q.get('sea') || 1)] });
 const surf = createSurf(THREE, TSL, { renderer, sea, ground: groundAt, tier, sun: toSun.toArray() }); scene.add(surf.object);
 
