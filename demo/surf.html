@@ -29,8 +29,8 @@ const surf = createSurf(THREE, TSL, { renderer, sea, ground: groundAt, tier, sun
 const repeat = (data, n) => { const t = new THREE.DataTexture(data, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; }, picture = repeat(rippleNoise(256), 256);
 const time = uniform(0);
 // 沙灘：網格跟著走，照 wet、film、bubbles 變深、變亮、留下泡沫
-const SAND = 240, beach = new THREE.PlaneGeometry(SAND, 90, SAND * 2, 180).rotateX(-Math.PI / 2), sandMesh = new THREE.Mesh(beach), sandX = uniform(0); let sandLaid = null;
-const laySand = x => { const at = Math.round(x / 20) * 20; if (at === sandLaid) return; sandLaid = at; const p = beach.attributes.position, c = new THREE.PlaneGeometry(SAND, 90, SAND * 2, 180).rotateX(-Math.PI / 2).attributes.position; for (let i = 0; i < p.count; i++) { const wx = c.getX(i) + at, wz = c.getZ(i); p.setXYZ(i, wx, groundAt(wx, wz), wz); } p.needsUpdate = true; beach.computeVertexNormals(); };
+const beach = new THREE.PlaneGeometry(2, 90, 440, 180).rotateX(-Math.PI / 2), flatX = beach.attributes.position.array.slice(), sandMesh = new THREE.Mesh(beach); let sandLaid = null;
+const laySand = x => { const at = Math.round(x / 20) * 20; if (at === sandLaid) return; sandLaid = at; const p = beach.attributes.position; for (let i = 0; i < p.count; i++) { const u = flatX[i * 3], wx = at + u * 90 + u ** 5 * 1100, wz = flatX[i * 3 + 2]; p.setXYZ(i, wx, groundAt(wx, wz), wz); } p.needsUpdate = true; beach.computeVertexNormals(); };
 {
   const m = new THREE.MeshStandardNodeMaterial(), rough = property('float', 'sandRough');
   m.colorNode = Fn(() => {
