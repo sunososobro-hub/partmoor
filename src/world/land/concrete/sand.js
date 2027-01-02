@@ -43,22 +43,24 @@ export function sandNodes(TSL, { groundHash }) {
   const sandClose = (place, look = {}) => {
     const o = { ...SAND, ...look }, { grass, pressed, washed, damp } = place, blown = on(o.ripples);
     const close = ground(place, o, ({ at, run, pixel, back, turn, size, read: sharp, quickRead, high }) => {
-      const read = high ? sharp : quickRead(), uv = at.div(size).toVar(), broad = read(1, uv, high ? .23 : .5, .8, .6).toVar(), patch = pair(run.div(o.patch).add(311)).toVar();
+      const read = high ? sharp : quickRead(), uv = at.div(size).toVar(), broad = read(1, uv, high ? .23 : .12, .8, .6).toVar(), patch = (high ? pair(run.div(o.patch).add(311)) : broad.xy.sub(vec2(.54, .47))).toVar();
       let hold = float(1); for (const [v, k] of [[grass, o.calm], [pressed, .9], [washed, .96]]) if (on(v)) hold = hold.mul(float(v).clamp(0, 1).mul(k).oneMinus());
+      const amount = (blown ? hold.mul(share(o.ripples, high ? patch.x.add(broad.y.sub(.47).mul(.25)) : patch.x)).mul(smoothstep(.25, .6, broad.w).mul(.45).add(.55)) : float(0)).toVar(), high2 = float(o.rippleDepth).mul(.46).toVar();
       // two trains of waves that cancel each other here and there, so that a crest ends and forks; the second one of the first makes the side away from the wind steeper
-      const wide = float(o.rippleSize).div(.0958).toVar(), p = run.div(wide).toVar(), { x, y } = p, amount = (blown ? hold.mul(share(o.ripples, patch.x.add(broad.y.sub(.47).mul(.25)))).mul(smoothstep(.25, .6, broad.w).mul(.45).add(.55)) : float(0)).toVar(), high2 = float(o.rippleDepth).mul(.46).toVar();
-      const bends = vec3(x.mul(1.7).add(y.mul(.78)), x.mul(4.61).add(y.mul(1.9)), y.mul(1.66).add(x.mul(.78))).toVar(), sb = bends.sin().toVar(), cb = bends.cos().toVar(), fine = x.mul(11.62).add(y.mul(.68)).toVar(), mixed = x.mul(2.7).add(y.mul(.66)).sin().mul(.265).add(.32).toVar();
-      const q0 = y.add(sb.dot(vec3(.044, .016, .043))).add(patch.y.mul(.35)).toVar(), dq = vec2(cb.dot(vec3(.0748, .07376, .03354)), cb.dot(vec3(.03432, .0304, .07138)).add(1)).toVar();
-      const a0 = q0.mul(65.6).add(fine.sin().mul(.42)).toVar(), da = dq.mul(65.6).add(vec2(11.62, .68).mul(fine.cos().mul(.42))).div(wide).toVar(), b0 = q0.mul(47.7).add(x.mul(6.01)).toVar(), db = dq.mul(47.7).add(vec2(6.01, 0)).div(wide).toVar();
-      const wave = q => {
-        const a = a0.add(da.dot(q)).toVar(), b = b0.add(db.dot(q)).toVar(), s = a.sin().toVar(), c = a.cos().toVar();
-        return { h: s.sub(s.mul(c).mul(.46)).mul(mixed.oneMinus()).add(b.sin().mul(mixed)).toVar(), s, c, b };
-      };
-      const rises = ({ s, c, b }) => da.mul(c.sub(c.mul(c).sub(s.mul(s)).mul(.46)).mul(mixed.oneMinus())).add(db.mul(b.cos().mul(mixed)));
+      let phase, run2, mixed;
+      if (blown) {
+        const wide = float(o.rippleSize).div(.0958).toVar(), p = run.div(wide).toVar(), { x, y } = p, bends = vec3(x.mul(1.7).add(y.mul(.78)), x.mul(4.61).add(y.mul(1.9)), y.mul(1.66).add(x.mul(.78))).toVar(), sb = bends.sin().toVar(), cb = bends.cos().toVar();
+        const q0 = y.add(sb.dot(vec3(.044, .016, .043))).add(patch.y.mul(.35)).toVar(), dq = vec2(cb.dot(vec3(.0748, .07376, .03354)), cb.dot(vec3(.03432, .0304, .07138)).add(1)).toVar(), dx = dq.x.mul(vec2(65.6, 47.7)).add(vec2(0, 6.01)), dy = dq.y.mul(vec2(65.6, 47.7));
+        mixed = (high ? x.mul(2.7).add(y.mul(.66)).sin().mul(.265).add(.32) : smoothstep(.3, .8, broad.z).mul(.5).add(.06)).toVar(); phase = vec2(q0.mul(65.6), q0.mul(47.7).add(x.mul(6.01)));
+        // both at once: how far along they are, and by how much that grows along x and y
+        if (high) { const fine = x.mul(11.62).add(y.mul(.68)).toVar(), f = fine.cos().mul(.42); phase = phase.add(vec2(fine.sin().mul(.42), 0)).toVar(); run2 = [dx.add(vec2(f.mul(11.62), 0)).div(wide).toVar(), dy.add(vec2(f.mul(.68), 0)).div(wide).toVar()]; }
+        else { phase = phase.toVar(); run2 = [dx.div(wide).toVar(), dy.div(wide).toVar()]; }
+      }
       const below = q => {
         if (!blown) return { down: float(0), rise: vec2(0), h: float(0) };
-        const w = wave(q), down = w.h.oneMinus().add(.09).mul(high2).mul(amount), rise = rises(w).mul(high2).mul(amount).toVar();
-        return high ? { down, h: w.h, steep: rise } : { down, h: w.h, steep: rise, rise };
+        const w = (high ? phase.add(run2[0].mul(q.x)).add(run2[1].mul(q.y)) : phase).toVar(), s = w.sin().toVar(), c = w.cos().toVar(), parts = vec2(mixed.oneMinus(), mixed);
+        const h = s.sub(vec2(s.x.mul(c.x).mul(.46), 0)).dot(parts).toVar(), grow = c.sub(vec2(c.x.mul(c.x).mul(2).sub(1).mul(.46), 0)).mul(parts).toVar(), steep = vec2(grow.dot(run2[0]), grow.dot(run2[1])).mul(high2).mul(amount).toVar();
+        return { down: h.oneMinus().add(.09).mul(high2).mul(amount), h, steep, ...(high ? {} : { rise: steep }) };
       };
       const deepest = high2.mul(2.18).mul(amount).toVar();
       return {
