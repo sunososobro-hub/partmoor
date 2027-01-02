@@ -169,7 +169,7 @@ export function asphaltNodes(TSL, { groundHash }) {
           }
           if (cracks) {
             // tired asphalt is pale, and sand and crumbs lie along its cracks
-            color.mulAssign(mix(1, tone.mul(.26).add(.95), tired)); const dusty = rim.mul(smoothstep(.35, .7, broad.z)).toVar(); color.mulAssign(mix(one, three(o.dustColor), dusty.mul(.6)));
+            color.mulAssign(mix(1, tone.mul(.26).add(high ? .95 : .93), tired)); const dusty = rim.mul(smoothstep(.35, .7, broad.z)).toVar(); color.mulAssign(mix(one, three(o.dustColor), dusty.mul(.6)));
             color.mulAssign(mix(one, three(o.crackColor), open.mul(dusty.mul(.35).oneMinus())));
           }
           if (pits) {
