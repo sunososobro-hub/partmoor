@@ -4,11 +4,15 @@
  * closeup.js   near the camera, the same for every ground: where the line of sight meets it, shade, slopes, how it fades out. A ground brings only a recipe:
  * close.js     concrete: grains, broken edges, joints that go down
  * soil.js      bare earth: trodden, in lumps, dried and cracked
+ * gravel.js    loose stones, worn round or broken, and the earth between them where they lie thin (soil.js)
  * grit.js      the one picture all of these take their grains from
- * close.js, closeup.js, soil.js and grit.js are rewritten from GroundsJS and are under its licence, Apache-2.0 (NOTICE, vendor/groundsjs.LICENSE); the rest is MIT.
+ * close.js, closeup.js, soil.js, gravel.js and grit.js are rewritten from GroundsJS and are under its licence, Apache-2.0 (NOTICE, vendor/groundsjs.LICENSE); the rest is MIT.
  * How to add another ground: docs/land.md. Top-level names are shared by all files here, so each of them may be used in one file only. */
 export { CONCRETE } from './concrete/nodes.js';
 export { concreteNodes } from './concrete/nodes.js';
 export { createConcreteGrit } from './concrete/grit.js';
 export { SOIL } from './concrete/soil.js';
 export { soilNodes } from './concrete/soil.js';
+export { GRAVEL } from './concrete/gravel.js';
+export { BALLAST } from './concrete/gravel.js';
+export { gravelNodes } from './concrete/gravel.js';
