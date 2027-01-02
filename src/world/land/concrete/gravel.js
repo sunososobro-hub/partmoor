@@ -84,7 +84,7 @@ export function gravelNodes(TSL, { groundHash }) {
   const three = v => Array.isArray(v) ? vec3(...v) : vec3(v), on = v => v !== 0 && v !== undefined, one = vec3(1);
 
   const gravelClose = (place, look = {}) => {
-    const o = { ...GRAVEL, ...look }, { grass, pressed, wetness, low } = place, sparse = o.share !== 1, little = on(o.small), kind = o.broken ? stones.broken : stones.round, { rise: riseOf, tone: toneOf } = kind, heap = sparse ? kind.thin : kind.heap, tall = o.broken ? .47 : .5;
+    const o = { ...GRAVEL, ...look }, { grass, pressed, wetness, low, cover } = place, sparse = o.share !== 1, little = on(o.small), kind = o.broken ? stones.broken : stones.round, { rise: riseOf, tone: toneOf } = kind, heap = sparse ? kind.thin : kind.heap, tall = o.broken ? .47 : .5;
     // how many stones lie here, at any distance; the noise is bent so that a share asked for is about that share of the ground
     const there = float(1).toVar(), bare = float(0).toVar(); let patches = null;
     if (sparse) {
@@ -92,7 +92,9 @@ export function gravelNodes(TSL, { groundHash }) {
       const n = o.quality === 'low' ? pair(p.div(o.patch).add(311)).x.mul(1.15) : pair(p.div(o.patch).add(311)).x.add(pair(p.div(float(o.patch).mul(.27)).add(323)).x.mul(.5));
       there.assign(smoothstep(-.36, .36, n.mul(calm).add(t.mul(t.mul(t).mul(2.9).add(.6))))); patches = smoothstep(.86, .26, there).toVar();
     }
-    const close = ground(place, o, ({ at, run, pixel, back, turn, size, read: sharp, quickRead, high }) => {
+    // where every stone has sunk nothing of them is worked out
+    const none = sparse ? smoothstep(.06, .03, there) : null;
+    const close = ground(sparse ? { ...place, cover: cover === undefined ? none : none.max(cover) } : place, o, ({ at, run, pixel, back, turn, size, read: sharp, quickRead, high }) => {
       const quick = quickRead(), read = high ? sharp : quick, cell = float(o.size).toVar(), depth = float(o.depth), up = depth.div(tall).toVar(), steep = up.div(cell).toVar();
       const level = on(grass) || on(pressed); let hold = float(1); if (on(grass)) hold = hold.mul(float(grass).clamp(0, 1).mul(o.calm).oneMinus()); if (on(pressed)) hold = hold.mul(float(pressed).clamp(0, 1).mul(.6).oneMinus());
       hold = hold.toVar(); const held = v => level ? v.mul(hold) : v;
@@ -144,12 +146,15 @@ export function gravelNodes(TSL, { groundHash }) {
         },
       };
     });
-    const bareClose = bare.mul(close.near).toVar(); if (sparse) bare.assign(mix(patches, bare, close.near));
+    if (sparse) {
+      bare.assign(mix(patches, bare, close.near));
+      const whole = smoothstep(float(o.fade[0]), float(o.fade[1]), close.pixel).oneMinus(); close.near = (cover === undefined ? whole : whole.mul(float(cover).mul(1.6).clamp(0, 1).oneMinus())).toVar();
+    }
     // the picture beneath: read over so wide a piece that the stones on it are gone
     const soft = close.near.mul(close.near).toVar(), wide = float(o.soften).mul(soft.mul(soft)).toVar(), dx = vec2(close.dx.x.add(wide), close.dx.y).toVar(), dy = vec2(close.dy.x, close.dy.y.add(wide)).toVar(), lowest = float(close.low).toVar();
     if (sparse && on(o.earth)) {
       // the earth of soil.js where no stone lies; where one does it is covered, and not worked out
-      const earth = soilClose({ at: close.at, dx: close.dx, dy: close.dy, pixel: close.pixel, grit: place.grit, cover: bareClose.oneMinus(), ...(on(grass) ? { grass } : {}), ...(on(pressed) ? { pressed } : {}) }, { quality: o.quality, turn: o.turn, fade: o.fade, grainSize: o.grainSize, craze: 0, ...o.soil });
+      const earth = soilClose({ at: close.at, dx: close.dx, dy: close.dy, pixel: close.pixel, grit: place.grit, cover: cover === undefined ? bare.oneMinus() : bare.oneMinus().max(cover), ...(on(grass) ? { grass } : {}), ...(on(pressed) ? { pressed } : {}) }, { quality: o.quality, turn: o.turn, fade: o.fade, grainSize: o.grainSize, craze: 0, ...o.soil });
       const much = float(o.earth); close.color.mulAssign(mix(one, earth.color, much)); close.slope.addAssign(earth.slope.mul(much)); close.roughness.addAssign(earth.roughness.mul(much)); lowest.addAssign(earth.low.mul(much));
     }
     const pool = poolOver({ ...close, dx, dy, low: lowest, bare }, on(wetness) ? { wetness: float(wetness).mul(o.soak), low } : {}, o);
