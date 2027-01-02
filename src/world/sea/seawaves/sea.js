@@ -1,5 +1,5 @@
 /* createSeaWaves: one sea out of weather numbers, whole or light, and the water's height for who swims or sails in it. */
-import { LOOP, PATCHES, SEA_WAVES, addUp, calmShare, energyFrom, fewWaves, patchWaves, seaState } from './spectrum.js';
+import { LOOP, PATCHES, SEA_WAVES, addUp, calmShare, energyFrom, fewWaves, patchWaves, seaState, travelWay } from './spectrum.js';
 import { canRunFull, fullWaves } from './full.js';
 import { lightWaves } from './light.js';
 
@@ -42,6 +42,8 @@ export function createSeaWaves(THREE, TSL, { renderer = null, tier = 'auto', ...
     get height() { return state.height; },
     /** How far surfaceAt() is off the picture, metres (root mean square), for the waves it leaves out */
     get heightError() { return left; },
+    /** The way the sea as a whole travels, a unit vector [x, z] of the game: wind waves and swell, each by how much of it there is */
+    get way() { const swell = Math.min(o.swellHeight, state.height) ** 2, wind = Math.max(0, state.height ** 2 - swell), a = travelWay(o.swellFrom, o.north), b = travelWay(o.windFrom, o.north), x = a[0] * swell + b[0] * wind, z = a[1] * swell + b[1] * wind, l = Math.hypot(x, z); return l > 1e-9 ? [x / l, z / l] : a; },
     get seconds() { return seconds; }, set seconds(v) { seconds = v; if (!full) engine.update(seconds, ox, oz); },
     /** Once per frame, before drawing. x, z: where the player is */
     update(dt, x = 0, z = 0) { seconds += dt; px = x; pz = z; if (waiting && Math.abs(seconds - changed) >= .5) change(); if (full) engine.update(renderer, seconds, dt, x, z, ox, oz); else engine.update(seconds, ox, oz); },
@@ -69,6 +71,12 @@ export function createSeaWaves(THREE, TSL, { renderer = null, tier = 'auto', ...
         return TSL.vec4(got.slope, got.foam, lost.mul(share.mul(share).add(.05)).sqrt().sqrt());
       })().toVar();
       return { offset, slope: pixel.xy, normal: vec3(pixel.x.negate(), 1, pixel.y.negate()).normalize(), foam: pixel.z, roughness: pixel.w };
+    },
+    /** Only the offset (vec3) of waves(), the same numbers, as a node that may stand anywhere: in a compute shader, or twice in one material. `surf` drives its water with it */
+    offsetAt({ at, waterDepth, shore, spacing = .5 }) {
+      const moved = (full ? engine.offset(vec2(at), spacing) : engine.offset(vec2(at), spacing).moved).mul(calm(waterDepth, shore)).toVar();
+      if (waterDepth !== undefined && waterDepth !== Infinity) { const most = float(waterDepth).max(0).mul(.9); moved.y.assign(moved.y.clamp(most.negate(), most)); }
+      return moved;
     },
     /** The water at a place of the game: { height (metres above the still water), normal [x, y, z] }. `place`: { waterDepth, shore } as in waves(), numbers */
     surfaceAt(x, z, { waterDepth, shore } = {}) {
