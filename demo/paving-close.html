@@ -6,7 +6,7 @@
 // 網址參數：?gl=1 走 WebGL 2、?view=near|low|eye、?kind=pavers|slabs|setts（遊戲的路磚、石塊路；小石塊：把石塊路的每一塊再分成 4×6 顆）、?look=old|high|low（old：只有遊戲的貼圖）、
 // ?wet=0..1、?cover=0..1 被別的東西蓋住、?snow=0..1 積雪、?turned=弧度 貼圖轉個方向鋪（沿路走的那種）、?walk 自己往前走、?still 只畫一張、?paving={…} 改 PAVING 的數字、?lib=素材庫網址
 import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';
-import { groundNodes, pavingNodes, createConcreteGrit, snowNodes } from '../src/index.js';
+import { groundNodes, grimeNodes, pavingNodes, createConcreteGrit, snowNodes } from '../src/index.js';
 const q = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches, LIB = q.get('lib') || 'https://raw.githubusercontent.com/sunososobro-hub/meshmoor/main/';
 const { Fn, vec2, vec3, vec4, mix, smoothstep, uniform, property, positionWorld, cameraPosition, cameraViewMatrix } = TSL;
 const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: q.has('gl') }); await renderer.init(); document.body.prepend(renderer.domElement); renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.25; renderer.shadowMap.enabled = true;
@@ -15,15 +15,15 @@ const dome = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.Me
 { const sky = new THREE.Scene(); sky.add(new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), dome.material)); scene.environment = new THREE.PMREMGenerator(renderer).fromScene(sky, 0, .1, 100).texture; scene.environmentIntensity = .75; }
 const sun = new THREE.DirectionalLight('#fff1da', 3.2), SUN = new THREE.Vector3(-38, 30, -24).normalize(); sun.position.copy(SUN).multiplyScalar(60); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = .02; Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 160 }); scene.add(sun, sun.target);
 
-// 遊戲的路磚和石塊路：顏色和法線，一張重複幾塊、一塊多大（公尺）
+// 遊戲的路磚和石塊路：顏色、法線、粗糙度，一張重複幾塊、一塊多大（公尺）
 const load = async f => { const t = new THREE.Texture(await createImageBitmap(await (await fetch(LIB + 'base/textures/road/' + f + '.webp')).blob(), { imageOrientation: 'flipY' })); t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.needsUpdate = true; return t; };
-const files = ['pavement_c', 'pavement_n', 'cobblestone_c', 'cobblestone_n'], [pc, pn, cc, cn] = await Promise.all(files.map(load));
+const files = ['pavement_c', 'pavement_n', 'pavement_mask', 'cobblestone_c', 'cobblestone_n'], [pc, pn, pm, cc, cn] = await Promise.all(files.map(load));
 const STONE = { size: [.92, .92], gap: .006, gapDepth: .02, bevel: .008, step: .008, uneven: .004, cornerSize: .07, corner: .12, chipSize: .035, chipDepth: .009, tone: .1 };
-const KINDS = { pavers: { maps: [pc, pn], stones: 10, size: .16, split: [1, 1], look: {} }, slabs: { maps: [cc, cn], stones: 6, size: .92, split: [1, 1], look: { ...STONE, fade: [.006, .034], gapColor: [1.25, 1.1, .9] } },
-  setts: { maps: [cc, cn], stones: 6, size: .92, split: [4, 6], look: { size: [.23, .92 / 6], gap: .006, gapDepth: .018, bevel: .012, step: .008, uneven: .007, crown: .005, corner: .1, cornerSize: .03, chipSize: .012, tone: .35, sand: .5, fade: [.005, .028], gapColor: [1.5, 1.3, 1.02], stoneColor: [1.15, 1.13, 1.1] } } }, lab = JSON.parse(q.get('paving') || '{}');
-const wet = uniform(+(q.get('wet') ?? 0)), sunny = uniform(SUN), covered = uniform(+(q.get('cover') ?? 0)), white = uniform(+(q.get('snow') ?? 0)), spun = +(q.get('turned') ?? 0), kit = groundNodes(TSL), { groundPlace } = kit, { pavingClose } = pavingNodes(TSL, kit), began = performance.now(), grits = { high: createConcreteGrit(THREE, { size: 512 }), low: createConcreteGrit(THREE, { size: 256, quick: true }) }, gritMs = performance.now() - began;
+const KINDS = { pavers: { maps: [pc, pn, pm], stones: 10, size: .16, split: [1, 1], look: {} }, slabs: { maps: [cc, cn, pm], stones: 6, size: .92, split: [1, 1], look: { ...STONE, fade: [.006, .034], gapColor: [1.25, 1.1, .9] } },
+  setts: { maps: [cc, cn, pm], stones: 6, size: .92, split: [4, 6], look: { size: [.23, .92 / 6], gap: .006, gapDepth: .018, bevel: .012, step: .008, uneven: .007, crown: .005, corner: .1, cornerSize: .03, chipSize: .012, tone: .35, sand: .5, fade: [.005, .028], gapColor: [1.5, 1.3, 1.02], stoneColor: [1.15, 1.13, 1.1] } } }, lab = JSON.parse(q.get('paving') || '{}');
+const wet = uniform(+(q.get('wet') ?? 0)), sunny = uniform(SUN), covered = uniform(+(q.get('cover') ?? 0)), white = uniform(+(q.get('snow') ?? 0)), spun = +(q.get('turned') ?? 0), kit = groundNodes(TSL), { groundPlace } = kit, { groundGrime } = grimeNodes(TSL, kit), { pavingClose } = pavingNodes(TSL, kit), began = performance.now(), grits = { high: createConcreteGrit(THREE, { size: 512 }), low: createConcreteGrit(THREE, { size: 256, quick: true }) }, gritMs = performance.now() - began;
 const makeFloor = (look, kind) => {
-  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0 }), rough = property('float'), face = property('vec3'), quality = look === 'low' ? 'low' : 'high', { maps: [map, bumps], stones, size, split, look: own } = KINDS[kind];
+  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0 }), rough = property('float'), face = property('vec3'), quality = look === 'low' ? 'low' : 'high', { maps: [map, bumps, mask], stones, size, split, look: own } = KINDS[kind];
   m.colorNode = Fn(() => {
     const ground = groundPlace(positionWorld.xz.toVar()), up = vec3(0, 1, 0), snow = q.has('snow') ? snowNodes(TSL, { quality }).surface({ at: ground.at, amount: white, pixel: ground.pixel, normal: up }) : null;
     // 貼圖的座標（遊戲的 uv），乘上一張有幾塊，就是「第幾塊」
@@ -32,7 +32,7 @@ const makeFloor = (look, kind) => {
       close = pavingClose({ ...ground, tile: uv.mul(count), grit: grits[quality], view: cameraPosition.sub(positionWorld).normalize(), sun: sunny, wetness: q.has('wet') || !q.has('still') ? wet : 0, ...(snow || q.has('cover') ? { cover: snow ? snow.amount : covered } : {}) }, { quality, ...own, ...lab });
       here = close.tile.div(count).toVar();
     }
-    const color = TSL.texture(map, here).grad(gx, gy).rgb.toVar(), n = TSL.texture(bumps, here).grad(gx, gy).xy.mul(2).sub(1).mul(.8).toVar(); rough.assign(.86);
+    const color = TSL.texture(map, here).grad(gx, gy).rgb.toVar(), n = TSL.texture(bumps, here).grad(gx, gy).xy.mul(2).sub(1).mul(.8).toVar(); rough.assign(TSL.texture(mask, here).grad(gx, gy).r); color.mulAssign(groundGrime(ground.at, 1));
     // 近處的磚縫已經有高低了：貼圖自己的凹凸收掉
     if (close) { color.mulAssign(close.color); color.mulAssign(mix(1, close.lit, .75)); n.mulAssign(close.near.oneMinus()); rough.assign(mix(rough.add(close.roughness), .07, close.water)); }
     face.assign(vec3(n.x, 1, n.y)); if (close) face.assign(vec3(n.x.sub(close.slope.x), 1, n.y.sub(close.slope.y))); face.assign(face.normalize());
