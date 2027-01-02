@@ -86,3 +86,28 @@ test('load: the next address when one fails or cannot be read', async t => {
   assert.equal(said.length, 2);
 });
 test('a name like constructor is a path, not a code', async t => { net(t); const { a } = make(); assert.deepEqual(await a.urls('constructor'), [O('9')]); assert.deepEqual(a.shape('constructor'), {}); });
+test('asked by path, a swapped model without that level is itself, and that is not a missing file', async t => {
+  net(t); const { a, said } = make(); await a.open(); a.swap({ lamp: 'm/post.glb' });
+  assert.deepEqual(await a.urls('m/lamp_mid.glb'), [O('4.glb'), O('3.glb')]); assert.deepEqual(said, []); assert.deepEqual(a.missing, []);
+});
+test('a _far with a code name of its own does not follow its model', async t => {
+  net(t); const { a } = make({ slots: { ...slots, lampFar: 'm/lamp_far.glb' } }); await a.open(); a.swap({ lamp: 'm/post.glb' });
+  for (const name of ['lamp', 'm/lamp.glb']) assert.deepEqual(await a.urls(name, { level: 'far' }), [O('2.glb'), O('4.glb'), O('1.glb'), 'c/lamp.glb']);
+  assert.deepEqual(await a.urls('m/lamp_far.glb'), [O('2.glb')]);
+});
+test('levelCopyFirst: the shipped simple copy before the full model of the library; copy: one thing has its own shipped copy', async t => {
+  net(t); const o = { copies: { ...copies, 'm/lamp_far.glb': 'c/lamp_far.glb' } };
+  assert.deepEqual(await make(o).a.urls('lamp', { level: 'far' }), [O('2.glb'), O('1.glb'), 'c/lamp_far.glb', 'c/lamp.glb'], 'as it was');
+  const { a } = make({ ...o, levelCopyFirst: true });
+  assert.deepEqual(await a.urls('lamp', { level: 'far' }), [O('2.glb'), 'c/lamp_far.glb', O('1.glb'), 'c/lamp.glb']);
+  assert.deepEqual(await a.urls('lamp', { copy: 'x.glb' }), [O('1.glb'), 'x.glb']);
+  assert.equal(await a.load('rock', { copy: 'x.glb', read: d => { const s = new TextDecoder().decode(d); if (s !== 'x.glb') throw new Error('broken'); return s; } }), 'x.glb');
+});
+test('known: what there is now, without starting anything', async t => {
+  const asked = net(t), { a } = make(); assert.deepEqual(a.known('lamp'), ['c/lamp.glb']); assert.deepEqual(asked, []);
+  await a.open(); for (const how of [{}, { level: 'far' }]) assert.deepEqual(a.known('lamp', how), await a.urls('lamp', how));
+});
+test('onMissing takes the files the library lacks, once each', async t => {
+  net(t); const gone = [], { a, said } = make({ onMissing: p => gone.push(p) }); await a.urls('gone'); await a.urls('gone');
+  assert.deepEqual(gone, ['m/gone.glb']); assert.deepEqual(a.missing, ['m/gone.glb']); assert.deepEqual(said, []);
+});

@@ -176,6 +176,11 @@ const { min, max, sockets } = assets.shape('lamp');     // 先等過 open() 再�
 - `_mid`、`_far`：本體換了就找新模型的同一級，沒有就用新本體；沒有這一級不算缺檔。
 - `first: true`：開場第一畫面要的，素材庫超過 `firstMs`（4 秒）沒回就先給備份；沒有備份的照樣等。
 - 缺檔每個路徑只報一次（`assets.missing`）；整份清單抓不到只說一次，之後全走備份。`onError(訊息, 錯誤)` 可以接走。
+- `assets.known(名字, { level })`：同步版的 `urls`，只看現在已經知道的；不會開始下載、不等。清單還沒到就只有備份。
+- `copy: 網址`（`urls`、`load`、`known`）：這一個東西自己的備份，代替 `copies` 裡的。
+- `levelCopyFirst: true`：要 `_mid`、`_far` 時，打包的簡單版排在素材庫的本體前面；不給就是本體先。
+- `onMissing(路徑)`：接走「素材庫沒有這個檔」，不再走 `onError`。
+- `_mid`、`_far` 自己有代號的，只跟自己的代號換，不跟本體。
 - `assets.loaded` 是用中的版本，`await assets.latest()` 是現在開新局會拿到的版本。
 - 回的是 `o/<雜湊>` 網址：模型裡用相對路徑抓貼圖的（`../tex/`）不能直接丟給載入器，改用 `models`。
 
@@ -186,3 +191,4 @@ const { min, max, sockets } = assets.shape('lamp');     // 先等過 open() 再�
 ### 已經踩過的坑
 
 - `assets`：換了模型，遠處還拿舊模型的 `_far`；簡單版要跟著本體走。
+- `assets`：用路徑要 `_mid`，換進來的模型沒有那一級，被當成缺檔報錯；沒有這一級不算缺檔。
