@@ -1,8 +1,8 @@
-/* partmoor 0.97.0 cables | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.98.0 cables | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';const CABLE_DEFAULTS={parts:24,fall:.55,step:1,reach:80,};const cableHeight=(a,b,sag,share)=>a+(b-a)*share-4*sag*share*(1-share);function sagTo(a,b,low){const down=Math.max(0,a-low),up=Math.max(0,b-low),root=Math.sqrt(down)+Math.sqrt(up);return root*root/4;}
 function hangCable(from,to,sag,parts=CABLE_DEFAULTS.parts){return Array.from({length:parts+1},(_,i)=>{const t=i/parts;return[from[0]+(to[0]-from[0])*t,cableHeight(from[1],to[1],sag,t),from[2]+(to[2]-from[2])*t];});}
 function findAnchor(top,way,groundAt,opts={}){const{fall,step,reach}={...CABLE_DEFAULTS,...opts},size=Math.hypot(way[0],way[1])||1;for(let out=step;;out+=step){const x=top[0]+way[0]/size*out,z=top[2]+way[1]/size*out,y=top[1]-fall*out,ground=groundAt(x,z);if(ground===null||ground===undefined)return null;if(y<=ground||out+step>reach)return[x,Math.max(y,ground),z];}}
 function hangerPlaces(length,every){const count=Math.max(1,Math.round(length/every));return Array.from({length:count-1},(_,i)=>(i+1)/count);}
 function rodMatrix(from,to,radius,out=[],at=0){const x=to[0]-from[0],y=to[1]-from[1],z=to[2]-from[2],length=Math.hypot(x,y,z)||1e-6;let ax=-z,az=x;const level=Math.hypot(ax,az);if(level<1e-6*length){ax=1;az=0;}else{ax/=level;az/=level;}
 const ux=x/length,uy=y/length,uz=z/length;const m=[ax*radius,0,az*radius,0,x,y,z,0,-uy*az*radius,(ux*az-uz*ax)*radius,uy*ax*radius,0,from[0],from[1],from[2],1];for(let i=0;i<16;i++)out[at+i]=m[i];return out;}
-const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{CABLE_DEFAULTS,cableHeight,sagTo,hangCable,findAnchor,hangerPlaces,rodMatrix});P.parts.cables='0.97.0';})();
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{CABLE_DEFAULTS,cableHeight,sagTo,hangCable,findAnchor,hangerPlaces,rodMatrix});P.parts.cables='0.98.0';})();
