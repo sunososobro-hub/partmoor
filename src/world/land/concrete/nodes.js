@@ -195,8 +195,10 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
       const big = rough(at, float(o.toneSize), pixel, high ? 4 : 2, .6); color.mulAssign(big.x.mul(.42).mul(o.tone).add(1));
     }
 
+    // how many lifts of the formwork up
+    const lifts = on(o.form) || (on(o.streak) && high && below !== undefined) ? at.y.add(pair(vec2(at.x.div(2.1), 3)).x.mul(.02)).div(o.formHeight).toVar() : null;
     if (on(o.form)) {
-      const tall = float(o.formHeight), up = at.y.add(pair(vec2(at.x.div(2.1), 3)).x.mul(.02)).div(tall).toVar(), line = floor(up.add(.5)).toVar(), lift = floor(up).toVar();
+      const tall = float(o.formHeight), up = lifts, line = floor(up.add(.5)).toVar(), lift = floor(up).toVar();
       const half = float(o.formLine).mul(.5).toVar(), off = up.sub(line).mul(tall).toVar(), broken = pair(vec2(at.x.div(.9), line.mul(17))).x.add(.5).toVar();
       // every second lift has its boards half a board further on
       const wideOne = float(o.formWidth), side = at.x.div(wideOne).add(groundHash(vec2(lift, 7))).toVar(), board = floor(side).toVar(), joint = side.sub(floor(side.add(.5))).mul(wideOne).toVar();
@@ -209,18 +211,35 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
     }
 
     if (on(o.streak)) {
-      const size = float(o.streakWidth), x = at.x.add(pair(at.div(vec2(.7, 1.1)).add(3)).x.mul(size.mul(.22))).div(size).toVar(), y = at.y.toVar(), seen = k => fade(size.mul(.3 * k), size.mul(.9 * k), pixel);
-      const crowd = pair(vec2(x.div(7.3), y.div(9))).x.mul(.9).toVar();
-      const lines = pair(vec2(x, y.div(7))).x.mul(.8).mul(seen(1)).add(pair(vec2(x.mul(2.9), y.div(3)).add(31)).x.mul(.65).mul(seen(.35))).add(high ? pair(vec2(x.mul(9.1), y.div(1.3)).add(57)).x.mul(.6).mul(seen(.11)) : 0).add(crowd).toVar();
-      const from = mix(.42, -.34, float(o.streakShare)), dark = smoothstep(from, from.add(.34), lines).toVar();
-      if (below !== undefined) {
-        // each runs as far as its own water carried it, and thins out
-        const down = float(below).max(0).toVar(), far = pair(vec2(x.mul(.9), 11)).y.add(.5).mul(1.3).add(.12).mul(o.streakLength).toVar(), t = down.div(far).toVar();
-        dark.assign(smoothstep(from.add(t.mul(.5)), from.add(t.mul(.5)).add(.34), lines).mul(smoothstep(.35, 1.05, t).oneMinus()));
-        // and the edge itself is black all along
-        const rim = lines.sub(crowd).mul(.45).add(.3).mul(o.streakLength).mul(.34).max(.03); dark.assign(dark.max(smoothstep(0, rim, down).oneMinus().mul(lines.mul(.4).add(.6)).clamp(0, 1)));
-      }
-      color.mulAssign(mix(one, three(o.streakColor), dark.mul(o.streak).min(1)));
+      // Each is a strip of its own, about as wide at its end as where it begins: it gets weaker downwards, not narrower
+      const size = float(o.streakWidth), long = float(o.streakLength), sway = pair(at.div(vec2(.7, 1.3)).add(3)).toVar(), x = at.x.add(sway.x.mul(size.mul(.2))).toVar(), seen = k => fade(size.mul(k * .3), size.mul(k * .9), pixel);
+      // stretches with none at all, others where they run into one another
+      const many = float(o.streakShare).add(pair(vec2(x.div(size.mul(7.3)), 5)).x.mul(1.9)).add(high ? pair(vec2(x.div(size.mul(1.9)), 9)).x.mul(.9).mul(seen(1.9)) : 0).clamp(0, 1).toVar();
+      // threads in them: each ends somewhere else, and is darker or paler
+      const grain = pair(vec2(x.div(size.mul(high ? .1 : .2)), at.y.div(1.7)).add(57)).mul(seen(high ? .1 : .2)).toVar(), blotch = high ? pair(vec2(x.div(size.mul(.45)), at.y.div(.42)).add(31)).x.mul(seen(.45)) : float(0);
+      const clean = float(1).toVar(), from = below === undefined ? null : float(below).max(0).toVar();
+      /** One to a strip of the wall, every (times streakWidth) wide, if there is one. thin, wide: half of it, in parts of that strip; rate: how many of the strips; dark: the darkest */
+      const strips = (seed, every, thin, wide, rate, dark, reach, down, row = float(0)) => {
+        const room = size.mul(every).toVar(), p = x.div(room).toVar(), n = floor(p).toVar(), h = groundHash(vec2(n, row.add(seed))).toVar(), g = groundHash(vec2(n, row.add(seed + 41))).toVar();
+        const more = k => fract(h.mul(k)).toVar(), other = k => fract(g.mul(k)).toVar(), size2 = more(157.31), half = mix(thin, wide, size2.mul(size2)).mul(sway.y.mul(.5).add(1)).toVar(), soft = half.max(pixel.div(room).mul(.8)).toVar();
+        const off = p.sub(n).sub(.5).sub(g.sub(.5).mul(half.mul(2).oneMinus().max(0))).abs().div(soft), across = smoothstep(.15, 1, off).oneMinus().mul(half.div(soft));
+        let along, usual = float(.55);
+        if (from) {
+          const far = other(157.31), late = other(311.7).greaterThan(.7).toVar(), t = down.sub(select(late, other(71.3).mul(reach).mul(.25), 0)).toVar(), run = t.div(reach.mul(mix(.24, 1.3, far.mul(far.add(.5)).div(1.5)))).add(grain.y.mul(.5)).toVar();
+          along = smoothstep(reach.mul(-.03), reach.mul(select(late, .16, .06)), t).mul(smoothstep(.1, 1, run).oneMinus()); usual = smoothstep(0, 1, down.div(reach)).oneMinus();
+        } else along = smoothstep(-.12, .2, pair(vec2(n.mul(3.7).add(seed), at.y.div(reach.mul(.55)))).x.add(grain.y.mul(.3)));
+        const here = smoothstep(0, .25, many.mul(rate).sub(h)).mul(more(61.7).mul(.5).add(.5)).mul(dark);
+        // too narrow to tell apart: as dark as all of them together
+        const all = many.mul(rate).mul(dark * .5 * (thin + (wide - thin) / 3)).mul(usual);
+        clean.mulAssign(mix(across.mul(along).mul(here).mul(grain.x.add(blotch).mul(1.1).add(1)).clamp(0, 1), all, smoothstep(.3, .8, pixel.div(room))).oneMinus());
+      };
+      // from the upper edge, some from a little below it; where nobody said where that is, they come and go
+      strips(101, 1.7, .16, .5, .8, .9, long, from); strips(211, .6, .14, .4, 1, 1, long, from); if (high) strips(307, .29, .16, .42, .95, .9, long, from);
+      // and out of the lines of the formwork and the cracks along them, no further than the next one
+      if (high && from) { const line = floor(lifts).toVar(), down = line.add(1).sub(lifts).mul(o.formHeight).toVar(); strips(401, .7, .08, .3, .5, .6, long.mul(.6).min(float(o.formHeight).mul(.77)), down, line); }
+      // the edge itself is dirty too, here more than there
+      if (from) clean.mulAssign(from.div(long.mul(many.mul(.22).add(.03)).mul(grain.y.mul(.6).add(sway.y.mul(.8)).add(1))).add(1).pow(-3).mul(many.mul(.6).add(.25)).oneMinus());
+      color.mulAssign(mix(one, three(o.streakColor), clean.oneMinus().mul(o.streak).min(1)));
     }
 
     if (on(o.moss)) {
