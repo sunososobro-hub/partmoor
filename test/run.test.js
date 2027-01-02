@@ -1,7 +1,7 @@
 // The browser tests are shared out over parallel jobs and picked by what a change touches (run.mjs). None may fall out on the way.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { spawnSync } from 'node:child_process'; import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { BATCHES, NOT_TESTS, SMOKE, TESTS, share, touches, wanted } from './run.mjs';
+import { BATCHES, NOT_TESTS, SMOKE, TESTS, meant, share, touches, wanted } from './run.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url)), every = Object.keys(TESTS), read = f => readFileSync(path.join(root, f), 'utf8');
 
 test('every browser test in test/ is in a batch, once', () => {
@@ -30,8 +30,17 @@ test('a change to a part runs that part and the smoke tests, not the rest', () =
   has(['demo/underwater.html'], ['underwater'], ['browser', 'shoal']); has(['test/water.mjs'], ['water'], ['flowwater']); has(['test/clearwater-0.35.js'], ['clearwater-scene'], ['clearwater']);
   assert.deepEqual(wanted(['docs/land.md', 'README.md', 'versions.json', 'server/room.js', 'test/sit.test.js']), every.filter(t => SMOKE.includes(t)));
 });
+test('a new version and a new test are no change of the rest', () => {
+  const file = (v, code) => `/* partmoor ${v} dash | MIT */\n${code};P.parts.dash='${v}';})();\n`, pack = (version, more = {}) => JSON.stringify({ version, description: version, ...more });
+  const list = (more, batches = 3) => `a\nexport const TESTS = {\n  loader: 1, 'clear-scene': 2,${more}\n};\nconst B = ${batches};`;
+  const left = (old, now) => meant(Object.keys(now), f => old[f] ?? null, f => now[f] ?? null), old = { 'package.json': pack('1.0.0'), 'dist/dash.js': file('1.0.0', 'x(1)'), 'test/run.mjs': list('') };
+  assert.deepEqual(left(old, { 'package.json': pack('1.1.0'), 'dist/dash.js': file('1.1.0', 'x(1)'), 'test/run.mjs': list(' new: 9,') }), ['test/new.mjs']);
+  assert.deepEqual(left(old, { 'package.json': pack('1.1.0', { type: 'module' }), 'dist/dash.js': file('1.1.0', 'x(2)'), 'test/run.mjs': list('', 4), 'dist/new.js': 'x' }), ['package.json', 'dist/dash.js', 'test/run.mjs', 'dist/new.js']);
+  assert.deepEqual(meant(['scripts/build.mjs', 'scripts/strip.mjs'], () => '{}', () => '{ }'), []);
+  assert.deepEqual(wanted(['test/same.json', 'needs.json', 'demo/nobody-reads.html']), every.filter(t => SMOKE.includes(t)));
+});
 test('what all of them share, and what nobody knows, runs them all', () => {
-  for (const f of ['src/base/math.js', 'loader.js', 'package.json', 'tools/fingers.mjs', 'test/run.mjs', 'test/touched.mjs', 'scripts/build.mjs', '.github/workflows/test.yml', '.github/workflows/perf.yml', 'new.txt', 'docs/new.js', 'test/new.mjs', 'src/world/land/gone.js'])
+  for (const f of ['src/base/math.js', 'loader.js', 'package.json', 'tools/fingers.mjs', 'test/run.mjs', 'test/touched.mjs', 'scripts/layout.mjs', '.github/workflows/test.yml', '.github/workflows/perf.yml', 'new.txt', 'docs/new.js', 'test/new.mjs', 'src/world/land/gone.js'])
     assert.deepEqual(wanted(['docs/land.md', f]), every, f);
 });
 test('every part is touched by some browser test', () => {

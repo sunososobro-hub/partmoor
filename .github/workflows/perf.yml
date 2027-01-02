@@ -4,9 +4,6 @@ name: perf
 on:
   pull_request:
     paths: [versions.json, .github/workflows/perf.yml]
-  push:
-    branches: [main]
-    paths: [versions.json]
 permissions: { contents: read }
 jobs:
   tiecuo:
