@@ -226,8 +226,21 @@ normal = 原本的法線再往 -close.slope 倒；roughness = mix(原本.add(clo
 - **數字在 `Partmoor.SOIL`**：`clodSize` `clodDepth`（最大的土塊、多深）、`plate` `crackWidth` `crackDepth` `curl`（泥片、裂縫、翹起）、`flake` `craze`（剝落多厚、細裂）、`stones` `grain`。顏色都是倍率，預設調成近處跟遠處一樣亮；改顏色要再看一次遠近會不會差一階。
 - **地面網格還是平的**：最高點跟網格一樣高，土塊之間看起來低 `clodDepth`（3.4 公分）。腳和輪子會踩在土塊頂上；看起來懸空就把 `clodDepth` 調小。
 - **`at` 離原點不要超過 4 公里左右**，跟水泥近景一樣。
-- **手機**：`quality: 'low'` 不往視線方向找、沒有土塊的影子、沒有細裂，坡度直接從算式來、每像素只讀圖 1 到 2 次。圖用 `createConcreteGrit(THREE, { size: 256, quick: true })`（`quick`：讀一次只要一半的量，斜看時稍微軟一點；水泥的手機版也可以用）。
-@@COST@@
+- **手機**：`quality: 'low'` 不往視線方向找、沒有土塊的影子、沒有細裂，坡度直接從算式來、每像素只讀圖 1 到 2 次，泥片只找四片、記兩片。圖用 `createConcreteGrit(THREE, { size: 256, quick: true })`（`quick`：讀一次只要一半的量，斜看時稍微軟一點；水泥的手機版也可以用）。
+- **代價**（軟體繪圖，只能互相比；**真手機、真顯示卡未實測**）。讀圖次數（每個像素）：`high` 平的地方 5 次、有土塊或裂縫的最多 20 次；`low` 1 到 2 次。顯示卡記憶體：跟水泥近景共用一張（512 的 2.8 MB、256 的 .7 MB），沒有多的圖、不多一次繪製。每格毫秒，沒有／有近景；「低頭」是整個畫面都是土（最壞），「走路」是站著往前看。比的是只有一片 `groundSoil` 的場景，遊戲裡還有別的東西，比例會更小：
+
+| | 踩實 | 土塊 | 乾裂 | 三種混 |
+|---|---|---|---|---|
+| 390×844 `low` WebGL 2 低頭 | 118／126 | 118／128 | 119／130 | 117／130 |
+| 390×844 `low` WebGL 2 走路 | 116／120 | 116／122 | 116／121 | 115／122 |
+| 844×390 `low` WebGL 2 低頭 | 123／132 | 122／134 | 125／136 | 125／137 |
+| 844×390 `low` WebGL 2 走路 | 147／151 | 147／149 | 145／149 | 142／147 |
+| 390×844 `low` WebGPU 低頭 | 386／426 | 382／421 | 374／414 | 387／438 |
+| 390×844 `low` WebGPU 走路 | 424／444 | 428／439 | 439／472 | 423／458 |
+| 1000×600 `high` WebGL 2 低頭 | 210／377 | 212／576 | 212／479 | 209／568 |
+| 1000×600 `high` WebGL 2 走路 | 241／327 | 237／414 | 245／372 | 241／415 |
+
+  手機單開一種：走路多 1% 到 8%，低頭多 7% 到 11%；三種一起開、WebGPU、低頭時多到 13% 至 18%，**手機請只開踩實加另一種**。電腦版不便宜（最壞 2.7 倍，WebGPU 3.2 倍），先在弱的內顯量過再全開；省一點就把 `craze` 給 0、`fade` 調小。整支地面著色器第一次編譯加畫一張（毫秒，WebGL 2／WebGPU）：沒有近景 51／199、`low` 一種 75／269、`low` 三種 92／290、`high` 踩實 116／364、土塊 171／615、乾裂 164／577、三種 219／822。電腦版要排進預熱。
 - 看 `demo/soil-close.html`（`?kind=packed|clods|cracked|mixed`、`?view=near|low|eye`、`?look=old|high|low`、`?wet=.5`、`?grass=.8`、`?marks`、`?snow=.5`、`?walk`）。左：現在的 `groundSoil`，中：這個，右：GroundsJS 原版。![三格](../demo/soil-close-compare.jpg) 右欄由 GroundsJS 的程式算出（© 2026 [Max Liebscher](https://github.com/maxliebscher/GroundsJS)），未裁切。積水、踩痕、薄雪、長草：![一起開](../demo/soil-close-with.jpg) 手機直拿、橫拿（`low`，左邊沒有近景）：![直拿](../demo/soil-close-portrait.jpg) ![橫拿](../demo/soil-close-landscape.jpg)
 - 改寫自 GroundsJS（Apache-2.0），規矩跟水泥近景一樣：衍生物不可以放進 meshmoor。
 
@@ -242,7 +255,7 @@ normal = 原本的法線再往 -close.slope 倒；roughness = mix(原本.add(clo
 const ground = closeUp(TSL);
 const gravelClose = (place, look = {}) => { const o = { ...GRAVEL, ...look }; return ground(place, o, ({ at, run, pixel, read, size, back, high }) => {
   const uv = at.div(size).toVar();                                   // 這個像素只算一次的東西放這裡：哪裡多哪裡少、縫往哪走
-  const below = q => ({ down: 離這個像素 q 公尺的地方，比最高點低幾公尺 }); // 高的版本每個像素最多叫 14 次：裡面越少越好
+  const below = q => ({ down: 離這個像素 q 公尺的地方，比最高點低幾公尺 }); // 高的版本每個像素最多叫 14 次（給了 `rough` 就是 4 次細的、9 次粗的）：裡面越少越好
   return { below, deepest: 最深幾公尺, shadeDepth: 影子找多深,
     paint({ moved, here, deep, color, slope, roughness }) { color.mulAssign(…); return { open: 縫裡 0 到 1, low: deep }; } };   // 顏色是倍率，平均要是 1
 }); };
@@ -251,6 +264,7 @@ const gravelClose = (place, look = {}) => { const o = { ...GRAVEL, ...look }; re
    - `o` 一定要有 `quality` `turn` `fade` `grainSize` `drain` `shade`（引擎會讀）。`fade` 照最大的那個形狀定：形狀小於三四個像素就要淡完。
    - 大部分是平的地面（柏油、磚面）給 `close`（哪裡才需要找）和 `flat`（其他地方一步到位），省很多。
    - **手機版**在 `high` 是 false 時換一個 `below`：只會被叫一次，連坡度 `rise` 一起回傳；圖用 `quickRead()`。目標：讀圖 3 次以內、每格不多一成。
+   - 找的時候不用看小東西：另外給一個粗的 `rough` 和步數 `steps`，最後一步才用 `below`。
    - 裂縫、磚縫這種線：在配方裡算一次最近的幾塊，`below` 裡只做加減（`soil.js` 的 `plates`、`close.js` 的 `seamLines`），不要每次重找。
    - 積水用 `water.js` 的 `standing`，不要另寫算式。`place.cover` 引擎會處理；草、踩痕要不要收平由配方決定。
 3. **圖不要再做**：全部共用 `createConcreteGrit` 那一張（第 0 層石子：多淡、坡度 x、坡度 y、高；第 1 層四種柔和雜訊）。用不同倍率、轉個角度讀，看起來就不一樣。柔和雜訊四格的平均是 .54 .47 .54 .51，不是 .5。
