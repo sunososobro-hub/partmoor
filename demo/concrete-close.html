@@ -3,7 +3,7 @@
 <div id="bar"><button data-view="near">近</button><button data-view="low">斜</button><button data-view="eye">走路</button><button data-look="old">沒有近景</button><button data-look="high">電腦</button><button data-look="low">手機</button><label>濕 <input id="wet" type="range" min="0" max="1" step=".01"></label><span id="n"></span></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js"}}</script>
 <script type="module">
-// 網址參數：?gl=1 走 WebGL 2、?view=near|low|eye、?look=old|high|low（old：只有 concreteFloor）、?wet=0..1、?walk 自己往前走、?still 只畫一張、?lib=素材庫網址
+// 網址參數：?gl=1 走 WebGL 2、?view=near|low|eye、?look=old|high|low（old：只有 concreteFloor；oldlow：手機的那種）、?wet=0..1、?walk 自己往前走、?still 只畫一張、?lib=素材庫網址
 import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';
 import { groundNodes, concreteNodes, createConcreteGrit } from '../src/index.js';
 const q = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches, LIB = q.get('lib') || 'https://raw.githubusercontent.com/sunososobro-hub/meshmoor/main/';
@@ -19,11 +19,11 @@ const [floorC, floorN, floorM] = await Promise.all(['concrete_aged_c.webp', 'con
 const wet = uniform(+(q.get('wet') ?? 0)), sunny = uniform(SUN), kit = groundNodes(TSL), { groundPlace, groundTexture } = kit, { concreteFloor, concreteClose } = concreteNodes(TSL, kit), began = performance.now(), grits = { high: createConcreteGrit(THREE, { size: 512 }), low: createConcreteGrit(THREE, { size: 256 }) }, gritMs = performance.now() - began;
 const LOOK = { stain: .68, salt: .3, worn: .55, patch: .3, seam: .7 }, lab = JSON.parse(q.get('close') || '{}');
 const makeFloor = look => {
-  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0 }), rough = property('float'), face = property('vec3'), quality = look === 'low' ? 'low' : 'high';
+  const m = new THREE.MeshStandardNodeMaterial({ metalness: 0 }), rough = property('float'), face = property('vec3'), quality = look.endsWith('low') ? 'low' : 'high', plain = look.startsWith('old');
   m.colorNode = Fn(() => {
     let place = groundPlace(positionWorld.xz.toVar()), close;
     // 先算近景：它把位置往視線推一點，貼圖和風化都照推過的位置畫
-    if (look !== 'old') { close = concreteClose({ ...place, grit: grits[quality], view: cameraPosition.sub(positionWorld).normalize(), sun: sunny }, { quality, ...lab }); place = { ...place, at: close.at }; }
+    if (!plain) { close = concreteClose({ ...place, grit: grits[quality], view: cameraPosition.sub(positionWorld).normalize(), sun: sunny }, { quality, ...lab }); place = { ...place, at: close.at }; }
     const color = groundTexture(floorC, null, place, 3).rgb.toVar(), bump = groundTexture(floorN, null, place, 3).xy.mul(2).sub(1).toVar();
     const c = concreteFloor({ at: place.at, pixel: place.pixel, wetness: wet, close }, { quality, ...LOOK, roughness: groundTexture(floorM, null, place, 3).x });
     color.mulAssign(c.color); if (close) color.mulAssign(mix(1, close.lit, .75)); rough.assign(c.roughness); bump.mulAssign(c.water.oneMinus());

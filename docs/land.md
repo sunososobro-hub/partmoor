@@ -172,6 +172,29 @@ const w = concreteWall({ at: vec2(沿牆幾公尺, 高度), pixel, wetness, abov
 - 每格時間（軟體繪圖，只能互相比；**真手機、真顯示卡未實測**），整個畫面、濕度 .6，以前的畫法／`low`／`high`：1000×600 WebGPU 近 553、715、876，遠 486、617、758，牆 243、354、390 毫秒；1000×600 WebGL 2 近 175、212、249，遠 158、187、214，牆 129、160、173；390×844 直拿近 86、120、120；844×390 橫拿近 102、121、140。`low` 只開 `tone`、`stain`、`puddle` 跟以前的畫法差不多：1000×600 近 175、直拿 87、橫拿 102。單開一層（1000×600 WebGL 2、`high`，比全關多幾毫秒）：`tone` 11、`stain` 28、`ring` 20、`salt` 26、`puddle` 22（這四個共用同一塊形狀，一起開不會相加）、`worn` 12、`patch` 4、`seam` 12；牆 `tone` 13、`streak` 17、`moss` 20、`form` 10。繪製次數一樣。
 - 看 `demo/concrete.html`（`?view=near|far|wall|top`、`?look=old|high|low`、`?wet=.6`、`?only=stain,ring`）。左邊是以前的畫法（`groundYard` 加 `groundGrime`，牆只有貼圖）、右邊是這個，上到下：近、遠、牆。![新舊](../demo/concrete-before-after.jpg) 濕了以後：![濕](../demo/concrete-wet.jpg) 手機直拿、橫拿（`low`）：![直拿](../demo/concrete-portrait.jpg) ![橫拿](../demo/concrete-landscape.jpg)
 
+### 近景立體（`concreteClose`，選配）
+
+鏡頭附近的水泥：開著的縫有深度、積土；填過的縫微微凹下去；板邊崩掉、露出石子；有的板缺一角、有裂縫；板和板差幾公釐；表面有石子和砂的起伏。走遠淡回上面那套。不呼叫就不進著色器，畫面不變。
+
+```js
+const grit = Partmoor.createConcreteGrit(THREE, { size: 弱手機 ? 256 : 512 });          // 整款遊戲一張，執行期算，不下載
+const same = { turn, seamEvery: [6, 7.5], seamGaps: .35, seamCracks: .3 };               // 縫的位置兩邊要一樣
+const close = concreteClose({ ...place, grit, view: cameraPosition.sub(positionWorld).normalize(), sun: 朝太陽的單位向量 }, { quality, ...same });
+const here = { ...place, at: close.at };                                                 // 貼圖和風化都照這個位置畫
+const f = concreteFloor({ at: here.at, pixel: here.pixel, wetness, close }, { quality, ...same, stain: .6 });
+color.mulAssign(f.color); color.mulAssign(mix(1, close.lit, 晴天 * .75));                 // lit：縫裡曬不曬得到；能只乘在太陽光上更好
+```
+
+- **其他照舊**：`f.color`、`f.roughness`、`f.slope`、`f.water` 已經含近景。法線和積水用的是同一個高低：水先積在縫、崩邊、缺角裡，再來才是原本的低處；板和板的高低差不影響積水（不然走近才整板淹水）。
+- **數字在 `Partmoor.CONCRETE.close`**：`grain`（石子，`bare` 露出幾成、`stoneColor`、`grainSize`）、`gap` `gapDepth` `gapColor`（沒填料的縫：半寬、深、裡面的土）、`chip` `chipDepth`（崩邊）、`step`（板和板最多差幾公尺）、`corner` `cornerDrop`（幾成的板缺角、陷多深）、`crack`、`shade`（縫裡多暗）、`drain`（低 1 公尺等於多濕多少）。`grain`、`chip`、`step`、`corner`、`crack` 寫死 0 就不進著色器。
+- **哪裡開始淡**：`fade: [.006, .024]`，一個像素蓋住 6 公釐時全開、24 公釐時沒有。1080p、站著看大約是 3.5 到 7 公尺；解析度越低越近。
+- **只是畫的**：地面網格還是平的，東西的腳底最多比看到的板面高 `step`（預設 1 公分）；在意就把 `step`、`cornerDrop` 調小。
+- **`at` 離原點不要超過 4 公里左右**：再遠，32 位元小數放不下公釐，石子會糊成一格一格。大地圖給減掉一個整數位移的座標。
+- **手機**：`quality: 'low'` 不往視線方向找（縫不會遮住自己）、沒有縫裡的影子、少一層砂。更省就不要呼叫。
+@@COST@@
+- 看 `demo/concrete-close.html`（`?view=near|low|eye`、`?look=old|high|low`、`?wet=.6`、`?walk`）。左：沒有近景，中：這個，右：GroundsJS 原版。![三格](../demo/concrete-close-compare.jpg) 右欄由 GroundsJS 的程式算出（© 2026 [Max Liebscher](https://github.com/maxliebscher/GroundsJS)），未裁切。
+- 改寫自 GroundsJS（Apache-2.0）。**它的衍生物，包括 `createConcreteGrit` 算出來的圖，不可以放進 meshmoor（整庫 CC0）。**
+
 ## 雪的表面（`ground` 的 `snowNodes`、`addSnowLight`，WebGPU）
 
 積多少、積在哪由外面給（0 到 1：`groundSnow`、mapmoor 的積雪量、遊戲自己算的都行），這裡只管看起來像雪。
@@ -258,6 +281,7 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - 踩痕（2026-12）：現成的只有綁 Babylon 的 snowflow_demo（MIT），收它的做法（繞回來的一張圖、一次畫完恢復和蓋印、旁邊隆起的一圈、粗地面的平滑），用 TSL 改寫；它的圖 67 MB，這裡縮到 17 MB 和 4 MB，蓋印從每次累加改成取最深。
 - 雪的表面（2026-12）：three.js 沒有現成的；snowflow_demo（MIT）綁 Babylon 和 WGSL，收它的風吹紋路和受光，用 TSL 改寫。它靠 TAA 壓閃爍，這裡沒有 TAA，改成每一層紋路、每顆閃光小於像素就淡掉。它的雜訊沙丘地形沒搬。
 - 舊水泥（2027-01）：找到的 [tsl-textures](https://github.com/boytchev/tsl-textures)（MIT）的 Concrete 只有表面小坑的法線，沒有水漬、積水、遠處淡出，也不吃濕度；所以自己寫，雜訊用 `ground` 的。不併進 `grime`：那邊座標以窗寬和樓層計、只回傳顏色，併進去用 `grime` 的遊戲都要多下載。
+- 水泥近景（2027-01）：改寫 [GroundsJS](https://github.com/maxliebscher/GroundsJS)（Apache-2.0，commit `8313d356`）的板縫、崩邊、缺角、石子和視差搜尋。不整包引入：它先把一塊約 40 公尺的地烘成圖、把網格壓低，不能無限延伸；node 版還是實驗，沒有手機數據。這裡每個像素照公尺現算，縫用 `concrete` 原本的縫。
 
 ## 已經踩過的坑
 
@@ -285,6 +309,9 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - 水漬的座標扭太多、邊線畫太多圈，變成大理石紋：扭動不超過半個斑，邊線兩圈就好（`concrete`）。
 - 青苔照高度加大塊雜訊，長成一叢叢灌木：上緣跟著水線走，越靠近水雜訊越小，只留細碎的邊（`concrete`）。
 - 細節淡掉之後，遠處比近處亮一階：淡到的是那一層的平均占比，不是 0；測試比遠近的平均亮度（`concrete`）。
+- 板和板的高低差在縫中間直接換，填過的縫上多一條黑線：在縫的寬度裡慢慢換過去（`concreteClose`）。
+- 往視線方向找只內插一次，縫的壁上有一圈圈等高線：找到之後在那一小段裡再夾一次（`concreteClose`）。
+- 低的板整塊積水，走遠又乾掉：板的高低只拿來畫，積水只看縫和崩掉的地方（`concreteClose`）。
 - 雪的風紋離原點幾公里就不見了，近看一片平：方向和寬窄是拿座標去轉、去拉長的，離原點越遠轉動越多，紋路擠到比一個像素還細（tin-apocalypse#1292）。改成把位置往旁邊推幾公尺，推多少跟離原點多遠無關。
 - 雪的閃光照原作的做法，遠一點就一閃一閃：原作靠 TAA 壓。閃光點不可以畫得比一個像素小，變大就照面積變暗，再遠就沒有（`ground` 的 `snowNodes`）。
 - 測試用幾公里的大平面只切兩個三角形，WebGPU 上連純白地面都會微微變動，像是閃爍：地面切細再比，並且拿純白的當對照。

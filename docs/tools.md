@@ -86,7 +86,7 @@ const P = await loadPartmoor('my-game', { parts: ['input', 'quality', 'stats'], 
 
 - **只丟註解和空白**（`scripts/strip.mjs`）。變數和屬性的名字、數字、字串都和 `src/` 一樣：別人用名字叫得到，把函式轉成文字丟給 worker 的（`pictures`）、用字串比對改 three.js 著色器的照樣能用。字串裡的註解（著色器）也不動。
 - 每個檔壓完會再讀一次，和壓之前不是同一支程式，打包就停。
-- 第一行是版本、授權、來源（`vendor.mjs` 靠它認版號）。收了別人程式的零件多一行著作人，全文在 `NOTICE`：同一個版本的網址裡有，`vendor.mjs` 也會一起複製。哪個零件要寫誰，打包時從 `NOTICE` 讀；**新收的程式，在 `NOTICE` 那一段的第一行寫上 `(and dist/<零件>.js)`**，`src/` 寫了著作人而 `dist/` 沒有，`npm test` 會紅。
+- 第一行是版本、授權、來源（`vendor.mjs` 靠它認版號）。收了別人程式的零件多一行著作人，全文在 `NOTICE`：同一個版本的網址裡有，`vendor.mjs` 也會一起複製。哪個零件要寫誰，打包時從 `NOTICE` 讀；授權也照那一段標（MIT 或 Apache-2.0，`scripts/notices.mjs`）：寫了不認得的授權、缺全文，打包會停。全文不在 `NOTICE` 裡的寫一行 `Full text: vendor/<名字>.LICENSE`，`vendor.mjs` 會把那個檔一起複製到遊戲。**新收的程式，在 `NOTICE` 那一段的第一行寫上 `(and dist/<零件>.js)`**，`src/` 寫了著作人而 `dist/` 沒有，`npm test` 會紅。
 - 兩張 PR 都改到 `dist/`：不要手動解衝突，併完 `src/` 重新 `npm run build`。
 - `loader.js` 不壓：它不從線上載入，是複製進遊戲、跟遊戲自己的程式一起打包的，檔頭就是說明書。
 

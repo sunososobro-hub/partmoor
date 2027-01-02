@@ -7,20 +7,20 @@
 // those of `concreteFloor`; only slabs next to a joint are searched; it fades out with the size of a pixel; colours are to multiply with, slopes say how it rises.
 import { pairOf, seamLines, bayCrack } from './seams.js';
 
-/** Somewhere to start from, see concreteNodes. Metres. What is also in CONCRETE.floor has to be the same there and here */
+/** CONCRETE.close: somewhere to start from, see concreteNodes. Metres. A strength of plain 0 (grain, chip, step, corner, crack) is not in the shader. What is also in CONCRETE.floor has to be the same there and here */
 export const CLOSE = {
   quality: 'high',                                          // 'low' (phones): no search along the line of sight, no shade, one sample of stones instead of two
   turn: 0, seamEvery: [6, 7.5], seamWidth: .045, seamGaps: .35, seamCracks: .3, seamColor: [1.2, 1.18, 1.12],   // as in CONCRETE.floor
   fade: [.006, .024],                                       // gone between these sizes of a pixel
   grain: 1, grainSize: .5,                                  // stones and sand in the surface; one repeat of the picture
   bare: .34, stoneColor: [1.16, 1.12, 1.05],                 // how much of the skin is worn off the stones, 0..1
-  gap: .012, gapDepth: .022, gapColor: [.42, .39, .35],     // a joint without its filler: half as wide as this, twice; so deep; the dirt in it
+  gap: .012, gapDepth: .018, gapColor: [.56, .49, .42],     // a joint without its filler: half as wide as this, twice; so deep; the dirt in it
   chip: 1, chipDepth: .006,                                 // broken edges of the slabs
   step: .01,                                                // how much higher one slab may lie than the next. Things that stand on it do not know
   corner: .25, cornerDrop: .01,                             // in so many slabs one corner has broken off, and sunk so far
   crack: 1,                                                 // the cracks of `seamCracks`, open
   drain: 25,                                                // water: a metre lower counts for so much of `wetness` (a centimetre: .25)
-  shade: .8,                                                // how dark the sun's shade in there is
+  shade: .7,                                                // how dark the sun's shade in there is
 };
 
 export function closeNodes(TSL, { groundHash }) {
@@ -61,8 +61,8 @@ export function closeNodes(TSL, { groundHash }) {
       const look = q => {
         const p = off.add(q).toVar(), a = p.abs().toVar(), w = share(p).toVar(), n = read(1, uv.add(back(q).div(size)), 1).toVar();
         const bite = chipped ? smoothstep(.5, .86, n.x).mul(ragged).mul(.03).add(n.y.sub(.5).mul(.009)).mul(o.chip).toVar() : float(0);
-        const down = stepped ? w.dot(flat.add(upX.mul(p.x)).add(upY.mul(p.y))).negate().toVar() : float(0).toVar();
-        const gap = (v, fill) => smoothstep(gapAt.mul(.29).sub(blur), gapAt.add(.006).add(blur), v.sub(bite)).oneMinus().mul(mix(1, .16, fill));
+        const down = stepped ? w.dot(flat.add(upX.mul(p.x)).add(upY.mul(p.y))).negate().toVar() : float(0).toVar(), level = stepped ? float(down).toVar() : 0;
+        const gap = (v, fill) => smoothstep(gapAt.mul(.6).sub(blur), gapAt.add(.006).add(blur), v.sub(bite)).oneMinus().mul(mix(1, .16, fill));
         const joint = gap(a.x, fillX).max(gap(a.y, fillY)).toVar(), split = bent.add(q.dot(across)).abs().add(n.y.sub(.5).mul(.012)).toVar(), cut = smoothstep(.001, float(.007).add(blur), split).oneMinus().mul(gapes).toVar();
         const edge = a.x.min(a.y).toVar();
         if (corners) {
@@ -72,7 +72,7 @@ export function closeNodes(TSL, { groundHash }) {
         const rim = edge.min(split.add(float(1).sub(gapes.min(1)).mul(.06))).toVar(), lost = smoothstep(0, .057, rim.sub(bite)).oneMinus().toVar();
         // shallow shells that have sprung off where the skin is weak
         const shell = chipped ? smoothstep(-.001, float(.006).add(blur), edge.sub(gapAt.mul(.6)).sub(flake.mul(n.z.mul(.75).add(.3)).mul(.06)).sub(n.w.sub(.5).mul(.012))).oneMinus().mul(flake).toVar() : float(0);
-        return { down: down.add(joint.mul(.9).max(cut.mul(.56)).add(lost.mul(.08)).mul(depth)).add(shell.mul(o.chipDepth).mul(joint.oneMinus())), joint, cut, lost, shell };
+        return { down: down.add(joint.mul(.9).max(cut.mul(.56)).add(lost.mul(.08)).mul(depth)).add(shell.mul(o.chipDepth).mul(joint.oneMinus())), level, joint, cut, lost, shell };
       };
 
       const q = vec2(0).toVar(), busy = off.x.abs().min(off.y.abs()).lessThan(.14).or(bent.abs().lessThan(.06)); let close = busy;
@@ -110,12 +110,12 @@ export function closeNodes(TSL, { groundHash }) {
       const bare = float(o.bare).mul(worn.mul(1.5).add(.25)).add(here.lost.mul(.3)).add(here.shell.mul(.8)).add(here.cut.mul(.3)).clamp(0, 1).toVar();
       if (on(o.grain)) {
         const stone = read(0, p, 1).toVar(), shown = smoothstep(.04, .31, stone.w).mul(bare).toVar();
-        const bump = stone.yz.sub(.5).mul(1.3).mul(shown).toVar(), tone = mix(.58, 1.36, smoothstep(.19, .79, stone.x));
+        const bump = stone.yz.sub(.5).mul(1.3).mul(shown).toVar(), tone = mix(.64, 1.44, smoothstep(.19, .79, stone.x));
         color.mulAssign(mix(one, three(o.stoneColor).mul(tone), shown.mul(.75).mul(o.grain).min(1)));
         if (high) {
           // sand, and small holes where the cement had air in it
           const sand = read(0, p, 3.1, .38, .925).toVar(), pit = smoothstep(.02, .1, sand.w).oneMinus().mul(smoothstep(.5, .8, n.y)).mul(shown.oneMinus()).toVar();
-          bump.addAssign(turn(sand.yz.sub(.5), .38, -.925).mul(.5)); color.mulAssign(sand.x.sub(.38).mul(.75).sub(pit.mul(.45)).mul(o.grain).add(1));
+          bump.addAssign(turn(sand.yz.sub(.5), .38, -.925).mul(.5)); color.mulAssign(sand.x.sub(.385).mul(.75).sub(pit.mul(.45)).mul(o.grain).add(1));
         }
         slope.addAssign(bump.mul(o.grain)); roughness.addAssign(shown.mul(-.1));
       }
@@ -123,7 +123,7 @@ export function closeNodes(TSL, { groundHash }) {
       const fill = select(off.x.add(q.x).abs().lessThan(off.y.add(q.y).abs()), fillX, fillY), floorOf = mix(three(o.gapColor).mul(n.z.mul(.7).add(.65)), three(o.seamColor).mul(n.z.mul(.3).add(.72)), fill);
       color.assign(mix(color, floorOf, smoothstep(.2, .8, here.joint.div(mix(1, .16, fill))))); color.mulAssign(here.cut.mul(.55).oneMinus()); color.mulAssign(here.shell.mul(here.joint.oneMinus()).mul(.16).oneMinus());
       const hollow = here.joint.max(here.cut.mul(.6)).add(here.shell.mul(.2)).min(1); color.mulAssign(hollow.mul(.3).oneMinus());
-      slope.addAssign(back(rise)); open.assign(here.joint.max(here.cut)); sink.assign(deep); low.assign(deep.sub(stepped ? float(o.step).mul(.5) : 0).mul(o.drain).mul(near).clamp(-.3, 1));
+      slope.addAssign(back(rise)); open.assign(here.joint.max(here.cut)); sink.assign(deep); low.assign(deep.sub(here.level).mul(o.drain).mul(near).clamp(0, 1));
       color.assign(mix(one, color, near)); slope.mulAssign(near); roughness.mulAssign(near); sink.mulAssign(near); lit.assign(mix(1, lit, near));
     });
     return { at: at.add(moved), dx: gx, dy: gy, pixel, near, color, roughness, slope, sink, low, lit, open };

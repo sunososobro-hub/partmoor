@@ -36,6 +36,7 @@ export const CONCRETE = {
     form: .6, formColor: [.55, .54, .51], formHeight: 1.2, formWidth: 2.4, formLine: .018,   // one lift of the formwork, one board or panel
     wetDark: .4, wetRoughness: .75, roughness: .9, relief: 0,
   },
+  close: CLOSE,
 };
 
 /**
@@ -48,6 +49,7 @@ export const CONCRETE = {
  *             pixel    metres one pixel covers there (groundPlace has it). What is finer fades to its average instead of flickering. Must be given
  *             wetness  0 dry .. 1 soaked, the same number as the wet road and `weatherstate`. Left out or plain 0: nothing of it in the shader, unless `standing`
  *             low      0..1, how low the place lies, if the game knows; left out, the water stands where the stains are
+ *             close    what concreteClose gave for this pixel. Left out: nothing of it in the shader
  *     look    what differs from CONCRETE.floor
  *   concreteWall(place, look)          { color, roughness, slope, moss }
  *     place   at       vec2: metres along the wall, metres up
@@ -55,6 +57,15 @@ export const CONCRETE = {
  *             above    metres above the water, or above the foot of a wall on land (at.y)
  *             below    metres below the upper edge, where streaks begin; left out, they begin anywhere
  *     look    what differs from CONCRETE.wall
+ *   concreteClose(place, look)         the floor near the camera: grains, joints that go down, broken edges, slabs that lie a little higher or lower. Ask it first,
+ *                                      then draw the picture and concreteFloor at the `at` it gives, and hand all of it to concreteFloor as `close`
+ *     place   at, dx, dy, pixel        groundPlace has them; without dx and dy it works them out. Grains are millimetres: keep `at` within some 4 km of 0
+ *             grit     createConcreteGrit(THREE), one for the whole game
+ *             view     unit vector from the ground to the camera, y up. Left out: nothing is moved along the line of sight, and no search for it in the shader
+ *             sun      unit vector to the sun. Left out: no shade in the joints. Neither is used with quality 'low'
+ *     look    what differs from CONCRETE.close. What is also in CONCRETE.floor (turn, seamEvery, seamWidth, seamGaps, seamCracks, seamColor) has to be the same in both
+ *     gives   { at, dx, dy, pixel: the place to go on with; near: 1 close by, 0 where it has faded out; lit: 0..1, how much of the sun gets there (multiply the
+ *             sun with it, or a good part of the colour); sink: metres below the highest slab; open: 0..1, in a joint or crack; color, roughness (to add), slope, low: for concreteFloor }
  *   color: vec3 to multiply with, may be a little above 1. slope: vec2, how the surface rises per metre along at.x and at.y (0, 0 without `relief`).
  *   water: 0..1, how much is under water: a picture's own bumps should go by as much. moss: 0..1, the same for moss
  */
@@ -109,7 +120,7 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
       });
     }
 
-    if (on(o.seam)) {
+    const seams = () => {
       const lines = seamLines(TSL, noise, run, pixel, o), { half, off, goneX, goneY, filled, thick } = lines;
       const x = paintLine(off.x.abs(), thick, pixel).mul(filled(goneX)).toVar(), y = paintLine(off.y.abs(), thick, pixel).mul(filled(goneY)).toVar(), all = x.max(y).toVar();
       if (on(o.relief)) slope.addAssign(vec2(groove(off.x, half, float(o.relief), pixel).mul(x.greaterThan(.01).select(1, 0)), groove(off.y, half, float(o.relief), pixel).mul(y.greaterThan(.01).select(1, 0))));
@@ -119,7 +130,8 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
       }
       if (close) all.mulAssign(close.near.oneMinus());   // what fills them is drawn there
       color.assign(mix(color, three(o.seamColor), all.mul(o.seam).min(1)));
-    }
+    };
+    if (on(o.seam)) { if (close) If(close.near.lessThan(1), seams); else seams(); }
 
     if (on(o.worn)) {
       const size = float(o.wornSize), bend = pair(run.div(size.mul(1.7)).add(11)).mul(size.mul(.5)).toVar(), w = run.add(bend).toVar();
@@ -164,9 +176,9 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
     if (wet) damp(color, roughness, float(wetness).clamp(0, 1), o);
     if (stands) {
       // the same sum as in the tracks of a wet road: the lowest places fill first, a flat one not before .65
-      const basin = low === undefined ? smoothstep(-.06, .42, deep) : float(low).clamp(0, 1), lowest = close ? basin.add(close.low.max(0)).clamp(0, 1).toVar() : basin, full = float(wetness).max(float(o.standing)).toVar();
-      // close by, what lies deeper fills sooner and what stands out stays dry longer
-      const level = full.sub(lowest.oneMinus().mul(.65)), shore = (close ? level.add(close.low.min(0)) : level).toVar(), edge = float(o.puddleEdge).add(pixel.div(float(o.stainSize)).mul(.6));
+      // (close by, joints and broken places are low as well)
+      const basin = low === undefined ? smoothstep(-.06, .42, deep) : float(low).clamp(0, 1), lowest = close ? basin.add(close.low).min(1).toVar() : basin, full = float(wetness).max(float(o.standing)).toVar();
+      const shore = full.sub(lowest.oneMinus().mul(.65)).toVar(), edge = float(o.puddleEdge).add(pixel.div(float(o.stainSize)).mul(.6));
       water.assign(smoothstep(0, edge, shore).mul(smoothstep(0, .05, lowest)).mul(smoothstep(0, .1, full)).mul(o.puddle).min(1));
       // the ground drinks some of it: a dark hem round the water
       const hem = smoothstep(-.12, .02, shore).mul(smoothstep(0, .05, lowest)).mul(smoothstep(0, .1, full)).mul(o.puddle).min(1);

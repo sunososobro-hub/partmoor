@@ -1,7 +1,7 @@
-/* partmoor 0.69.0 board | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.70.0 board | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';function createBoard({game,url='/api/board',timeoutMs=8000,online=null}){const slot='partmoor-player';let player='',run=null;try{player=localStorage.getItem(slot)||'';}catch{}
 if(!/^[0-9a-f]{32}$/.test(player)){player=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');try{localStorage.setItem(slot,player);}catch{}}
 async function ask(body){try{const go=()=>fetch(body?url:`${url}?game=${encodeURIComponent(game)}`,{...(body?{method:'POST',body:JSON.stringify({game,...body})}:{}),signal:AbortSignal.timeout(timeoutMs)}),r=online?await online.ask(go):await go();if(!r)return null;if(!r.ok)throw new Error(`${r.status} ${await r.text()}`);return await r.json();}
 catch(e){console.warn('board:',e.message);return null;}}
 return{start(){run=ask({do:'run'});return run.then(r=>!!r);},async send(score,{name='',extra=null,keep=false}={}){const mine=run;if(!keep)run=null;const r=await mine;return r?ask({do:'score',run:r.run,player,score,name,extra,...(keep?{keep:true}:{})}):null;},round:()=>Promise.resolve(run).then(r=>r?.run??null),resume(id){run=id?Promise.resolve({run:String(id)}):null;},rename:name=>ask({do:'name',player,name}),top:()=>ask(null),};}
-const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{createBoard});P.parts.board='0.69.0';})();
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{createBoard});P.parts.board='0.70.0';})();
