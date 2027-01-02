@@ -24,11 +24,11 @@ export function wallPatina(TSL, { pair, fade }, { at, pixel, above, below, damp,
   if (high) two.addAssign(pair(bent.mul(vec2(2.3, 1.5)).add(29)).mul(.55).mul(seen(.45)).add(pair(bent.mul(vec2(6.1, 4.7)).add(61)).mul(.35).mul(seen(.17))).add(pair(at.div(size.mul(.045)).add(5)).mul(.3).mul(seen(.045))));
   const uneven = two.x.add(runs.y.mul(.35)).toVar();
   // what share of it is dark here
-  const share = moist.mul(sun.mul(-.88).add(.93).add(near.mul(sun.mul(-.2).add(.35)))).sub(top.mul(sun.mul(.3).add(.15))).clamp(0, 1).toVar();
+  const share = moist.mul(sun.mul(-1).add(.95).add(near.mul(sun.mul(-.2).add(.35)))).sub(top.mul(sun.mul(.3).add(.15))).clamp(0, 1).toVar();
   const any = moist.mul(4).min(1).toVar();   // comes down to nothing with a `damp` that does
   // never quite clean between the dark parts where it is damp, and never one flat tone in them
   const edge = mix(.6, .3, seen(1)), film = mix(share.mul(share).mul(.85), 1, smoothstep(edge.negate(), edge, share.sub(.5).add(uneven))).mul(any).toVar();
-  const deep = moist.mul(near.mul(.6).add(sun.oneMinus().mul(.4))).add(two.y.mul(1.1)).add(runs.x.mul(.5)).clamp(0, 1);
+  const deep = moist.mul(near.mul(sun.mul(-.4).add(.6)).add(sun.oneMinus().mul(.4))).add(two.y.mul(1.1)).add(runs.x.mul(.5)).clamp(0, 1);
   const dry = sun.mul(.8).add(top.mul(.4)).mul(any).clamp(0, 1);
   return { film, color: mix(vec3(1), mix(mix(vec3(1), three(o.patinaDry), dry), mix(three(o.patinaColor), three(o.patinaDeep), deep), film), float(o.patina).min(1)) };
 }

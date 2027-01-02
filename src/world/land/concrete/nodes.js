@@ -53,11 +53,15 @@ export const CONCRETE = {
  *             low      0..1, how low the place lies, if the game knows; left out, the water stands where the stains are
  *             close    what concreteClose gave for this pixel. Left out: nothing of it in the shader
  *     look    what differs from CONCRETE.floor
- *   concreteWall(place, look)          { color, roughness, slope, moss }
+ *   concreteWall(place, look)          { color, roughness, slope, moss, film }
  *     place   at       vec2: metres along the wall, metres up
  *             pixel, wetness
  *             above    metres above the water, or above the foot of a wall on land (at.y)
  *             below    metres below the upper edge, where most streaks begin (a few begin at the lines of the formwork); left out, they come and go all over
+ *             damp     0..1, how damp a place the wall stands in: by the sea high, inland low. The whole wall goes dark and olive with it, most of all out of the sun
+ *                      and near the water, and pale and warm in the sun and at its upper edge. Left out or plain 0: nothing of it in the shader
+ *             facing   unit vector out of the wall, in the world, y up; with look.sunSide it says how much sun the wall gets. Or hand that over as
+ *             sunny    0 never any sun .. 1 all day. Neither: .5. Both count only with `damp`
  *     look    what differs from CONCRETE.wall
  *   concreteClose(place, look)         the floor near the camera: grains, joints that go down, broken edges, slabs that lie a little higher or lower. Ask it first,
  *                                      then draw the picture and concreteFloor at the `at` it gives, and hand all of it to concreteFloor as `close`
@@ -69,7 +73,7 @@ export const CONCRETE = {
  *     gives   { at, dx, dy, pixel: the place to go on with; near: 1 close by, 0 where it has faded out; lit: 0..1, how much of the sun gets there (multiply the
  *             sun with it, or a good part of the colour); sink: metres below the highest slab; open: 0..1, in a joint or crack; color, roughness (to add), slope, low: for concreteFloor }
  *   color: vec3 to multiply with, may be a little above 1. slope: vec2, how the surface rises per metre along at.x and at.y (0, 0 without `relief`).
- *   water: 0..1, how much is under water: a picture's own bumps should go by as much. moss: 0..1, the same for moss
+ *   water: 0..1, how much is under water: a picture's own bumps should go by as much. moss: 0..1, the same for moss. film: 0..1, how much of the dark of `damp`
  */
 export function concreteNodes(TSL, { groundHash, paintLine }) {
   const { float, vec2, vec3, If, mix, smoothstep, floor, fract, select } = TSL, pair = pairOf(TSL, groundHash), noise = { pair, groundHash };
