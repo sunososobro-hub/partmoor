@@ -45,19 +45,24 @@ export function flatPlant(THREE, g) {
 }
 
 /**
- * One more draw call with the material of the far pictures, so no shader of its own.
- * @param {object} far  {material, sheet pieces as [kind] -> first corner, stride, from = metres where the pictures end, blend}
+ * One more draw call (for each picture) with the material of the far pictures, so no shader of its own.
+ * @param {object} far  {stride, from = metres where the pictures end, blend};  order = Map of name -> number of a kind;  fresh: kinds may have changed since a place was last looked at
+ *   make(material) gives a mesh; join(it, [[kind, its first corner in the sheet], ...]) and it is drawn
  */
-export function createDistant(THREE, { o, far, kinds, rules, height, ready, uniforms, origin, geometry }) {
-  const S = far.stride, F = 11, size = o.chunk, order = new Map(kinds.map((k, i) => [k, i])), squares = new Map(), spots = [], from = far.from, eye = uniforms.eye.value, R = Math.ceil(o.to / size) + 1;
+export function createDistant(THREE, { o, far, order, rules, height, ready, uniforms, origin, geometry, fresh }) {
+  const S = far.stride, F = 11, size = o.chunk, squares = new Map(), spots = [], from = far.from, eye = uniforms.eye.value, R = Math.ceil(o.to / size) + 1;
   for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const d = Math.max(0, Math.hypot(Math.max(0, Math.abs(i) - 1), Math.max(0, Math.abs(j) - 1)) * size), away = Math.hypot(Math.abs(i) + 1, Math.abs(j) + 1) * size; if (d < o.to && away > from * .6) spots.push([i, j, d]); } spots.sort((a, b) => a[2] - b[2]);
-  const { g, all } = geometry(o.most), mesh = new THREE.Mesh(g, far.material); mesh.name = 'forestDistant'; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.castShadow = false; mesh.receiveShadow = true; mesh.visible = false;
+  const parts = [], home = [], first = [];   // home[kind] = the part it is drawn with
+  function make(material) {
+    const { g, all } = geometry(o.most), mesh = new THREE.Mesh(g, material); mesh.name = 'forestDistant'; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.castShadow = false; mesh.receiveShadow = true; mesh.visible = false; return { g, all, mesh, n: 0 };
+  }
+  function join(part, kinds) { for (const [k, corner] of kinds) { home[k] = part; first[k] = corner; } parts.push(part); }
   const keyOf = (i, j) => (i + 8388608) * 16777216 + j + 8388608, steps = [1, .6, .36, .22, 1 / 9, 0], look = new THREE.Vector3(), was = { x: Infinity, y: 0, z: 0, look: new THREE.Vector3(), lens: 0 };
   let next = 0, X = NaN, Z = NaN, asked = -1e9, dirty = true, n = 0;
   /** Of the trees of a square those that are seen from `d` metres or farther */
   function plant(i, j, d, state) {
-    const x = i * size, z = j * size, top = distantShare(o, from, d, 1), out = [];
-    for (const p of rules.sparse(x, z, x + size, z + size, top, q => { q.end = distantEnd(o, from, q.rank, 0) || 0; if (q.end < o.to && distantShare(o, from, from, 1) > q.rank) { const ridge = ridgeAt(o, height, q.x, q.z); if (ridge > 0) q.end = distantEnd(o, from, q.rank, ridge); } return q.end > d; })) if (order.has(p.kind) && far.first[order.get(p.kind)] != null) out.push(p.x - x, p.y, p.z - z, p.scale, 0, p.stretch, p.hue, p.bright, order.get(p.kind), p.end, p.chance);
+    const x = i * size, z = j * size, top = distantShare(o, from, d, 1), out = []; if (fresh) rules.forget?.(x, z, x + size, z + size);
+    for (const p of rules.sparse(x, z, x + size, z + size, top, q => { q.end = distantEnd(o, from, q.rank, 0) || 0; if (q.end < o.to && distantShare(o, from, from, 1) > q.rank) { const ridge = ridgeAt(o, height, q.x, q.z); if (ridge > 0) q.end = distantEnd(o, from, q.rank, ridge); } return q.end > d; })) if (order.has(p.kind) && first[order.get(p.kind)] != null) out.push(p.x - x, p.y, p.z - z, p.scale, 0, p.stretch, p.hue, p.bright, order.get(p.kind), p.end, p.chance);
     squares.set(keyOf(i, j), { i, j, x, z, d, state, data: Float32Array.from(out) }); if (out.length) dirty = true;
   }
   function work(now, stop) {
@@ -73,27 +78,29 @@ export function createDistant(THREE, { o, far, kinds, rules, height, ready, unif
     }
   }
   function choose(camera, amount) {
-    const A = all.array, e = camera.projectionMatrix.elements, wide = Math.atan(Math.hypot(1 / e[0], 1 / e[5])) + .3, cos = wide > 3 ? -1 : Math.cos(Math.min(Math.PI, wide)); n = 0;
+    const e = camera.projectionMatrix.elements, wide = Math.atan(Math.hypot(1 / e[0], 1 / e[5])) + .3, cos = wide > 3 ? -1 : Math.cos(Math.min(Math.PI, wide)); n = 0; for (const p of parts) p.n = 0;
     for (const [i, j] of spots) {
       const q = squares.get(keyOf(X + i, Z + j)); if (!q || !q.data.length) continue; const a = q.data, x0 = q.x - origin.x, z0 = q.z - origin.y, cx = x0 + size / 2 - eye.x, cz = z0 + size / 2 - eye.z, cy = a[1] - eye.y, l = Math.hypot(cx, cy, cz);
       if (l > size * 4 && (cx * look.x + cy * look.y + cz * look.z) / l < cos) continue;
       for (let p = 0; p < a.length; p += F) {
         if (a[p + 10] >= amount) continue; const x = a[p] + x0, y = a[p + 1], z = a[p + 2] + z0, dx = eye.x - x, dz = eye.z - z, dy = eye.y - y, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d > a[p + 9] + 8) continue; const k = Math.max(.6, Math.min(1.25, a[p + 3])), start = from * k * .9;
-        if (d < start * (1 - far.blend) - 8) continue; if (n >= o.most) return; let w = n++ * S;
-        A[w++] = x; A[w++] = y; A[w++] = z; A[w++] = a[p + 3]; A[w++] = Math.atan2(dx, dz); A[w++] = a[p + 5]; A[w++] = a[p + 6]; A[w++] = a[p + 7] * o.light / Dim; A[w++] = start; A[w++] = 1e6; A[w++] = far.first[a[p + 8]]; A[w] = a[p + 9];
+        if (d < start * (1 - far.blend) - 8) continue; if (n >= o.most) return; n++; const part = home[a[p + 8]], A = part.all.array; let w = part.n++ * S;
+        A[w++] = x; A[w++] = y; A[w++] = z; A[w++] = a[p + 3]; A[w++] = Math.atan2(dx, dz); A[w++] = a[p + 5]; A[w++] = a[p + 6]; A[w++] = a[p + 7] * o.light / Dim; A[w++] = start; A[w++] = 1e6; A[w++] = first[a[p + 8]]; A[w] = a[p + 9];
       }
     }
   }
   return {
-    mesh, get count() { return n; }, get busy() { return next < spots.length; }, get trees() { let s = 0; for (const q of squares.values()) s += q.data.length / F; return s; }, touch() { dirty = true; was.x = Infinity; },
+    make, join, get count() { return n; }, get calls() { return parts.filter(p => p.n).length; }, get busy() { return next < spots.length; }, get trees() { let s = 0; for (const q of squares.values()) s += q.data.length / F; return s; }, touch() { dirty = true; was.x = Infinity; },
+    /** Other trees may grow now: every square is planted again, the old one stays until then */
+    again() { next = 0; for (const q of squares.values()) q.state = NaN; },
     update(clock, camera, ms, amount) {
       work(clock, performance.now() + Math.max(ms, o.buildMs)); camera.getWorldDirection(look);
       const lens = camera.projectionMatrix.elements[0] + camera.projectionMatrix.elements[5] * 7, moved = Math.hypot(eye.x - was.x, eye.y - was.y, eye.z - was.z);
       if (lens === was.lens && moved < 8 && look.distanceTo(was.look) < .2 && !(dirty && (clock - was.clock > .5 || next >= spots.length))) return;
       dirty = false; was.lens = lens; was.clock = clock; was.x = eye.x; was.y = eye.y; was.z = eye.z; was.look.copy(look); choose(camera, amount);
-      g.instanceCount = n; mesh.visible = n > 0; if (n) { all.clearUpdateRanges(); all.addUpdateRange(0, n * S); all.needsUpdate = true; }
+      for (const { g, all, mesh, n } of parts) { g.instanceCount = n; mesh.visible = n > 0; if (n) { all.clearUpdateRanges(); all.addUpdateRange(0, n * S); all.needsUpdate = true; } }
     },
-    dispose() { g.dispose(); },
+    dispose() { for (const { g } of parts) g.dispose(); },
   };
 }
 /** Which kinds have a flat picture */

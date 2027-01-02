@@ -1,8 +1,20 @@
 // forest: loading the plants, and the one material of leaves and bark.
-import { FOREST_KINDS } from './kinds.js';
+import { FOREST_SETS } from './kinds.js';
 
-/** Loads the plants. `load(name)` resolves to a glTF as GLTFLoader gives it, name = 'tree_slim_a', 'tree_slim_a_mid' ...; a plant that fails is left out. */
-export async function loadForestPlants(THREE, load, kinds = Object.keys(FOREST_KINDS)) {
+/** Loads the plants. `load(name)` resolves to a glTF as GLTFLoader gives it, name = 'tree_slim_a', 'tree_slim_a_mid' ...; a plant that fails is left out.
+ *  Kinds of several FOREST_SETS have different pictures: then the others come in `more`, each {plants, maps}. Without `kinds` only the first set. */
+export async function loadForestPlants(THREE, load, kinds = FOREST_SETS.forest) {
+  const sets = Object.values(FOREST_SETS), parts = sets.map(() => []); for (const k of kinds) parts[Math.max(0, sets.findIndex(s => s.includes(k)))].push(k);
+  const [first, ...rest] = parts.filter(p => p.length); if (!rest.length) return loadSet(THREE, load, kinds);
+  const all = await Promise.allSettled([first, ...rest].map(p => loadSet(THREE, load, p))), came = all.filter(r => r.status === 'fulfilled').map(r => r.value); if (!came.length) throw all[0].reason;
+  return { ...came[0], more: came.slice(1) };
+}
+/** The assets a wood is made of, one entry for each picture: what loadForestPlants gives, or a list of that */
+export const assetList = assets => [assets].flat().flatMap(({ more = [], ...a }) => [a, ...more]);
+/** How high a plant is at scale 1, its bending and stretching included: what is not in the picture is found by it */
+export const topOf = levels => Math.max(...levels.map(g => { const P = g.attributes.position; let y = 0; for (let i = 0; i < P.count; i++) y = Math.max(y, P.getY(i)); return y; })) * 1.14 + .5;
+
+async function loadSet(THREE, load, kinds) {
   const plants = {}, maps = {}; let first;
   await Promise.all(kinds.map(async kind => {
     try {

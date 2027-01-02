@@ -1,5 +1,5 @@
 // forest: where things grow. What it looks like is in forest.mjs and demo/forest.html.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { forestRules, forestLevels, FOREST_KINDS } from '../src/forest.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { forestRules, forestLevels, loadForestPlants, FOREST_KINDS, FOREST_SETS } from '../src/forest.js';
 const road = (x, z) => Math.abs(z - 60) < 5 ? 0 : 1, R = forestRules({ seed: 5, trees: road }), big = R.big(0, 0, 200, 200), all = [...big, ...R.young(0, 0, 200, 200)], frac = v => v - Math.floor(v);
 test('the same place grows the same tree, and two halves make the whole', () => { assert.deepEqual(R.big(0, 0, 200, 200), forestRules({ seed: 5, trees: road }).big(0, 0, 200, 200)); const key = p => p.x + ',' + p.z; for (const layer of ['big', 'young', 'under']) assert.deepEqual([...R[layer](0, 0, 37, 60), ...R[layer](37, 0, 80, 60)].map(key).sort(), R[layer](0, 0, 80, 60).map(key).sort()); assert.notDeepEqual(forestRules({ seed: 6 }).big(0, 0, 50, 50), forestRules({ seed: 5 }).big(0, 0, 50, 50)); });
 test('nothing stands on the road, and only known kinds grow', () => { assert.ok(big.length > 900, String(big.length)); assert.ok([...all, ...R.under(0, 0, 80, 80)].every(p => road(p.x, p.z) && FOREST_KINDS[p.kind])); const few = forestRules({ kinds: ['tree_round_a'] }); assert.ok(few.big(0, 0, 60, 60).every(p => p.kind === 'tree_round_a')); assert.deepEqual(few.young(0, 0, 60, 60), []); });
@@ -22,4 +22,20 @@ test('a mix says which trees grow where; null and no mix leave every tree as it 
 test('the edge between two mixes wanders and is no straight line', () => {
   const two = x => ({ kinds: x < 150 ? { bamboo_clump: 1 } : { cryptomeria_a: 1 } }), l = forestRules({ seed: 5, mix: two }).big(0, 0, 300, 600), wrong = l.filter(p => (p.kind === 'bamboo_clump') !== p.x < 150), far = Math.max(...wrong.map(p => Math.abs(p.x - 150))); assert.ok(wrong.length > 15 && far > 5 && far < 21, `${wrong.length}, ${far}`);
   assert.ok(forestRules({ seed: 5, mix: two, mixEdge: 0 }).big(0, 0, 300, 600).every(p => (p.kind === 'bamboo_clump') === p.x < 150));
+});
+test('trees with a spacing of their own: as many as if the whole wood had it, and the same place grows the same', () => {
+  const only = kind => () => ({ kinds: { [kind]: 1 } }), per = (o, n = 400) => forestRules({ seed: 5, ...o }).big(0, 0, n, n).length / n / n, before = per({ mix: only('mangrove_a') });
+  for (const m of [3, 3.6, 5.5, 6.5, 7.5]) { const own = per({ mix: only('mangrove_a'), spacings: { mangrove_a: m } }), whole = per({ mix: only('mangrove_a'), spacing: m }); assert.ok(Math.abs(own / whole - 1) < .15, `${m}: ${own} ${whole}`); assert.ok(m > 4.5 ? own < before : own > before); }
+  for (const m of [3, 6.5]) { const r = forestRules({ seed: 5, mix: only('mangrove_a'), spacings: { mangrove_a: m } }), key = p => [p.kind, p.x, p.z, p.scale, p.yaw].join(), all = r.big(0, 0, 90, 60).map(key), fresh = forestRules({ seed: 5, mix: only('mangrove_a'), spacings: { mangrove_a: m } }); assert.equal(new Set(all).size, all.length);
+    assert.deepEqual([...fresh.big(37, 0, 90, 60), ...fresh.big(0, 0, 37, 60)].map(key).sort(), [...all].sort()); const near = new Set(all); assert.ok(r.sparse(0, 0, 90, 60, .3).every(p => near.has(key(p))), 'far away the same trees'); fresh.forget(0, 0, 90, 60); assert.deepEqual(fresh.big(0, 0, 90, 60).map(key), all); }
+});
+test('a spacing changes nothing where that tree does not grow, and in a mix each keeps its own', () => {
+  const spacings = { taiwan_cypress_a: 6.5, mangrove_a: 3 }, o = { seed: 5, height: x => x * 4 }; assert.deepEqual(forestRules({ ...o, spacings }).big(0, 0, 300, 300), forestRules(o).big(0, 0, 300, 300)); assert.deepEqual(forestRules({ ...o, spacings, kinds: FOREST_SETS.forest }).big(0, 0, 200, 200), forestRules({ ...o, kinds: FOREST_SETS.forest }).big(0, 0, 200, 200));
+  const l = forestRules({ seed: 5, spacings, mix: () => ({ kinds: { tree_round_a: 1, taiwan_cypress_a: 1 } }) }).big(0, 0, 400, 400), n = k => l.filter(p => p.kind === k).length; assert.ok(n('taiwan_cypress_a') > 400 && n('taiwan_cypress_a') < n('tree_round_a'), `${n('taiwan_cypress_a')} ${n('tree_round_a')}`);
+});
+test('plants of two pictures come apart; without a list only the first set is loaded', async () => {
+  const asked = [], THREE = {}, pics = {}, load = async name => { asked.push(name); const set = FOREST_SETS.forest_trees.includes(name.replace(/_(mid|far)$/, '')) ? 'b' : 'a', map = pics[set + name.endsWith('_far')] ??= { set }, mesh = { isMesh: true, geometry: { attributes: {} }, material: { map } }; return { scene: { traverse: f => f(mesh) } }; };
+  const old = await loadForestPlants(THREE, load); assert.deepEqual(Object.keys(old).sort(), ['maps', 'plants']); assert.equal(asked.length, FOREST_SETS.forest.length * 3); assert.ok(!asked.some(n => /taiwan|casuarina|mangrove/.test(n)));
+  const both = await loadForestPlants(THREE, load, ['taiwan_fir_a', 'tree_round_a', 'mangrove_b']); assert.deepEqual([Object.keys(both.plants), both.maps.near.set, both.more.length, Object.keys(both.more[0].plants), both.more[0].maps.near.set], [['tree_round_a'], 'a', 1, ['taiwan_fir_a', 'mangrove_b'], 'b']);
+  const late = await loadForestPlants(THREE, load, FOREST_SETS.forest_trees); assert.equal(late.maps.near.set, 'b'); assert.ok(!late.more); assert.deepEqual(Object.values(FOREST_SETS).flat().sort(), Object.keys(FOREST_KINDS).sort());
 });
