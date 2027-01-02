@@ -40,18 +40,20 @@ export function surfWater(THREE, TSL, { field, sea, pictures, share, middle, sun
   let height=max(wake+.52*surge*film,.99*lip)+noise-voids-.27;
   // Foam thins out towards its edge and lets the water through there: first between the bubbles, then altogether. Where a wave has just broken it is thick right to the edge
   let firm=smoothstep(.3,.85,surge);
+  let loose=1.-firm;
   let aa=.022+min(.27,3.8*pixel);
-  let body=smoothstep(-mix(.16,0.,firm)-aa,mix(.42,0.,firm)+aa,height);
-  let lacy=saturate(.72+.85*pore+.95*rim);
-  let thin=mix(.61+.33*pore+.26*rim,1.,film)*mix(mix(lacy,1.,body),1.,firm);
+  let body=smoothstep(-.16*loose-aa,.42*loose+aa,height);
+  let lacy=1.-loose*(1.-body)*saturate(.28-.85*pore-.95*rim);
+  let thin=mix(.61+.33*pore+.26*rim,1.,film)*lacy;
   let cover=thin*body*smoothstep(.021,.175,load+surge+lip)*smoothstep(.002,.012,h);
   let shelter=saturate(.67*(holes.r-up.r));
-  return vec2f(saturate(cover),clamp(mix(1.02,1.1,firm)+mix(.85,.62,firm)*relief+.34*clamp(height,-.34,.27)-.3*shelter,.5,1.5));
+  return vec2f(saturate(cover),clamp(1.1-.08*loose+(.62+.23*loose)*relief+.34*clamp(height,-.34,.27)-.3*shelter,.5,1.5));
 }`);
   // What lies on the sand. Three layers, each turned and of a size that does not go into the others, and the broad one pushes the finer ones about: no row of the same patches
   const residue = wgslFn(`fn surfResidue(p:vec2f,left:f32,froth:texture_2d<f32>,smp:sampler,cells:texture_2d<f32>,linear:sampler)->f32{
   let dx=dpdx(p);
   let dy=dpdy(p);
+  if(left<.02){return 0.;}
   let one=mat2x2f(.921,.39,-.39,.921)*.071;
   let two=mat2x2f(.545,-.839,.839,.545)*.293;
   let three=mat2x2f(.259,.966,-.966,.259)*.467;
