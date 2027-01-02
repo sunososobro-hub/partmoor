@@ -26,6 +26,7 @@ test('without the card\'s time, one that cannot is tried a few times and then le
   assert.deepEqual(p.log, [.7, .6, .7, .6, .7, .6]);
 });
 test('while the map is built nothing is judged', () => { const p = phone(); assert.equal(p.run(120, { skip: true }), .6); });
+test('short stops to build do not keep it from going up', () => { const p = phone(); for (let i = 0; i < 40; i++) { p.run(4); p.run(.5, { skip: true }); } assert.equal(p.r.pixels, .85); });
 test('a hidden tab is not a slow phone', () => { const p = phone(); p.run(60); assert.equal(p.r.tick(1e7, { gap: 60000, beat: 33, card: 8 }), 0); assert.equal(p.r.pixels, .85); });
 test('the level changes: lighter takes back what was added, richer keeps it', () => {
   const p = phone(); p.run(60);

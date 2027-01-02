@@ -38,7 +38,9 @@ export function createResolution(opts = {}) {
   let base = o.base, pixels = base, ceiling = Infinity, mistakes = 0, upWait = o.upAfter, raisedAt = -Infinity;
   let t0 = null, quietUntil = null, frames = 0, late = 0, good = 0, bad = 0;
 
-  const again = () => { t0 = quietUntil = null; frames = late = good = bad = 0; };
+  // only the window under way is given up: short stops, such as a piece of the map being built, would otherwise never let it finish one
+  const drop = () => { t0 = null; frames = late = 0; };
+  const again = () => { drop(); quietUntil = null; good = bad = 0; };
   const round = v => Math.round(v * 1000) / 1000;
 
   function change(v, ms) { pixels = v; again(); quietUntil = ms + o.settleMs; }
@@ -48,7 +50,7 @@ export function createResolution(opts = {}) {
     setBase(v) { if (v === base) return; pixels = v < base ? v : Math.max(pixels, v); base = v; again(); },
     reset() { pixels = base; again(); },
     tick(ms, { gap, beat, code = 0, card = null, skip = false } = {}) {
-      if (skip || !(gap > 0) || gap > o.gapMs || !(beat > 0)) { again(); return 0; }
+      if (skip || !(gap > 0) || gap > o.gapMs || !(beat > 0)) { drop(); return 0; }
       quietUntil ??= ms + o.settleMs;
       if (ms < quietUntil) return 0;
       if (t0 === null) { t0 = ms; return 0; }
