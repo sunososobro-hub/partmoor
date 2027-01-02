@@ -47,7 +47,7 @@ export function sandNodes(TSL, { groundHash }) {
       // where it is rippled and how strongly, and where paler: two soft noises and a look at the picture; for phones slow waves that cross, and no look
       let broad, patch; if (high) { broad = read(1, uv, .23, .8, .6).toVar(); patch = pair(run.div(o.patch).add(311)).toVar(); }
       else { const t = run.mul(5.2).div(o.patch).toVar(), w = vec3(t.x.add(t.y.mul(.44)), t.y.sub(t.x.mul(.37)), t.x.mul(1.9).sub(t.y.mul(1.3))).sin().toVar(); broad = vec4(w.x.mul(.2).add(.54), .47, w.z.mul(.25).add(.54), w.y.mul(.25).add(.51)).toVar(); patch = vec2(w.x.mul(w.y).mul(.6), w.z.mul(.3)).toVar(); }
-      let hold = float(1); for (const [v, k] of [[grass, o.calm], [pressed, .9], [washed, .96]]) if (on(v)) hold = hold.mul(float(v).clamp(0, 1).mul(k).oneMinus());
+      let hold = float(1); for (const [v, k, soon] of [[grass, o.calm, 1], [pressed, .9, 2.5], [washed, .96, 1]]) if (on(v)) hold = hold.mul(float(v).mul(soon).clamp(0, 1).mul(k).oneMinus());   // (loose sand hardly packs, yet a foot wipes the ripples away)
       const amount = (blown ? hold.mul(share(o.ripples, high ? patch.x.add(broad.y.sub(.47).mul(.25)) : patch.x)).mul(high ? smoothstep(.25, .6, broad.w).mul(.45).add(.55) : .95) : float(0)).toVar(), high2 = float(o.rippleDepth).mul(.46).toVar();
       // two trains of waves that cancel each other here and there, so that a crest ends and forks; the second one of the first makes the side away from the wind steeper
       let phase, run2, mixed;

@@ -1,4 +1,4 @@
-/* partmoor 0.82.0 stills | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.83.0 stills | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';const Influences=4;function openGLB(buffer){const view=new DataView(buffer);const jsonLength=view.getUint32(12,true);const json=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,jsonLength)));const binary=20+jsonLength+8;const sizes={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16};const types={5121:[1,(o)=>view.getUint8(o)],5123:[2,(o)=>view.getUint16(o,true)],5125:[4,(o)=>view.getUint32(o,true)],5126:[4,(o)=>view.getFloat32(o,true)]};const read=(index)=>{const accessor=json.accessors[index];const bufferView=json.bufferViews[accessor.bufferView];const[bytes,get]=types[accessor.componentType];const size=sizes[accessor.type];const stride=bufferView.byteStride??bytes*size;const start=binary+(bufferView.byteOffset??0)+(accessor.byteOffset??0);const values=[];for(let i=0;i<accessor.count;i++){for(let j=0;j<size;j++){values.push(get(start+i*stride+j*bytes));}}
 return values;};return{json,read};}
 function compose(t,[x,y,z,w]){return[1-2*(y*y+z*z),2*(x*y+z*w),2*(x*z-y*w),0,2*(x*y-z*w),1-2*(x*x+z*z),2*(y*z+x*w),0,2*(x*z+y*w),2*(y*z-x*w),1-2*(x*x+y*y),0,t[0],t[1],t[2],1];}
@@ -14,4 +14,4 @@ const m=skin[joints[v*Influences+i]];for(let r=0;r<3;r++){outPosition[p+r]+=weig
 const length=Math.hypot(outNormal[p],outNormal[p+1],outNormal[p+2])||1;outNormal[p]/=length;outNormal[p+1]/=length;outNormal[p+2]/=length;}
 return{position:outPosition,normal:outNormal};}
 const swing=angle=>[Math.sin(angle/2),0,0,Math.cos(angle/2)];function shambleTracks(tracks,angles={}){const all={Chest:.28,Head:.15,'UpperArm.L':-1.25,'UpperArm.R':-1.05,'Forearm.L':-.2,'Forearm.R':-.35,...angles};return new Map([...tracks,...Object.entries(all).map(([bone,angle])=>[bone+'.rotation',swing(angle)])]);}
-const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{readStills,bakePose,shambleTracks});P.parts.stills='0.82.0';})();
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{readStills,bakePose,shambleTracks});P.parts.stills='0.83.0';})();
