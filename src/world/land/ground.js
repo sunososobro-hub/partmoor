@@ -11,4 +11,5 @@ export { groundRelief } from './ground/relief.js';
 export { groundAlpineShare } from './ground/alpine.js';
 export { mixGround, layerGround } from './ground/materials.js';
 export { groundSoil } from './ground/soil.js';
+export { groundSoilCover } from './ground/soil.js';
 export { SNOW_LOOK, snowNodes, addSnowLight } from './ground/snow.js';

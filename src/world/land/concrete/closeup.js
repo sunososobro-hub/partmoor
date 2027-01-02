@@ -1,9 +1,9 @@
 // GroundsJS, https://github.com/maxliebscher/GroundsJS
 // SPDX-FileCopyrightText: 2026 Max Liebscher
 // SPDX-License-Identifier: Apache-2.0
-// Modified for partmoor (2027): rewritten in TSL from the search and the shade of `reliefGLSL` and from `gTex` of src/surfaces/base.js, commit 8313d356eb0eb00d8fe7a4a8529641349895d24f.
-// Changed: one set of sums for every ground, in metres at the pixel, without a mesh that sinks and without end; the search goes on once more between the two sides of where
-// it came out; it fades out with the size of a pixel; slopes say how the ground rises; another thing that lies on it can cover it.
+// Modified for partmoor (2027): rewritten in TSL from the search and the shade of `reliefGLSL` and from `gTex` of src/surfaces/base.js,
+// commit 8313d356eb0eb00d8fe7a4a8529641349895d24f. Changed: one set of sums for every ground, in metres at the pixel, without a mesh that sinks and
+// without end; the search goes on once more between the two sides of where it came out; it fades out with the size of a pixel; slopes say how the ground rises; another thing that lies on it can cover it.
 
 /**
  * What every ground close by has in common (docs/land.md「怎麼加一種新地面」). The one copy of it: concrete (close.js), soil (soil.js) and what comes after them only bring a recipe.
