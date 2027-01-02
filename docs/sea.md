@@ -1,6 +1,6 @@
-# 會起伏的海（`src/world/sea/`）
+# 會起伏的海、拍岸的浪（`src/world/sea/`）
 
-零件：`seawaves`
+零件：`seawaves` `surf`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -56,7 +56,8 @@ const { height, normal } = sea.surfaceAt(x, z, { waterDepth: 3, shore: 20 });   
 
 - 水深 0、岸上、牆邊：水面完全不動。往外照水深放開：浪高不超過水深的 `shallowShare`（.6），單點高低不超過水深的九成，所以不會露出海底，也不會漫過沙灘。
 - 碼頭、消波塊這種「水還深就碰到牆」的，用 `shore`（離牆幾公尺）：最後 `shoreWidth`（15）公尺收平。只給水深收不住。
-- 沒做：浪靠岸轉彎、變陡、捲起來、湧上沙灘。
+- 靠岸變陡、碎掉、湧上沙灘是另一個零件：[`surf`](#拍岸的浪surfwebgpu)，吃這裡的同一片海。
+- `sea.offsetAt({ at, waterDepth, shore, spacing })`：只要位移（跟 `waves().offset` 同一組數字），可以放在運算著色器裡；`sea.way`：整片浪往哪走，單位向量 [x, z]。
 
 ### 網格
 
@@ -81,10 +82,68 @@ const { height, normal } = sea.surfaceAt(x, z, { waterDepth: 3, shore: 20 });   
 
 軟體繪圖把運算著色器放在 CPU 上跑，完整檔在這裡特別吃虧。換一次天氣數字：完整檔約 6 毫秒、輕量檔約 2 毫秒。
 
+## 拍岸的浪（`surf`，WebGPU）
+
+玩家四周 64 公尺見方的水一格一格算（淺水方程）：浪靠岸變陡、碎掉、沖上沙灘、退回去，繞過礁石，留下泡沫和濕沙。外海、風浪數字、方向都是 `seawaves` 的；水色、倒影、波紋都是 `clearWaterNodes`（[land.md](land.md#水草地面)）的，這裡不另做一套水。
+
+```js
+const sea = Partmoor.createSeaWaves(THREE, TSL, { renderer, tier: 手機 ? 'light' : 'auto', windSpeed: 6, windFrom: 340, swellHeight: 1.5, swellPeriod: 6.2, swellFrom: 20 });
+const surf = Partmoor.createSurf(THREE, TSL, { renderer, sea, ground: (x, z) => 地面比平靜水面高幾公尺, tier: 手機 ? 'phone' : 'auto', sun: 往太陽的方向 });
+scene.add(surf.object);                                                                  // 碎浪的白頭和水花
+// 水面：一張網格從沙灘鋪到天邊。中心要放在格子上（surfSheetAt），不然碎浪會抖
+const { position, spacing, index } = Partmoor.surfSheet({ tier: surf.tier, far: 5000 }), at = TSL.positionGeometry.xz.add(center);
+const waves = surf.waves({ at, waterDepth, spacing: TSL.attribute('spacing', 'float') });   // 跟 sea.waves() 同樣的輸入；範圍外就是那片海
+material.transparent = true; material.positionNode = TSL.vec3(at.x, 0, at.y).add(waves.offset);
+const s = water.surface({ picture, at: TSL.positionWorld.xz, time, toEye, sky, waves, clip: false, shore: waves.depth.mul(6).add(.5) }, { bank: 0, strands: 0, reflection: .5 });   // 在 colorNode 的 Fn 裡
+opacity = waves.edge.mul(s.opacity);                                                     // 淺的地方看得到沙、水邊收乾淨；waves.edge 很小的 Discard
+// 沙灘的材質：浪退了以後變深、變亮、留下泡沫
+const g = surf.ground(TSL.positionWorld.xz);                                             // g.wet、g.film、g.bubbles、g.depth
+// 每格，畫之前，照這個順序。中心放在鏡頭前面十公尺左右最划算
+sea.update(dt, x, z); surf.update(dt, x, z); center.value.set(...Partmoor.surfSheetAt(x, z, { tier: surf.tier }));
+for (const { x, z, force, loud } of surf.takeHits()) 放浪聲(x, z, loud);
+```
+
+### 給它什麼
+
+| 名字 | 是什麼 | 預設 |
+|---|---|---|
+| `ground(x, z)` | 地面比平靜水面高幾公尺（水下是負的）；不是數字就當深海。走動時每格最多問 1284 次（手機 644 次） | 一定要給 |
+| `tier` | `'auto'`（跑得動就 `full`）、`'full'`、`'phone'`、`'light'`。**不會認手機**。實際是哪檔看 `surf.tier` | `'auto'` |
+| `foam` `drops` | 泡沫多少；白頭和水花多少（0 = 不畫也不算） | 1、1 |
+| `soak` | 薄水滲進沙裡多快；岩岸、水泥給 0 | 1 |
+| `drySeconds` | 濕沙幾秒乾 | 13 |
+| `clearness` | 1 / 幾公尺深就看不到底。1 很清、2.4 乾淨的沙岸、5 濁；只能建立時給 | 2.4 |
+| `fade` | 最外面幾公尺慢慢接回外海；只能建立時給 | 10 |
+| `hitForce` | 比這個小（kN/m）的不回報 | .12 |
+| `sun` `sunColor` `skyColor` | 往太陽的方向、陽光和天光（線性）。白頭和水花不吃遊戲的燈，天黑要自己調低 | 白天 |
+
+- 除了寫「只能建立時給」的，都能用 `surf.set({...})` 隨時改。**浪多大、從哪來只在 `sea` 那邊改**（`sea.set`）：平靜就輕輕舔岸，大浪才碎得大。
+- `surf.update(dt, x, z, true)`：一次把地面讀完，放在載入畫面後面。
+- 地圖原點搬了：`sea.setOrigin(x, z)` 之後馬上 `surf.setOrigin(x, z)`。地面晚到或變了（圖磚載好）：`surf.groundChanged()`，分好幾格重讀，水留著。
+- 一下子跳很遠：那邊重新讀地面，讀完一秒內浪慢慢起來（`surf.ready` 0 到 1），這段時間畫的是原本的海，不會破。
+- `waves()` 比 `sea.waves()` 多的：`lather`（泡沫的濃淡和亮度）、`glow`（光穿過浪頭）、`through`（看得到多少底）三個 `clearWaterNodes` 自己會用；`depth` 這一點的水深、`edge` 水邊的淡出、`share` 這一點有幾成是碎浪算出來的。
+- `waterDepth` 和 `ground` 要講同一件事（在 2 公尺以上的深度對不起來，接縫就看得見）。
+
+### 三檔
+
+| | `full` | `phone` | `light` |
+|---|---|---|---|
+| 給誰 | 電腦 WebGPU | 手機 WebGPU | 沒有 WebGPU，或 three.js 比 r183 舊 |
+| 格子 | 321 × 321，20 公分 | 161 × 161，40 公分（範圍一樣大） | 沒有：`waves()` 就是 `sea.waves()`，岸邊照舊收平 |
+| 每 1/60 秒算幾次 | 2 | 1 | 0 |
+| 白頭、水花同時最多 | 960、16384 片 | 240、2560 片 | 沒有 |
+| 沖灘、泡沫、濕沙、打到岸的回報 | 有 | 有 | 沒有（`wet` 是 0、`takeHits()` 是空的） |
+| 顯示卡記憶體（算出來的） | 約 19 MB，含水面網格 | 約 7 MB，含水面網格 | 0 |
+
+`phone` 比 `full` 少的：碎浪的前緣圓一點、泡沫的邊糊一點、白頭和水花少、走遠 26 公尺就不畫白頭（`full` 38 公尺）。「隔格更新」沒做：一格一次已經是最省的走法，再省浪會跑超過一格、算壞；真機量了不夠再說。
+
+
 ## 用現成還是自己寫（2027-01）
 
 - **頻譜、FFT、浪花從 [web-ocean](https://github.com/Noniv/web-ocean) 移植**（MIT，`a07c7fd`，全文在 `NOTICE`），改寫成 TSL，three.js 才管得到它的資源。沒搬：天空、雲、後製、鏡頭、最細的兩塊（小波紋由 `clearWaterNodes` 畫）、每塊 256（原作一塊只用到 32 圈波，128 夠畫）。
 - 跟原作不同：湧浪給週期不給波長；方向是「從哪來」；風浪有上限，原作在小風配長距離時會一直長大；每種浪的總高度照數字校回來；白浪多寡照風速（Monahan 1980，10 m/s 約百分之一的海面），不用調門檻；遠處粗糙度直接從頻譜算，少一張貼圖。
+- **拍岸的浪從 [three-waterworks](https://github.com/voyager-so/three-waterworks) 移植**（MIT，`30473b0`，全文在 `NOTICE`），不整包引入，因為：範圍固定在世界原點、搬不動；它連水色、天空、外海一起畫，這裡已經有 `seawaves` 和 `clearWaterNodes`；整包 `import` 自己的 three.js，這裡的零件由遊戲傳。搬來的是淺水的算法、泡沫怎麼跟著水走、濕沙、水邊的高低、泡沫的洞、白頭、水花。沒搬：天空、船、河、瀑布、中空的浪管（`barrel`）、十幾萬片跟著水漂的泡沫（改用一張紋路跟著水走）、水底的光紋、折射（直接透明）。
+- 跟原作不同：格子繞圈放，範圍跟著玩家走；進來的浪是 `seawaves` 的；結果寫進三張貼圖，材質和別的網格都能讀；手機檔格子放大一倍、每 1/60 秒只走一步。
 - three.js 範例的 Ocean、Water 只有平面波紋，或要多畫一次場景。
 
 ## 已經踩過的坑
@@ -95,3 +154,6 @@ const { height, normal } = sea.surfaceAt(x, z, { waterDepth: 3, shore: 20 });   
 - 湧浪很窄，落在格子中間會少掉一截高度：每種浪算完再照該有的總能量校回來。
 - 天氣零件慢慢變，等於每格都換數字：重算限成半秒一次。
 - 浪收平的地方跟沒有浪的水面接不起來，從高處看有一圈亮邊：遠處的水面本來就會變粗糙，`clearWaterNodes` 給了 `waves` 卻只看浪的粗糙度。改成浪只會加上去（`water`）。
+- 泡沫的紋路跟著水走久了，被水流剪成一條條長絲：相鄰兩格的紋路差超過一格寬就拉回來一點（`surf`）。
+- 半透明的薄水，泡沫和倒影的顏色被水色沖掉，水邊多一條青色的線：每一層照自己佔多少分回去（`clearWaterNodes` 給了 `through` 才會）。
+- `toReadOnly()` 改的是原本那個節點，後面的運算著色器就寫不進去：要唯讀就用同一塊緩衝另外開一個節點（`surf`）。

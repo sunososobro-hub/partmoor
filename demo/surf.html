@@ -3,7 +3,7 @@
 <div id="bar"><button data-p="0">平靜</button><button data-p="1">中浪</button><button data-p="2">大浪</button><button id="view">換位置</button><button id="walk">沿岸走</button><span id="n"></span></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js"}}</script>
 <script type="module">
-// 網址參數：?gl=1 走 WebGL 2、?tier=full|phone|light、?sea=0|1|2、?view=0|1|2|3、?dpr=1、?still=1 不自己跑（demo.go(秒) 往前算、demo.draw() 畫一張）、?x=公尺 從哪裡開始
+// 網址參數：?gl=1 走 WebGL 2、?tier=full|phone|light、?sea=0|1|2、?view=0|1|2|3、?dpr=1、?still=1 不自己跑（demo.go(秒) 往前算、demo.draw() 畫一張）、?x=公尺 從哪裡開始、?waves=light 外海用輕量的（跟手機檔同一片浪，並排比用）
 import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';
 import { clearWaterNodes, rippleNoise, createSeaWaves, createSurf, surfSheet, surfSheetAt, seaSheet } from '../src/index.js';
 const q = new URLSearchParams(location.search), phone = matchMedia('(pointer: coarse)').matches;
@@ -23,7 +23,7 @@ const groundAt = (x, z) => { let h = sandAt(x, z); for (const [a, b, r, t] of RO
 const depthNode = p => { const u = p.y.sub(lineNode(p.x)).toVar(); return u.lessThan(0).select(u.mul(-.149).min(u.lessThan(-22).select(u.negate().sub(22).mul(.05).add(3.28), 99)).min(25), u.mul(-.162)); };
 
 const SEAS = [{ windSpeed: 2, swellHeight: .25, swellPeriod: 6 }, { windSpeed: 6, swellHeight: 1.5, swellPeriod: 6.2 }, { windSpeed: 12, swellHeight: 3, swellPeriod: 10 }], FROM = { windFrom: 340, swellFrom: 20 };
-const tier = q.get('tier') || (phone ? 'phone' : 'auto'), sea = createSeaWaves(THREE, TSL, { renderer, tier: tier === 'phone' ? 'light' : 'auto', ...FROM, ...SEAS[+(q.get('sea') || 1)] });
+const tier = q.get('tier') || (phone ? 'phone' : 'auto'), sea = createSeaWaves(THREE, TSL, { renderer, tier: q.get('waves') || (tier === 'phone' ? 'light' : 'auto'), ...FROM, ...SEAS[+(q.get('sea') || 1)] });
 const surf = createSurf(THREE, TSL, { renderer, sea, ground: groundAt, tier, sun: toSun.toArray() }); scene.add(surf.object);
 
 const repeat = (data, n) => { const t = new THREE.DataTexture(data, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; }, picture = repeat(rippleNoise(256), 256);
@@ -48,7 +48,7 @@ const whole = surf.tier !== 'light', sheet = whole ? surfSheet({ tier: surf.tier
 g.setAttribute('position', new THREE.BufferAttribute(sheet.position, 3)); g.setAttribute('spacing', new THREE.BufferAttribute(sheet.spacing, 1)); g.setIndex(new THREE.BufferAttribute(sheet.index, 1));
 const center = uniform(new THREE.Vector2()), water = clearWaterNodes(TSL);
 // 水色、倒影、波紋是 clearWaterNodes 的；浪的形狀、泡沫、透明是 surf 的
-const LOOK = { shallow: '#2c9a86', middle: '#0f6268', deep: '#0c3156', shelf: 4, depthAt: 26, bank: 0, strands: 0, drift: [.3, .4], reflection: .5, heights: [.14, .34, .34] };
+const LOOK = { shallow: '#2c9a86', middle: '#0f6268', deep: '#0b3a5a', foam: '#ffffff', shelf: 4, depthAt: 26, bank: 0, strands: 0, drift: [.3, .4], reflection: .5, heights: [.14, .34, .34] };
 const makeWater = (look = {}, strength = 1.3, nodes = water) => {
   const m = new THREE.MeshStandardNodeMaterial({ transparent: true }), at = positionGeometry.xz.add(center), waves = surf.waves({ at, waterDepth: depthNode(at), spacing: attribute('spacing', 'float') }), light = property('vec3', 'waterLight'), rough = property('float', 'waterRough'), normal = property('vec3', 'waterNormal');
   m.positionNode = vec3(at.x, 0, at.y).add(waves.offset);

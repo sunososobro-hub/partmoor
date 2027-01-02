@@ -22,6 +22,7 @@ const s = stream.surface({ picture, at: TSL.positionWorld.xz, time, flow, slope,
 // 比較清楚好看的一種：picture 換成 rippleNoise(256)，另外給水面到鏡頭的向量和天空色；光要加到材質的 emissive。顏色和數字在 Partmoor.CLEAR_WATER：
 const c = Partmoor.clearWaterNodes(TSL).surface({ picture, at, time, toEye: TSL.cameraPosition.sub(TSL.positionWorld), sky: { horizon, zenith }, flow, slope, shore }, { deep: '#152f3a' });   // c.color、c.light、c.roughness、c.normal、c.foam
 // 可選 waves：會起伏的海（seawaves，docs/sea.md）的 waves() 回傳值，倒影和亮暗跟著浪走、浪尖變白；不給就是平的水面，跟以前一模一樣。
+// 拍岸的浪（surf，docs/sea.md）的 waves() 還多給 lather、glow、through：泡沫照它的畫、浪頭透光、淺水看得到底。這時多回傳的 c.opacity 會小於 1，材質要開 transparent；其他情況 opacity 都是 1。
 // 不給 sunGlint 時舊 shader 不變；手機可不開。使用既有波浪法線，不增加貼圖或繪製次數。
 const grass = Partmoor.createGrass(THREE, { height: groundHeight, density: (x, z) => onPath(x, z) ? 0 : 1 }); grass.update(dt, camera); grass.setAmount(.4);
 Partmoor.createGrass(THREE, { TSL, geometry, tall: .3, scale: (x, z) => 1, dryness: (x, z) => 0, origin: [x0, z0] });   // WebGPURenderer（r180 以上，THREE 是 three/webgpu）；很大的地圖用 origin，搬原點叫 setOrigin(x, z)；setWalker(x, y, z) 把腳邊的草撥開

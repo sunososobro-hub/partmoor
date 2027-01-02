@@ -42,7 +42,7 @@ export function surfWater(THREE, TSL, { field, sea, pictures, share, middle, sun
   let thin=mix(.61+.33*pore+.26*rim,1.,film);
   let cover=thin*smoothstep(-aa,aa,height)*smoothstep(.021,.175,load+surge+lip)*smoothstep(.002,.012,h);
   let shelter=saturate(.67*(holes.r-up.r));
-  return vec2f(saturate(cover),clamp(1.+.62*relief+.34*clamp(height,-.34,.27)-.3*shelter,.45,1.45));
+  return vec2f(saturate(cover),clamp(1.1+.62*relief+.34*clamp(height,-.34,.27)-.3*shelter,.5,1.5));
 }`);
   const glass = wgslFn(`fn surfGlow(slope:vec2f,a:f32,h:f32,high:f32,lip:f32,toEye:vec3f,sun:vec3f)->f32{
   let steep=smoothstep(.16,.62,length(slope))*smoothstep(.18,.55,h);

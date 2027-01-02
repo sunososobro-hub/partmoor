@@ -94,9 +94,9 @@ fn surfFlux(c:vec4f,b:vec4f,n:vec2f)->vec3f{
   let rim=smoothstep(.018,.14,uphill)*(1.-smoothstep(.03,.089,c.x));
   let bubbles=mix(a.x*${f(.992 ** (dt * 120))},mix(wake,1.,min(1.,max(roller*.14,rim*.054)*${f(dt * 120)})),live);
   let loaded=smoothstep(.008,.12,bubbles)*live;
-  let relax=.142*smoothstep(.31,.93,max(length(x.yz-otherX),length(z.yz-otherZ)));
+  let relax=.2*smoothstep(${f(.5 * dx)},${f(2 * dx)},max(length(x.yz-otherX),length(z.yz-otherZ)));
   let spread=x.yz+otherX+z.yz+otherZ-4.*a.yz;
-  let drift=(old.yz+v*${f(dt)}+relax*spread)*mix(.988,1.,loaded);
+  let drift=(old.yz+v*${f(dt)}+relax*spread)*mix(.988,${f(.9985 ** (dt * 120))},loaded);
   return vec4f(bubbles,drift,roller*live);
 }`, [flow]);
   // The ground is cut off at DEEP below the still water, for the speed of the waves there; the cell keeps what it really is

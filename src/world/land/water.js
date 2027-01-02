@@ -414,7 +414,9 @@ export function clearWaterNodes(TSL) {
     // green over the shelf, blue where it drops away, darker again further out. The edge between them wanders
     const wander = patch.w.sub(.5).mul(6).toVar(), out = bank.add(wander.mul(smoothstep(0, 4, bank))).toVar();
     const shelf = exp(out.max(0).div(o.shelf).negate()), depth = smoothstep(float(o.shelf), float(o.depthAt), out);
-    const facing = normal.xz.dot(V.xz.div(V.xz.length().max(.01)));
+    const side = normal.xz.dot(V.xz.div(V.xz.length().max(.01)));
+    // seen from straight above every way is towards the eye: rings round the point below it. The sheets before this one keep them
+    const facing = waves?.through ? side.mul(smoothstep(.05, .7, V.xz.length())) : side;
     const water = mix(mix(tint(o.middle), tint(o.deep), depth), tint(o.shallow), shelf)
       // light comes through the side of a wave that leans to the eye
       .mul(facing.mul(2.2).clamp(-.45, .6).add(1)).toVar();

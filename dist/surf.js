@@ -59,9 +59,9 @@ fn surfFlux(c:vec4f,b:vec4f,n:vec2f)->vec3f{
   let rim=smoothstep(.018,.14,uphill)*(1.-smoothstep(.03,.089,c.x));
   let bubbles=mix(a.x*${f(.992**(dt*120))},mix(wake,1.,min(1.,max(roller*.14,rim*.054)*${f(dt*120)})),live);
   let loaded=smoothstep(.008,.12,bubbles)*live;
-  let relax=.142*smoothstep(.31,.93,max(length(x.yz-otherX),length(z.yz-otherZ)));
+  let relax=.2*smoothstep(${f(.5*dx)},${f(2*dx)},max(length(x.yz-otherX),length(z.yz-otherZ)));
   let spread=x.yz+otherX+z.yz+otherZ-4.*a.yz;
-  let drift=(old.yz+v*${f(dt)}+relax*spread)*mix(.988,1.,loaded);
+  let drift=(old.yz+v*${f(dt)}+relax*spread)*mix(.988,${f(.9985**(dt*120))},loaded);
   return vec4f(bubbles,drift,roller*live);
 }`,[flow]);const cut=c=>vec4(c.xyz,c.w.max(-DEEP));const step=(from,to,old,next,name)=>Fn(()=>{const a=around(),raw=from.element(a.i).toVar(),c=cut(raw).toVar(),cells=[c,...[a.w,a.e,a.n,a.s].map(i=>cut(from.element(i)).toVar())],depth=c.w.negate().toVar();const off=vec2(float(a.l.x),float(a.l.y)).mul(dx).sub(half).abs().toVar(),edge=smoothstep(half-6,half,off.x.max(off.y)).mul(smoothstep(.2,2,depth)),weight=edge.max(smoothstep(1.95,DEEP-.01,depth)).toVar(),wave=float(0).toVar();If(weight.greaterThan(0),()=>{wave.assign(sea.offsetAt({at:a.at,waterDepth:raw.w.negate(),spacing:dx}).y);});const done=solve(weight,wave,way,soak,...cells).toVar();to.element(a.i).assign(vec4(done.xyz,raw.w));const right=c.y.greaterThan(0),down=c.z.greaterThan(0);next.element(a.i).assign(carry(...cells,old.element(a.i),old.element(select(right,a.w,a.e)),old.element(select(down,a.n,a.s)),old.element(select(right,a.e,a.w)).yz,old.element(select(down,a.s,a.n)).yz));})().compute(all).setName(name);const steps=[step(state,state2,air,air2,'Surf there'),step(state2,state,air2,air,'Surf back')];let turn=0;const most=Math.max(1,Math.floor(T.read/N)),heights=new Float32Array(most*N),strip=attributeArray(heights,'float').toReadOnly(),stripFirst=uniform(0,'uint'),stripCount=uniform(0,'uint'),stripAxis=uniform(0,'uint'),stripKeep=uniform(0);const lay=(state,air,name)=>Fn(()=>{const along=instanceIndex.mod(uint(N)),row=instanceIndex.div(uint(N)).toVar();If(row.lessThan(stripCount),()=>{const across=stripFirst.add(row).toVar(),l=select(stripAxis.equal(uint(0)),uvec2(across,along),uvec2(along,across)).toVar(),i=index(l.x.add(baseX).mod(uint(N)),l.y.add(baseZ).mod(uint(N))).toVar();const high=strip.element(instanceIndex).toVar(),old=state.element(i).toVar(),still=high.max(-DEEP).negate().toVar(),at=vec2(float(l.x),float(l.y)).mul(dx).add(corner);If(stripKeep.greaterThan(.5),()=>{state.element(i).assign(vec4(old.x.add(old.w.max(-DEEP)).add(still).max(0),old.yz,high));})
 .Else(()=>{const wave=float(0).toVar();If(still.greaterThan(0),()=>{wave.assign(sea.offsetAt({at,waterDepth:high.negate(),spacing:dx}).y);});state.element(i).assign(vec4(still.max(0).add(wave).max(0),0,0,high));air.element(i).assign(vec4(0));wet.element(i).assign(0);});});})().compute(most*N).setName(name);const lays=[lay(state,air,'Surf ground'),lay(state2,air2,'Surf ground 2')];const made=name=>{const t=new THREE.StorageTexture(N,N);t.name=name;t.type=THREE.HalfFloatType;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=t.minFilter=THREE.LinearFilter;t.generateMipmaps=false;return t;};const moved=made('surfMoved'),look=made('surfLook'),rest=made('surfRest');const level=wgslFn(`fn surfLevel(c:vec4f,w:vec4f,e:vec4f,n:vec4f,s:vec4f,ne:vec4f,sw:vec4f)->vec4f{
@@ -143,7 +143,7 @@ function surfWater(THREE,TSL,{field,sea,pictures,share,middle,sun,foamAmount,fad
   let thin=mix(.61+.33*pore+.26*rim,1.,film);
   let cover=thin*smoothstep(-aa,aa,height)*smoothstep(.021,.175,load+surge+lip)*smoothstep(.002,.012,h);
   let shelter=saturate(.67*(holes.r-up.r));
-  return vec2f(saturate(cover),clamp(1.+.62*relief+.34*clamp(height,-.34,.27)-.3*shelter,.45,1.45));
+  return vec2f(saturate(cover),clamp(1.1+.62*relief+.34*clamp(height,-.34,.27)-.3*shelter,.5,1.5));
 }`);const glass=wgslFn(`fn surfGlow(slope:vec2f,a:f32,h:f32,high:f32,lip:f32,toEye:vec3f,sun:vec3f)->f32{
   let steep=smoothstep(.16,.62,length(slope))*smoothstep(.18,.55,h);
   let back=saturate(dot(-normalize(toEye),sun));
