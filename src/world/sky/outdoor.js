@@ -49,6 +49,14 @@ export const CONTACT_DEFAULTS = {
   bounce: 1, bounceReach: 5,                 // shade next to sunlit ground is lighter and warmer than deep shade: strength, metres
 };
 
+/** `bounceAlways`: what the ground throws back is part of every picture, see `light.finish` */
+const BOUNCE_ALWAYS_DEFAULTS = {
+  strength: CONTACT_DEFAULTS.bounce, fade: CONTACT_DEFAULTS.fade,   // as in the full picture
+  wall: .7,                       // how much sunlit ground a wall in the sun has before it, 1 = as much as open ground
+  away: .25,                      // the same for what faces away from the sun
+  clouds: [.86, .96],             // under so many clouds it goes, and is gone
+};
+
 const lerp = (a, b, k) => a + (b - a) * k;
 const luminance = c => c[0] * .2126 + c[1] * .7152 + c[2] * .0722;
 
@@ -117,6 +125,13 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
     fillPower: uniform(1), beams: uniform(0), air: uniform(0), mist: uniform(0), base: uniform(0), stars: uniform(0), night: uniform(0), share: uniform(0),
     ...(o.layered ? { reach: uniform(0) } : {}),
   };
+  // In the shade of sunlit ground light is warmer, in deep shade colder. Under a pale sky all of the ground counts as shade: it is the colour of the
+  // whole picture, and one drawn without this step is darker and blue
+  const Sunny = [1.42, 1.24, .98], thrownBack = (sunny, strength) => mix(vec3(1), mix(vec3(.94, .95, .97), vec3(...Sunny), sunny), float(strength));
+  const always = opts.bounceAlways ? { ...BOUNCE_ALWAYS_DEFAULTS, ...(opts.bounceAlways === true ? {} : opts.bounceAlways) } : null;
+  // thrown: how much of it there is under these clouds; plain: 1 while the materials do it themselves, 0 while `finish` does it with the shadow maps;
+  // bounced: what it makes of something in the open, for materials without airNode to multiply their colour by. 1, 1, 1 while `finish` does it
+  if (always) Object.assign(U, { thrown: uniform(1), plain: uniform(1), sunLight: uniform(1), toLight: uniform(new THREE.Vector3(0, 1, 0)), bounced: color() });
   const lum = c => vec3(c).dot(vec3(.2126, .7152, .0722));
   // Light that did not come straight from the sun, of the surface being drawn; airNode turns it into a share
   const ambient = property('vec3', 'pmAmbient');
@@ -184,10 +199,18 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
   const airNode = Fn((_, builder) => {
     const { dir, left } = airTo(positionWorld, cameraPosition), air = skyAt(normalize(vec3(dir.x, dir.y.clamp(.015, .2), dir.z)));
     const c = output.rgb.mul(left).add(air.mul(left.oneMinus())).toVar();
-    if (builder.material.transparent) return vec4(c, output.a);
-    if (!builder.material.lights) return vec4(c, 1);
+    const throwBack = (share, sunny) => c.mulAssign(mix(vec3(1), thrownBack(sunny, always.strength), share.mul(share).mul(smoothstep(always.fade[0], always.fade[1], TSL.positionView.z.negate()).oneMinus()).mul(U.night.oneMinus()).mul(U.thrown).mul(U.plain)));
+    if (builder.material.transparent) { if (always) throwBack(float(1), float(1)); return vec4(c, output.a); }
+    if (!builder.material.lights) { if (always) throwBack(float(1), float(1)); return vec4(c, 1); }
     // Opaque things do not use their alpha: it says how much of the colour is light from all around, for what darkens corners afterwards
-    return vec4(c, mix(1, lum(ambient.mul(diffuseColor.rgb)).div(PI).mul(left.y).div(lum(c).max(1e-4)).clamp(0, 1), U.share));
+    const share = lum(ambient.mul(diffuseColor.rgb)).div(PI).mul(left.y).div(lum(c).max(1e-4)).clamp(0, 1);
+    if (!always) return vec4(c, mix(1, share, U.share));
+    const part = share.toVar(), direct = builder.pmDirect;
+    // Without looking around: whether the sun is on this very place says whether it is on the ground beside it
+    const facing = normalWorld.dot(U.toLight).toVar(), full = lum(diffuseColor.rgb).mul(U.sunLight).mul(facing.max(.05)).div(PI);
+    const sunny = direct ? lum(direct).div(full.max(1e-5)).clamp(0, 1) : float(1);
+    throwBack(part, mix(always.away, sunny.mul(mix(always.wall, 1, normalWorld.y.clamp(0, 1))), smoothstep(0, .2, facing)));
+    return vec4(c, mix(1, part, U.share));
   })();
 
   class FillLight extends THREE.Light { constructor() { super(); this.type = 'OutdoorFill'; this.isOutdoorFill = true; } }
@@ -198,6 +221,7 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
       // what lies around takes the blue out of the sky's light: half in the shade is not under a blue lamp
       const blue = mix(U.horizon, U.zenith, up.mul(.6)), sky = mix(vec3(lum(blue)).mul(vec3(1.03, 1, .95)), blue, o.blue).mul(up).add(U.glow.mul(sideways.mul(sideways)).mul(.22));
       const all = sky.add(U.ground.mul(up.oneMinus())).mul(PI).add(U.fill.mul(up.mul(.5).add(.5))).mul(U.fillPower).toVar();
+      if (always) builder.pmDirect = builder.context.reflectedLight?.directDiffuse;   // the sun's share of this surface, for airNode
       ambient.assign(all); builder.context.irradiance.addAssign(all);
       builder.context.lightingModel.indirectRadiance((d, rough) => mix(U.ground, skyAt(normalize(vec3(d.x, d.y.max(0), d.z))), smoothstep(float(rough).add(.02).negate(), float(rough).add(.02), d.y)).mul(U.fillPower), builder);
     }
@@ -205,6 +229,11 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
   FillLight.registerNode(FillNode);
 
   const set = (u, a, k = 1) => u.value.setRGB(a[0] * k, a[1] * k, a[2] * k), real = new THREE.Vector3();
+  // Anew for every picture: the game may have changed its sun since `apply`
+  const plainly = is => {
+    if (sun) U.sunLight.value = luminance(sun.color.toArray()) * sun.intensity;
+    U.plain.value = is ? 1 : 0; U.bounced.value.setRGB(...Sunny.map(v => lerp(1, v, always.strength * U.thrown.value * (1 - U.night.value) * U.plain.value)));
+  };
   const light = {
     fill: new FillLight(), skyNode, airNode, skyAt, airTo, uniforms: U, moment: null,
     ...(cloudMap ? { cloudLayerTexture: cloudMap } : {}),
@@ -233,6 +262,7 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
       const isNight = el < o.moonFrom[0]; light.toLight.copy(isNight ? U.toMoon.value : real); light.toLight.y = Math.max(.04, light.toLight.y); light.toLight.normalize();
       if (sun) { sun.intensity = 1; isNight ? sun.color.setRGB(...o.moon.map(v => v * m.moon)) : sun.color.setRGB(...m.sun.map(v => v * smoothUp(-2.5, 0, el))); }
       if (light.renderer) light.renderer.toneMappingExposure = m.exposure;
+      if (always) { U.toLight.value.copy(light.toLight); U.thrown.value = 1 - smoothUp(always.clouds[0], always.clouds[1], clouds); plainly(true); }
       return m;
     },
   };
@@ -241,6 +271,7 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
    * screen. One extra full-screen draw, plus those of the steps that are on. Without it (weak phones) render the scene as usual.
    * @param {object} p  scene, camera, renderer; ao (three/addons/tsl/display/GTAONode.js), bloom (…/BloomNode.js): leave out what is not wanted;
    *   shadows: () => the LightShadows of the sun, nearest first (one, or those of a cascade), for beams and bounce
+   *   With `bounceAlways` (createOutdoorLight) a picture without the step `bounce` still has its colours: the materials do it, roughly, whenever this does not.
    *   contact: { quality: 'mobile' } opts into a narrower four-tap depth-aware reconstruction; the default is unchanged.
    * @returns set({contact, glare, beams, bounce}) switches steps on or off (glare and beams are drawn only while the sun is low), render() draws instead of renderer.render(scene, camera), dispose()
    */
@@ -316,7 +347,7 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
         }
         if (looks) {
           const mean = gather(looks, at, z);
-          if (on.bounce) rgb.mulAssign(mix(vec3(1), mix(vec3(1), mix(vec3(.94, .95, .97), vec3(1.42, 1.24, .98), mean.y), float(c.bounce)), town.a.mul(town.a).mul(smoothstep(c.fade[0], c.fade[1], z).oneMinus()).mul(U.night.oneMinus())));
+          if (on.bounce) { const share = town.a.mul(town.a).mul(smoothstep(c.fade[0], c.fade[1], z).oneMinus()).mul(U.night.oneMinus()); rgb.mulAssign(mix(vec3(1), thrownBack(mean.y, c.bounce), always ? share.mul(U.thrown) : share)); }
           if (on.beams) rgb.assign(rgb.add(U.glow.mul(U.beams).mul(mean.x).mul(c.beams)).max(rgb.mul(.55)));
         }
         if (glare) rgb.addAssign(glare.rgb);
@@ -329,7 +360,8 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
       set(want) { Object.assign(on, want); if (!ao) on.contact = false; if (!bloom) on.glare = false; },
       render() {
         const list = on.beams || on.bounce ? shadows() : [], cast = list.length > 0 && list.every(l => l.map), m = light.moment;
-        const now = { contact: on.contact, glare: on.glare && m.beams + m.night > .02, beams: on.beams && cast && m.beams > .02, bounce: on.bounce && cast && m.night < 1 && m.clouds < .9 };
+        const now = { contact: on.contact, glare: on.glare && m.beams + m.night > .02, beams: on.beams && cast && m.beams > .02, bounce: on.bounce && cast && m.night < 1 && (always ? U.thrown.value > 0 : m.clouds < .9) };
+        if (always) plainly(!now.bounce);
         if (!Object.values(now).some(Boolean)) { U.share.value = 0; renderer.render(scene, camera); return; }
         const maps = now.beams || now.bounce ? list.map(l => l.map.depthTexture.uuid).join() : '', key = Object.values(now).map(Number).join('') + maps;
         if (maps && maps !== seen) { for (const [k, q] of quads) if (seen && k.endsWith(seen)) { q.dispose(); quads.delete(k); } seen = maps; }   // the game has made new shadow maps
