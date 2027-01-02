@@ -1,4 +1,4 @@
-/* partmoor 0.86.0 bends | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
+/* partmoor 0.87.0 bends | MIT | https://github.com/sunososobro-hub/partmoor | built from src/, do not edit */
 (()=>{'use strict';const Gravity=9.81;const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));const turnOf=(angle)=>Math.atan2(Math.sin(angle),Math.cos(angle));function nearestOn(points,x,z){let best=null;for(let i=0;i+1<points.length;i++){const[ax,az]=points[i];const dx=points[i+1][0]-ax;const dz=points[i+1][1]-az;const square=dx*dx+dz*dz;if(square===0){continue;}
 const t=clamp(((x-ax)*dx+(z-az)*dz)/square,0,1);const distance=Math.hypot(ax+dx*t-x,az+dz*t-z);if(!best||distance<best.distance){best={i,t,distance,along:Math.atan2(dx,dz)};}}
 return best;}
@@ -42,4 +42,4 @@ const createRideHelp=()=>({idle:0,slowing:0,following:0});const Idle=0.05;const 
 let{throttle,steer}=input;if(slow){const most=getRoadSpeed(road,place,{most:spec.maxSpeed,...slow},state.speed);const over=state.speed-most;const pedal=over>0?-Math.min(1,over):most/spec.maxSpeed;if(pedal<throttle){throttle=pedal;help.slowing=Math.max(0,-pedal);}}
 if(follow>0&&help.idle>0){const far=clamp(state.speed*0.75,5,30);const to=Math.min(road.points.length-1,Math.round((place.at+far)/road.every));const way=road.ways[to];const room=Math.max(0,place.half-keep);const aside=clamp(place.aside,-room,room);const[px,pz]=[road.points[to][0]-Math.cos(way)*aside,road.points[to][1]+Math.sin(way)*aside];const[dx,dz]=[px-(state.x-road.x)/road.scale,pz-(state.z-road.z)/road.scale];const distance=Math.hypot(dx,dz);if(distance>far/2){const curve=-2*Math.sin(turnOf(Math.atan2(dx,dz)-state.heading))/distance;help.following=follow*clamp((help.idle-wait)/ease,0,1);steer+=getSteer(spec,state.speed,curve)*help.following;}}
 return{...input,throttle,steer:clamp(steer,-1,1)};}
-const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{traceRoad,findOnRoad,getRoadSpeed,getNextBend,getSteer,createRideHelp,helpRide});P.parts.bends='0.86.0';})();
+const P=globalThis.Partmoor??={parts:{}};Object.assign(P,{traceRoad,findOnRoad,getRoadSpeed,getNextBend,getSteer,createRideHelp,helpRide});P.parts.bends='0.87.0';})();
