@@ -17,6 +17,13 @@ const eye = getDriverEye(state, car.spec, ground, scale);     // 後方鏡頭用
 const out = getExitSpot(state, car.spec, radius, scale, isFree);   // null：卡住了，不能下車
 ```
 
+騎士被甩出去以後，車自己倒下、滑一段（機車、重機同一個函式）：
+
+```js
+const fallen = { share: 0, vx, vz };                          // 倒了幾成、還在滑的速度（公尺每秒，世界的 x、z）
+stepFallen(state, fallen, seconds, scale, canLie);            // canLie(x, z)：牆、樹、水、離路太遠就回 false，車停在它前面
+```
+
 鍵盤用 `KeyboardEvent.code`：W S A D 或方向鍵開，`Space` 手煞車。上下車和切換視角的鍵、按鈕由遊戲決定。
 
 ### 手感：慣性、側滑、壓車、撞擊
@@ -211,6 +218,7 @@ const f = free.step({ depth, pitch, dive, up, forward }, seconds);       // forw
 - 車貼著牆一直磨，每一小步都准許多深一點點，磨久了就鑽進牆裡：已經碰到時不准再深（`drive` 的 `feel`）。
 - 上坡起步被坡度往後拉一點點，就被當成「正在倒車」一直踩煞車，永遠起不了步：引擎直接跟坡度對拉，煞車和阻力才是先拉再擋（`drive` 的 `feel`）。
 - 重機用「方向直接決定轉多少、傾角跟著側向力走」（`bank`），鍵盤一按一放每下都扭一次車頭：改成方向決定壓車、壓車決定轉彎（`tilt`），同一條山路車頭的抖動剩十分之一。
+- 騎士飛出去以後車一直滑，鑽進護欄和樹叢裡，玩家以為車不見了；一格拉長時一步就跳過薄薄的護欄：`stepFallen` 最多每 25 公分問一次能不能躺在那裡（tin-apocalypse#1401）。
 - 倒地的人剛好碰到路緣或樓梯邊，一步之內被推出十幾公分，等於用槍打出去：推出的速度要有上限，畫面上另外把整個人抬到地面上（`ragdoll`）。
 - 倒地的人卡在樓梯邊一直抖，永遠不算停：除了看速度，也要看一秒內有沒有真的移動（`ragdoll`）。
 - 爬起來時每格把 `man.x` 改成屁股的位置，`motion` 就以為他在走，越走越遠：人的位置定在要站的地方，只動骨頭（`ragdoll`）。
