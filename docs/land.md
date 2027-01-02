@@ -226,7 +226,7 @@ normal = 原本的法線再往 -close.slope 倒；roughness = mix(原本.add(clo
 - **數字在 `Partmoor.SOIL`**：`clodSize` `clodDepth`（最大的土塊、多深）、`plate` `crackWidth` `crackDepth` `curl`（泥片、裂縫、翹起）、`flake` `craze`（剝落多厚、細裂）、`stones` `grain`。顏色都是倍率，預設調成近處跟遠處一樣亮；改顏色要再看一次遠近會不會差一階。
 - **地面網格還是平的**：最高點跟網格一樣高，土塊之間看起來低 `clodDepth`（3.4 公分）。腳和輪子會踩在土塊頂上；看起來懸空就把 `clodDepth` 調小。
 - **`at` 離原點不要超過 4 公里左右**，跟水泥近景一樣。
-- **手機**：`quality: 'low'` 不往視線方向找、沒有土塊的影子、沒有細裂，坡度直接從算式來。圖用 256 的。
+- **手機**：`quality: 'low'` 不往視線方向找、沒有土塊的影子、沒有細裂，坡度直接從算式來、每像素只讀圖 1 到 2 次。圖用 `createConcreteGrit(THREE, { size: 256, quick: true })`（`quick`：讀一次只要一半的量，斜看時稍微軟一點；水泥的手機版也可以用）。
 @@COST@@
 - 看 `demo/soil-close.html`（`?kind=packed|clods|cracked|mixed`、`?view=near|low|eye`、`?look=old|high|low`、`?wet=.5`、`?grass=.8`、`?marks`、`?snow=.5`、`?walk`）。左：現在的 `groundSoil`，中：這個，右：GroundsJS 原版。![三格](../demo/soil-close-compare.jpg) 右欄由 GroundsJS 的程式算出（© 2026 [Max Liebscher](https://github.com/maxliebscher/GroundsJS)），未裁切。積水、踩痕、薄雪、長草：![一起開](../demo/soil-close-with.jpg) 手機直拿、橫拿（`low`，左邊沒有近景）：![直拿](../demo/soil-close-portrait.jpg) ![橫拿](../demo/soil-close-landscape.jpg)
 - 改寫自 GroundsJS（Apache-2.0），規矩跟水泥近景一樣：衍生物不可以放進 meshmoor。

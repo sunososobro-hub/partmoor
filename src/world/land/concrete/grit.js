@@ -55,11 +55,12 @@ function soft(out, n) {
  * @param {object} THREE
  * @param {object} [o]
  *   size          256 or 512 texels a side, for about half a metre of ground; 512 takes 2.7 MB of the graphics card, 256 (phones) .7 MB
+ *   quick         for phones: each look at it reads half as much; a little softer where it is seen aslant
  * @returns {object} a THREE.DataArrayTexture of two layers; call its dispose() when nothing uses it any more
  */
-export function createConcreteGrit(THREE, { size = 512 } = {}) {
+export function createConcreteGrit(THREE, { size = 512, quick = false } = {}) {
   if (!(size >= 64 && size <= 2048 && (size & (size - 1)) === 0)) throw new Error('createConcreteGrit: size is a power of two, 64 to 2048');
   const one = size * size * 4, data = new Uint8Array(one * 2); stones(data.subarray(0, one), size); soft(data.subarray(one), size);
   const t = new THREE.DataArrayTexture(data, size, size, 2); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; t.name = 'concreteGrit'; return t;
+  t.minFilter = quick ? THREE.LinearMipmapNearestFilter : THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = quick ? 1 : 4; t.needsUpdate = true; t.name = 'concreteGrit'; return t;
 }
