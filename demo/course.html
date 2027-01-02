@@ -1,0 +1,31 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>partmoor 從起點跑到終點、計時計分範例</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#5c6b4a;color:#fff;font:16px/1.45 system-ui,sans-serif}canvas{position:fixed;inset:0;width:100%;height:100%}
+#now{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:6px 16px;border-radius:10px;background:#1b1b20cc;white-space:nowrap}#told{position:fixed;left:50%;top:64px;transform:translateX(-50%);font-size:22px;white-space:nowrap}
+.my-wheel,.my-gas,.my-brake{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px))}.my-wheel{left:12px;width:min(46vw,240px)}.my-gas{right:12px}.my-brake{right:104px}</style>
+<canvas></canvas><div id="now"></div><div id="told"></div>
+<script src="../dist/buttons.js"></script><script src="../dist/drive.js"></script><script src="../dist/drivepad.js"></script><script src="../dist/route.js"></script><script src="../dist/course.js"></script>
+<script>
+// A few streets, the way from one end to the other, and marks off for going over the yellow line. W S A D or the pads
+const P = Partmoor, keys = new Set(), streets = [[[0, 0], [0, 80], [0, 160], [0, 400]], [[0, 160], [-90, 160], [-90, 300]], [[-90, 300], [-90, 420]]], words = { line: '跨雙黃線', off: '騎出路面' };
+const net = P.createRoadNet(); P.addRoads(net, 'all', streets.map(points => ({ points, name: 3.2 })));
+const route = P.findRoute(net, { x: 0, z: 2 }, { x: -90, z: 400 }), yellow = [[0, 0, 0, 152], [0, 168, 0, 400], [-8, 160, -82, 160], [-90, 168, -90, 420]];
+const run = P.createRun({ ...route, halves: route.names }, { faults: { line: { once: 5, each: 2, rest: .3 }, off: { once: 3, after: .2 } } }), watch = P.createLineWatch();
+const spec = { length: 2.1, width: .7, maxSpeed: 20, reverseSpeed: 1.5, acceleration: 6.5, braking: 11, drag: 1.4, turnRadius: 3.4, grip: 9.5, lean: .785, steerRate: 5 };
+const bike = P.createDriveState({ x: -1.5, z: 2, heading: 0 }), canvas = document.querySelector('canvas'), ink = canvas.getContext('2d'), told = [];
+const pad = P.createDrivePad({ press: P.press, speed: () => bike.speed, classes: { wheel: 'my-wheel', gas: 'my-gas', brake: 'my-brake' } });
+P.guardTouch([pad.wheel, pad.gas, pad.brake]); pad.hidden = !matchMedia('(pointer: coarse)').matches;
+addEventListener('keydown', e => keys.add(e.code)); addEventListener('keyup', e => keys.delete(e.code)); P.startRun(run, 1);
+function step(dt, input = pad.hidden ? P.getDriveInput(keys) : { ...pad.step(bike.speed), handbrake: false }) {
+  if (run.stage === 'running') P.stepDrive(bike, input, spec, dt, 1, () => 0);
+  const events = P.stepRun(run, bike, dt), at = P.watchLine(watch, yellow, bike, spec, run.way);
+  for (const event of [...events, P.holdFault(run, 'line', at.isOver, dt, at.hasCrossed), P.holdFault(run, 'off', P.followRoute(route, bike.x, bike.z).aside > 3.2, dt)]) if (event) { told.push(event); document.getElementById('told').textContent = event.kind === 'fault' ? `${words[event.name]} −${event.points}` : { go: '出發', done: '到了', astray: '離開路線', back: '回到路線' }[event.kind]; }
+  const { score, seconds } = P.getResult(run); document.getElementById('now').textContent = `${score} 分　${seconds.toFixed(1)} 秒　還有 ${Math.round(run.left)} 公尺`;
+}
+function draw() {
+  const k = devicePixelRatio, [w, h] = [canvas.width = innerWidth * k, canvas.height = innerHeight * k], size = 6 * k, line = (points, width, color) => { ink.lineWidth = width; ink.strokeStyle = color; ink.beginPath(); points.forEach(p => ink.lineTo(...p)); ink.stroke(); };
+  ink.translate(w / 2, h * .6); ink.scale(-size, -size); ink.rotate(bike.heading); ink.translate(-bike.x, -bike.z); ink.lineJoin = ink.lineCap = 'round'; streets.forEach(points => line(points, 6.4, '#3b3b3f')); yellow.forEach(([a, b, c, d]) => line([[a, b], [c, d]], .2, '#e8c33b')); line(route.points.slice(-2), .5, '#35a7ff');
+  ink.translate(bike.x, bike.z); ink.rotate(-bike.heading); ink.fillStyle = '#ff7a2f'; ink.fillRect(-.35, -1.05, .7, 2.1); ink.setTransform(1, 0, 0, 1, 0, 0);
+}
+let last = performance.now(); requestAnimationFrame(function frame(now) { if (!window.demo.held) { step(Math.min(.05, (now - last) / 1000)); draw(); } last = now; requestAnimationFrame(frame); });
+window.demo = { bike, run, told, held: false, step, draw, get result() { return P.getResult(run); } };
+</script></html>
