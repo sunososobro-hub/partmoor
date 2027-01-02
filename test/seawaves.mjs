@@ -4,7 +4,7 @@
 import http from 'node:http'; import { readFile } from 'node:fs/promises'; import { existsSync } from 'node:fs'; import assert from 'node:assert/strict'; import { createRequire } from 'node:module'; import path from 'node:path';
 const req = createRequire(process.env.PLAYWRIGHT_FROM || import.meta.url), { chromium } = req('playwright'), root = new URL('../', import.meta.url); let dir = process.env.THREE_NEW; if (!dir) try { dir = path.dirname(path.dirname(createRequire(import.meta.url).resolve('three-new/webgpu'))); } catch { /* not installed */ }
 if (!dir || !existsSync(path.join(dir, 'build/three.webgpu.js'))) { console.log('seawaves: skipped, no three.js r180 or newer (THREE_NEW)'); process.exit(0); }
-const page = `<!doctype html><meta name="viewport" content="width=device-width"><script type="importmap">{"imports":{"three":"/three/build/three.webgpu.js","three/webgpu":"/three/build/three.webgpu.js","three/tsl":"/three/build/three.tsl.js"}}</script><script src="/dist/seawaves.js"></script><script type="module">
+const page = `<!doctype html><meta name="viewport" content="width=device-width"><script type="importmap">{"imports":{"three":"/three/build/three.webgpu.js","three/webgpu":"/three/build/three.webgpu.js","three/tsl":"/three/build/three.tsl.js"}}</script><script src="/dist/seawaves.js"></script><script src="/dist/water.js"></script><script type="module">
 import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';
 try {
 const q = new URLSearchParams(location.search), { positionGeometry, positionWorld, vec2, vec3, vec4, float } = TSL, N = 96, SIZE = 96, CELL = .5;
@@ -33,7 +33,17 @@ const was = [0, 5, 9].map(x => sea.surfaceAt(x, 3).height); sea.setOrigin(1234.5
 const before = [-20, 0, 20].map(x => sea.surfaceAt(x, 0).height); sea.set({ windSpeed: 15.1, swellPeriod: 11.05, swellFrom: NaN, fetch: undefined, windFrom: null }); out.jump = Math.max(...[-20, 0, 20].map((x, i) => Math.abs(sea.surfaceAt(x, 0).height - before[i]))); out.kept = [sea.settings.swellFrom, sea.settings.fetch, sea.settings.windFrom];
 sea.set({ windSpeed: 2.5, swellHeight: .3, swellPeriod: 7 }); sea.set({ foam: 1 }); go(80, 120); const calm = await draw('open'); out.calm = { spread: spread(calm), foam: mean(calm, 1), ...differ(calm) };
 sea.set({ windSpeed: 0, swellHeight: 0 }); go(90); out.none = spread(await draw('open'));
-window.out = out;
+// the look of the open sea: old foam, and what clearWaterNodes makes of it. A gale is streaked with foam from here to far off, a calm sea and a breeze stay clean, and no old foam lies at a wall
+const rich = Partmoor.createSeaWaves(THREE, TSL, { renderer: R, tier: q.get('tier') || 'auto', streaks: 1, ...gale }), nodes = Partmoor.clearWaterNodes(TSL), shift = TSL.uniform(new THREE.Vector2());
+const ripples = new THREE.DataTexture(Partmoor.rippleNoise(128), 128, 128, THREE.RGBAFormat); ripples.wrapS = ripples.wrapT = THREE.RepeatWrapping; ripples.magFilter = THREE.LinearFilter; ripples.minFilter = THREE.LinearMipmapLinearFilter; ripples.generateMipmaps = true; ripples.needsUpdate = true;
+for (const [k, offshore] of [['fresh', 1], ['plain', 0]]) { const m = kinds[k] = new THREE.NodeMaterial(), p = at.add(shift), w = rich.waves({ at: p, spacing: CELL }); m.blending = THREE.NoBlending; m.positionNode = vec3(at.x, 0, at.y).add(w.offset);
+  m.fragmentNode = TSL.Fn(() => { const s = nodes.surface({ picture: ripples, at: p, time: float(3), toEye: vec3(0, 30, 40), sky: { horizon: vec3(.6), zenith: vec3(.3, .4, .5) }, waves: w, clip: false }, { bank: 0, strands: 0, offshore }); return vec4(s.foam, w.film, w.crest, s.color.add(s.light).dot(vec3(1 / 3))); })(); }
+{ const m = kinds.fence = new THREE.NodeMaterial(), w = rich.waves({ at, spacing: CELL, shore: at.y.negate() }); m.blending = THREE.NoBlending; m.positionNode = vec3(at.x, 0, at.y).add(w.offset); m.fragmentNode = vec4(w.film, w.crest, w.foam, 1); }
+const run = n => { for (let i = 0; i < n; i++) rich.update(.1, 0, 0); }, look = async () => { const d = await draw('fresh'), old = await draw('plain'); return { finite: d.every(Number.isFinite), white: mean(d, 0), film: mean(d, 1), crest: mean(d, 2), top: d.reduce((a, v, i) => i % 4 === 2 ? Math.max(a, v) : a, -9), light: mean(d, 3), before: mean(old, 0), beforeLight: mean(old, 3) }; };
+run(80); out.gale = await look(); shift.value.set(900, 0); out.galeFar = await look(); shift.value.set(0, 0);
+const fence = await draw('fence'); out.fence = 0; for (let i = 0; i < N * N; i++) if (spot(i)[1] >= 0) out.fence = Math.max(out.fence, Math.abs(fence[i * 4]), Math.abs(fence[i * 4 + 1]));
+rich.set({ windSpeed: 2.5, swellHeight: .3, swellPeriod: 7 }); rich.update(1, 0, 0); run(20); out.still = await look(); shift.value.set(900, 0); out.stillFar = await look();
+out.plain = Object.keys(sea.waves({ at })).join(); window.out = out;
 } catch (e) { window.out = { error: e.stack || String(e) }; }
 </script>`;
 const srv = http.createServer(async (q, s) => { const u = q.url.split('?')[0]; if (u === '/') return s.writeHead(200, { 'content-type': 'text/html' }).end(page); try { const f = await readFile(u.startsWith('/three/') ? path.join(dir, u.slice(7)) : new URL('.' + u, root)); s.writeHead(200, { 'content-type': u.endsWith('.html') ? 'text/html' : 'text/javascript' }).end(u.endsWith('.html') ? String(f).replaceAll('https://cdn.jsdelivr.net/npm/three@0.188.0/', '/three/') : f); } catch { s.writeHead(404).end(); } }).listen(0); await new Promise(r => srv.on('listening', r));
@@ -51,6 +61,9 @@ try {
     assert.ok(o.land < 1e-5, 'no water moves where it is 0 deep: ' + o.land); assert.ok(o.through < .02, 'never through the bed: ' + o.through); assert.ok(o.wall < 1e-5 && o.off > .5, 'still at a wall, waves further out: ' + [o.wall, o.off]);
     assert.ok(o.origin < 1e-6, 'a moved origin: ' + o.origin); assert.ok(o.jump < .15, 'a little more wind: ' + o.jump); assert.deepEqual(o.kept, [330, 90, 300]);
     assert.ok(o.foam > .003 && o.foam < .3 && o.calm.foam < 1e-4, 'white water in a gale only: ' + [o.foam, o.calm.foam]); assert.ok(o.rough > .1 && o.rough < .7); assert.ok(o.calm.spread < o.spread / 4 && o.calm.rms < .05); assert.ok(o.none < 1e-4, 'no wind, no swell: level');
+    for (const k of ['gale', 'galeFar', 'still', 'stillFar']) assert.ok(o[k].finite, k); assert.equal(o.plain, 'offset,slope,normal,foam,roughness', 'without streaks nothing is added');
+    assert.ok(o.gale.white > o.gale.before * 1.5 && o.gale.white > .03 && o.gale.white < .4, 'more white water in a gale, but not a white sea: ' + JSON.stringify(o.gale)); assert.ok(o.galeFar.white > .01 && o.galeFar.white < .4 && o.galeFar.film > .01, 'far off too: ' + JSON.stringify(o.galeFar));
+    for (const k of ['still', 'stillFar']) { assert.ok(o[k].white < 1e-3 && o[k].film < 1e-4, 'a calm sea is clean: ' + JSON.stringify(o[k])); assert.ok(Math.abs(o[k].light / o[k].beforeLight - 1) < .35 && o[k].top < .6, 'and no darker than it was: ' + JSON.stringify(o[k])); } assert.ok(o.gale.top > .4 && o.gale.top < 3); assert.ok(o.fence < 1e-5, 'nothing at a wall: ' + o.fence);
     console.log('seawaves', name, o.webgpu ? 'WebGPU' : 'WebGL 2', 'ok');
   }
   // the demo on a computer and a phone held both ways: a tap on 大浪 and a pull at the slider change the sea
