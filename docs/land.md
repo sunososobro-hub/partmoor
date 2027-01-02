@@ -191,8 +191,17 @@ color.mulAssign(f.color); color.mulAssign(mix(1, close.lit, 晴天 * .75));     
 - **只是畫的**：地面網格還是平的，東西的腳底最多比看到的板面高 `step`（預設 1 公分）；在意就把 `step`、`cornerDrop` 調小。
 - **`at` 離原點不要超過 4 公里左右**：再遠，32 位元小數放不下公釐，石子會糊成一格一格。大地圖給減掉一個整數位移的座標。
 - **手機**：`quality: 'low'` 不往視線方向找（縫不會遮住自己）、沒有縫裡的影子、少一層砂。更省就不要呼叫。
-@@COST@@
-- 看 `demo/concrete-close.html`（`?view=near|low|eye`、`?look=old|high|low`、`?wet=.6`、`?walk`）。左：沒有近景，中：這個，右：GroundsJS 原版。![三格](../demo/concrete-close-compare.jpg) 右欄由 GroundsJS 的程式算出（© 2026 [Max Liebscher](https://github.com/maxliebscher/GroundsJS)），未裁切。
+- **代價**（軟體繪圖，只能互相比；**真手機、真顯示卡未實測**）。讀圖次數（每個像素）：`high` 一般 4 次、縫邊 14 公分內和裂縫旁最多 18 次；`low` 3 次和 5 次。顯示卡記憶體 512 那張 2.8 MB、256 的 .7 MB，多一張貼圖，繪製次數不變；產生一次約 150、40 毫秒（電腦），放在載入時做。每格毫秒，沒有／有近景，「近」是整個畫面都在近景範圍（最壞），「走路」是站著往前看：
+
+| | WebGL 2 近 | WebGL 2 走路 | WebGPU 近 | WebGPU 走路 |
+|---|---|---|---|---|
+| 1000×600 `high` | 350／450 | 333／383 | 1124／1858 | 1667／1954 |
+| 1000×600 `low` | 267／333 | 283／316 | 986／1445 | 1432／1718 |
+| 390×844 直拿 `high` | 200／267 | 167／200 | 691／1123 | 674／883 |
+| 390×844 直拿 `low` | 150／200 | 134／167 | 562／739 | 556／706 |
+| 844×390 橫拿 `high` | 183／267 | 200／217 | 667／1011 | 964／1175 |
+| 844×390 橫拿 `low` | 150／200 | 167／200 | 535／750 | 1489／951 |
+- 看 `demo/concrete-close.html`（`?view=near|low|eye`、`?look=old|high|low`、`?wet=.6`、`?walk`）。左：沒有近景，中：這個，右：GroundsJS 原版。![三格](../demo/concrete-close-compare.jpg) 右欄由 GroundsJS 的程式算出（© 2026 [Max Liebscher](https://github.com/maxliebscher/GroundsJS)），未裁切。濕度 .45 和 1：![濕](../demo/concrete-close-wet.jpg) 手機直拿、橫拿（每對左 `high` 右 `low`）：![直拿](../demo/concrete-close-portrait.jpg) ![橫拿](../demo/concrete-close-landscape.jpg)
 - 改寫自 GroundsJS（Apache-2.0）。**它的衍生物，包括 `createConcreteGrit` 算出來的圖，不可以放進 meshmoor（整庫 CC0）。**
 
 ## 雪的表面（`ground` 的 `snowNodes`、`addSnowLight`，WebGPU）
