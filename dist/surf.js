@@ -128,28 +128,47 @@ function surfWater(THREE,TSL,{field,sea,pictures,share,middle,sun,foamAmount,fad
   let clump=textureSampleGrad(froth,smp,.27*label.yx+.11*eddy,.27*dx.yx,.27*dy.yx).rg-.5;
   let q=(label+.046*island+.009*eddy)*.404;
   let holes=textureSampleGrad(cells,linear,q,.292*dx,.292*dy);
-  let up=textureSampleGrad(cells,linear,q+.0056*sun,.354*dx,.354*dy);
   let turn=mat2x2f(.8,.6,-.6,.8)*.786;
   let beads=textureSampleGrad(cells,linear,turn*(label+.03*clump),.69*turn*dx,.69*turn*dy);
   let voids=dot(holes.rg,vec2f(.48,.28))+dot(beads.rg,vec2f(.21,.1));
   let pore=.56-holes.b+.82*(holes.a-.21);
   let rim=.55-beads.b+.79*(beads.a-.23);
-  let relief=dot(up.rg-holes.rg,vec2f(.47,.28))+.56*pore+.53*rim+.46*eddy.x+.6*clump.y;
   let film=smoothstep(.027,.19,h);
   let wake=(1.24*load+1.1*load*(clump.x+island.y))*mix(.5,1.,film);
   let noise=.81*island.x+.49*eddy.y+.24*pore+.17*rim;
   let height=max(wake+.52*surge*film,.99*lip)+noise-voids-.27;
+  // Foam thins out towards its edge and lets the water through there: first between the bubbles, then altogether. Where a wave has just broken it is thick right to the edge
+  let firm=smoothstep(.3,.85,surge);
+  let loose=1.-firm;
   let aa=.022+min(.27,3.8*pixel);
-  let thin=mix(.61+.33*pore+.26*rim,1.,film);
-  let cover=thin*smoothstep(-aa,aa,height)*smoothstep(.021,.175,load+surge+lip)*smoothstep(.002,.012,h);
+  if(height<-.16*loose-aa){return vec2f(0.,1.);}
+  let body=smoothstep(-.16*loose-aa,.42*loose+aa,height);
+  let lacy=1.-loose*(1.-body)*saturate(.28-.85*pore-.95*rim);
+  let thin=mix(.61+.33*pore+.26*rim,1.,film)*lacy;
+  let cover=thin*body*smoothstep(.021,.175,load+surge+lip)*smoothstep(.002,.012,h);
+  let up=textureSampleGrad(cells,linear,q+.0056*sun,.354*dx,.354*dy);
+  let relief=dot(up.rg-holes.rg,vec2f(.47,.28))+.56*pore+.53*rim+.46*eddy.x+.6*clump.y;
   let shelter=saturate(.67*(holes.r-up.r));
-  return vec2f(saturate(cover),clamp(1.1+.62*relief+.34*clamp(height,-.34,.27)-.3*shelter,.5,1.5));
+  return vec2f(saturate(cover),clamp(1.1-.08*loose+(.62+.23*loose)*relief+.34*clamp(height,-.34,.27)-.3*shelter,.5,1.5));
+}`);const residue=wgslFn(`fn surfResidue(p:vec2f,left:f32,froth:texture_2d<f32>,smp:sampler,cells:texture_2d<f32>,linear:sampler)->f32{
+  let dx=dpdx(p);
+  let dy=dpdy(p);
+  if(left<.02){return 0.;}
+  let one=mat2x2f(.921,.39,-.39,.921)*.071;
+  let two=mat2x2f(.545,-.839,.839,.545)*.293;
+  let three=mat2x2f(.259,.966,-.966,.259)*.467;
+  let broad=textureSampleGrad(froth,smp,one*p,one*dx,one*dy).rg-.5;
+  let mid=textureSampleGrad(froth,smp,two*p+.9*broad,two*dx,two*dy).rg-.5;
+  let holes=textureSampleGrad(cells,linear,three*p+.7*broad+.12*mid,three*dx,three*dy);
+  let pixel=max(length(dx),length(dy));
+  let high=left*1.15+1.3*broad.x+1.1*mid.y-.62*holes.r-.5*holes.g+.3*(holes.a-holes.b)-.14;
+  return smoothstep(-.06,.55+min(.3,4.*pixel),high)*smoothstep(.02,.3,left);
 }`);const glass=wgslFn(`fn surfGlow(slope:vec2f,a:f32,h:f32,high:f32,lip:f32,toEye:vec3f,sun:vec3f)->f32{
   let steep=smoothstep(.16,.62,length(slope))*smoothstep(.18,.55,h);
   let back=saturate(dot(-normalize(toEye),sun));
   let crown=smoothstep(-.38,.88,high+.19*lip);
   return steep*crown*(.37+.68*back*back)*(1.-.5*smoothstep(.5,.9,a));
-}`);const waves=({at,waterDepth,shore,spacing=.5})=>{const out=sea.waves({at,waterDepth,shore,spacing}),place=varyingProperty('vec2','surfPlace'),bed=varyingProperty('float','surfBed');const offset=Fn(()=>{const p=vec2(at).toVar(),uv=spot(p).toVar(),m=read(moved,uv).toVar(),s=near(p).mul(read(rest,uv).w).toVar(),o=vec3(0).toVar(),deep=waterDepth===undefined||waterDepth===Infinity?float(30):float(waterDepth).toVar();If(s.lessThan(.999),()=>{o.assign(out.offset);});place.assign(p);bed.assign(deep.add(o.y));return mix(o,m.xyz,s);})();const first=Fn(()=>{const uv=spot(place).toVar(),l=read(look,uv).toVar(),r=read(rest,uv).toVar(),m=read(moved,uv).toVar(),s=near(place).mul(r.w).toVar();const depth=mix(bed,m.w,near(place).mul(smoothstep(0,.2,r.w))).toVar(),pitch=smoothstep(.13,.56,l.xy.length()).mul(smoothstep(.08,.54,l.w)).toVar();const got=lather(place.add(shift),vec4(l.z.mul(foamAmount),r.xy,l.w.mul(foamAmount)),m.w.max(0),pitch.mul(foamAmount),sun.xz,way,texture(pictures.froth),texture(pictures.froth),texture(pictures.holes),texture(pictures.holes)).toVar();return TSL.mat3(vec3(mix(out.slope,l.xy,s),depth),vec3(out.foam.mul(s.oneMinus()),got.x.mul(s),got.y),vec3(mix(out.roughness,.1,s),glass(l.xy,l.w,m.w,positionWorld.y,0,cameraPosition.sub(positionWorld),sun).mul(s),s));})().toVar();const a=first.element(0),b=first.element(1),c=first.element(2),depth=a.z;return{offset,slope:a.xy,normal:vec3(a.x.negate(),1,a.y.negate()).normalize(),foam:b.x,roughness:c.x,lather:b.yz,glow:c.y,depth,share:c.z,edge:smoothstep(.002,fwidth(depth).min(.02).add(.006),depth),through:depth.max(0).mul(-clearness).div(cameraPosition.sub(positionWorld).normalize().y.mul(.75).add(.25).max(.25)).exp(),};};const ground=at=>{const p=vec2(at),got=Fn(()=>{const uv=spot(p).toVar(),r=read(rest,uv).toVar(),m=read(moved,uv).w.toVar(),l=read(look,uv).toVar(),s=near(p).toVar(),depth=m.max(0),bare=smoothstep(.002,.025,depth).oneMinus();return vec4(r.z.mul(s),smoothstep(.45,1,r.z).mul(bare).mul(s),l.z.mul(bare).mul(s),depth.mul(s));})().toVar();return{wet:got.x,film:got.y,bubbles:got.z,depth:got.w};};return{waves,ground,time};}
+}`);const waves=({at,waterDepth,shore,spacing=.5})=>{const out=sea.waves({at,waterDepth,shore,spacing}),place=varyingProperty('vec2','surfPlace'),bed=varyingProperty('float','surfBed');const offset=Fn(()=>{const p=vec2(at).toVar(),uv=spot(p).toVar(),m=read(moved,uv).toVar(),s=near(p).mul(read(rest,uv).w).toVar(),o=vec3(0).toVar(),deep=waterDepth===undefined||waterDepth===Infinity?float(30):float(waterDepth).toVar();If(s.lessThan(.999),()=>{o.assign(out.offset);});place.assign(p);bed.assign(deep.add(o.y));return mix(o,m.xyz,s);})();const first=Fn(()=>{const uv=spot(place).toVar(),l=read(look,uv).toVar(),r=read(rest,uv).toVar(),m=read(moved,uv).toVar(),s=near(place).mul(r.w).toVar();const depth=mix(bed,m.w,near(place).mul(smoothstep(0,.2,r.w))).toVar(),pitch=smoothstep(.13,.56,l.xy.length()).mul(smoothstep(.08,.54,l.w)).toVar();const got=lather(place.add(shift),vec4(l.z.mul(foamAmount),r.xy,l.w.mul(foamAmount)),m.w.max(0),pitch.mul(foamAmount),sun.xz,way,texture(pictures.froth),texture(pictures.froth),texture(pictures.holes),texture(pictures.holes)).toVar();return TSL.mat3(vec3(mix(out.slope,l.xy,s),depth),vec3(out.foam.mul(s.oneMinus()),got.x.mul(s),got.y),vec3(mix(out.roughness,.1,s),glass(l.xy,l.w,m.w,positionWorld.y,0,cameraPosition.sub(positionWorld),sun).mul(s),s));})().toVar();const a=first.element(0),b=first.element(1),c=first.element(2),depth=a.z;return{offset,slope:a.xy,normal:vec3(a.x.negate(),1,a.y.negate()).normalize(),foam:b.x,roughness:c.x,lather:b.yz,glow:c.y,depth,share:c.z,edge:smoothstep(.002,fwidth(depth).min(.02).add(.006),depth),through:depth.max(0).mul(-clearness).div(cameraPosition.sub(positionWorld).normalize().y.mul(.75).add(.25).max(.25)).exp(),};};const ground=at=>{const p=vec2(at),got=Fn(()=>{const uv=spot(p).toVar(),r=read(rest,uv).toVar(),m=read(moved,uv).w.toVar(),l=read(look,uv).toVar(),s=near(p).toVar(),depth=m.max(0),bare=smoothstep(.002,.025,depth).oneMinus();return vec4(r.z.mul(s),smoothstep(.45,1,r.z).mul(bare).mul(s),l.z.mul(bare).mul(s),depth.mul(s));})().toVar();return{wet:got.x,film:got.y,bubbles:got.z,depth:got.w,get lace(){return residue(p.add(shift),got.z,texture(pictures.froth),texture(pictures.froth),texture(pictures.holes),texture(pictures.holes));}};};return{waves,ground,time};}
 function surfDrops(THREE,TSL,{renderer,field,pictures,tier,sun,sunColor,skyColor,amount}){const{Fn,If,instancedArray,instanceIndex,uint,float,vec2,vec3,vec4,atomicAdd,atomicStore,positionGeometry,positionWorld,cameraPosition,cameraWorldMatrix,varying,texture,texture3D,uv,wgsl,wgslFn}=TSL;const T=SURF_TIERS[tier],{N,dx,corner,shift,time,baseX,baseZ}=field,group=new THREE.Group(),lip=surfLip(TSL),frame=uint(time.mul(60).round()),things=[];const f=v=>{const s=String(+v.toPrecision(9));return/[.e]/.test(s)?s:s+'.';};const seen=list=>TSL.storage(list.value,'vec4',list.value.count).toReadOnly();const slotAt=p=>{const q=p.sub(shift).sub(corner).div(dx).round().clamp(0,N-1),x=uint(q.x).add(baseX).mod(uint(N)),z=uint(q.y).add(baseZ).mod(uint(N));return field.index(x,z);};const cellHere=()=>{const s=field.slot.toVar(),l=field.cellOf(s).toVar(),last=uint(N-1);return{l,inner:l.x.greaterThan(uint(0)).and(l.y.greaterThan(uint(0))).and(l.x.lessThan(last)).and(l.y.lessThan(last)),at:vec2(float(l.x),float(l.y)).mul(dx).add(corner).add(shift),w:field.index(s.x.add(last).mod(uint(N)),s.y),e:field.index(s.x.add(uint(1)).mod(uint(N)),s.y),n:field.index(s.x,s.y.add(last).mod(uint(N))),s:field.index(s.x,s.y.add(uint(1)).mod(uint(N)))};};const rows=T.lobeTicks,batch=T.lobes,many=rows*batch;const centres=instancedArray(many,'vec4'),axes=instancedArray(many,'vec4'),cursor=instancedArray(1,'uint').toAtomic(),start=frame.mod(uint(rows)).mul(uint(batch));const shoulder=wgslFn(`fn surfHead(p:vec2f,t:f32,c:vec4f,a:vec4f,g:vec2f,amount:f32)->vec4f{
   let slope=length(g);
   let d=g/max(.001,slope);

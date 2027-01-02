@@ -35,8 +35,8 @@ const laySand = x => { const at = Math.round(x / 20) * 20; if (at === sandLaid) 
   const m = new THREE.MeshStandardNodeMaterial(), rough = property('float', 'sandRough');
   m.colorNode = Fn(() => {
     const p = positionWorld.xz.toVar(), g = surf.ground(p), turned = (c, s) => vec2(p.dot(vec2(c, -s)), p.dot(vec2(s, c)));
-    // 三層大小不整除、各轉一個角度，粗的推著細的走：同一張小圖，看不出一格一格
-    const a = texture(picture, turned(.934, .358).div(5.3)).toVar(), b = texture(picture, turned(.469, -.883).div(.83).add(a.zw.mul(1.7))).toVar(), c = texture(picture, turned(.173, .985).div(.151)).toVar(), grain = a.w.sub(.5).mul(.16).add(b.z.sub(.5).mul(.1)).add(c.x.sub(.5).mul(.26)).add(1);
+    // 兩層大小不整除、各轉一個角度，粗的推著細的走：同一張小圖，看不出一格一格
+    const a = texture(picture, turned(.934, .358).div(5.3)).toVar(), b = texture(picture, turned(.469, -.883).div(.31).add(a.zw.mul(1.2))).toVar(), grain = a.w.sub(.5).mul(.2).add(b.z.sub(.5).mul(.14)).add(b.x.sub(.5).mul(.24)).add(1);
     const rock = smoothstep(.12, .4, positionWorld.y.add(depthNode(p))).toVar(), high = positionWorld.y.add(a.z.sub(.5).mul(.3)), damp = smoothstep(.1, .5, high).oneMinus().mul(.55).max(g.wet).toVar();
     const sand = mix(vec3(.60, .45, .29), vec3(.235, .165, .10), damp), stone = mix(vec3(.27, .23, .19), vec3(.07, .068, .06), damp);
     const white = g.lace.mul(rock.oneMinus()).toVar();

@@ -27,13 +27,11 @@ export function surfWater(THREE, TSL, { field, sea, pictures, share, middle, sun
   let clump=textureSampleGrad(froth,smp,.27*label.yx+.11*eddy,.27*dx.yx,.27*dy.yx).rg-.5;
   let q=(label+.046*island+.009*eddy)*.404;
   let holes=textureSampleGrad(cells,linear,q,.292*dx,.292*dy);
-  let up=textureSampleGrad(cells,linear,q+.0056*sun,.354*dx,.354*dy);
   let turn=mat2x2f(.8,.6,-.6,.8)*.786;
   let beads=textureSampleGrad(cells,linear,turn*(label+.03*clump),.69*turn*dx,.69*turn*dy);
   let voids=dot(holes.rg,vec2f(.48,.28))+dot(beads.rg,vec2f(.21,.1));
   let pore=.56-holes.b+.82*(holes.a-.21);
   let rim=.55-beads.b+.79*(beads.a-.23);
-  let relief=dot(up.rg-holes.rg,vec2f(.47,.28))+.56*pore+.53*rim+.46*eddy.x+.6*clump.y;
   let film=smoothstep(.027,.19,h);
   let wake=(1.24*load+1.1*load*(clump.x+island.y))*mix(.5,1.,film);
   let noise=.81*island.x+.49*eddy.y+.24*pore+.17*rim;
@@ -42,10 +40,13 @@ export function surfWater(THREE, TSL, { field, sea, pictures, share, middle, sun
   let firm=smoothstep(.3,.85,surge);
   let loose=1.-firm;
   let aa=.022+min(.27,3.8*pixel);
+  if(height<-.16*loose-aa){return vec2f(0.,1.);}
   let body=smoothstep(-.16*loose-aa,.42*loose+aa,height);
   let lacy=1.-loose*(1.-body)*saturate(.28-.85*pore-.95*rim);
   let thin=mix(.61+.33*pore+.26*rim,1.,film)*lacy;
   let cover=thin*body*smoothstep(.021,.175,load+surge+lip)*smoothstep(.002,.012,h);
+  let up=textureSampleGrad(cells,linear,q+.0056*sun,.354*dx,.354*dy);
+  let relief=dot(up.rg-holes.rg,vec2f(.47,.28))+.56*pore+.53*rim+.46*eddy.x+.6*clump.y;
   let shelter=saturate(.67*(holes.r-up.r));
   return vec2f(saturate(cover),clamp(1.1-.08*loose+(.62+.23*loose)*relief+.34*clamp(height,-.34,.27)-.3*shelter,.5,1.5));
 }`);
