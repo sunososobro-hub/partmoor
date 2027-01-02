@@ -25,10 +25,14 @@ async function walkthrough(page, how, check, phone) {
   const still = await state(), slow = await gap(); check(slow > 1000 / GAME.fps.paused - 10, `暫停時降到 ${GAME.fps.paused} 格：隔 ${slow.toFixed(0)} 毫秒`); check((await state()).far === still.far, '暫停時不會動');
   await press(GO_ON); await inGame(); check(!await page.locator(GO_ON).isVisible(), '繼續'); await how.walk(); check((await state()).far > still.far, '繼續之後還走得動');
 
-  const before = await state(); await page.reload(); await page.waitForSelector(RESUME);
+  // 鎖住的滑鼠可能在放手之後才送到最後一下轉向：方向比「離開那一刻」，位置和距離比放手時，自己會動就是錯
+  const stopped = await state(); await page.evaluate(() => addEventListener('pagehide', () => sessionStorage.setItem('left', JSON.stringify(debug.game.state()))));
+  await page.reload(); await page.waitForSelector(RESUME); const left = await page.evaluate(() => JSON.parse(sessionStorage.getItem('left')));
   const last = await page.evaluate(() => debug.log.last); check(last.step === '遊戲中' && !last.open && last.seconds > 0, `開場紀錄：上次走到「${last.step}」，是自己離開的`);
   await press(RESUME); await inGame(); const after = await state();
-  check(['x', 'y', 'angle', 'far'].every(k => Math.abs(after[k] - before[k]) < 1e-9), '重新載入後還在原地'); await shot('again');
+  const other = (a, b, keys) => keys.filter(k => Math.abs(a[k] - b[k]) > 1e-9).map(k => `${k} ${a[k]} → ${b[k]}`), moved = [...other(stopped, left, ['x', 'y', 'far']), ...other(left, after, ['x', 'y', 'angle', 'far'])];
+  if (left.angle !== stopped.angle) console.log(`      放手後又轉了 ${left.angle - stopped.angle}`);
+  check(!moved.length, `重新載入後還在原地${moved.length ? '：' + moved.join('、') : ''}`); await shot('again');
 
   // 選單的「重新開始」：重新載入後不經過首頁，從零開始
   await how.pause(); await page.waitForSelector(GO_ON); await page.evaluate(() => { window.old = true; }); await press('.pm-item:has-text("重新開始")');
