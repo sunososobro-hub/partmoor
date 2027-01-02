@@ -57,7 +57,7 @@ export function createSeaWaves(THREE, TSL, { renderer = null, tier = 'auto', ...
      *   shore       metres to the nearest bank or wall; leave it out if there is none
      *   spacing     metres between neighbouring vertices there
      * Gives offset (vec3, add it to the vertex: it must be used, the rest hangs on it) and for the pixels slope (vec2), normal (vec3, y up), foam (0..1 and a little more), roughness.
-     * Made with `streaks`, three more, for the look `offshore` of clearWaterNodes: film (0..1, old foam), crest (height over half the significant height, about -1..1.5), blow (vec3:
+     * Made with `streaks`, three more, for the look `offshore` of clearWaterNodes: film (0..1, old foam), crest (height over half the significant height, about -1..1.5, less in a sea under 2.5 m), blow (vec3:
      * the way the wind goes, x and z, and how streaked the sea is) */
     waves({ at, waterDepth, shore, spacing = .5 }) {
       const rest = varyingProperty('vec2', 'seaRest'), share = varyingProperty('float', 'seaShare'), slopes = varyingProperty('vec2', 'seaSlopes'), pulls = varyingProperty('vec3', 'seaPulls'), crests = rich ? varyingProperty('float', 'seaCrest') : null;
@@ -66,7 +66,7 @@ export function createSeaWaves(THREE, TSL, { renderer = null, tier = 'auto', ...
         if (full) moved = engine.offset(p, spacing); else { const got = engine.offset(p, spacing); slopes.assign(got.slope); pulls.assign(got.pull); moved = got.moved; }
         const out = moved.mul(some).toVar();
         if (waterDepth !== undefined && waterDepth !== Infinity) { const most = float(waterDepth).max(0).mul(.9); out.y.assign(out.y.clamp(most.negate(), most)); }
-        if (rich) crests.assign(out.y.div(height.mul(.5)));
+        if (rich) crests.assign(out.y.div(height.mul(.5)).mul(height.div(2.5).min(1)));   // a low sea has no dark troughs
         return out;
       })();
       const pixel = Fn(() => {

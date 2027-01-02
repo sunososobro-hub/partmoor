@@ -262,8 +262,8 @@ export const CLEAR_WATER = {
   glow: .9,                             // only with waves.glow: how bright a crest is with the daylight behind it
   // only with waves.crest (seawaves made with `streaks`)
   offshore: 0,                          // 0..1: the look of the open sea: dark troughs, light through the crests, a mirror as rough as the sea, foam in lines along the wind. 0 = as ever
-  sea: '#1b5a63', lit: '#3c9e8a',       // the water of it, and the light that comes through a crest and through water full of air
-  shade: .7, crestLight: 1,             // how dark the troughs get, and how bright the crests are
+  sea: '#28575d', lit: '#4e9a86',       // the water of it, and the light that comes through a crest and through water full of air
+  shade: .6, crestLight: 1,             // how dark the troughs get, and how bright the crests are
   // only with input.depth
   contact: 1, contactSize: .45,         // foam round what stands in the water, and how many metres wide; contact 0 = none, nothing is read for it
   contactReads: 4,                      // extra reads of the depth for the sides and the back of a thing; 0 = foam only in front of it, cheaper
@@ -415,7 +415,7 @@ export function clearWaterNodes(TSL) {
   };
 
   const surface = ({ picture, at, time, toEye, sky, strength = 1, flow = [0, 0], slope = 0, shore = 1000, clip = true, depth: drawn, behind, waves, toSun }, look = {}) => {
-    const o = { ...CLEAR_WATER, ...look }, open = !!(waves?.crest && o.offshore !== 0), much = float(o.offshore), p = vec2(at).toVar(), t = float(time), bank = float(shore).toVar(), steep = float(slope).max(0).toVar(), run = pair(flow).toVar();
+    const o = { ...CLEAR_WATER, ...look }, open = !!(waves?.crest && o.offshore !== 0), much = float(o.offshore), gale = open ? vec3(waves.blow).z.clamp(0, 1).mul(.75).add(.25).mul(much).toVar() : null, p = vec2(at).toVar(), t = float(time), bank = float(shore).toVar(), steep = float(slope).max(0).toVar(), run = pair(flow).toVar();
     if (clip) Discard(bank.lessThan(0));
     const pixel = fwidth(p).length().toVar(), way = vec3(toEye), away = way.length().toVar(), V = way.div(away.max(.01)).toVar();
     const strongest = run.length().toVar(), current = smoothstep(.03, .5, strongest).toVar();
@@ -442,10 +442,10 @@ export function clearWaterNodes(TSL) {
     const side = normal.xz.dot(V.xz.div(V.xz.length().max(.01)));
     // seen from straight above every way is towards the eye: rings round the point below it. The sheets before this one keep them
     const facing = waves?.through ? side.mul(smoothstep(.05, .7, V.xz.length())) : side;
-    const water = mix(mix(tint(o.middle), open ? mix(tint(o.deep), tint(o.sea), much) : tint(o.deep), depth), tint(o.shallow), shelf)
+    const water = mix(mix(tint(o.middle), open ? mix(tint(o.deep), tint(o.sea), gale) : tint(o.deep), depth), tint(o.shallow), shelf)
       // light comes through the side of a wave that leans to the eye
       .mul(facing.mul(2.2).clamp(-.45, .6).add(1)).toVar();
-    const high = open ? float(waves.crest).toVar() : null, low = open ? smoothstep(-.7, 1, high).oneMinus().mul(o.shade).mul(much).toVar() : null;
+    const high = open ? float(waves.crest).toVar() : null, low = open ? smoothstep(-1.1, .25, high).oneMinus().mul(o.shade).mul(much.add(gale).mul(.5)).toVar() : null;
     if (open) water.mulAssign(low.oneMinus());
 
     // White lines along one height of a slow noise: long arcs, open, torn into pieces. They are carried along, and form anew
@@ -497,7 +497,7 @@ export function clearWaterNodes(TSL) {
       light = mix(air, tint(o.hill).mul(vec3(sky.horizon)), hill.mul(.8)).mul(mirror);
       if (open) {
         // the lower down, the less of the sky is seen past the other waves
-        light = light.mul(low.mul(.8).oneMinus());
+        light = light.mul(low.mul(.8).oneMinus()).mul(gale.mul(-.25).add(1));
         // daylight through the thin top of a wave, most of it against the sun; and water full of air glows with it
         const top = smoothstep(.15, 1.25, high.add(side.mul(.5))).toVar(), against = toSun ? V.dot(vec3(toSun)).negate().max(0).pow(2).mul(1.6).add(.5) : float(.8);
         const body = top.mul(smoothstep(.04, .5, tilt.length())).mul(against).mul(.26).mul(o.crestLight).add(float(waves.film).mul(.16)).add(float(waves.foam).clamp(0, 1).mul(.16));
