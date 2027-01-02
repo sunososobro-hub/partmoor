@@ -19,7 +19,7 @@ const load = new THREE.TextureLoader(), T = async f => { const t = await load.lo
 const [floorC, floorN, wallC, wallN, seaC, seaN] = await Promise.all(['terrain/concrete_c.webp', 'terrain/concrete_n.webp', 'fence/concrete_wall_c.webp', 'fence/concrete_wall_n.webp', 'terrain/concrete_aged_c.webp', 'terrain/concrete_aged_n.webp'].map(T));
 const wet = uniform(+(q.get('wet') ?? 0)), kit = groundNodes(TSL), { groundPlace, groundTexture, groundYard, groundNoise } = kit, { groundGrime } = grimeNodes(TSL, kit), { concreteFloor, concreteWall } = concreteNodes(TSL, kit);
 const only = q.get('only')?.split(','), layers = { floor: ['tone', 'stain', 'ring', 'salt', 'worn', 'patch', 'seam', 'puddle'], wall: ['tone', 'streak', 'moss', 'form'] }, chosen = part => Object.fromEntries((only ? layers[part] : []).map(k => [k, only.includes(k) ? CONCRETE[part][k] : 0]));
-const SEA = -2.1, linear = c => c.pow(2.2);
+const DAMP = +(q.get('damp') ?? .9), SEA = -2.1, linear = c => c.pow(2.2);
 const makeFloor = look => {
   const m = new THREE.MeshStandardNodeMaterial({ metalness: 0 }), rough = property('float'), face = property('vec3');
   m.colorNode = Fn(() => {
@@ -40,7 +40,7 @@ const makeWall = (look, high = 0) => {   // high：站在地上的牆，幾公�
     const n = normalWorldGeometry.toVar(), side = vec3(n.z, 0, n.x.negate()).toVar(), at = vec2(positionWorld.dot(side), positionWorld.y.sub(high)).toVar(), place = groundPlace(at);
     const color = groundTexture(high ? seaC : wallC, null, place, high ? 3 : 2.4).rgb.mul(high ? .72 : 1).toVar(), bump = groundTexture(high ? seaN : wallN, null, place, high ? 3 : 2.4).xy.mul(2).sub(1).mul(.6).toVar(), slope = vec2(0).toVar(); rough.assign(.9);
     if (look !== 'old') {
-      const c = concreteWall({ at, pixel: place.pixel, wetness: q.has('dry') ? 0 : wet, above: at.y.sub(high ? -high : SEA), below: at.y.negate() }, { quality: look, relief: look === 'low' ? 0 : .006, ...(high ? { streak: .9, streakShare: .74, streakLength: Math.min(3.4, high * .8), mossHeight: .5, form: .5 } : {}), ...chosen('wall') });
+      const c = concreteWall({ at, pixel: place.pixel, wetness: q.has('dry') ? 0 : wet, above: at.y.sub(high ? -high : SEA), below: at.y.negate(), ...(DAMP ? { damp: DAMP, facing: n } : {}) }, { quality: look, relief: look === 'low' ? 0 : .006, ...(high ? { streak: .9, streakShare: .74, streakLength: Math.min(3.4, high * .8), mossHeight: .5, form: .5 } : {}), ...chosen('wall') });
       color.mulAssign(c.color); rough.assign(c.roughness); bump.mulAssign(c.moss.mul(.6).oneMinus()); slope.assign(c.slope);
     }
     face.assign(n.add(side.mul(bump.x.sub(slope.x))).add(vec3(0, 1, 0).mul(bump.y.sub(slope.y))).normalize()); return vec4(linear(color), 1);
@@ -51,14 +51,18 @@ const makeWall = (look, high = 0) => {   // high：站在地上的牆，幾公�
 const looks = {}, W = 260, D = 260;
 for (const look of ['old', 'high', 'low']) { const g = looks[look] = new THREE.Group(), floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), makeFloor(look)), wall = makeWall(look), face = new THREE.Mesh(new THREE.PlaneGeometry(W, 5), wall), end = new THREE.Mesh(new THREE.PlaneGeometry(D, 5).rotateY(Math.PI / 2), wall);
   floor.position.set(0, 0, -D / 2); face.position.set(0, -2.5, 0); end.position.set(W / 2, -2.5, -D / 2); g.add(floor, face, end); for (const x of g.children) x.receiveShadow = true; g.visible = false; scene.add(g);
-  for (const [name, high] of [['sea', 4], ['low', 1]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(95, high), makeWall(look, high)); m.position.set(77.5, high / 2, -80); m.name = name; m.receiveShadow = true; g.add(m); } }
+  for (const [name, high] of [['sea', 4], ['low', 1]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(95, high), makeWall(look, high)); m.position.set(77.5, high / 2, -80); m.name = name; m.receiveShadow = true; g.add(m); }
+  // 四面都看得到的牆：向陽 +z、背光 -z、端面
+  for (const [name, high] of [['block', 4], ['kerb', 1]]) { const side = makeWall(look, high), m = new THREE.Mesh(new THREE.BoxGeometry(24, high, 1.2), [side, side, floor.material, floor.material, side, side]); m.position.set(-6, high / 2, -22); m.name = name; m.castShadow = m.receiveShadow = true; g.add(m); } }
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#16343a', roughness: .12 })); sea.position.y = SEA; scene.add(sea);
 // 幾個臨時形狀，只為了看大小和影子
 const iron = new THREE.MeshStandardMaterial({ color: '#2b2b2a', roughness: .6 }), crate = new THREE.MeshStandardMaterial({ color: '#5b6f78', roughness: .8 }), put = (g, m, x, y, z, turn = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.y = turn; o.castShadow = o.receiveShadow = true; scene.add(o); };
 for (let x = -42; x <= 42; x += 12) { put(new THREE.CylinderGeometry(.16, .2, .42, 20), iron, x, .21, -.7); put(new THREE.CylinderGeometry(.25, .25, .09, 20), iron, x, .44, -.7); } put(new THREE.BoxGeometry(1.2, 1, .8), crate, 5.2, .5, -12, .3); put(new THREE.BoxGeometry(6, 2.5, 2.4), crate, -19, 1.25, -36, .1); put(new THREE.BoxGeometry(6, 2.5, 2.4), crate, 24, 1.25, -58, -.2);
 
 const VIEWS = { near: { eye: [1, 1.65, -3], to: [.4, 0, -8.2] }, far: { eye: [0, 7.5, 2], to: [0, 0, -30] }, wall: { eye: [-3.2, -.75, 4.6], to: [.4, -1.05, 0] }, top: { eye: [0, 38, -30], to: [0, 0, -30.1] },
-  sea: { eye: [70, 1.65, -74], to: [73, 2.2, -80] }, seafar: { eye: [52, 5, -48], to: [78, 1, -80] }, low: { eye: [71, 1.5, -77.2], to: [72, .55, -80] }, lowfar: { eye: [60, 3.2, -66], to: [74, 0, -80] } };
+  sea: { eye: [70, 1.65, -74], to: [73, 2.2, -80] }, seafar: { eye: [52, 5, -48], to: [78, 1, -80] }, low: { eye: [71, 1.5, -77.2], to: [72, .55, -80] }, lowfar: { eye: [60, 3.2, -66], to: [74, 0, -80] },
+  blocksun: { eye: [-9, 1.65, -14.5], to: [-4, 1.9, -22] }, blockback: { eye: [-9, 1.65, -31], to: [-5, 1.7, -22] }, blockend: { eye: [13.5, 1.65, -25.6], to: [5.2, 1.7, -22.2] }, blockfar: { eye: [20, 4, -46], to: [0, 1, -22] },
+  kerbsun: { eye: [-8, 1.5, -18.6], to: [-6.8, .5, -22] }, kerbback: { eye: [-8, 1.5, -26], to: [-6.8, .5, -22] }, kerbend: { eye: [9, 1.5, -23.6], to: [5.5, .5, -22.2] }, kerbfar: { eye: [16, 3, -38], to: [0, .2, -22] } };
 let view = q.get('view') || 'near', look = q.get('look') || (touch ? 'low' : 'high'), yaw = 0, pitch = 0;
 const choose = () => { for (const [k, g] of Object.entries(looks)) { g.visible = k === look; for (const x of g.children) if (x.name) x.visible = view.startsWith(x.name); } for (const k of ['view', 'look']) for (const e of document.querySelectorAll(`[data-${k}]`)) e.classList.toggle('on', e.dataset[k] === (k === 'view' ? view : look)); };
 const aim = (move = 0) => { const { eye, to } = VIEWS[view], turn = new THREE.Spherical().setFromVector3(new THREE.Vector3(...to).sub(new THREE.Vector3(...eye))); turn.theta += yaw; turn.phi = Math.max(.02, Math.min(2.8, turn.phi + pitch)); camera.position.set(eye[0] + move, eye[1], eye[2]); camera.lookAt(camera.position.clone().add(new THREE.Vector3().setFromSpherical(turn))); };

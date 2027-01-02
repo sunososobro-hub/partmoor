@@ -8,6 +8,7 @@
  * Nothing is imported here: TSL and the noise (groundNodes of `ground`) are handed in. */
 import { pairOf, seamLines, bayCrack } from './seams.js';
 import { CLOSE, closeNodes } from './close.js';
+import { PATINA, wallPatina } from './patina.js';
 
 /** Somewhere to start from: middling old concrete, not the numbers of any one place. Colours: what clean white turns into, in the colour space the
  *  caller multiplies in (meant for pictures still in sRGB). Metres, unless it says otherwise. Any number may be a uniform or a node, except `quality`. */
@@ -35,6 +36,7 @@ export const CONCRETE = {
     moss: .9, mossColor: [.6, .64, .46], mossDeep: [.3, .32, .25], mossHeight: 1.1, mossRagged: .8,   // mossDeep: nearest to the water
     form: .6, formColor: [.55, .54, .51], formHeight: 1.2, formWidth: 2.4, formLine: .018,   // one lift of the formwork, one board or panel
     wetDark: .4, wetRoughness: .75, roughness: .9, relief: 0,
+    ...PATINA,                                                // the whole wall gone dark with years of damp (patina.js); only where `damp` is handed over
   },
   close: CLOSE,
 };
@@ -188,9 +190,9 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
     return { color, roughness, slope, water };
   };
 
-  const concreteWall = ({ at: place, pixel: wide, wetness = 0, above, below }, look = {}) => {
+  const concreteWall = ({ at: place, pixel: wide, wetness = 0, above, below, damp: moist = 0, sunny, facing }, look = {}) => {
     const o = { ...CONCRETE.wall, ...look }, high = o.quality !== 'low', at = vec2(place).toVar(), pixel = float(wide).max(1e-4).toVar();
-    const color = vec3(1).toVar(), roughness = float(o.roughness).toVar(), slope = vec2(0).toVar(), moss = float(0).toVar();
+    const color = vec3(1).toVar(), roughness = float(o.roughness).toVar(), slope = vec2(0).toVar(), moss = float(0).toVar(); let film = float(0);
     if (on(o.tone)) {
       const big = rough(at, float(o.toneSize), pixel, high ? 4 : 2, .6); color.mulAssign(big.x.mul(.42).mul(o.tone).add(1));
     }
@@ -256,8 +258,11 @@ export function concreteNodes(TSL, { groundHash, paintLine }) {
       roughness.assign(mix(roughness, mix(.95, .5, deep), moss)); slope.mulAssign(moss.mul(.7).oneMinus());
     }
 
+    // Over all of it, times what is there: lines and streaks stay as far apart from the wall as they were. Moss is dark already
+    if (on(moist) && on(o.patina)) { const old = wallPatina(TSL, { pair, fade }, { at, pixel, above, below, damp: moist, sunny, facing }, o); film = old.film; color.mulAssign(mix(old.color, one, moss.mul(.6))); }
+
     if (on(wetness)) damp(color, roughness, float(wetness).clamp(0, 1), o);
-    return { color, roughness, slope, moss };
+    return { color, roughness, slope, moss, film };
   };
   return { concreteFloor, concreteWall, concreteClose: closeNodes(TSL, { groundHash }) };
 }
