@@ -372,6 +372,17 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - 同一個座標永遠長同一棵，隔壁那塊用同一個種子就接得起來。只要規則不要畫面：`forestRules`，不用 three.js。
 - 柳杉從海拔 500 公尺開始混進來，竹子在 1,100 公尺以下；`cedar`、`bamboo` 可以自己給。
 - **知道哪裡是什麼林就給 `mix(x, z, h)`**（0.69.0，可選）：回傳 `{ kinds: { bamboo_clump: 1 }, scale: 1 }`，那裡的大樹就照這個比例種（沒載入的樹種會跳過）；回傳 `null` 的地方照原本的海拔規則。兩種林的界線會彎來彎去、互相混幾棵，晃動幅度是 `mixEdge`（公尺，不給是 12）。`scale` 給矮林用，例如紅樹林。不給 `mix` 就跟以前種得一模一樣。小樹和林下不受影響。
+- **每種樹可以有自己的樹距**（0.83.0，可選）：`spacings: { taiwan_cypress_a: 6.5, mangrove_a: 3 }`，公尺；沒寫到的照 `spacing`。比它大的會把旁邊的樹擠開，比它小的一格多種幾棵，棵數跟整片用那個樹距差不多（測試抓 15% 以內）。沒有這些樹的地方一棵都不變。
+- **兩套貼圖的樹可以種在同一片**（0.83.0）：`FOREST_SETS` 列出哪些樹共用一套圖，`forest`（舊的樹和林下）和 `forest_trees`（松、檜木、鐵杉、冷杉、木麻黃、水筆仔，meshmoor `nature/forest_trees/`）。`loadForestPlants` 不給名單只載第一套，跟以前一樣；`assets` 給陣列就混種。種樹只算一次，每多一套圖、而且那套樹在畫面裡，才多 2 次繪製（開 `distant` 是 3 次）。
+
+```js
+const forest = Partmoor.createForestAround(THREE, TSL, { assets, height, sun, mix, spacings });          // 一開始只有舊的樹
+const more = await Partmoor.loadForestPlants(THREE, load, Partmoor.FOREST_SETS.forest_trees);           // 走到附近才下載
+const groups = await forest.add(more, object => warmup.prepare(object));                                 // 著色器好了才換上，一格一格重種，中間不會空掉
+```
+
+  - `mix` 說了還沒載到的樹會跳過：載到以前回傳別的樹暫代。每套圖的 `near`、`far`、`distant`、`within` 在 `forest.groups`；`forest.near` 那幾個是第一套的。`most` 是全部加起來的上限。
+- 樹高照模型算（0.83.0，以前寫死 27 公尺）：高的樹只剩樹頂在畫面裡也不會消失，矮的樹看不到就不畫。
 - 地面網格 `position` 要是世界座標。遠處的地面會抬高到樹冠的高度，`levels` 最後一個數字和 `from` 要對得上。畫出來的樹冠是給 250 公尺以外看的，走到種樹範圍的邊緣會看出是一球一球：範圍要跟著玩家走，或種到走不到的地方。
 - 自己改葉子材質的話，不要讓 three.js 翻背面的法線：樹是整棵當一顆球打光，翻了會半棵發黑。
 
@@ -403,6 +414,8 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - 高山遠處全是同色植被：`groundAlpine` 接收遊戲的海拔、坡度、距離、土地使用、色盤；與 `groundAlpineShare` 共用過渡公式。可用 `bounds: [minX, minZ, maxX, maxZ]` 與 `enabled` 限制區域；不讀新貼圖。若已有 TSL 同名雜訊函式，傳入第四參數（CPU 第三參數為相應數值噪音），避免重複定義。僅 WebGPURenderer（含 WebGL2 fallback）。
 - 海拔積雪切出一道白線，遠看細斑閃爍：`groundSnow` 讓雪線隨世界位置和坡度變化，細斑小於像素時漸淡，過渡區外不算雜訊；海拔與位置必須使用同一套公尺尺度，雪區範圍由遊戲決定。
 - 用 `outdoor` 的空氣（`airNode`）時，不透明的東西透明度那一格放的是別的數字；材質又開 `alphaToCoverage` 的話，草和樹會變半透明，看得到後面的地：`createForestAround` 給 `coverage: false`（`forest`）。
+- 剔除用的樹高寫死 27 公尺：32 公尺的檜木只有樹頂在畫面裡時整格不見。照模型的高度算（`forest`）。
+- 兩套貼圖的樹給同一個 `loadForestPlants`，整片只認第一張圖，樹葉變成別的樹的樹皮：照 `FOREST_SETS` 分開，各畫各的（`forest`）。不上下併成一張：樹皮往上重複貼（UV 到 4.9），併了會貼到別張。
 - 一幀很慢就在下一幀多種一點：畫面卡一次，後面跟著再卡一次，手機開場多停約 0.3 秒。要連續四幀都慢才多種（`forest`）。
 - 樹種在格子中間再亂數一點，斜看還是一排一排：亂數要鋪滿整格（`forest`）。
 - 相鄰兩棵同種、同方向，一眼看出是複製的：每 3 × 3 格的方向錯開，測試會抓。

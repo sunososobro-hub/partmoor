@@ -3,13 +3,13 @@ import { smoothBetween as smooth } from '../../../base/math.js';
 import { FOREST_DEFAULTS, FOREST_KINDS } from './kinds.js';
 import { hash } from './noise.js';
 import { forestRules, forestLevels } from './rules.js';
-import { forestMaterial } from './plants.js';
+import { assetList, forestMaterial, topOf } from './plants.js';
 
 /**
  * @param {object} THREE  three/webgpu     @param {object} TSL  three/tsl
  * @param {object} o  FOREST_DEFAULTS plus
  *   area           [x0, z0, x1, z1] in metres
- *   assets         from loadForestPlants
+ *   assets         from loadForestPlants; or a list of them, one for each picture, see FOREST_SETS
  *   height(x, z)   height of the ground
  *   trees(x, z)    0..1, how much of the wood may stand here: 0 on a road, in a river, in a house
  *   plants(x, z)   the same for the undergrowth (default: like trees)
@@ -20,23 +20,23 @@ import { forestMaterial } from './plants.js';
  * @returns {{object, update(dt, camera), setAmount(0..1), uniforms, rules, coverMap(size), stats(), dispose()}}
  */
 export function createForest(THREE, TSL, opts) {
-  const o = { ...FOREST_DEFAULTS, ...opts }, [x0, z0, x1, z1] = o.area, { plants, maps } = o.assets, rules = forestRules({ ...o, kinds: Object.keys(plants) }), object = new THREE.Group(), W = Math.hypot(...o.wind) || 1;
+  const o = { ...FOREST_DEFAULTS, ...opts }, [x0, z0, x1, z1] = o.area, packs = assetList(o.assets), plants = Object.assign({}, ...packs.map(a => a.plants)), rules = forestRules({ ...o, kinds: Object.keys(plants) }), object = new THREE.Group(), W = Math.hypot(...o.wind) || 1;
   const uniforms = { time: TSL.uniform(0), eye: TSL.uniform(new THREE.Vector3()), sun: TSL.uniform(new THREE.Vector3(.4, .8, .4)), wind: TSL.uniform(new THREE.Vector2(o.wind[0] / W, o.wind[1] / W)), sway: TSL.uniform(o.sway), glow: TSL.uniform(1) };
-  const mats = { near: forestMaterial(THREE, TSL, uniforms, { map: maps.near, normalMap: maps.normal }), far: forestMaterial(THREE, TSL, uniforms, { map: maps.far, far: true }), plain: forestMaterial(THREE, TSL, uniforms, {}) };
+  const mats = packs.map(({ maps }) => ({ near: forestMaterial(THREE, TSL, uniforms, { map: maps.near, normalMap: maps.normal }), far: forestMaterial(THREE, TSL, uniforms, { map: maps.far, far: true }) })), plain = forestMaterial(THREE, TSL, uniforms, {});
   // plants are kept as plain numbers, square by square: x, y, z, scale, yaw, stretch, hue, bright, kind, order
-  const kinds = Object.keys(plants), F = 10, order = new Map(kinds.map((k, i) => [k, i]));
+  const kinds = Object.keys(plants), F = 10, order = new Map(kinds.map((k, i) => [k, i])), tops = Object.fromEntries(kinds.map(k => [k, topOf(plants[k])]));
   const flat = list => { const a = new Float32Array(list.length * F); list.forEach((p, i) => a.set([p.x, p.y, p.z, p.scale, p.yaw, p.stretch, p.hue, p.bright, order.get(p.kind), hash(Math.round(p.x * 100), Math.round(p.z * 100), 7)], i * F)); return a; };
   const chunks = [], count = new Array(kinds.length).fill(0); let total = 0;
   for (let z = z0; z < z1; z += o.chunk) for (let x = x0; x < x1; x += o.chunk) {
     const r = [x, z, Math.min(x1, x + o.chunk), Math.min(z1, z + o.chunk)], list = [...rules.big(...r), ...rules.young(...r)]; if (!list.length) continue;
-    let lo = Infinity, hi = -Infinity; for (const p of list) { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y + 27 * p.scale); count[order.get(p.kind)]++; } total += list.length;
+    let lo = Infinity, hi = -Infinity; for (const p of list) { lo = Math.min(lo, p.y); hi = Math.max(hi, p.y + tops[p.kind] * p.scale); count[order.get(p.kind)]++; } total += list.length;
     chunks.push({ data: flat(list), box: new THREE.Box3(new THREE.Vector3(r[0] - 6, lo - 1, r[1] - 6), new THREE.Vector3(r[2] + 6, hi, r[3] + 6)) });
   }
   const underMax = Math.ceil(Math.PI * (o.underLevels[2] * (1 + o.blend) + o.underChunk) ** 2 / o.under ** 2), around = 30;   // metres round the camera where trees are drawn even behind it: their shadows may fall into the picture
-  const sets = kinds.map((kind, k) => plants[kind].map((g, level) => {
+  const sets = kinds.map((kind, k) => plants[kind].map((g, level) => { const paint = mats[packs.findIndex(a => a.plants[kind] === plants[kind])];
     const small = FOREST_KINDS[kind] === 'under', max = Math.max(1, small ? Math.ceil(underMax * .6) : count[k]), b = new THREE.InstancedBufferGeometry(); for (const n of ['position', 'normal', 'uv', 'uv1', 'color']) if (g.attributes[n]) b.setAttribute(n, g.attributes[n]); b.setIndex(g.index); b.instanceCount = 0;
     const put = (n, size) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * size), size); a.setUsage(THREE.DynamicDrawUsage); b.setAttribute(n, a); return a; }, at = put('plantAt', 4), look = put('plantLook', 4), show = put('plantShow', 2);
-    const mesh = new THREE.Mesh(b, g.userData.plain ? mats.plain : level === 2 ? mats.far : mats.near); mesh.name = kind + ['', '_mid', '_far'][level]; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.castShadow = small ? level === 0 : level < 2 || o.farShadow; mesh.receiveShadow = true; mesh.visible = false; object.add(mesh);
+    const mesh = new THREE.Mesh(b, g.userData.plain ? plain : level === 2 ? paint.far : paint.near); mesh.name = kind + ['', '_mid', '_far'][level]; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.castShadow = small ? level === 0 : level < 2 || o.farShadow; mesh.receiveShadow = true; mesh.visible = false; object.add(mesh);
     return { mesh, b, at, look, show, max, n: 0, tris: g.index.count / 3 };
   }));
   const under = new Map(), frustum = new THREE.Frustum(), M = new THREE.Matrix4(), last = new THREE.Matrix4(), eye = uniforms.eye.value, box = new THREE.Box3(), dir = new THREE.Vector3(); let todo = [], cx = Infinity, cz = Infinity, near = [], amount = 1, dirty = true;
@@ -77,6 +77,6 @@ export function createForest(THREE, TSL, opts) {
     },
     /** what the last update put on the screen (without shadows) */
     stats() { let triangles = 0, calls = 0, shown = 0; const by = {}; for (const s of sets) for (const l of s) if (l.n) { triangles += l.n * l.tris; calls++; shown += l.n; by[l.mesh.name] = l.n; } return { triangles, calls, shown, trees: total, by }; },
-    dispose() { for (const s of sets) for (const l of s) l.b.dispose(); for (const m of Object.values(mats)) m.dispose(); object.removeFromParent(); },
+    dispose() { for (const s of sets) for (const l of s) l.b.dispose(); for (const m of [plain, ...mats.flatMap(Object.values)]) m.dispose(); object.removeFromParent(); },
   };
 }
