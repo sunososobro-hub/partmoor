@@ -8,6 +8,7 @@ export const HOME_PAGE_DEFAULTS = {
   colors: { accent: '#c8372d', accentText: '#fff', text: '#fff', tag: '#ffd27a', shade: 'rgba(0,0,0,.68)', panel: 'rgba(30,32,36,.86)', edge: '#888', badge: '#d9621e' },
   titleShape: .667,        // height of the title's box as a share of its width
   keyboard: true,          // false when the game hands its keys to key(e)
+  fade: .25,               // seconds another picture takes to come up; at once for somebody who asked the system for less motion
 };
 
 const CSS = `
@@ -18,7 +19,7 @@ const CSS = `
 position:absolute;inset:0;overflow:hidden;-webkit-user-select:none;user-select:none}
 .pm-home [hidden]{display:none}
 .pm-home-art{position:absolute;inset:0}
-.pm-home-art img{display:block;width:100%;height:100%;object-fit:cover;object-position:var(--pm-art-at,50% 50%)}
+.pm-home-art img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;object-position:var(--pm-art-at,50% 50%)}
 .pm-home-shade{position:absolute;inset:0;background:linear-gradient(90deg,var(--pm-shade) calc(3% + var(--pm-in-l) + var(--pm-dark)),
 transparent calc(3% + var(--pm-in-l) + var(--pm-dark) + 16*var(--pm-w)))}
 .pm-home-title{position:absolute;left:calc(3% + var(--pm-in-l));top:var(--pm-sign-top);width:var(--pm-sign);
@@ -85,12 +86,31 @@ export function homeModes(modes, actions = {}) {
 }
 
 /**
+ * The picture behind the page while the row `id` is the chosen one: its own, or else that of its group, or else that of the page.
+ * @param {object[]} modes  as in the layout, each of them, group or not, perhaps with a `background` of its own
+ * @param {object} page     the `background` of the layout
+ * @returns {object|'keep'|null}  a background; 'keep' when the row says that whatever is there stays; null for none
+ */
+export function homePicture(modes, page, id) {
+  const own = b => b === 'keep' || b?.image?.length ? b : null;
+  for (const mode of (modes || []).filter(Boolean)) {
+    const row = mode.id === id ? mode : Array.isArray(mode.items) ? mode.items.find(i => i && i.id === id) : null;
+    if (row) return own(row.background) ?? own(mode.background) ?? own(page);
+  }
+  return own(page);
+}
+
+/**
  * @param {object} opts  HOME_PAGE_DEFAULTS plus:
  *   parent    where it goes (document.body); it fills that box, which has a position
  *   list      Partmoor.createModeList, when the layout has modes
- *   layout    {background: {image (an address), at, upright (object-position, held either way)}, title, tagline: text or {text, only: 'upright'},
+ *   layout    {background: {image (an address, or several: the next is tried when one cannot be had), at, upright (object-position, held
+ *             either way)}, title, tagline: text or {text, only: 'upright'},
  *             modes (see homeModes), selected, open, hints (see createModeList), foot: [piece], corners: {'top-right' | 'bottom-right' | 'bottom': [piece]},
  *             colors, titleShape}
+ *             a mode and a group may have a `background` like that of the page: it lies behind while that row is the chosen one (see homePicture).
+ *             background: 'keep' leaves the picture that is there. One comes up once it is loaded, the one before stays until then; the pictures
+ *             of rows that are shown are fetched ahead, when the first one is there and the page has nothing to do
  *             title: text, or a piece. piece: {text} small words; {text, href, stat} a button that leads there; {badge: ['12', '+'], label} a small
  *             sign, big from its second part on; {node: name} a box the game fills (see slot)
  *   actions   what the modes do, see homeModes
@@ -98,17 +118,80 @@ export function homeModes(modes, actions = {}) {
  */
 export function createHomePage(opts = {}) {
   let o = { ...HOME_PAGE_DEFAULTS, ...opts };
-  const doc = o.document || document;
+  const doc = o.document || document, win = doc.defaultView;
   const make = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const style = make('style', '', CSS), root = make('div', 'pm-home'), art = make('div', 'pm-home-art'), image = make('img'), shade = make('div', 'pm-home-shade');
+  const style = make('style', '', CSS), root = make('div', 'pm-home'), art = make('div', 'pm-home-art'), shade = make('div', 'pm-home-shade');
   const title = make('div', 'pm-home-title'), column = make('div', 'pm-home-column'), line = make('p', 'pm-home-line'), box = make('div', 'pm-home-modes'), foot = make('div', 'pm-home-foot');
   const corners = Object.fromEntries(CORNERS.map(at => [at, make('div', `pm-home-corner pm-home-${at}`)]));
-  image.alt = ''; image.draggable = false; art.append(image); column.append(line, box);
+  column.append(line, box);
   root.append(art, shade, title, column, ...Object.values(corners));
   doc.head.append(style); (o.parent || doc.body).append(root);
 
   const slots = new Map(), drawn = new Map();   // name -> the game's box; box -> what lies in it, as text
   let modes = null;
+
+  const loads = new Map();   // addresses, as text -> the promise of that picture, null when it cannot be had; kept, so that it comes up at once the next time
+  const tried = new Set();   // of those fetched ahead
+  let image = picture(), shown = null, wanted = null;   // image: the newest on the page; shown, wanted: {key, back, page}
+  let rows = [], first = false, ahead = false, gone = false;   // rows: what homeModes gave; first: a picture has come up; ahead: one is being fetched ahead
+  image.hidden = true; art.append(image);
+  function picture() { const e = make('img'); e.alt = ''; e.draggable = false; return e; }
+  /** Loads the first of the addresses that can be had into `into`. True when one came */
+  async function load(into, addresses) {
+    for (const address of addresses) {
+      if (await new Promise(done => { into.onload = () => done(true); into.onerror = () => done(false); if (into.getAttribute('src') !== address) into.src = address; else if (into.complete) done(into.naturalWidth > 0); })) return true;
+    }
+    return false;
+  }
+  const textOf = back => [].concat(back.image).join('\n');
+  function fetched(back) {
+    const key = textOf(back);
+    if (!loads.has(key)) {
+      const e = picture();
+      loads.set(key, load(e, [].concat(back.image)).then(ok => { if (!ok) loads.delete(key); return ok ? e : null; }));
+    }
+    return loads.get(key);
+  }
+  // that of the page is placed by the page itself
+  function aim(e, { back, page }) {
+    for (const [name, at] of [['--pm-art-at', back.at ?? '50% 50%'], ['--pm-art-upright', back.upright ?? back.at ?? '50% 50%']]) if (page) e.style.removeProperty(name); else e.style.setProperty(name, at);
+  }
+  /** Puts the picture of the chosen row behind the page */
+  function paint() {
+    const l = o.layout || {}, own = homePicture([], l.background), back = homePicture(l.modes, l.background, modes && l.modes ? modes.selected : null);
+    if (back === 'keep' && wanted && !wanted.page) return;
+    const use = back === 'keep' ? own : back, next = use && { key: JSON.stringify([use.image, use.at, use.upright]), back: use, page: use === l.background };
+    if (next?.key === wanted?.key) return;
+    wanted = next;
+    if (!next) { shown = null; image.hidden = true; art.replaceChildren(image); return; }
+    if (next.key === shown?.key) return;
+    // the first one, or the page's own changed by the game: straight in, and seen while it comes
+    if (!shown || shown.page && next.page) {
+      shown = next; image.hidden = false; aim(image, next);
+      load(image, [].concat(use.image)).then(ok => { if (ok) { loads.set(textOf(use), Promise.resolve(image.cloneNode())); first = true; soon(); } });
+      return;
+    }
+    fetched(use).then(async there => {
+      if (!there) return;
+      const e = there.cloneNode(); aim(e, next);
+      await e.decode?.().catch(() => {});
+      if (gone || wanted !== next) return;   // another row was chosen meanwhile
+      art.append(e); image = e; shown = next; first = true; soon();
+      // those under it go only when it is all there, so that nothing dark shines through
+      const clear = () => { while (art.firstChild !== e && e.parentNode === art) art.firstChild.remove(); };
+      if (o.fade > 0 && e.animate && !win.matchMedia?.('(prefers-reduced-motion:reduce)').matches) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: o.fade * 1000, easing: 'ease-out' }).onfinish = clear; else clear();
+    });
+  }
+  /** The pictures of the other rows that are shown, one after the other, each when the page has nothing else to do */
+  function soon() {
+    if (!first || ahead || gone) return;
+    const seen = list => list.filter(m => !m.hidden).flatMap(m => [m.background, ...seen(m.items || [])]);
+    const back = seen(rows).find(b => b?.image?.length && !tried.has(textOf(b)));
+    if (!back) return;
+    ahead = true; tried.add(textOf(back));
+    const go = async () => { if (!gone) await fetched(back); ahead = false; soon(); };
+    if (win.requestIdleCallback) win.requestIdleCallback(go); else win.setTimeout(go, 200);
+  }
   /** The box of {node: name}: the same one for as long as the page is there, so what the game put in stays */
   function slot(name) {
     if (!slots.has(name)) slots.set(name, make('div', 'pm-home-slot'));
@@ -140,20 +223,20 @@ export function createHomePage(opts = {}) {
     for (const name of ['text', 'shade', 'panel', 'edge', 'badge']) root.style.setProperty('--pm-' + name, colors[name]);
     root.style.setProperty('--pm-title-shape', l.titleShape ?? o.titleShape);
     for (const [name, at] of [['--pm-art-at', back?.at], ['--pm-art-upright', back?.upright]]) if (at) root.style.setProperty(name, at); else root.style.removeProperty(name);
-    image.hidden = !back?.image;
-    if (back?.image && image.getAttribute('src') !== back.image) image.src = back.image;
     title.hidden = !l.title;
     if (typeof l.title === 'string') { if (drawn.get(title) !== l.title) { drawn.set(title, l.title); title.replaceChildren(make('h1', '', l.title)); } } else if (l.title) fill(title, [l.title]);
     const words = typeof l.tagline === 'string' ? { text: l.tagline } : l.tagline;
     line.hidden = !words?.text; line.textContent = words?.text ?? ''; line.classList.toggle('pm-home-upright', words?.only === 'upright');
     column.hidden = !l.modes && !words?.text && !l.foot?.length; shade.hidden = column.hidden; box.hidden = !l.modes;
+    rows = l.modes ? homeModes(l.modes, o.actions) : [];
     if (l.modes) {
-      const now = { items: homeModes(l.modes, o.actions), selected: l.selected ?? null, colors: { accent: colors.accent, accentText: colors.accentText, text: colors.text, tag: colors.tag }, ...(l.hints && { hints: l.hints }) };
+      const now = { items: rows, selected: l.selected ?? null, colors: { accent: colors.accent, accentText: colors.accentText, text: colors.text, tag: colors.tag }, ...(l.hints && { hints: l.hints }) };
       if (modes) modes.update(now); else {
         if (typeof o.list !== 'function') throw new Error('createHomePage: hand in list (Partmoor.createModeList of `modelist`)');
-        modes = o.list({ ...now, document: doc, parent: box, open: l.open ?? null, keyboard: o.keyboard });
+        modes = o.list({ ...now, document: doc, parent: box, open: l.open ?? null, keyboard: o.keyboard, onSelect: paint });
       }
     }
+    paint(); soon();
     fill(foot, l.foot);
     const under = modes && l.modes ? modes.footer : column;
     if (foot.parentNode !== under) under.append(foot);
@@ -169,6 +252,6 @@ export function createHomePage(opts = {}) {
     key: e => !!modes && !box.hidden && modes.key(e),
     /** Change the layout or the actions; drawn again at once. */
     update(next) { o = { ...o, ...next }; draw(); },
-    destroy() { modes?.destroy(); root.remove(); style.remove(); },
+    destroy() { gone = true; modes?.destroy(); root.remove(); style.remove(); },
   };
 }

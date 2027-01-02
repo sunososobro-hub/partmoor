@@ -147,6 +147,7 @@ modes.update({ items });        // 加模式、改副字只改資料
 - 放不下時清單自己捲，亮的那列保持在框內。範例 `demo/modelist.html`（`?more=12` 多放幾列）。
 - 分組（兩層）：項目給 `items: [...]` 就是一組，點組名展開，同時只開一組；一開始開 `open` 那組，沒給就開 `selected` 所在的那組。組裡沒有東西可看時整組不出現；`id` 全部不能重複；只有兩層。
 - 單一列要別的顏色：那一列給 `color`。
+- 通知：`onSelect(id)` 換了亮的那一列，`onOpen(id)` 換了展開的那一組（收起來是 `null`）。
 
 ## 首頁版型
 
@@ -160,8 +161,9 @@ const home = Partmoor.createHomePage({
     modes: [
       { id: 'resume', label: '繼續' },
       { id: 'story', label: '故事', items: [{ id: 'play', label: '開始', color: '#b3261e' }, { id: 'hard', label: '挑戰', sub: '測試中' }] },
+      { id: 'calm', label: '放鬆', background: { image: ['https://…/bay.jpg', 'bay.jpg'], at: '60% 50%' }, items: [{ id: 'dive', label: '浮潛' }] },   // 選到這組就換圖
       { id: 'race', label: '賽車', hidden: true },   // 先收起來
-      { id: 'settings', label: '設定', stat: 'home-settings' },
+      { id: 'settings', label: '設定', stat: 'home-settings', background: 'keep' },   // 沿用目前那張
     ],
     foot: [{ node: 'progress' }, { text: 'v1.2' }],
     corners: { 'top-right': [{ text: '更多遊戲', href: 'https://…' }, { badge: ['輔', '15'], label: '輔15 級' }], bottom: [{ text: '純屬虛構' }] },
@@ -174,9 +176,12 @@ home.update({ actions });                           // 遊戲狀態變了（例�
 
 - 增刪、排序、改名、隱藏都只改 `layout`；加一種新動作才要在 `actions` 寫程式。代號預設是 `id`，要兩列做同一件事就給 `action`。遊戲不認得的代號不畫，console 會提醒。
 - `hidden` 兩邊任一邊說藏就藏；`actions` 給的 `sub` 蓋過設定的，給空字串就是不要副字。
+- **選到哪一列就換哪張圖**：組和列都可以寫 `background`（格式同整頁的）。用這一列的，沒有就用那一組的，再沒有就用整頁的；`'keep'` 是沿用目前那張。都不寫就一直是整頁那張。滑鼠移過去、上下鍵、點組名都會換；手機點一列直接進入，所以手機靠點組名換。
+- 圖載好才淡入（`fade` 秒，預設 0.25；系統設「減少動態」就直接換），載入中和載不到都留著舊圖，連續切換以最後選的為準。一開始只載看得到的那張，其他看得到的列等它出來、瀏覽器閒下來才一張一張預載，藏起來的列不載。
+- `image` 可以給好幾個網址，前面的載不到就換下一個（例如先遠端、再隨站那份）。
 - 標題要自己畫（例如 `titlesign`）：`title: { node: 'title' }`，再往 `home.slot('title')` 放。
 - 鍵盤、分組的規則同上面的模式清單；遊戲自己攔鍵盤就給 `keyboard: false`，叫 `home.key(event)`。
-- 範例 `demo/homepage.html`。
+- 範例 `demo/homepage.html`；換圖的樣子 `demo/homepage-background.jpg`（電腦、橫拿、直拿）。
 
 ## 手機開車面板
 
@@ -273,6 +278,7 @@ prompt.textContent = offer ? offer.label : '';
 - 120 Hz 手機跑得比較快、跳得比較高：`loop` 每步時間固定。
 - 在步驟裡重新開始一局，變成兩個主迴圈一起跑：`loop` 只認最後一次 `start`。
 - 手指剛拖完畫面馬上點按鈕，`click` 有時不會來（模擬觸控的 Chrome 抓到的）：遊戲按鈕用 `press`，按下就動作（`demo/ragdoll.html`）。
+- 換背景時舊圖先收掉，或把底下那張搬到上面重新淡入，快速連換會透出黑底：每次疊一張新的上去，全出來了才收下面的（`homepage`）。
 - 清單換列時用 `scrollIntoView` 會連遊戲的整頁一起捲：只改清單自己的 `scrollTop`（`modelist`）。
 - 畫面轉 90 度畫時（`data-pm-turned`），系統邊緣手勢仍從網頁左右緣開始，也就是畫面上下緣：`input` 的死區跟著換邊。
 - 畫面轉 90 度畫時，`env()` 和 `vw` 仍照直的網頁算，瀏海內距用錯邊：`buttons`、`menu` 改讀帶退路的 `--pm-` 變數。
