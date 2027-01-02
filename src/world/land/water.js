@@ -398,7 +398,8 @@ export function clearWaterNodes(TSL) {
   };
 
   // Foam of the open sea: thick where a crest has just broken, and behind it a film that the wind has combed into lines. Cover and brightness.
-  // After sprayLace and galeWater of three-waterworks, out of reads of the picture instead of noise worked out for every pixel
+  // Ported and changed from three-waterworks (https://github.com/voyager-so/three-waterworks, commit 30473b0, src/spindrift.ts: sprayLace, demo/beacon-weather.ts: galeWater), out of reads
+  // of the picture instead of noise worked out for every pixel: MIT License, Copyright (c) 2026 three-waterworks contributors (full text in NOTICE; the permission above holds for it too)
   const combed = (picture, p, t, pixel, foam, film, blow, tilt) => {
     const wind = blow.xy, slip = p.sub(wind.mul(t.mul(.35))).toVar(), q = vec2(slip.dot(vec2(wind.y.negate(), wind.x)), slip.dot(wind)).toVar();
     const broad = texture(picture, q.div(vec2(37, 83))).toVar(), // each lies a little askew to the last and is pushed about by it, or the same patches would stand in rows
