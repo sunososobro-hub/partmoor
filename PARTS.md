@@ -18,12 +18,12 @@
 |---|---|---|
 | `src/control/` | 輸入、按鈕、版面、主迴圈 | `screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist` `spots` |
 | `src/control/play/` | 玩的人按鍵做什麼 | `interact` |
-| `src/control/view/` | 整個畫面怎麼擺 | `sideways` `homepage` |
+| `src/control/view/` | 整個畫面怎麼擺、大地圖怎麼看 | `sideways` `homepage` `mapview` |
 | `src/data/` | 存檔、亂數、線上數字、裝置 | `save` `random` `config` `settings` `startlog` `device` `lossrecord` |
 | `src/people/` | 人、動作、布娃娃、載具、人群 | `people` `motion` `actors` `stills` `sit` `wear` `ragdoll` `drive` `crowd` `horde` |
 | `src/people/move/` | 人在特別的地方怎麼動：游泳、卡住脫困 | `swim` `unstuck` |
 | `src/people/look/` | 人的樣子：受光 | `bodylight` |
-| `src/people/ride/` | 沿固定路線走的載具、前方的彎 | `rail` `bends` |
+| `src/people/ride/` | 沿固定路線走的載具、前方的彎、找路 | `rail` `bends` `route` |
 | `src/world/land/` | 地、草、林、水、成批的東西 | `ground` `grass` `forest` `grime` `concrete` `water` `underwaterview` `batch` `shoal` `cables` |
 | `src/world/surface/` | 模型的表面：近看才出現的細節 | `detail` |
 | `src/world/sea/` | 會起伏的海、拍岸的浪、浪撞上硬東西的水花 | `seawaves` `surf` `seaspray` |
@@ -68,6 +68,7 @@
 | 貼在人身上、跟著彎的東西：繃帶、傷口、臂章、錶帶（不用 three.js） | `wear`（傷口貼圖在 meshmoor `base/textures/skin/wounds.webp`） |
 | 人不像塑膠：皮膚的明暗交界柔和偏紅、布邊有細毛亮邊、頭髮有光帶，一個材質一次畫完 | `bodylight`（three.js r180 以上、`WebGPURenderer`） |
 | 遊戲中的選單：後面變暗變糊、大標題、「繼續」大按鈕、畫質分段切換、電腦的鍵帽說明、其他收進「更多」、最下面 GitHub／Support；直拿橫拿都排得下；電腦寬螢幕可分三欄（位置與導航含羅盤、操作與選單、按鍵說明） | `menu`（字、按鈕、顏色、連結由遊戲給；接 `pause`、`input`、`quality`） |
+| 大地圖：一根手指拖、兩根手指或滾輪縮放、點一下說點到哪 | `mapview`（地圖上畫什麼由遊戲畫；要路線配 `route`） |
 | 整個首頁：一份設定決定背景（選到哪個模式就換哪張圖）、標題、標語、模式（分組、順序、名稱、顯示與否、顏色）、左下和角落放什麼 | `homepage`（清單用 `modelist`，由遊戲傳進來；代號對動作由遊戲給） |
 | 首頁模式清單（進遊戲前選模式）：直列大字、選中列亮條、副字、電腦上下鍵和 Enter、手機點了就進、可分組收合，直拿橫拿可捲 | `modelist`（模式用資料給；標題和背景圖由遊戲放） |
 | 手機開車：左手拖的方向滑桿、右手油門和煞車踏板（滑著換、煞停後再按才倒車） | `drivepad`（接 `buttons` 的 `press`、`drive` 的 `stepDrive`；字、樣子、死區由遊戲給） |
@@ -84,6 +85,7 @@
 | 引擎聲跟著油門和車速走：轉速、換檔、怠速和行駛兩層（或好幾段轉速）各多大聲多快（只算數字） | `engine`（檔位和音高由遊戲給） |
 | 火車、電車、雲霄飛車在軌道上跑：加速、煞車、倒車、到端點停住或繞回起點，彎道車身切弦、上下坡俯仰，可接多節；列車行駛聲多大聲、馬達音階、壓過接縫（只算數字，要傳 THREE） | `rail`（路徑點、車長、軸距、加減速、最高速由遊戲給） |
 | 騎車、開車前方的路：沿路往前接（圖磚切斷、路口都接得過去）、下一個彎往哪邊、多遠、建議時速；過彎輔助：入彎前自動減速、放開方向時跟著路走（只算數字） | `bends`（路的中心線、留多少餘裕、跟得多緊由遊戲給；跟 `drive` 一起用） |
+| 導航：沿著路帶到一個地方、還剩幾公尺、走錯路重算、下一個轉角在哪（只算數字） | `route`（路由遊戲一塊一塊給，單行道、不想走的路、現在不通的路都能寫） |
 | 車上電台、店裡播歌：沒人聽也一直播，打開聽到的是歌的中間；每輪每首一次；音量旋鈕（只算時間，不放聲音） | `radio`（亂數傳 `createRandom` 給它） |
 | 浮潛：從岸邊走下水、漂著、低頭看水下、憋氣潛一小段、走上岸（只算眼睛高度和氣，不受傷）；要放開停在原深度、看哪裡游哪裡就開 `hold` | `swim`（水深和按鍵由遊戲給；水下怎麼畫、什麼聲音另外做） |
 | 第三人稱鏡頭被擋住：樹叢、草、樹幹該變淡多少；矮牆擋住時鏡頭抬高、拉近多少（只算數字） | `sight`（什麼算遮擋、怎麼變淡由遊戲做） |

@@ -1,6 +1,6 @@
 # 操作、版面、主迴圈（`src/control/`）
 
-零件：`screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist` `spots` `sideways` `homepage` `interact`
+零件：`screen` `input` `buttons` `pause` `loop` `pace` `menu` `drivepad` `modelist` `spots` `sideways` `homepage` `interact` `mapview`
 
 [總表](../README.md)・[我要做什麼、用哪個](../PARTS.md)
 
@@ -201,6 +201,21 @@ Partmoor.stepDrive(state, pad.step(state.speed), spec, dt); // 每格：{ thrott
 - 切到背景、視窗失焦、設 `hidden` 都會放開；遊戲開自己的選單時叫 `pad.release()`。
 - 踏板左右都可以；上下疊著放時不能滑著換。鍵盤照舊用 `drive` 的 `getDriveInput`。
 - 範例 `demo/drivepad.html`。
+
+## 大地圖
+
+```js
+const view = Partmoor.createMapView(canvas, { x, y, size, least: long => long / 9, most: long => long / 0.6, draw(context, view) {
+  context.save(); view.over(context); drawGround(context); context.restore();      // 存成地圖單位的形狀
+  drawMark(context, ...view.place(shop.x, shop.y));                                // 大小不跟著縮放的標記，用畫布上的點
+}, tap: ({ x, y }) => pick(x, y) });
+view.ask();        // 地圖上有東西變了（人走了、圖磚到了）：下一格重畫一次
+```
+
+- `x`、`y`、`size` 的單位由遊戲定（圖磚、公尺），`size` 是一單位幾個像素；`least`、`most` 可以寫成「看畫布長邊多長」的函式，直拿橫拿就一樣寬。
+- 沒人動、沒叫 `ask()` 就不畫。關掉地圖時叫 `stop()`。
+- 手指按著抖 8 像素以內不算拖；拖過再放開不算點。
+- 範例 `demo/mapview.html`（假的小鎮，點一下用 `route` 帶路）。
 
 ## 按鈕版面表和鎖定奔跑
 
