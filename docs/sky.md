@@ -172,6 +172,15 @@ finish.set({ contact: true, bounce: true, beams: true, glare: true }); finish.re
 - 可選 `createOutdoorLight(THREE, TSL, { sun, cloudLayer: true })`：原本的 `clouds`（0 晴至 1 陰）同時控制可見雲層，雲緣隨太陽方向受光、地平線淡出，夜裡不會變成白雲。也可給 `cloudLayer: { scale: 0.24, strength: 0.8 }`（正數 scale 控制雲團大小，0–1 strength 控制混合，0 不建貼圖）。預設關閉，不動既有光照、霧、反射或地面影子；不是體積雲，也不投雲影。只在天空多取樣一張 256×256 R8 貼圖兩次，無新繪製步驟；卸下此光照零件後呼叫 `light.cloudLayerTexture?.dispose()`。
 - 只要數字不要畫面：`outdoorMoment(太陽高度, { clouds, mist })`，不用 three.js。
 
+**陰天更白更亮**（可選）：`clouds` 本身只把陽光散到整片天。想要發白的陰天，給 `overcast`（`createOutdoorLight` 的參數，也能每格給 `light.apply({ …, overcast, rain })`；只算數字的 `outdoorMoment` 也收）：
+
+```js
+const overcast = { clouds: .85, sky: 1.8, grey: .7, rainSky: .75 };   // 例子；數字是遊戲自己的
+light.apply({ toSun, ground, clouds, rain, overcast });
+```
+
+`clouds` 雲量到多少算全套（少的照比例）、`sky` 天有多亮（頭頂和天邊一起乘）、`grey` 天空去掉幾成顏色、`fill` 陰影裡另外補的光乘多少、`exposure` 曝光乘多少、`rainSky` 下最大雨（`rain` 1）時 `sky` 改用多少（不給同 `sky`）、`day` 太陽幾度開始出現到全有（`[-6, 4]`，再低就是原本的夜晚）。地面反上來的光不變。`OVERCAST_DEFAULTS` 的數字什麼都不改；不給 `overcast` 跟以前一樣。
+
 **山一層比一層淡、遠山又不消失**（可選）：`createOutdoorLight(THREE, TSL, { sun, layered: true })`，每格把 `light.uniforms.reach.value` 設成公尺數（0 = 跟平常一樣）。霧照 `air` 的速度變濃，過了 `reach` 就幾乎不再加；例：`air` 1/4000、`reach` 2500，1 公里外剩八成、2.5 公里剩七成、十幾公里外還有五成多。不給 `layered` 著色器一字不變。
 
 ## 用現成還是自己寫（2027-01）
@@ -202,3 +211,4 @@ finish.set({ contact: true, bounce: true, beams: true, glare: true }); finish.re
 - 只有好畫質才跑的一步如果會改整個畫面的底色，就不是「細節」：自動降畫質、手機、影子圖還沒好時，同一塊地會變另一種顏色（`bounce`，同一片水泥藍／紅比 0.96 變 1.08）。要嘛每一級都做，要嘛讓它只改局部（`outdoor` 的 `bounceAlways`，tin-apocalypse#1411）。
 - 天空的細節不要掛進 `skyAt`：地面霧與每個受光材質也會呼叫它，雲層只在 `skyNode` 繪製，手機才不必每個像素都多取樣（`outdoor`）。
 - WebGPURenderer 的普通材質，自己加的 `uniform` 改了值也不會更新（它只看材質自己的屬性）：每一幀會變的要 `.setGroup(renderGroup)`，也省掉每個物件各傳一次（`outdoor`）。
+- 「陰天更白」只改天、補光、曝光，要在地面反光算完之後做：提早改，陰天的地面也跟著變亮，跟原本遊戲自己做的不一樣（`outdoor` 的 `overcast`，tin-apocalypse#524）。
