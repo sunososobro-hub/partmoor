@@ -103,6 +103,10 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | `pace` | 每秒跑幾格由遊戲說了算：手機鎖 30、選單和暫停更少，節拍穩；面板底下少畫；鎖住時 `quality` 還是判斷得出手機快慢 | 自己寫 |
 | `caption` | 字幕、提示、警告：照字數停留、排隊、只說一次、暫停就停 | 自己寫 |
 | `titlesign` | 招牌字：傳文字、顏色、大小，畫成 SVG（厚邊加兩道斜線），2～6 字自動排一或兩行；字的外框由遊戲打包時做好傳進來，沒傳就用網頁字型 | 自己寫 |
+| `photo` | 拍照：`composePhoto(畫布, {layers, lines})` 存下剛畫好的那一格，角落放小字；`photoFile`、`savePhoto` 出檔、下載；`createFigure` 一個可以拖、兩指縮放、左右翻的圖層；`sceneTone` 量風景的光 | 自己寫 |
+| `frontcam` | 開前鏡頭：開不了說得出原因；關閉、切到背景、離開頁面、被系統收走都會把鏡頭真的關掉 | 自己寫 |
+| `cutout` | 把人從自己的背景裡即時切出來，全在裝置上；柔邊、不留白邊，跑不動自己降級；叫它之前什麼都不下載 | MediaPipe Selfie Segmentation（Apache-2.0，固定版本、逐檔驗證，不隨附） |
+| `phoneturn` | 轉手機畫面跟著轉：陀螺儀算出左右、上下各轉多少，已平滑 | 自己寫 |
 | `dash` | 角落的儀表板：上緣或下緣、一行可以當按鈕並標按鍵、位置、避開瀏海、手機橫拿自動排成一列、值沒變就不動畫面；有哪幾行、長什麼樣由遊戲決定 | 自己寫 |
 | `share` | 分享和複製：手機開分享選單，電腦複製，舊瀏覽器也行 | 自己寫 |
 | `stream` | 先進場、再變漂亮：開場只等小圖，大圖和模型照重要順序在背景換上，抓不到就留著小的 | 自己寫，給 three.js |
@@ -124,7 +128,7 @@ Small shared parts for browser games: screen shape, controls, buttons, loading s
 | [地、草、林、水、成批的東西](docs/land.md) | `ground` `grass` `forest` `grime` `concrete` `water` `batch` `shoal` `underwaterview` `cables` `imprint` |
 | [會起伏的海](docs/sea.md) | `seawaves` |
 | [天光、室內燈、雨、煙塵、天氣狀態](docs/sky.md) | `light` `outdoor` `indoor` `rain` `particles` `weatherstate` |
-| [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` |
+| [聲音、鏡頭、字幕、儀表](docs/av.md) | `sound` `soundlist` `engine` `radio` `lens` `sight` `caption` `dash` `titlesign` `underwater` `frontcam` `cutout` `photo` `phoneturn` |
 | [畫質、預熱、載入](docs/perf.md) | `quality` `budget` `warmup` `timing` `stream` `pictures` `sendless` `keepshaders` `loading` `models` `assets` `enter` |
 | [房間、排行、統計、分享、斷線退單機](docs/net.md) | `room` `follow` `board` `boardview` `stats` `share` `report` `online` `scrub` `weather` |
 | [工具與檢查](docs/tools.md) | 手指測試 `tools/fingers.mjs`、線上載入 `loader.js`、共用的 PR 檢查 |
