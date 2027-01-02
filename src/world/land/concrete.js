@@ -7,10 +7,11 @@
  * soil.js      bare earth: trodden, in lumps, dried and cracked
  * lumps.js     heaps of loose earth, for every ground that has some
  * plates.js    ground broken into plates, and the cracks between them, for every ground that has some
+ * slabs.js     how slabs lie next to each other: higher, lower, leaning, a corner broken off
  * sand.js      sand: ripples of the wind, flat by the water
  * woodland.js  the ground of a wood: roots, drifts of litter, leaves
  * grit.js      the one picture all of these take their grains from
- * close.js, closeup.js, soil.js, lumps.js, plates.js, sand.js, woodland.js and grit.js are rewritten from GroundsJS and are under its licence, Apache-2.0 (NOTICE, vendor/groundsjs.LICENSE); the rest is MIT.
+ * close.js, closeup.js, soil.js, lumps.js, plates.js, slabs.js, sand.js, woodland.js and grit.js are rewritten from GroundsJS and are under its licence, Apache-2.0 (NOTICE, vendor/groundsjs.LICENSE); the rest is MIT.
  * How to add another ground: docs/land.md. Top-level names are shared by all files here, so each of them may be used in one file only. */
 export { CONCRETE } from './concrete/nodes.js';
 export { concreteNodes } from './concrete/nodes.js';

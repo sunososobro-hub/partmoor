@@ -1,12 +1,13 @@
 // GroundsJS, https://github.com/maxliebscher/GroundsJS
 // SPDX-FileCopyrightText: 2026 Max Liebscher
 // SPDX-License-Identifier: Apache-2.0
-// Modified for partmoor (2027): rewritten in TSL from `paint` of src/surfaces/field-panels.js, `cornerFault`, `slabLevel`, `fieldMix` and the chipped edges of
-// `concreteFinish` of src/surfaces/cast.js, commit 8313d356eb0eb00d8fe7a4a8529641349895d24f. What it shares with other grounds (search, shade) is in closeup.js.
+// Modified for partmoor (2027): rewritten in TSL from `paint` of src/surfaces/field-panels.js, `fieldMix` and the chipped edges of
+// `concreteFinish` of src/surfaces/cast.js, commit 8313d356eb0eb00d8fe7a4a8529641349895d24f. What it shares with other grounds is in closeup.js (search, shade) and slabs.js (how slabs lie, broken corners).
 // Changed: no baked patch of ground and no mesh that sinks, everything is worked out at the pixel from metres, so that it goes on without end; the joints are
 // those of `concreteFloor`; only slabs next to a joint are searched; it fades out with the size of a pixel; colours are to multiply with, slopes say how it rises.
 import { closeUp } from './closeup.js';
 import { pairOf, seamLines, bayCrack } from './seams.js';
+import { slabsOf } from './slabs.js';
 
 /** CONCRETE.close: somewhere to start from, see concreteNodes. Metres. A strength of plain 0 (grain, chip, step, corner, crack) is not in the shader. What is also in CONCRETE.floor has to be the same there and here */
 export const CLOSE = {
@@ -25,22 +26,14 @@ export const CLOSE = {
 };
 
 export function closeNodes(TSL, { groundHash }) {
-  const { If, vec2, vec3, vec4, float, mix, smoothstep, fract, floor, select } = TSL, noise = { groundHash, pair: pairOf(TSL, groundHash) }, { pair } = noise;
+  const { If, vec2, vec3, float, mix, smoothstep, select } = TSL, noise = { groundHash, pair: pairOf(TSL, groundHash) }, { pair } = noise;
   const three = v => Array.isArray(v) ? vec3(...v) : vec3(v), on = v => v !== 0, one = vec3(1), ground = closeUp(TSL);
 
   return (place, look = {}) => {
     const o = { ...CLOSE, ...look };
     return ground(place, o, ({ at, run, pixel, along, back, turn, size, read, high }) => {
       const lines = seamLines(TSL, noise, run, pixel, o), { every, line, off } = lines;
-      // The four slabs round the nearest crossing of joints, in this order: before both lines, past the first, past the second, past both
-      const four = f => vec4(...[[-1, -1], [0, -1], [-1, 0], [0, 0]].map(([i, j], k) => f(vec2(i, j), k))), id = k => line.add(k), hash = four(v => groundHash(id(v).add(601))).toVar(), more = k => fract(hash.mul(k));
-      const stepped = on(o.step), corners = on(o.corner), tiltX = more(157.31).sub(.5).toVar(), tiltY = more(311.7).sub(.5).toVar(), A = more(91.7).toVar(), B = more(523.3).toVar();
-      const mid = vec4(.5, -.5, .5, -.5), far = vec4(.5, .5, -.5, -.5), flat = hash.mul(.5).add(.25).sub(tiltX.mul(mid).add(tiltY.mul(far)).mul(.5)).mul(float(o.step).negate()).toVar();
-      const upX = tiltX.mul(.5).mul(o.step).div(every.x).toVar(), upY = tiltY.mul(.5).mul(o.step).div(every.y).toVar();
-      // which of its corners has come off, if any: this one, or one that is not here
-      const broken = corners ? four((v, k) => { const h = groundHash(id(v).add(631)); return select(h.lessThan(o.corner).and(floor(fract(h.mul(877.1)).mul(4)).equal(k)), 1, 0); }).toVar() : null;
-      // (a slab does not end like a knife: in the joint one level runs over into the other)
-      const share = p => { const x = smoothstep(-.016, .016, p.x), y = smoothstep(-.016, .016, p.y); return vec4(x.oneMinus().mul(y.oneMinus()), x.mul(y.oneMinus()), x.oneMinus().mul(y), x.mul(y)); };
+      const slabs = slabsOf(TSL, groundHash, line, every, o), { stepped, corners, broken, share } = slabs;
 
       const weather = pair(run.div(.72).add(17)).toVar(), weak = pair(run.div(.33).add(43)).toVar();
       const gapAt = weather.y.mul(.5).add(1).mul(o.gap).toVar(), fillX = lines.filled(lines.goneX).toVar(), fillY = lines.filled(lines.goneY).toVar(), blur = pixel.mul(.5).toVar();
@@ -54,12 +47,12 @@ export function closeNodes(TSL, { groundHash }) {
       const below = q => {
         const p = off.add(q).toVar(), a = p.abs().toVar(), w = share(p).toVar(), n = read(1, uv.add(back(q).div(size)), 1).toVar();
         const bite = chipped ? smoothstep(.5, .86, n.x).mul(ragged).mul(.03).add(n.y.sub(.5).mul(.009)).mul(o.chip).toVar() : float(0);
-        const down = stepped ? w.dot(flat.add(upX.mul(p.x)).add(upY.mul(p.y))).negate().toVar() : float(0).toVar(), level = stepped ? float(down).toVar() : 0;
+        const down = stepped ? slabs.down(p, w).toVar() : float(0).toVar(), level = stepped ? float(down).toVar() : 0;
         const gap = (v, fill) => smoothstep(gapAt.mul(.6).sub(blur), gapAt.add(.006).add(blur), v.sub(bite)).oneMinus().mul(mix(1, .16, fill));
         const joint = gap(a.x, fillX).max(gap(a.y, fillY)).toVar(), split = bent.add(q.dot(across)).abs().add(n.y.sub(.5).mul(.012)).toVar(), cut = smoothstep(.001, float(.007).add(blur), split).oneMinus().mul(gapes).toVar();
         const edge = a.x.min(a.y).toVar();
         if (corners) {
-          const fault = a.x.mul(w.dot(A).mul(.82).add(.61)).add(a.y).sub(.14).sub(w.dot(B).mul(.29)).toVar(), here = w.dot(broken).toVar(), away = fault.add(n.x.sub(.5).mul(.018)).abs();
+          const fault = slabs.fault(a, w).toVar(), here = w.dot(broken).toVar(), away = fault.add(n.x.sub(.5).mul(.018)).abs();
           down.addAssign(smoothstep(-.067, .023, fault).oneMinus().mul(here).mul(o.cornerDrop)); cut.assign(cut.max(smoothstep(.001, float(.009).add(blur), away).oneMinus().mul(here))); split.assign(split.min(mix(9, away, here)));
         }
         const rim = edge.min(split.add(float(1).sub(gapes.min(1)).mul(.06))).toVar(), lost = smoothstep(0, .057, rim.sub(bite)).oneMinus().toVar();
@@ -73,8 +66,8 @@ export function closeNodes(TSL, { groundHash }) {
       return {
         // away from the edges a slab is flat and one step is enough
         below, close, shadeDepth: depth, deepest: depth.add(stepped ? o.step : 0).add(corners ? o.cornerDrop : 0).add(chipped ? o.chipDepth : 0),
-        flat(q, down) { if (stepped) q.assign(down.mul(share(off).dot(flat.add(upX.mul(off.x)).add(upY.mul(off.y))).negate())); },
-        rise(q, rise) { if (stepped) rise.addAssign(vec2(share(off.add(q)).dot(upX), share(off.add(q)).dot(upY)).mul(select(close, 0, 1))); },
+        flat(q, down) { if (stepped) q.assign(down.mul(slabs.down(off, share(off)))); },
+        rise(q, rise) { if (stepped) rise.addAssign(slabs.rise(() => share(off.add(q))).mul(select(close, 0, 1))); },
         paint({ q, moved, here, deep, color, slope, roughness }) {
           const p = uv.add(moved.div(size)).toVar(), n = read(1, p, .37, .8, .6).toVar();
           const worn = weather.x.mul(.9).add(n.x.sub(.5).mul(.7)).add(.5).clamp(0, 1).toVar();
