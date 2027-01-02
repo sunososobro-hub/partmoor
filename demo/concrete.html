@@ -1,9 +1,9 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>partmoor 舊水泥</title>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:16px system-ui,sans-serif}canvas{display:block;touch-action:none}#bar{position:fixed;left:8px;right:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;text-shadow:0 1px 3px #000}button{font:inherit;min-height:44px;padding:0 14px;border:0;border-radius:8px;background:#e6e8ea;color:#1d2429}button.on{background:#ffb83d}input{width:120px;height:44px}#n{font-size:13px}</style>
-<div id="bar"><button data-view="near">近</button><button data-view="far">遠</button><button data-view="wall">牆</button><button data-look="old">舊</button><button data-look="high">電腦</button><button data-look="low">手機</button><label>濕 <input id="wet" type="range" min="0" max="1" step=".01"></label><span id="n"></span></div>
+<div id="bar"><button data-view="near">近</button><button data-view="far">遠</button><button data-view="wall">牆</button><button data-view="sea">海堤</button><button data-view="low">矮牆</button><button data-look="old">舊</button><button data-look="high">電腦</button><button data-look="low">手機</button><label>濕 <input id="wet" type="range" min="0" max="1" step=".01"></label><span id="n"></span></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.tsl.js"}}</script>
 <script type="module">
-// 網址參數：?gl=1 走 WebGL 2、?view=near|far|wall|top、?look=old|high|low（old：groundYard 加 groundGrime，牆只有貼圖）、?wet=0..1、?only=stain,ring 地面或牆只開這幾層、?still 只畫一張、?lib=素材庫網址
+// 網址參數：?gl=1 走 WebGL 2、?view=near|far|wall|top|sea|seafar|low|lowfar（sea：4 公尺海堤，low：1 公尺矮牆）、?look=old|high|low（old：groundYard 加 groundGrime，牆只有貼圖）、?wet=0..1、?only=stain,ring 地面或牆只開這幾層、?still 只畫一張、?lib=素材庫網址
 import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';
 import { groundNodes, grimeNodes, concreteNodes, CONCRETE } from '../src/index.js';
 const q = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches, LIB = q.get('lib') || 'https://raw.githubusercontent.com/sunososobro-hub/meshmoor/main/';
@@ -16,7 +16,7 @@ const dome = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), new THREE.Me
 const sun = new THREE.DirectionalLight('#fff1da', 3.2); sun.position.set(-38, 46, 30); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = .05; Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 160 }); scene.add(sun, sun.target);
 
 const load = new THREE.TextureLoader(), T = async f => { const t = await load.loadAsync(LIB + 'base/textures/' + f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };   // 還是 sRGB 的數字：乘完最後才轉
-const [floorC, floorN, wallC, wallN] = await Promise.all(['terrain/concrete_c.webp', 'terrain/concrete_n.webp', 'fence/concrete_wall_c.webp', 'fence/concrete_wall_n.webp'].map(T));
+const [floorC, floorN, wallC, wallN, seaC, seaN] = await Promise.all(['terrain/concrete_c.webp', 'terrain/concrete_n.webp', 'fence/concrete_wall_c.webp', 'fence/concrete_wall_n.webp', 'terrain/concrete_aged_c.webp', 'terrain/concrete_aged_n.webp'].map(T));
 const wet = uniform(+(q.get('wet') ?? 0)), kit = groundNodes(TSL), { groundPlace, groundTexture, groundYard, groundNoise } = kit, { groundGrime } = grimeNodes(TSL, kit), { concreteFloor, concreteWall } = concreteNodes(TSL, kit);
 const only = q.get('only')?.split(','), layers = { floor: ['tone', 'stain', 'ring', 'salt', 'worn', 'patch', 'seam', 'puddle'], wall: ['tone', 'streak', 'moss', 'form'] }, chosen = part => Object.fromEntries((only ? layers[part] : []).map(k => [k, only.includes(k) ? CONCRETE[part][k] : 0]));
 const SEA = -2.1, linear = c => c.pow(2.2);
@@ -34,13 +34,13 @@ const makeFloor = look => {
   })();
   m.roughnessNode = rough; m.normalNode = cameraViewMatrix.mul(vec4(face, 0)).xyz.normalize(); return m;
 };
-const makeWall = look => {
+const makeWall = (look, high = 0) => {   // high：站在地上的牆，幾公尺高；0 是碼頭下到水裡的牆
   const m = new THREE.MeshStandardNodeMaterial({ metalness: 0 }), rough = property('float'), face = property('vec3');
   m.colorNode = Fn(() => {
-    const n = normalWorldGeometry.toVar(), side = vec3(n.z, 0, n.x.negate()).toVar(), at = vec2(positionWorld.dot(side), positionWorld.y).toVar(), place = groundPlace(at);
-    const color = groundTexture(wallC, null, place, 2.4).rgb.toVar(), bump = groundTexture(wallN, null, place, 2.4).xy.mul(2).sub(1).mul(.6).toVar(), slope = vec2(0).toVar(); rough.assign(.9);
+    const n = normalWorldGeometry.toVar(), side = vec3(n.z, 0, n.x.negate()).toVar(), at = vec2(positionWorld.dot(side), positionWorld.y.sub(high)).toVar(), place = groundPlace(at);
+    const color = groundTexture(high ? seaC : wallC, null, place, high ? 3 : 2.4).rgb.mul(high ? .72 : 1).toVar(), bump = groundTexture(high ? seaN : wallN, null, place, high ? 3 : 2.4).xy.mul(2).sub(1).mul(.6).toVar(), slope = vec2(0).toVar(); rough.assign(.9);
     if (look !== 'old') {
-      const c = concreteWall({ at, pixel: place.pixel, wetness: q.has('dry') ? 0 : wet, above: at.y.sub(SEA), below: at.y.negate() }, { quality: look, relief: look === 'low' ? 0 : .006, ...chosen('wall') });
+      const c = concreteWall({ at, pixel: place.pixel, wetness: q.has('dry') ? 0 : wet, above: at.y.sub(high ? -high : SEA), below: at.y.negate() }, { quality: look, relief: look === 'low' ? 0 : .006, ...(high ? { streak: .9, streakShare: .74, streakLength: Math.min(3.4, high * .8), mossHeight: .5, form: .5 } : {}), ...chosen('wall') });
       color.mulAssign(c.color); rough.assign(c.roughness); bump.mulAssign(c.moss.mul(.6).oneMinus()); slope.assign(c.slope);
     }
     face.assign(n.add(side.mul(bump.x.sub(slope.x))).add(vec3(0, 1, 0).mul(bump.y.sub(slope.y))).normalize()); return vec4(linear(color), 1);
@@ -50,15 +50,17 @@ const makeWall = look => {
 // 一塊碼頭：上面是地，靠海兩邊是牆。公尺
 const looks = {}, W = 260, D = 260;
 for (const look of ['old', 'high', 'low']) { const g = looks[look] = new THREE.Group(), floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), makeFloor(look)), wall = makeWall(look), face = new THREE.Mesh(new THREE.PlaneGeometry(W, 5), wall), end = new THREE.Mesh(new THREE.PlaneGeometry(D, 5).rotateY(Math.PI / 2), wall);
-  floor.position.set(0, 0, -D / 2); face.position.set(0, -2.5, 0); end.position.set(W / 2, -2.5, -D / 2); g.add(floor, face, end); for (const x of g.children) x.receiveShadow = true; g.visible = false; scene.add(g); }
+  floor.position.set(0, 0, -D / 2); face.position.set(0, -2.5, 0); end.position.set(W / 2, -2.5, -D / 2); g.add(floor, face, end); for (const x of g.children) x.receiveShadow = true; g.visible = false; scene.add(g);
+  for (const [name, high] of [['sea', 4], ['low', 1]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(95, high), makeWall(look, high)); m.position.set(77.5, high / 2, -80); m.name = name; m.receiveShadow = true; g.add(m); } }
 const sea = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#16343a', roughness: .12 })); sea.position.y = SEA; scene.add(sea);
 // 幾個臨時形狀，只為了看大小和影子
 const iron = new THREE.MeshStandardMaterial({ color: '#2b2b2a', roughness: .6 }), crate = new THREE.MeshStandardMaterial({ color: '#5b6f78', roughness: .8 }), put = (g, m, x, y, z, turn = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.y = turn; o.castShadow = o.receiveShadow = true; scene.add(o); };
 for (let x = -42; x <= 42; x += 12) { put(new THREE.CylinderGeometry(.16, .2, .42, 20), iron, x, .21, -.7); put(new THREE.CylinderGeometry(.25, .25, .09, 20), iron, x, .44, -.7); } put(new THREE.BoxGeometry(1.2, 1, .8), crate, 5.2, .5, -12, .3); put(new THREE.BoxGeometry(6, 2.5, 2.4), crate, -19, 1.25, -36, .1); put(new THREE.BoxGeometry(6, 2.5, 2.4), crate, 24, 1.25, -58, -.2);
 
-const VIEWS = { near: { eye: [1, 1.65, -3], to: [.4, 0, -8.2] }, far: { eye: [0, 7.5, 2], to: [0, 0, -30] }, wall: { eye: [-3.2, -.75, 4.6], to: [.4, -1.05, 0] }, top: { eye: [0, 38, -30], to: [0, 0, -30.1] } };
+const VIEWS = { near: { eye: [1, 1.65, -3], to: [.4, 0, -8.2] }, far: { eye: [0, 7.5, 2], to: [0, 0, -30] }, wall: { eye: [-3.2, -.75, 4.6], to: [.4, -1.05, 0] }, top: { eye: [0, 38, -30], to: [0, 0, -30.1] },
+  sea: { eye: [70, 1.65, -74], to: [73, 2.2, -80] }, seafar: { eye: [52, 5, -48], to: [78, 1, -80] }, low: { eye: [71, 1.5, -77.2], to: [72, .55, -80] }, lowfar: { eye: [60, 3.2, -66], to: [74, 0, -80] } };
 let view = q.get('view') || 'near', look = q.get('look') || (touch ? 'low' : 'high'), yaw = 0, pitch = 0;
-const choose = () => { for (const [k, g] of Object.entries(looks)) g.visible = k === look; for (const k of ['view', 'look']) for (const e of document.querySelectorAll(`[data-${k}]`)) e.classList.toggle('on', e.dataset[k] === (k === 'view' ? view : look)); };
+const choose = () => { for (const [k, g] of Object.entries(looks)) { g.visible = k === look; for (const x of g.children) if (x.name) x.visible = view.startsWith(x.name); } for (const k of ['view', 'look']) for (const e of document.querySelectorAll(`[data-${k}]`)) e.classList.toggle('on', e.dataset[k] === (k === 'view' ? view : look)); };
 const aim = (move = 0) => { const { eye, to } = VIEWS[view], turn = new THREE.Spherical().setFromVector3(new THREE.Vector3(...to).sub(new THREE.Vector3(...eye))); turn.theta += yaw; turn.phi = Math.max(.02, Math.min(2.8, turn.phi + pitch)); camera.position.set(eye[0] + move, eye[1], eye[2]); camera.lookAt(camera.position.clone().add(new THREE.Vector3().setFromSpherical(turn))); };
 for (const e of document.querySelectorAll('[data-view]')) e.onclick = () => { view = e.dataset.view; yaw = pitch = 0; choose(); }; for (const e of document.querySelectorAll('[data-look]')) e.onclick = () => { look = e.dataset.look; choose(); };
 const slider = document.getElementById('wet'); slider.value = wet.value; slider.oninput = () => { wet.value = +slider.value; };

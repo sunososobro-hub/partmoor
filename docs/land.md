@@ -161,7 +161,7 @@ const w = concreteWall({ at: vec2(沿牆幾公尺, 高度), pixel, wetness, abov
 | 牆 | 是什麼 | 一起調的 |
 |---|---|---|
 | `tone` | 深淺 | `toneSize` |
-| `streak` | 由上往下的黑水痕；有給 `below` 才會從牆頂開始、越往下越淡 | `streakColor` `streakWidth` `streakLength` `streakShare` |
+| `streak` | 黑水痕：一道一道，寬度上下差不多、越往下越淡，多數細、少數寬，成群也有空段。有給 `below`：大多從牆頂、有些從牆頂下面一點、電腦上還有從模板線（照 `formHeight`，`form` 是 0 也算）滲出來的；不給：整面牆忽有忽無 | `streakColor` `streakWidth`（一道大約占多寬，實際的痕跡更細）`streakLength`（最長大約幾公尺；矮牆給牆高的八成就不會到牆腳）`streakShare`（多密） |
 | `moss` | 水線、牆腳的青苔，最靠水的一段接近黑 | `mossColor` `mossDeep` `mossHeight` `mossRagged` |
 | `form` | 模板的水平線、板和板的深淺 | `formColor` `formHeight` `formWidth` `formLine` |
 
@@ -169,8 +169,9 @@ const w = concreteWall({ at: vec2(沿牆幾公尺, 高度), pixel, wetness, abov
 - **`pixel` 一定要給**（`groundPlace` 有）：比一個像素細的會淡成平均值，不給遠處會閃。
 - **手機**：`quality: 'low'` 每一層少算幾種大小；再省就把 `ring`、`salt`、`seam`、`relief` 給 0。
 - `turn` 是弧度，縫、補塊、磨痕朝哪；弧形碼頭可以改給沿著岸邊的 `at`。
-- 每格時間（軟體繪圖，只能互相比；**真手機、真顯示卡未實測**），整個畫面、濕度 .6，以前的畫法／`low`／`high`：1000×600 WebGPU 近 553、715、876，遠 486、617、758，牆 243、354、390 毫秒；1000×600 WebGL 2 近 175、212、249，遠 158、187、214，牆 129、160、173；390×844 直拿近 86、120、120；844×390 橫拿近 102、121、140。`low` 只開 `tone`、`stain`、`puddle` 跟以前的畫法差不多：1000×600 近 175、直拿 87、橫拿 102。單開一層（1000×600 WebGL 2、`high`，比全關多幾毫秒）：`tone` 11、`stain` 28、`ring` 20、`salt` 26、`puddle` 22（這四個共用同一塊形狀，一起開不會相加）、`worn` 12、`patch` 4、`seam` 12；牆 `tone` 13、`streak` 17、`moss` 20、`form` 10。繪製次數一樣。
-- 看 `demo/concrete.html`（`?view=near|far|wall|top`、`?look=old|high|low`、`?wet=.6`、`?only=stain,ring`）。左邊是以前的畫法（`groundYard` 加 `groundGrime`，牆只有貼圖）、右邊是這個，上到下：近、遠、牆。![新舊](../demo/concrete-before-after.jpg) 濕了以後：![濕](../demo/concrete-wet.jpg) 手機直拿、橫拿（`low`）：![直拿](../demo/concrete-portrait.jpg) ![橫拿](../demo/concrete-landscape.jpg)
+- 每格時間（軟體繪圖，只能互相比；**真手機、真顯示卡未實測**），整個畫面、濕度 .6，以前的畫法／`low`／`high`：1000×600 WebGPU 近 553、715、876，遠 486、617、758，牆 243、354、390 毫秒；1000×600 WebGL 2 近 175、212、249，遠 158、187、214，牆 129、160、173；390×844 直拿近 86、120、120；844×390 橫拿近 102、121、140。`low` 只開 `tone`、`stain`、`puddle` 跟以前的畫法差不多：1000×600 近 175、直拿 87、橫拿 102。單開一層（1000×600 WebGL 2、`high`，比全關多幾毫秒）：`tone` 11、`stain` 28、`ring` 20、`salt` 26、`puddle` 22（這四個共用同一塊形狀，一起開不會相加）、`worn` 12、`patch` 4、`seam` 12；牆 `tone` 13、`streak` 17、`moss` 20、`form` 10。繪製次數一樣。0.71.0 的黑水痕（4 公尺海堤占滿畫面，改前／改後）：1000×600 WebGL 2 `high` 166／166、`low` 149／149，直拿 88／88，橫拿 94／94；WebGPU `high` 1271／1280，`low` 直拿 540／527、橫拿 609／612。
+- 看 `demo/concrete.html`（`?view=near|far|wall|top|sea|seafar|low|lowfar`、`?look=old|high|low`、`?wet=.6`、`?only=stain,ring`）。左邊是以前的畫法（`groundYard` 加 `groundGrime`，牆只有貼圖）、右邊是這個，上到下：近、遠、牆。![新舊](../demo/concrete-before-after.jpg) 濕了以後：![濕](../demo/concrete-wet.jpg) 手機直拿、橫拿（`low`）：![直拿](../demo/concrete-portrait.jpg) ![橫拿](../demo/concrete-landscape.jpg)
+- 黑水痕 0.71.0 改過形狀（參數不變、預設畫面會變）：4 公尺海堤近、遠，1 公尺矮牆近、遠：![黑水痕](../demo/concrete-streaks.jpg) 手機橫拿、直拿（`low`）：![手機](../demo/concrete-streaks-phone.jpg)
 
 ### 近景立體（`concreteClose`，選配）
 
@@ -317,6 +318,7 @@ const stones = Partmoor.createForestAround(THREE, TSL, { assets: 石頭, rules: 
 - 水漬用一層柔邊雜訊，近看是一坨坨一樣大的圓斑，像迷彩：六種大小疊起來再切一刀，邊緣才會碎；每種大小各轉一個角度，不然看得出格子（`concrete`）。
 - 水漬的座標扭太多、邊線畫太多圈，變成大理石紋：扭動不超過半個斑，邊線兩圈就好（`concrete`）。
 - 青苔照高度加大塊雜訊，長成一叢叢灌木：上緣跟著水線走，越靠近水雜訊越小，只留細碎的邊（`concrete`）。
+- 黑水痕拿一層雜訊切門檻、越往下門檻越高：每道都收成尖的，一排像牙齒。改成一道一道的長條，往下只變淡、不變窄；長短和起點用每道自己的亂數（`concrete`）。
 - 細節淡掉之後，遠處比近處亮一階：淡到的是那一層的平均占比，不是 0；測試比遠近的平均亮度（`concrete`）。
 - 板和板的高低差在縫中間直接換，填過的縫上多一條黑線：在縫的寬度裡慢慢換過去（`concreteClose`）。
 - 往視線方向找只內插一次，縫的壁上有一圈圈等高線：找到之後在那一小段裡再夾一次（`concreteClose`）。
