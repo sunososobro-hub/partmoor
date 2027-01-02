@@ -54,6 +54,8 @@ const BOUNCE_ALWAYS_DEFAULTS = {
   strength: CONTACT_DEFAULTS.bounce, fade: CONTACT_DEFAULTS.fade,   // as in the full picture
   wall: .65,                      // how much sunlit ground a wall in the sun has before it, 1 = as much as open ground
   away: .5,                       // the same for what faces away from the sun
+  shade: [.3, .75],               // the same for ground in the shade, under a clear and under a pale sky. Looking around finds the sunlit ground beside a small shade;
+                                  // without that the shade of every tree would be a hard blue patch on a day that hardly has any
   clouds: [.86, .96],             // under so many clouds it goes, and is gone
 };
 
@@ -131,7 +133,7 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
   const always = opts.bounceAlways ? { ...BOUNCE_ALWAYS_DEFAULTS, ...(opts.bounceAlways === true ? {} : opts.bounceAlways) } : null;
   // thrown: how much of it there is under these clouds; plain: 1 while the materials do it themselves, 0 while `finish` does it with the shadow maps;
   // bounced: what it makes of something in the open, for materials without airNode to multiply their colour by. 1, 1, 1 while `finish` does it
-  if (always) Object.assign(U, { thrown: uniform(1), plain: uniform(1), sunLight: uniform(1), toLight: uniform(new THREE.Vector3(0, 1, 0)), bounced: color() });
+  if (always) Object.assign(U, { thrown: uniform(1), plain: uniform(1), sunLight: uniform(1), toLight: uniform(new THREE.Vector3(0, 1, 0)), shade: uniform(0), bounced: color() });
   const lum = c => vec3(c).dot(vec3(.2126, .7152, .0722));
   // Light that did not come straight from the sun, of the surface being drawn; airNode turns it into a share
   const ambient = property('vec3', 'pmAmbient');
@@ -209,7 +211,7 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
     // Without looking around: whether the sun is on this very place says whether it is on the ground beside it
     const facing = normalWorld.dot(U.toLight).toVar(), full = lum(diffuseColor.rgb).mul(U.sunLight).mul(facing.max(.05)).div(PI);
     const sunny = direct ? lum(direct).div(full.max(1e-5)).clamp(0, 1) : float(1);
-    throwBack(part, mix(always.away, sunny.mul(mix(always.wall, 1, normalWorld.y.clamp(0, 1))), smoothstep(0, .2, facing)));
+    throwBack(part, mix(always.away, mix(U.shade, 1, sunny).mul(mix(always.wall, 1, normalWorld.y.clamp(0, 1))), smoothstep(0, .2, facing)));
     return vec4(c, mix(1, part, U.share));
   })();
 
@@ -262,7 +264,7 @@ export function createOutdoorLight(THREE, TSL, { sun, ...opts } = {}) {
       const isNight = el < o.moonFrom[0]; light.toLight.copy(isNight ? U.toMoon.value : real); light.toLight.y = Math.max(.04, light.toLight.y); light.toLight.normalize();
       if (sun) { sun.intensity = 1; isNight ? sun.color.setRGB(...o.moon.map(v => v * m.moon)) : sun.color.setRGB(...m.sun.map(v => v * smoothUp(-2.5, 0, el))); }
       if (light.renderer) light.renderer.toneMappingExposure = m.exposure;
-      if (always) { U.toLight.value.copy(light.toLight); U.thrown.value = 1 - smoothUp(always.clouds[0], always.clouds[1], clouds); plainly(true); }
+      if (always) { U.toLight.value.copy(light.toLight); U.thrown.value = 1 - smoothUp(always.clouds[0], always.clouds[1], clouds); U.shade.value = lerp(...always.shade, clamp01(clouds / .85)); plainly(true); }
       return m;
     },
   };
