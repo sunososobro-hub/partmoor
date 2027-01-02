@@ -6,7 +6,7 @@
 // 網址參數：?gl=1 走 WebGL 2、?view=near|low|eye、?kind=gravel|ballast|sparse、?look=old|high|low（old：只有貼圖）、?wet=0..1、?grass=0..1 長草、?cover=0..1 被別的東西蓋住、
 // ?marks 踩痕、?snow=0..1 積雪、?walk 自己往前走、?still 只畫一張、?gravel={…} 改 GRAVEL 的數字、?lib=素材庫網址
 import * as THREE from 'three/webgpu'; import * as TSL from 'three/tsl';
-import { groundNodes, gravelNodes, BALLAST, createConcreteGrit, createImprint, IMPRINT_SURFACES, snowNodes } from '../src/index.js';
+import { groundNodes, grimeNodes, gravelNodes, BALLAST, createConcreteGrit, createImprint, IMPRINT_SURFACES, snowNodes } from '../src/index.js';
 const q = new URLSearchParams(location.search), touch = matchMedia('(pointer: coarse)').matches, LIB = q.get('lib') || 'https://raw.githubusercontent.com/sunososobro-hub/meshmoor/main/';
 const { Fn, vec2, vec3, vec4, mix, smoothstep, uniform, property, positionWorld, cameraPosition, cameraViewMatrix } = TSL;
 const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL: q.has('gl') }); await renderer.init(); document.body.prepend(renderer.domElement); renderer.toneMapping = THREE.AgXToneMapping; renderer.toneMappingExposure = 1.25; renderer.shadowMap.enabled = true;
@@ -19,7 +19,7 @@ const sun = new THREE.DirectionalLight('#fff1da', 3.2), SUN = new THREE.Vector3(
 const image = async f => createImageBitmap(await (await fetch(LIB + 'base/textures/' + f + '.webp')).blob(), { resizeWidth: 1024, resizeHeight: 1024 });
 const stack = async files => { const n = 1024, data = new Uint8Array(n * n * 4 * files.length), c = new OffscreenCanvas(n, n).getContext('2d', { willReadFrequently: true }); for (const [i, f] of files.entries()) { c.drawImage(await image(f), 0, 0); data.set(c.getImageData(0, 0, n, n).data, i * n * n * 4); } const t = new THREE.DataArrayTexture(data, n, n, files.length); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; };
 const land = await stack(['terrain/gravel_c', 'terrain/gravel_n', 'railway/ballast_1024_c', 'railway/ballast_1024_n', 'terrain/weedy_soil_c', 'terrain/weedy_soil_n']);
-const wet = uniform(+(q.get('wet') ?? 0)), sunny = uniform(SUN), covered = uniform(+(q.get('cover') ?? 0)), white = uniform(+(q.get('snow') ?? 0)), kit = groundNodes(TSL), { groundPlace, groundTexture } = kit, { gravelClose } = gravelNodes(TSL, kit), began = performance.now(), grits = { high: createConcreteGrit(THREE, { size: 512 }), low: createConcreteGrit(THREE, { size: 256, quick: true }) }, gritMs = performance.now() - began;
+const wet = uniform(+(q.get('wet') ?? 0)), sunny = uniform(SUN), covered = uniform(+(q.get('cover') ?? 0)), white = uniform(+(q.get('snow') ?? 0)), kit = groundNodes(TSL), { groundPlace, groundTexture } = kit, { gravelClose } = gravelNodes(TSL, kit), { groundGrime } = grimeNodes(TSL, kit), began = performance.now(), grits = { high: createConcreteGrit(THREE, { size: 512 }), low: createConcreteGrit(THREE, { size: 256, quick: true }) }, gritMs = performance.now() - began;
 const KINDS = { gravel: [{}, 0, 2.2], ballast: [BALLAST, 2, 2], sparse: [{ share: .5 }, 0, 2.2] }, lab = JSON.parse(q.get('gravel') || '{}');
 const marks = q.has('marks') ? createImprint(THREE, TSL, { quality: touch ? 'low' : 'high', surfaces: { mud: { ...IMPRINT_SURFACES.sand, heal: 1e6 } } }) : null;
 const makeFloor = (look, kind) => {
@@ -31,8 +31,11 @@ const makeFloor = (look, kind) => {
       close = gravelClose({ ...ground, grit: grits[quality], view: cameraPosition.sub(positionWorld).normalize(), sun: sunny, wetness: q.has('wet') || !q.has('still') ? wet : 0, ...(q.has('grass') ? { grass: +q.get('grass') } : {}), ...(mark ? { pressed: mark.packed } : {}), ...(snow || q.has('cover') ? { cover: snow ? snow.amount : covered } : {}) }, { ...numbers, quality, ...lab });
       here = { ...ground, at: close.at, dx: close.dx, dy: close.dy };
     }
-    const color = picture(layer, here, across).toVar(), n = picture(layer + 1, here, across).xy.mul(2).sub(1).mul(.8).toVar(); rough.assign(.92);
+    const color = picture(layer, here, across).toVar(), n = vec2(0).toVar(); rough.assign(.92);
+    // 近處石頭自己有坡度，貼圖的凹凸只在淡出之後才讀：手機省兩次讀圖
+    const bumps = () => { n.assign(picture(layer + 1, here, across).xy.mul(2).sub(1).mul(.8)); }; if (close) TSL.If(close.near.lessThan(.8), bumps); else bumps();
     if (close && kind === 'sparse') { const soil = { ...ground, at: close.at }; color.assign(mix(color, picture(4, soil, 2.7), close.bare)); n.assign(mix(n, picture(5, soil, 2.7).xy.mul(2).sub(1).mul(.8), close.bare)); }
+    color.mulAssign(groundGrime(ground.at, .25));   // 遊戲的鋪面都有這層髒
     if (close) { color.mulAssign(close.color); color.mulAssign(mix(1, close.lit, .75)); n.mulAssign(close.water.oneMinus()); rough.assign(mix(rough.add(close.roughness), .07, close.water)); }
     face.assign(vec3(n.x, 1, n.y)); if (close) face.assign(vec3(n.x.sub(close.slope.x), 1, n.y.sub(close.slope.y))); if (mark) { face.assign(vec3(face.x.sub(mark.slope.x), face.y, face.z.sub(mark.slope.y))); color.mulAssign(mark.packed.mul(-.25).add(1)); } face.assign(face.normalize());
     if (snow) { color.assign(mix(color, snow.color.pow(1 / 2.2), snow.amount)); rough.assign(mix(rough, snow.roughness, snow.amount)); face.assign(mix(face, snow.normal, snow.amount).normalize()); }
